@@ -70,6 +70,26 @@ public sealed class UnitAdministrationTests : IClassFixture<PostgresDatabase>, I
     }
 
     [Fact]
+    public async Task The_list_is_ordered_by_staff_or_status_either_way_and_then_by_name()
+    {
+        // The staff: A-HR and B-PROJ 4, A and S-DEV 1, B and S none.
+        var admin = _world.As(_world.Admin);
+        _world.S.SetActive(false);
+        _world.Db.SaveChanges();
+
+        var byStaff = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "staff" });
+        var byStaffDescending = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "staff", Descending = true });
+        var byStatus = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "status" });
+        var byStatusDescending = await ListAsync(admin, new ListUnitsQuery { PageSize = 100, SortBy = "status", Descending = true });
+
+        Assert.Equal(["B", "S", "A", "S-DEV", "A-HR", "B-PROJ"], byStaff.Select(static u => u.Code));
+        Assert.Equal(["A-HR", "B-PROJ", "A", "S-DEV", "B", "S"], byStaffDescending.Select(static u => u.Code));
+        Assert.Equal(_world.S.Id, byStatus[^1].Id);
+        Assert.Equal(_world.A.Id, byStatus[0].Id);
+        Assert.Equal([_world.S.Id, _world.A.Id], byStatusDescending.Take(2).Select(static u => u.Id));
+    }
+
+    [Fact]
     public async Task A_whole_organization_is_created_or_changed_only_after_a_fresh_confirmation()
     {
         // Review SF-2: suspending an organization asked for the second factor, creating or renaming one did not.

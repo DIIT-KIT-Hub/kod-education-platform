@@ -13,7 +13,7 @@ using ODC.SharedKernel.Paging;
 namespace ODC.Modules.Documents.Registration.Queries.ListAwaitingRegistration;
 
 /// <summary>
-/// Reads the page, the document that waits longest first.
+/// Reads the page, the document that waits longest first unless the person sorts it by another column.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">Whose documents the user registers.</param>
@@ -41,9 +41,7 @@ internal sealed class ListAwaitingRegistrationHandler(OrganizationDbContext db, 
         }
 
         var visible = await visibility.FilterVisibleAsync(waiting, cancellationToken);
-        return await visible
-            .OrderBy(static d => d.CompletedAt)
-            .ThenBy(static d => d.Id)
+        return await Sort(visible, request.Paging)
             .ToPagedResultAsync(
                 static rows => rows.Select(static d => new AwaitingRegistrationDto(
                     d.Id,
@@ -55,4 +53,19 @@ internal sealed class ListAwaitingRegistrationHandler(OrganizationDbContext db, 
                 request.Paging,
                 cancellationToken);
     }
+
+    /// <summary>
+    /// The order of the list: by a column the person chose, else the document that waits longest first.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="paging">The sort key and the direction.</param>
+    /// <returns>The ordered query.</returns>
+    private static IOrderedQueryable<Document> Sort(IQueryable<Document> documents, PageRequest paging)
+        => (paging.SortBy switch
+        {
+            "title" => documents.OrderByDirection(static d => d.Title, paging.IsDescending),
+            "unit" => documents.OrderByDirection(static d => d.OrganizationUnit!.Name, paging.IsDescending),
+            "completed" => documents.OrderByDirection(static d => d.CompletedAt, paging.IsDescending),
+            _ => documents.OrderBy(static d => d.CompletedAt),
+        }).ThenById();
 }

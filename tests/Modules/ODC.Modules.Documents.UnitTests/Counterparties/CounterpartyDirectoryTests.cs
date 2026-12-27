@@ -139,6 +139,28 @@ public sealed class CounterpartyDirectoryTests(PostgresDatabase database) : Coun
     }
 
     [Fact]
+    public async Task The_list_is_sorted_by_every_column_and_by_the_code_only_for_its_keeper()
+    {
+        var individual = (await AddAsync(new CounterpartyData(CounterpartyKind.Individual, "Авдієнко Андрій", null, null, null, null, []))).Ok();
+        var greater = (await AddAsync(Entity("Банк", OtherEdrpou, Accountant))).Ok();
+        var lesser = (await AddAsync(Entity("Водоканал"))).Ok();
+
+        Assert.Equal([individual, greater, lesser], await SortedAsync(Keeper(), "name"));
+        Assert.Equal([lesser, greater, individual], await SortedAsync(Keeper(), "name", descending: true));
+        Assert.Equal([greater, lesser, individual], await SortedAsync(Keeper(), "kind"));
+        Assert.Equal([individual, greater, lesser], await SortedAsync(Keeper(), "kind", descending: true));
+        Assert.Equal([individual, lesser, greater], await SortedAsync(Keeper(), "contacts"));
+        Assert.Equal([greater, individual, lesser], await SortedAsync(Keeper(), "contacts", descending: true));
+
+        // One without a code stands last both ways.
+        Assert.Equal([lesser, greater, individual], await SortedAsync(Keeper(), "code"));
+        Assert.Equal([greater, lesser, individual], await SortedAsync(Keeper(), "code", descending: true));
+
+        // An author sees the taxpayer numbers masked, so the order does not tell of them: it stays that of the names.
+        Assert.Equal([individual, greater, lesser], await SortedAsync(Member(World.AuthorA), "code"));
+    }
+
+    [Fact]
     public async Task Contacts_with_an_address_are_found_only_of_active_counterparties()
     {
         var id = (await AddAsync(Entity(contacts: [Accountant, new CounterpartyContactData("Без адреси", null, null, null, null)]))).Ok();
@@ -150,6 +172,16 @@ public sealed class CounterpartyDirectoryTests(PostgresDatabase database) : Coun
         Assert.True((await Keeper().SendAsync(new SetCounterpartyStatusCommand(id, false))).IsSuccess);
         Assert.Empty(await Member(World.AuthorA).SendAsync(new ListCounterpartyContactsQuery(null)));
     }
+
+    /// <summary>
+    /// The counterparties in an order.
+    /// </summary>
+    /// <param name="session">Who reads.</param>
+    /// <param name="key">The sort key.</param>
+    /// <param name="descending">Whether the greatest comes first.</param>
+    /// <returns>The counterparties.</returns>
+    private static async Task<IReadOnlyList<Guid>> SortedAsync(DocumentWorld.Session session, string key, bool descending = false)
+        => [.. (await session.SendAsync(new ListCounterpartiesQuery { SortBy = key, Descending = descending })).Items.Select(static c => c.Id)];
 
     /// <summary>
     /// Finds counterparties as an author.

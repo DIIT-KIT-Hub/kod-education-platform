@@ -41,16 +41,26 @@ internal sealed class ContractRegister(
     IOptions<ContractOptions> options)
 {
     /// <summary>
-    /// Sorts contracts: those that have no end, no amount or no date come last whatever the direction.
+    /// Sorts contracts: those that have no end, no amount, no date, no counterparty or nobody responsible come last whatever
+    /// the direction. A contract with several counterparties goes by the first of their names.
     /// </summary>
     /// <param name="cards">The cards.</param>
     /// <param name="request">The sort key and the direction (without a key the earliest end comes first).</param>
     /// <returns>The sorted query.</returns>
-    public static IOrderedQueryable<ContractTerms> Sort(IQueryable<ContractTerms> cards, ListContractsQuery request)
+    public IOrderedQueryable<ContractTerms> Sort(IQueryable<ContractTerms> cards, ListContractsQuery request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        var parties = db.DocumentCounterparties;
         var sorted = request.SortBy switch
         {
+            "contract" => cards.OrderByDirection(static t => t.Subject, request.IsDescending),
+            "counterparties" => request.IsDescending
+                ? cards.OrderBy(t => !parties.Any(c => c.DocumentId == t.DocumentId)).ThenByDescending(t => parties.Where(c => c.DocumentId == t.DocumentId).Min(static c => c.Counterparty!.Name))
+                : cards.OrderBy(t => !parties.Any(c => c.DocumentId == t.DocumentId)).ThenBy(t => parties.Where(c => c.DocumentId == t.DocumentId).Min(static c => c.Counterparty!.Name)),
+            "responsible" => request.IsDescending
+                ? cards.OrderBy(static t => t.ResponsibleId == null).ThenByDescending(static t => t.Responsible!.LastName).ThenByDescending(static t => t.Responsible!.FirstName)
+                : cards.OrderBy(static t => t.ResponsibleId == null).ThenBy(static t => t.Responsible!.LastName).ThenBy(static t => t.Responsible!.FirstName),
+            "state" => ContractStates.InOrder(cards, contracts.Today, options.Value.SoonDays, request.IsDescending),
             "amount" => request.IsDescending
                 ? cards.OrderBy(static t => t.Amount == null).ThenByDescending(static t => t.Amount)
                 : cards.OrderBy(static t => t.Amount == null).ThenBy(static t => t.Amount),

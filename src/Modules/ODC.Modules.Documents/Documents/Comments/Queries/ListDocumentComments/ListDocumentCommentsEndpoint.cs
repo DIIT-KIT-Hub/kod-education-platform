@@ -16,7 +16,7 @@ internal sealed class ListDocumentCommentsEndpoint : IEndpoint
         => group.MapGet("{id:guid}/comments", HandleAsync);
 
     /// <summary>
-    /// Lists the comments of a document, the newest first (20 a page). A person who sees the document only as its
+    /// Lists the comments of a document, the newest first (10 a page). A person who sees the document only as its
     /// participant reads those written since they were put on the route.
     /// </summary>
     /// <param name="id">The document.</param>

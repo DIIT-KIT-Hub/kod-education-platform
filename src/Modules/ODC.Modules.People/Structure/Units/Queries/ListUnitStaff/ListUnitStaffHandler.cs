@@ -3,6 +3,7 @@ using ODC.Modules.People.Structure.Units.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Paging;
@@ -36,10 +37,22 @@ internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog cat
             positions = positions.Where(p => p.Member!.LastName.Contains(word) || p.Member.FirstName.Contains(word) || (p.Member.MiddleName != null && p.Member.MiddleName.Contains(word)));
         }
 
-        var page = await positions
-            .OrderByDescending(p => leaders.Contains(p.RoleId))
-            .ThenBy(static p => p.Member!.LastName)
-            .ThenBy(static p => p.Member!.FirstName)
+        // Without an order the leaders come first. A person without a phone comes last either way.
+        var descending = request.Paging.IsDescending;
+        var ordered = request.Paging.SortBy switch
+        {
+            "name" => descending
+                ? positions.OrderByDescending(static p => p.Member!.LastName).ThenByDescending(static p => p.Member!.FirstName)
+                : positions.OrderBy(static p => p.Member!.LastName).ThenBy(static p => p.Member!.FirstName),
+            "position" => ByName(positions.OrderByDirection(PositionTitles.Shown(roles), descending)),
+            "email" => positions.OrderByDirection(static p => p.Member!.Email, descending),
+            "phone" => ByName(descending
+                ? positions.OrderBy(static p => p.Member!.PhoneNumber == null).ThenByDescending(static p => p.Member!.PhoneNumber)
+                : positions.OrderBy(static p => p.Member!.PhoneNumber)),
+            _ => ByName(positions.OrderByDescending(p => leaders.Contains(p.RoleId))),
+        };
+
+        var page = await ordered
             .ThenBy(static p => p.Id)
             .Select(static p => new
             {
@@ -69,4 +82,12 @@ internal sealed class ListUnitStaffHandler(OrganizationDbContext db, Catalog cat
             page.PageSize,
             page.TotalCount);
     }
+
+    /// <summary>
+    /// Puts the people an order leaves equal in the order of their names.
+    /// </summary>
+    /// <param name="ordered">The ordered positions.</param>
+    /// <returns>The positions.</returns>
+    private static IOrderedQueryable<StaffPosition> ByName(IOrderedQueryable<StaffPosition> ordered)
+        => ordered.ThenBy(static p => p.Member!.LastName).ThenBy(static p => p.Member!.FirstName);
 }

@@ -48,8 +48,7 @@ internal sealed class ListCaseFilesHandler(OrganizationDbContext db, CaseFileDes
         }
 
         var held = holds.HeldCases();
-        var sorted = request.Expired == true ? cases.OrderBy(static c => c.Year) : cases.OrderByDescending(static c => c.Year);
-        var page = await sorted
+        var page = await Sort(cases, request)
             .ThenBy(static c => c.Index)
             .ThenById()
             .ToPagedResultAsync(
@@ -79,4 +78,29 @@ internal sealed class ListCaseFilesHandler(OrganizationDbContext db, CaseFileDes
             page.PageSize,
             page.TotalCount);
     }
+
+    /// <summary>
+    /// Sorts the cases by the asked column, the equal ones by the index; a case that is not closed yet has no last day of its
+    /// retention and stands last whatever the direction.
+    /// </summary>
+    /// <param name="cases">The cases.</param>
+    /// <param name="request">The sort key and the direction (without a key the latest year, of the expired ones the earliest).</param>
+    /// <returns>The sorted query.</returns>
+    private static IOrderedQueryable<CaseFile> Sort(IQueryable<CaseFile> cases, ListCaseFilesQuery request) => request.SortBy switch
+    {
+        "title" => cases.OrderByDirection(static c => c.Title, request.IsDescending),
+        "index" => cases.OrderByDirection(static c => c.Index, request.IsDescending),
+        "year" => cases.OrderByDirection(static c => c.Year, request.IsDescending),
+
+        // From the shortest retention to the longest: no term, the years, for ever.
+        "retention" => cases.OrderByDirection(static c => c.RetentionKind == CaseRetentionKind.Permanent ? int.MaxValue : c.RetentionYears ?? 0, request.IsDescending),
+        "until" => request.IsDescending
+            ? cases.OrderBy(static c => c.RetainUntil == null).ThenByDescending(static c => c.RetainUntil)
+            : cases.OrderBy(static c => c.RetainUntil == null).ThenBy(static c => c.RetainUntil),
+        "documents" => cases.OrderByDirection(static c => c.DocumentCount, request.IsDescending),
+
+        // Enums are stored as names: ordered by the life of a case.
+        "state" => cases.OrderByDirection(static c => c.State == CaseFileState.Open ? 0 : c.State == CaseFileState.Closed ? 1 : c.State == CaseFileState.Transferred ? 2 : c.State == CaseFileState.Destroying ? 3 : 4, request.IsDescending),
+        _ => cases.OrderByDirection(static c => c.Year, request.Expired != true),
+    };
 }

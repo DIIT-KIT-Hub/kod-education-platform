@@ -8,7 +8,7 @@ using ODC.SharedKernel.Security;
 namespace ODC.Modules.Organizations.Backups.Queries.ListBackups;
 
 /// <summary>
-/// The backups, newest first.
+/// The backups, newest first unless another order is asked for.
 /// </summary>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
 public sealed record ListBackupsQuery : PageRequest, IQuery<Result<PagedResult<BackupRunDto>>>

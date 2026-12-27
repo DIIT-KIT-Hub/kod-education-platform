@@ -138,6 +138,39 @@ public sealed class NewsArticleTests : IClassFixture<PostgresDatabase>, IDisposa
     }
 
     [Fact]
+    public async Task The_list_is_sorted_by_state_publication_and_author()
+    {
+        var steward = As(_world.StewardA);
+        var draft = (await steward.SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Чернетка" }))).Ok();
+        var published = (await As(_world.Admin).SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Опублікована", Publish = true }))).Ok();
+        var pinned = (await steward.SendAsync(new CreateNewsArticleCommand(Article() with { Title = "Закріплена", IsPinned = true, Publish = true }))).Ok();
+
+        // The databases of these tests stamp no moment of creation: the articles get theirs, a minute apart as they were written.
+        var written = DateTimeOffset.UtcNow.AddHours(-1);
+        foreach (var id in new[] { draft, published, pinned })
+        {
+            _world.Master.NewsArticles.Single(a => a.Id == id).CreatedAt = written;
+            written = written.AddMinutes(1);
+        }
+
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        async Task<Guid[]> ListAsync(string sortBy, bool descending)
+            => [.. (await steward.SendAsync(new ListNewsQuery { IncludeDrafts = true, SortBy = sortBy, Descending = descending })).Ok().Items.Select(static a => a.Id)];
+
+        Assert.Equal([draft, published, pinned], await ListAsync("status", descending: false));
+        Assert.Equal([pinned, published, draft], await ListAsync("status", descending: true));
+
+        // A draft has no day of publication: it stands last either way.
+        Assert.Equal([published, pinned, draft], await ListAsync("published", descending: false));
+        Assert.Equal([pinned, published, draft], await ListAsync("published", descending: true));
+
+        // admin before steward.a; the two of steward.a by their latest change either way.
+        Assert.Equal([published, pinned, draft], await ListAsync("author", descending: false));
+        Assert.Equal([pinned, draft, published], await ListAsync("author", descending: true));
+    }
+
+    [Fact]
     public async Task Deleting_an_article_takes_its_images_and_discussion_with_it()
     {
         var steward = As(_world.StewardA);

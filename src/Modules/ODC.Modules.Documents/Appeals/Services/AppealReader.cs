@@ -90,6 +90,37 @@ internal sealed record AppealReader(Guid UserId, IReadOnlySet<Guid>? Managed, IR
     }
 
     /// <summary>
+    /// Sorts appeals by the applicant as the user is shown them (<see cref="SeesApplicant"/> in the database): an appeal whose
+    /// applicant is hidden from them, erased or unknown comes last in either direction, so its place tells nothing of the name.
+    /// </summary>
+    /// <param name="appeals">The appeals.</param>
+    /// <param name="descending">Whether the last name of the alphabet comes first.</param>
+    /// <returns>The ordered query.</returns>
+    public IQueryable<Appeal> ByApplicant(IQueryable<Appeal> appeals, bool descending)
+    {
+        var seesAll = Managed is null || Viewed is null;
+        List<Guid> managed = [.. Managed ?? new HashSet<Guid>()];
+        List<Guid> viewed = [.. Viewed ?? new HashSet<Guid>()];
+        List<Guid> absent = [.. Absent];
+        var me = UserId;
+        var named = appeals.Select(a => new
+        {
+            Appeal = a,
+            Name = seesAll
+                || managed.Contains(a.RegistrationUnitId)
+                || managed.Contains(a.ResponsibleUnitId)
+                || viewed.Contains(a.ResponsibleUnitId)
+                || a.ExecutorId == me
+                || (a.ClosedAt == null && a.State != AppealState.Answered && a.ExecutorId != null && absent.Contains(a.ExecutorId.Value))
+                    ? a.ApplicantName
+                    : null,
+        });
+        var lastUnnamed = named.OrderBy(static r => r.Name == null);
+        var sorted = descending ? lastUnnamed.ThenByDescending(static r => r.Name) : lastUnnamed.ThenBy(static r => r.Name);
+        return sorted.ThenBy(static r => r.Appeal.Id).Select(static r => r.Appeal);
+    }
+
+    /// <summary>
     /// Narrows a query to the appeals the user carries out (<see cref="CarriesOut"/> in the database).
     /// </summary>
     /// <param name="appeals">The appeals.</param>

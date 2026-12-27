@@ -32,7 +32,7 @@ internal sealed class ListContractsHandler(ContractRegister register) : IRequest
         // Beyond the end the last page is shown, like in every list.
         var size = request.CurrentPageSize;
         var page = Math.Min(request.CurrentPage, (int)Math.Ceiling(total / (double)size));
-        var rows = ContractRegister.Sort(found.Value, request).Skip((page - 1) * size).Take(size);
+        var rows = register.Sort(found.Value, request).Skip((page - 1) * size).Take(size);
         return new PagedResult<ContractListItemDto>(await register.ReadRowsAsync(rows, cancellationToken), page, size, total);
     }
 }

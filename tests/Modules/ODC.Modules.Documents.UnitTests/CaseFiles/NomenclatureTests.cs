@@ -82,6 +82,34 @@ public sealed class NomenclatureTests(PostgresDatabase database) : CaseFileTestB
     }
 
     [Fact]
+    public async Task The_cases_are_sorted_by_every_column()
+    {
+        var journal = await OpenCaseAsync(Details("01-01", years: 3) with { Title = "Журнали" });
+        await FileAsync(await SignedAsync(), journal);
+        await CloseAsync(await OpenCaseAsync(Details("01-02", CaseRetentionKind.Permanent, null) with { Title = "Акти" }));
+        await CloseAsync(await OpenCaseAsync(Details("01-03") with { Title = "Листування" }));
+
+        Assert.Equal(["01-02", "01-01", "01-03"], await SortedAsync("title"));
+        Assert.Equal(["01-03", "01-01", "01-02"], await SortedAsync("title", descending: true));
+        Assert.Equal(["01-03", "01-02", "01-01"], await SortedAsync("index", descending: true));
+        Assert.Equal(["01-03", "01-01", "01-02"], await SortedAsync("retention"));
+        Assert.Equal(["01-02", "01-01", "01-03"], await SortedAsync("retention", descending: true));
+        Assert.Equal(["01-02", "01-03", "01-01"], await SortedAsync("documents"));
+        Assert.Equal(["01-01", "01-02", "01-03"], await SortedAsync("documents", descending: true));
+        Assert.Equal(["01-01", "01-02", "01-03"], await SortedAsync("state"));
+        Assert.Equal(["01-02", "01-03", "01-01"], await SortedAsync("state", descending: true));
+
+        // The cases kept for ever and those still open have no last day: they stand last both ways.
+        Assert.Equal(["01-03", "01-01", "01-02"], await SortedAsync("until"));
+        Assert.Equal(["01-03", "01-01", "01-02"], await SortedAsync("until", descending: true));
+
+        Assert.True((await Member(Keeper).SendAsync(new CreateCaseFileCommand(Year + 1, Details("02-01")))).IsSuccess);
+        Assert.Equal(["01-01", "01-02", "01-03", "02-01"], await SortedAsync("year"));
+        Assert.Equal(["02-01", "01-01", "01-02", "01-03"], await SortedAsync("year", descending: true));
+        Assert.Equal(["02-01", "01-01", "01-02", "01-03"], await SortedAsync("nothing of the kind"));
+    }
+
+    [Fact]
     public async Task A_closed_case_is_changed_no_more()
     {
         var id = await OpenCaseAsync();
@@ -110,4 +138,13 @@ public sealed class NomenclatureTests(PostgresDatabase database) : CaseFileTestB
 
         Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new GetCaseInventoryQuery(id, new PageRequest()))).Failure());
     }
+
+    /// <summary>
+    /// The indexes of the cases in an order.
+    /// </summary>
+    /// <param name="key">The sort key.</param>
+    /// <param name="descending">Whether the greatest comes first.</param>
+    /// <returns>The indexes.</returns>
+    private async Task<List<string>> SortedAsync(string key, bool descending = false)
+        => [.. (await Member(Keeper).SendAsync(new ListCaseFilesQuery { SortBy = key, Descending = descending })).Items.Select(static c => c.Index)];
 }

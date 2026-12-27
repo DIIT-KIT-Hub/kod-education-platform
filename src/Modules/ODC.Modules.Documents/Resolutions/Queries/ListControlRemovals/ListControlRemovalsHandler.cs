@@ -35,7 +35,7 @@ internal sealed class ListControlRemovalsHandler(OrganizationDbContext db, Resol
 
         var from = DeadlineRules.DayOf(timeProvider.GetUtcNow()).AddDays(1 - days);
         var found = await register.FindRemovalsAsync(from, cancellationToken);
-        var page = await found.ToPagedResultAsync(
+        var page = await register.SortRemovals(found, request).ToPagedResultAsync(
             static changes => changes.Select(static c => new
             {
                 c.Id,

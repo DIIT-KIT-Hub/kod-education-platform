@@ -21,7 +21,7 @@ namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
 
 /// <summary>
 /// Filters and pages the entries of every trail: the platform's (master database) and each organization's (its
-/// database), merged by time; or of one trail (<see cref="ListAuditEntriesQuery.Trail"/>). Only a platform administrator reads every
+/// database), merged by time, by event or by trail; or of one trail (<see cref="ListAuditEntriesQuery.Trail"/>). Only a platform administrator reads every
 /// trail and the platform's own: <c>audit.view</c> is an organization's permission, so anyone else reads the trail of
 /// the organization of the request (where they hold it) with the platform's entries about it. A search of 32 hexadecimal
 /// digits also finds the entries of that trace (the <c>traceId</c> a person reports from an error). Every read is itself
@@ -48,7 +48,6 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var descending = request.SortBy != "occurred" || request.IsDescending;
         var size = request.CurrentPageSize;
         var needed = request.CurrentPage * size;
         var trail = string.IsNullOrWhiteSpace(request.Trail) ? null : request.Trail.Trim();
@@ -90,26 +89,26 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         }
 
         // Each trail gives at most the entries up to the end of the page (and one more, which tells whether it goes on), as
-        // their identifiers and moments only (review R5-12): the merge takes the page from them, and only the page's
+        // their identifiers, moments and actions only (review R5-12): the merge takes the page from them, and only the page's
         // entries are read whole (their record of changes is jsonb of up to 64 KB each), never the thousands of
         // candidates of a far page. A trail is counted only when it goes on past them and the client holds no total of
         // these filters yet (the first page always counts): paging on recounts no trail (review R5-12).
         var counting = request.KnownTotal is null || request.CurrentPage == 1;
-        var platformRead = await ReadTrailAsync(platform, descending, needed, counting, cancellationToken);
-        var candidates = platformRead.Top.ConvertAll(static e => (e.Id, e.OccurredAt, Source: (Organization?)null));
-        Task<(List<(Guid Id, DateTimeOffset OccurredAt)> Top, int? Count)> ReadAsync(OrganizationDbContext organization)
-            => ReadTrailAsync(Filter(organization.AuditEntries.AsNoTracking(), request), descending, needed, counting, cancellationToken);
+        var platformRead = await ReadTrailAsync(platform, request, needed, counting, cancellationToken);
+        var candidates = platformRead.Top.ConvertAll(static e => (Entry: e, Source: (Organization?)null));
+        Task<(List<Candidate> Top, int? Count)> ReadAsync(OrganizationDbContext organization)
+            => ReadTrailAsync(Filter(organization.AuditEntries.AsNoTracking(), request), request, needed, counting, cancellationToken);
 
-        List<Gathered<(List<(Guid Id, DateTimeOffset OccurredAt)> Top, int? Count)>> organizations = [];
+        List<Gathered<(List<Candidate> Top, int? Count)>> organizations = [];
         if (trail is null)
         {
             organizations = await across.ReadEveryAsync(ReadAsync, cancellationToken);
         }
         else if (chosen is { IsActive: true })
         {
-            (List<(Guid Id, DateTimeOffset OccurredAt)> Top, int? Count) read = default;
+            (List<Candidate> Top, int? Count) read = default;
             await across.RunInAsync(chosen, async services => read = await ReadAsync(services.GetRequiredService<OrganizationDbContext>()));
-            organizations.Add(new Gathered<(List<(Guid Id, DateTimeOffset OccurredAt)> Top, int? Count)>(chosen, read));
+            organizations.Add(new Gathered<(List<Candidate> Top, int? Count)>(chosen, read));
         }
 
         // The entries known to exist: every trail's count, or, for one not counted, the entries read of it (one more than
@@ -120,13 +119,12 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         {
             known += part.Value.Count ?? part.Value.Top.Count;
             exact &= part.Value.Count is not null;
-            candidates.AddRange(part.Value.Top.Select(e => (e.Id, e.OccurredAt, Source: (Organization?)part.Organization)));
+            candidates.AddRange(part.Value.Top.Select(e => (e, (Organization?)part.Organization)));
         }
 
         var total = exact ? known : Math.Max(request.KnownTotal ?? 0, known);
 
-        var chosenPage = (descending ? candidates.OrderByDescending(static e => e.OccurredAt) : candidates.OrderBy(static e => e.OccurredAt))
-            .ThenBy(static e => e.Id)
+        var chosenPage = Merged(candidates, request)
             .Skip((request.CurrentPage - 1) * size)
             .Take(size)
             .ToList();
@@ -137,7 +135,7 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         List<(AuditEntry Entry, Organization? Source, IReadOnlyList<AuditChange> Changes)> page = [];
         foreach (var candidate in chosenPage)
         {
-            if (whole.TryGetValue((candidate.Source?.Id, candidate.Id), out var entry))
+            if (whole.TryGetValue((candidate.Source?.Id, candidate.Entry.Id), out var entry))
             {
                 page.Add((entry, candidate.Source, AuditChange.ReadAll(entry.Changes)));
             }
@@ -186,19 +184,19 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
     }
 
     /// <summary>
-    /// Reads a trail for a page: the identifiers and moments of its entries up to the end of the page and one more, and
+    /// Reads a trail for a page: the identifiers, moments and actions of its entries up to the end of the page and one more, and
     /// its count — known without a query when the trail ends within them, counted when it goes on and
     /// <paramref name="counting"/>, else none (the client's total stands; review R5-12).
     /// </summary>
     /// <param name="entries">The filtered trail.</param>
-    /// <param name="descending">Whether the newest come first.</param>
+    /// <param name="request">The order of the log.</param>
     /// <param name="needed">The entries up to the end of the page.</param>
     /// <param name="counting">Whether a trail that goes on past them is counted.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The entries read and the count (null: not counted).</returns>
-    private static async Task<(List<(Guid Id, DateTimeOffset OccurredAt)> Top, int? Count)> ReadTrailAsync(IQueryable<AuditEntry> entries, bool descending, int needed, bool counting, CancellationToken cancellationToken)
+    private static async Task<(List<Candidate> Top, int? Count)> ReadTrailAsync(IQueryable<AuditEntry> entries, ListAuditEntriesQuery request, int needed, bool counting, CancellationToken cancellationToken)
     {
-        var top = await TopAsync(entries, descending, needed + 1, cancellationToken);
+        var top = await TopAsync(entries, request, needed + 1, cancellationToken);
         if (top.Count <= needed)
         {
             return (top, top.Count);
@@ -208,16 +206,57 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
     }
 
     /// <summary>
-    /// The first entries of a trail in the order of the log: their identifiers and moments only.
+    /// The first entries of a trail in the order of the log: their identifiers, moments and actions only.
     /// </summary>
     /// <param name="entries">The filtered trail.</param>
-    /// <param name="descending">Whether the newest come first.</param>
+    /// <param name="request">The order of the log.</param>
     /// <param name="count">How many.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The identifiers and moments.</returns>
-    private static async Task<List<(Guid Id, DateTimeOffset OccurredAt)>> TopAsync(IQueryable<AuditEntry> entries, bool descending, int count, CancellationToken cancellationToken)
-        => (await entries.OrderByDirection(static e => e.OccurredAt, descending).ThenById().Select(static e => new { e.Id, e.OccurredAt }).Take(count).ToListAsync(cancellationToken))
-            .ConvertAll(static e => (e.Id, e.OccurredAt));
+    /// <returns>The candidates.</returns>
+    private static async Task<List<Candidate>> TopAsync(IQueryable<AuditEntry> entries, ListAuditEntriesQuery request, int count, CancellationToken cancellationToken)
+        => (await InOrder(entries, request).Select(static e => new { e.Id, e.OccurredAt, e.Action }).Take(count).ToListAsync(cancellationToken))
+            .ConvertAll(static e => new Candidate(e.Id, e.OccurredAt, e.Action));
+
+    /// <summary>
+    /// One trail in the order of the log: by time, by the code of the event — the newest of each first —, else (the order
+    /// by trail too: a trail is one place of it) the newest first. <see cref="Merged"/> orders the trails together the same way, so
+    /// the first entries of each hold every entry of the page. The codes are compared byte by byte on both sides: their
+    /// column has the collation <c>C</c>.
+    /// </summary>
+    /// <param name="entries">The filtered trail.</param>
+    /// <param name="request">The order of the log.</param>
+    /// <returns>The ordered trail.</returns>
+    private static IOrderedQueryable<AuditEntry> InOrder(IQueryable<AuditEntry> entries, ListAuditEntriesQuery request)
+        => (request.SortBy switch
+        {
+            "occurred" => entries.OrderByDirection(static e => e.OccurredAt, request.IsDescending),
+            "event" => entries.OrderByDirection(static e => e.Action, request.IsDescending).ThenByDescending(static e => e.OccurredAt),
+            _ => entries.OrderByDescending(static e => e.OccurredAt),
+        }).ThenById();
+
+    /// <summary>
+    /// The candidates of every trail in the order of the log (<see cref="InOrder"/>); by trail, the platform's own comes
+    /// before the organizations', which go by their codes.
+    /// </summary>
+    /// <param name="candidates">The first entries of each trail with its organization (none: the platform's).</param>
+    /// <param name="request">The order of the log.</param>
+    /// <returns>The ordered candidates.</returns>
+    private static IOrderedEnumerable<(Candidate Entry, Organization? Source)> Merged(List<(Candidate Entry, Organization? Source)> candidates, ListAuditEntriesQuery request)
+    {
+        var descending = request.IsDescending;
+        var ordered = request.SortBy switch
+        {
+            "occurred" => descending ? candidates.OrderByDescending(static c => c.Entry.OccurredAt) : candidates.OrderBy(static c => c.Entry.OccurredAt),
+            "event" => (descending
+                ? candidates.OrderByDescending(static c => c.Entry.Action, StringComparer.Ordinal)
+                : candidates.OrderBy(static c => c.Entry.Action, StringComparer.Ordinal)).ThenByDescending(static c => c.Entry.OccurredAt),
+            "trail" => (descending
+                ? candidates.OrderByDescending(static c => c.Source?.Code, StringComparer.Ordinal)
+                : candidates.OrderBy(static c => c.Source?.Code, StringComparer.Ordinal)).ThenByDescending(static c => c.Entry.OccurredAt),
+            _ => candidates.OrderByDescending(static c => c.Entry.OccurredAt),
+        };
+        return ordered.ThenBy(static c => c.Entry.Id);
+    }
 
     /// <summary>
     /// The entries of the platform's trail about an organization: its suspension, resumption, new passwords and
@@ -318,10 +357,10 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
     /// <param name="page">The page: each entry's identifier and organization (none: the platform's trail).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The entries by their organization and identifier.</returns>
-    private async Task<Dictionary<(Guid? Organization, Guid Id), AuditEntry>> ReadWholeAsync(List<(Guid Id, DateTimeOffset OccurredAt, Organization? Source)> page, CancellationToken cancellationToken)
+    private async Task<Dictionary<(Guid? Organization, Guid Id), AuditEntry>> ReadWholeAsync(List<(Candidate Entry, Organization? Source)> page, CancellationToken cancellationToken)
     {
         Dictionary<(Guid? Organization, Guid Id), AuditEntry> whole = [];
-        var platformIds = page.Where(static c => c.Source is null).Select(static c => c.Id).ToList();
+        var platformIds = page.Where(static c => c.Source is null).Select(static c => c.Entry.Id).ToList();
         if (platformIds.Count > 0)
         {
             foreach (var entry in await db.AuditEntries.AsNoTracking().Where(e => platformIds.Contains(e.Id)).ToListAsync(cancellationToken))
@@ -333,7 +372,7 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
         foreach (var trail in page.Where(static c => c.Source is not null).GroupBy(static c => c.Source!.Id))
         {
             var source = trail.First().Source!;
-            var ids = trail.Select(static c => c.Id).ToList();
+            var ids = trail.Select(static c => c.Entry.Id).ToList();
             try
             {
                 await across.RunInAsync(source, async services =>
@@ -394,4 +433,12 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
         await audit.WriteAsync(AuditActions.AuditViewed, currentUser.Id, currentUser.DisplayName, details, cancellationToken);
     }
+
+    /// <summary>
+    /// What the merge needs of an entry.
+    /// </summary>
+    /// <param name="Id">The entry.</param>
+    /// <param name="OccurredAt">The moment.</param>
+    /// <param name="Action">The code of the event.</param>
+    private sealed record Candidate(Guid Id, DateTimeOffset OccurredAt, string Action);
 }

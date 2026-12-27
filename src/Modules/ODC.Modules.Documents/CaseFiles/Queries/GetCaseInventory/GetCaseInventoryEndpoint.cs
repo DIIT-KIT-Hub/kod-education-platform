@@ -25,12 +25,19 @@ internal sealed class GetCaseInventoryEndpoint : IEndpoint
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="page">The page.</param>
     /// <param name="pageSize">The size of a page.</param>
+    /// <param name="sortBy">The sort key: <c>title</c>, <c>position</c>, <c>number</c> or <c>registered</c> (the order of registration without one).</param>
+    /// <param name="descending">Whether the order is reversed.</param>
     /// <returns>The lines of the page.</returns>
     private static async Task<Results<Ok<PagedResult<CaseInventoryItemDto>>, ProblemHttpResult>> HandleAsync(
         Guid id,
         IRequestHandler<GetCaseInventoryQuery, Result<PagedResult<CaseInventoryItemDto>>> handler,
         CancellationToken cancellationToken,
         int? page = null,
-        int? pageSize = null)
-        => (await handler.HandleAsync(new GetCaseInventoryQuery(id, new PageRequest { Page = page, PageSize = pageSize }), cancellationToken)).ToOk();
+        int? pageSize = null,
+        string? sortBy = null,
+        bool? descending = null)
+    {
+        var paging = new PageRequest { Page = page, PageSize = pageSize, SortBy = sortBy, Descending = descending };
+        return (await handler.HandleAsync(new GetCaseInventoryQuery(id, paging), cancellationToken)).ToOk();
+    }
 }

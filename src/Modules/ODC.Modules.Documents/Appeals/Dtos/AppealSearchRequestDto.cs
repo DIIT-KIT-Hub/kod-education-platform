@@ -18,6 +18,8 @@ namespace ODC.Modules.Documents.Appeals.Dtos;
 /// <param name="Search">A part of the index, of the subject or, for a manager, of the applicant's name.</param>
 /// <param name="Page">The page, from one.</param>
 /// <param name="PageSize">How many rows a page has.</param>
+/// <param name="SortBy">The column the rows are sorted by (<c>subject</c>, <c>applicant</c>, <c>state</c>, <c>due</c>, <c>executor</c>); the order of the tab when it is left out or unknown.</param>
+/// <param name="Descending">Whether the greatest comes first; only with <paramref name="SortBy"/>.</param>
 public sealed record AppealSearchRequestDto(
     AppealListView? View = null,
     AppealKind? Kind = null,
@@ -30,4 +32,6 @@ public sealed record AppealSearchRequestDto(
     DateOnly? RegisteredTo = null,
     [Display(Name = "Пошук")][MaxLength(200)] string? Search = null,
     int? Page = null,
-    int? PageSize = null);
+    int? PageSize = null,
+    [Display(Name = "Сортування")][MaxLength(50)] string? SortBy = null,
+    bool? Descending = null);

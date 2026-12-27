@@ -47,7 +47,9 @@ internal sealed class ListNewsHandler(MasterDbContext db, ICurrentUser currentUs
     }
 
     /// <summary>
-    /// Orders articles as the list asks (pinned and newest first by default).
+    /// Orders articles as the list asks (pinned and newest first by default). By the state the drafts come first, then the
+    /// published ones, the pinned ones of either after the others; a draft was never published, so by that day the drafts
+    /// stand last in both directions.
     /// </summary>
     /// <param name="articles">The articles.</param>
     /// <param name="request">The sorting.</param>
@@ -56,6 +58,16 @@ internal sealed class ListNewsHandler(MasterDbContext db, ICurrentUser currentUs
     {
         "title" => articles.OrderByDirection(static a => a.Title, request.IsDescending),
         "updated" => articles.OrderByDirection(static a => a.UpdatedAt ?? a.CreatedAt, request.IsDescending),
+        "status" => articles
+            .OrderByDirection(static a => (a.PublishedAt == null ? 0 : 2) + (a.IsPinned ? 1 : 0), request.IsDescending)
+            .ThenByDescending(static a => a.UpdatedAt ?? a.CreatedAt),
+        "published" => request.IsDescending
+            ? articles.OrderBy(static a => a.PublishedAt == null).ThenByDescending(static a => a.PublishedAt)
+            : articles.OrderBy(static a => a.PublishedAt == null).ThenBy(static a => a.PublishedAt),
+        "author" => (request.IsDescending
+                ? articles.OrderByDescending(static a => a.Author!.LastName).ThenByDescending(static a => a.Author!.FirstName).ThenByDescending(static a => a.Author!.MiddleName)
+                : articles.OrderBy(static a => a.Author!.LastName).ThenBy(static a => a.Author!.FirstName).ThenBy(static a => a.Author!.MiddleName))
+            .ThenByDescending(static a => a.UpdatedAt ?? a.CreatedAt),
         _ => articles.OrderByDescending(static a => a.IsPinned).ThenByDescending(static a => a.PublishedAt ?? a.CreatedAt),
     }).ThenById();
 

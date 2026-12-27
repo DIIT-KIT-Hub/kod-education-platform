@@ -17,7 +17,7 @@ internal sealed class ListBackupsEndpoint : IEndpoint
         => group.MapGet(string.Empty, HandleAsync);
 
     /// <summary>
-    /// Lists the backups of the platform and of the organizations, newest first.
+    /// Lists the backups of the platform and of the organizations, newest first unless another order is asked for.
     /// </summary>
     /// <param name="query">The filter and the paging.</param>
     /// <param name="handler">The handler.</param>

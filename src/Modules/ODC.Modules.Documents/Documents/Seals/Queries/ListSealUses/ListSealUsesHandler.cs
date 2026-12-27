@@ -17,7 +17,7 @@ internal sealed class ListSealUsesHandler(SealJournal journal) : IRequestHandler
     {
         ArgumentNullException.ThrowIfNull(request);
         var uses = await journal.SelectAsync(request.From, request.To, request.UserId, cancellationToken);
-        var page = await uses.ToPagedResultAsync(request, cancellationToken);
+        var page = await journal.Sort(uses, request).ToPagedResultAsync(request, cancellationToken);
         return new PagedResult<SealUseDto>(await journal.DescribeAsync(page.Items, cancellationToken), page.Page, page.PageSize, page.TotalCount);
     }
 }

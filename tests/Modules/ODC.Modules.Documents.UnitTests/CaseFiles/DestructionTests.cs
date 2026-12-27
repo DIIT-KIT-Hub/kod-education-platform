@@ -12,6 +12,7 @@ using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 using ODC.Modules.Documents.CaseFiles.Queries.GetDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Queries.ListDestructionActs;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Documents.Annulment.Commands.StartAnnulment;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
@@ -26,7 +27,9 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
+using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 
@@ -56,6 +59,87 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
 
         Assert.Equal(ErrorType.NotFound, (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([Guid.NewGuid()], null))).Failure());
         Assert.Empty(await Dated.DestructionActs.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task The_inventory_is_sorted_by_every_column_and_keeps_the_numbers_of_its_lines()
+    {
+        var id = await OpenCaseAsync();
+        List<Guid> documents = [];
+        foreach (var title in new[] { "Наказ", "Ялинка", "Акт" })
+        {
+            var document = await SignedAsync();
+            await FileAsync(document, id);
+            _ = await Dated.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(s => s.SetProperty(static d => d.Title, title), Token);
+            documents.Add(document);
+            Pass(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.Equal([1, 2, 3], await LinesAsync(Keeper, id, null));
+        Assert.Equal([1, 2, 3], await LinesAsync(Keeper, id, "position"));
+        Assert.Equal([3, 2, 1], await LinesAsync(Keeper, id, "position", descending: true));
+        Assert.Equal([1, 2, 3], await LinesAsync(Keeper, id, "registered"));
+        Assert.Equal([3, 2, 1], await LinesAsync(Keeper, id, "registered", descending: true));
+        Assert.Equal([1, 2, 3], await LinesAsync(Keeper, id, "number"));
+        Assert.Equal([3, 2, 1], await LinesAsync(Keeper, id, "number", descending: true));
+        Assert.Equal([3, 1, 2], await LinesAsync(Keeper, id, "title"));
+        Assert.Equal([2, 1, 3], await LinesAsync(Keeper, id, "title", descending: true));
+
+        // The second page goes on with the same order and the same numbers.
+        var paging = new PageRequest { Page = 2, PageSize = 2, SortBy = "title" };
+        Assert.Equal(2, Assert.Single((await Member(Keeper).SendAsync(new GetCaseInventoryQuery(id, paging))).Ok().Items).Position);
+
+        // Whoever is not told the titles gets one order both ways: it says nothing of them.
+        var narrow = World.Person("narrow.a@example.com", "Руденко", "Роман", World.World.A, AddRole("narrow-keeper", Permissions.Documents.View, Permissions.Documents.KeepCaseFiles));
+        Assert.Equal(await LinesAsync(narrow, id, "title"), await LinesAsync(narrow, id, "title", descending: true));
+
+        // The records of the destroyed documents are sorted by the titles they keep, for whoever is told them.
+        await CloseAsync(id);
+        PassRetention();
+        _ = await BeginAsync(id);
+        Assert.Equal(documents.Count, await DestroyAsync());
+        Assert.Equal([3, 1, 2], await LinesAsync(Keeper, id, "title"));
+        Assert.Equal([2, 1, 3], await LinesAsync(Keeper, id, "title", descending: true));
+        Assert.Equal(await LinesAsync(narrow, id, "title"), await LinesAsync(narrow, id, "title", descending: true));
+    }
+
+    [Fact]
+    public async Task The_acts_are_sorted_by_every_column()
+    {
+        // One case with a document, two cases with two, one case with three.
+        List<Guid> cases = [];
+        foreach (var (index, documents) in new[] { ("01-01", 1), ("01-02", 1), ("01-03", 1), ("01-04", 3) })
+        {
+            var id = await OpenCaseAsync(Details(index));
+            for (var number = 0; number < documents; number++)
+            {
+                await FileAsync(await SignedAsync(), id);
+            }
+
+            await CloseAsync(id);
+            cases.Add(id);
+        }
+
+        PassRetention();
+        _ = await PrepareAsync(cases[0]);
+        Pass(TimeSpan.FromMinutes(1));
+        var approved = await PrepareAsync(cases[1], cases[2]);
+        Pass(TimeSpan.FromMinutes(1));
+        var refused = await PrepareAsync(cases[3]);
+        Assert.True((await Member(Expert).SendAsync(new ApproveDestructionActCommand(approved, DestructionApprover.Expert))).IsSuccess);
+        Assert.True((await Member(Head).SendAsync(new RefuseDestructionActCommand(refused, "Ще потрібні"))).IsSuccess);
+
+        Assert.Equal(["2028/3", "2028/2", "2028/1"], await SortedAsync(null));
+        Assert.Equal(["2028/1", "2028/2", "2028/3"], await SortedAsync("name"));
+        Assert.Equal(["2028/3", "2028/2", "2028/1"], await SortedAsync("name", descending: true));
+        Assert.Equal(["2028/1", "2028/2", "2028/3"], await SortedAsync("prepared"));
+        Assert.Equal(["2028/1", "2028/2", "2028/3"], await SortedAsync("documents"));
+        Assert.Equal(["2028/3", "2028/2", "2028/1"], await SortedAsync("documents", descending: true));
+        Assert.Equal("2028/2", (await SortedAsync("cases", descending: true))[0]);
+        Assert.Equal("2028/2", (await SortedAsync("cases"))[^1]);
+        Assert.Equal("2028/2", (await SortedAsync("approvals", descending: true))[0]);
+        Assert.Equal("2028/3", (await SortedAsync("state", descending: true))[0]);
+        Assert.Equal("2028/3", (await SortedAsync("state"))[^1]);
     }
 
     [Fact]
@@ -281,6 +365,29 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
 
         Assert.True(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == id, Token));
     }
+
+    /// <summary>
+    /// The numbers of the lines of an inventory in an order.
+    /// </summary>
+    /// <param name="user">Who reads.</param>
+    /// <param name="caseFile">The case.</param>
+    /// <param name="key">The sort key.</param>
+    /// <param name="descending">Whether the order is reversed.</param>
+    /// <returns>The numbers.</returns>
+    private async Task<List<int>> LinesAsync(User user, Guid caseFile, string? key, bool descending = false)
+    {
+        var paging = new PageRequest { SortBy = key, Descending = descending };
+        return [.. (await Member(user).SendAsync(new GetCaseInventoryQuery(caseFile, paging))).Ok().Items.Select(static i => i.Position)];
+    }
+
+    /// <summary>
+    /// The names of the acts in an order.
+    /// </summary>
+    /// <param name="key">The sort key.</param>
+    /// <param name="descending">Whether the greatest comes first.</param>
+    /// <returns>The names.</returns>
+    private async Task<List<string>> SortedAsync(string? key, bool descending = false)
+        => [.. (await Member(Keeper).SendAsync(new ListDestructionActsQuery { SortBy = key, Descending = descending })).Items.Select(static a => a.Name)];
 
     /// <summary>
     /// Lifts the one hold in force, as the head.

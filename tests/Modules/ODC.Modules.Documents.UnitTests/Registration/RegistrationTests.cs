@@ -15,6 +15,7 @@ using ODC.Modules.Documents.Registration.Queries.ListAwaitingRegistration;
 using ODC.Modules.Documents.Registration.Queries.ListJournalEntries;
 using ODC.Modules.Documents.Registration.Services;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 
@@ -67,6 +68,40 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
         Assert.Equal("ВИХ-2026/000001", (await GetAsync(World.AuthorA, id)).RegistrationNumber);
         Assert.Empty((await Member(World.RegistrarA).SendAsync(new ListAwaitingRegistrationQuery(new PageRequest()))).Items);
         Assert.Equal(ErrorType.Validation, (await TakeInAsync(id, BuiltInRegistrationJournals.Outgoing)).Failure());
+    }
+
+    [Fact]
+    public async Task The_documents_that_wait_for_a_registrar_sort_by_every_column()
+    {
+        await NumberOnRegistrationAsync(journal: null);
+        var first = await CompleteAsync(World.AuthorA, "Висновок", World.World.AHr.Id);
+        var second = await CompleteAsync(World.SignerA2, "Акт", World.World.A.Id);
+        var third = await CompleteAsync(World.AuthorA, "Бюджет", World.World.AHr.Id);
+
+        Assert.Equal([second, third, first], await ListAsync("title", false));
+        Assert.Equal([first, third, second], await ListAsync("title", true));
+        Assert.Equal(second, (await ListAsync("unit", false))[0]);
+        Assert.Equal(second, (await ListAsync("unit", true))[^1]);
+        Assert.Equal([first, second, third], await ListAsync("completed", false));
+        Assert.Equal([third, second, first], await ListAsync("completed", true));
+
+        // Without an order of the person's, and by a key that is none, the one that waits longest comes first.
+        Assert.Equal([first, second, third], await ListAsync(null, false));
+        Assert.Equal([first, second, third], await ListAsync("number", true));
+
+        async Task<Guid> CompleteAsync(User author, string title, Guid unit)
+        {
+            Pass(TimeSpan.FromMinutes(5));
+            var id = (await World.As(author).SendAsync(Create([World.SignerA], submit: true, unit: unit, title: title))).Ok();
+            (await SignAsync(World.SignerA, id)).Ok();
+            return id;
+        }
+
+        async Task<List<Guid>> ListAsync(string? sortBy, bool descending)
+        {
+            var paging = new PageRequest { SortBy = sortBy, Descending = descending };
+            return [.. (await Member(World.RegistrarA).SendAsync(new ListAwaitingRegistrationQuery(paging))).Items.Select(static d => d.Id)];
+        }
     }
 
     [Fact]
@@ -162,6 +197,46 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
         Assert.Equal(2, (await ReadAsync(World.RegistrarA, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { Correspondent = "промінь" })).TotalCount);
 
         Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new ListJournalEntriesQuery(BuiltInRegistrationJournals.Incoming, new JournalFilterDto()))).Failure());
+    }
+
+    [Fact]
+    public async Task A_book_is_sorted_by_every_column_and_leaves_withheld_lines_last()
+    {
+        // The desk sees its own two documents; the first line, the registrar's, is withheld from it.
+        await ReceiveAsync("55-А");
+        var desk = World.Person("desk@example.com", "Мельник", "Марія", World.World.AHr, World.Desk);
+        (await Member(desk).SendAsync(Incoming(Letter("56-Б", "Агрофірма")))).Ok();
+        (await Member(desk).SendAsync(Incoming(Letter("57-В", "Школа")))).Ok();
+        string[] turn = ["2026-1", "2026-2", "2026-3"];
+        string[] back = ["2026-3", "2026-2", "2026-1"];
+
+        Assert.Equal(turn, await OrderAsync(World.RegistrarA, "index", descending: false));
+        Assert.Equal(back, await OrderAsync(World.RegistrarA, "index", descending: true));
+        Assert.Equal(["2026-2", "2026-1", "2026-3"], await OrderAsync(World.RegistrarA, "correspondent", descending: false));
+        Assert.Equal(["2026-3", "2026-1", "2026-2"], await OrderAsync(World.RegistrarA, "correspondent", descending: true));
+        Assert.Equal(turn, await OrderAsync(World.RegistrarA, "summary", descending: false));
+        Assert.Equal(back, await OrderAsync(World.RegistrarA, "summary", descending: true));
+        Assert.Equal(turn, await OrderAsync(World.RegistrarA, "registrar", descending: false));
+        Assert.Equal(["2026-2", "2026-3", "2026-1"], await OrderAsync(World.RegistrarA, "registrar", descending: true));
+
+        // Lines of one day and of one state stand by their indexes whichever way the column goes.
+        foreach (var column in new[] { "day", "status" })
+        {
+            Assert.Equal(turn, await OrderAsync(World.RegistrarA, column, descending: false));
+            Assert.Equal(turn, await OrderAsync(World.RegistrarA, column, descending: true));
+        }
+
+        // The place of a withheld line tells nothing of what it withholds.
+        foreach (var column in new[] { "correspondent", "summary", "status", "registrar" })
+        {
+            Assert.Equal("2026-1", (await OrderAsync(desk, column, descending: false))[^1]);
+            Assert.Equal("2026-1", (await OrderAsync(desk, column, descending: true))[^1]);
+        }
+
+        Assert.Equal(back, await OrderAsync(desk, "correspondent", descending: true));
+
+        async Task<List<string>> OrderAsync(User reader, string sortBy, bool descending)
+            => [.. (await ReadAsync(reader, BuiltInRegistrationJournals.Incoming, new JournalFilterDto { SortBy = sortBy, Descending = descending })).Items.Select(static e => e.Id)];
     }
 
     [Fact]

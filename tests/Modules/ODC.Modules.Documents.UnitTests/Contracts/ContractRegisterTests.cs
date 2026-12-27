@@ -1,10 +1,15 @@
 using System.Text;
+using ODC.Modules.Documents.Counterparties.Commands.CreateCounterparty;
+using ODC.Modules.Documents.Counterparties.Domain;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 using ODC.Modules.Documents.Documents.Contracts.Queries.GetContractTotals;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
 using ODC.Modules.Documents.Documents.Contracts.Queries.SearchContractPeople;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -70,6 +75,54 @@ public sealed class ContractRegisterTests(PostgresDatabase database) : ContractT
     }
 
     [Fact]
+    public async Task The_register_is_sorted_by_the_subject_the_responsible_person_and_the_state()
+    {
+        var soon = await ContractAsync(Terms with { EndsOn = new DateOnly(2026, 11, 10), Subject = "Оренда", ResponsibleId = World.ReaderA.Id });
+        var late = await ContractAsync(Terms with { EndsOn = new DateOnly(2026, 10, 1), Subject = "Аудит", ResponsibleId = World.SignerS.Id });
+        var free = await ContractAsync(Terms with { EndsOn = null, Subject = "Ремонт" });
+        var draft = await DraftAsync();
+        Assert.True((await SetAsync(World.AuthorA, draft, Terms with { Subject = "Охорона" })).IsSuccess);
+
+        Assert.Equal([late, soon, draft, free], await SortedAsync("contract"));
+        Assert.Equal([free, draft, soon, late], await SortedAsync("contract", descending: true));
+
+        // In the order of a contract's life: a draft, in force, ending soon, expired.
+        Assert.Equal([draft, free, soon, late], await SortedAsync("state"));
+        Assert.Equal([late, soon, free, draft], await SortedAsync("state", descending: true));
+
+        // Nobody responsible stands last both ways.
+        Assert.Equal([late, soon], (await SortedAsync("responsible"))[..2]);
+        Assert.Equal([soon, late], (await SortedAsync("responsible", descending: true))[..2]);
+    }
+
+    [Fact]
+    public async Task The_order_of_the_states_is_that_of_the_badges()
+    {
+        _ = await ContractAsync(Terms with { EndsOn = new DateOnly(2026, 12, 20), Prolongation = ContractProlongation.Automatic, ProlongationMonths = 12, NoticeDays = 30 });
+        _ = await ContractAsync(Terms with { EndsOn = new DateOnly(2027, 12, 20), Prolongation = ContractProlongation.Automatic, ProlongationMonths = 12, NoticeDays = 30 });
+        _ = await ContractAsync(Terms with { EndsOn = new DateOnly(2026, 10, 1) });
+        _ = await ContractAsync(Terms with { EndsOn = new DateOnly(2026, 11, 10) });
+        Assert.True((await SetAsync(World.AuthorA, await DraftAsync(), Terms)).IsSuccess);
+
+        var shown = (await Member(World.AuthorA).SendAsync(new ListContractsQuery { SortBy = "state" })).Ok().Items.Select(static c => c.State);
+
+        Assert.Equal([ContractState.Draft, ContractState.Active, ContractState.Expiring, ContractState.Expiring, ContractState.Expired], shown);
+    }
+
+    [Fact]
+    public async Task A_contract_with_several_counterparties_goes_by_the_first_name_and_one_without_any_last()
+    {
+        var alpha = await PartyAsync("Альфа", "14360570");
+        var beta = await PartyAsync("Бета", "37193071");
+        var none = await NamingAsync();
+        var second = await NamingAsync(beta);
+        var both = await NamingAsync(beta, alpha);
+
+        Assert.Equal([both, second, none], await SortedAsync("counterparties"));
+        Assert.Equal([second, both, none], await SortedAsync("counterparties", descending: true));
+    }
+
+    [Fact]
     public async Task An_export_holds_the_visible_contracts_and_is_audited()
     {
         await ContractAsync(Terms with { ResponsibleId = World.SignerS.Id, Subject = "Видимий предмет" });
@@ -101,6 +154,38 @@ public sealed class ContractRegisterTests(PostgresDatabase database) : ContractT
     /// <returns>The identifiers.</returns>
     private async Task<List<Guid>> FindAsync(User user, ListContractsQuery query)
         => [.. (await Member(user).SendAsync(query)).Ok().Items.Select(static c => c.DocumentId)];
+
+    /// <summary>
+    /// The contracts author A sees in an order.
+    /// </summary>
+    /// <param name="key">The sort key.</param>
+    /// <param name="descending">Whether the greatest comes first.</param>
+    /// <returns>The documents.</returns>
+    private Task<List<Guid>> SortedAsync(string key, bool descending = false)
+        => FindAsync(World.AuthorA, new ListContractsQuery { SortBy = key, Descending = descending });
+
+    /// <summary>
+    /// Adds a legal entity to the directory.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="code">The code.</param>
+    /// <returns>The counterparty.</returns>
+    private async Task<Guid> PartyAsync(string name, string code)
+        => (await Member(World.RegistrarA).SendAsync(new CreateCounterpartyCommand(new CounterpartyData(CounterpartyKind.LegalEntity, name, null, code, null, null, [])))).Ok();
+
+    /// <summary>
+    /// Registers a draft of a contract with its terms that names counterparties.
+    /// </summary>
+    /// <param name="parties">The counterparties.</param>
+    /// <returns>The document.</returns>
+    private async Task<Guid> NamingAsync(params Guid[] parties)
+    {
+        var stage = RouteOf.Stage((World.SignerA.Id, ParticipantRole.Approve));
+        var command = new CreateDocumentCommand("Договір", null, BuiltInDocumentTypes.Contract, World.World.AHr.Id, [stage], Cades, false, Upload()) { CounterpartyIds = parties };
+        var id = (await Member(World.AuthorA).SendAsync(command)).Ok();
+        Assert.True((await SetAsync(World.AuthorA, id, Terms)).IsSuccess);
+        return id;
+    }
 
     /// <summary>
     /// The totals of the whole register.

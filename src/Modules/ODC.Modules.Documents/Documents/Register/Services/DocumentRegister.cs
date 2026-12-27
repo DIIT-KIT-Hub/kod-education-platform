@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Counterparties.Persistence;
@@ -188,7 +189,9 @@ internal sealed class DocumentRegister(
         {
             "number" => documents.OrderByDirection(static d => d.RegistrationNumber, request.IsDescending),
             "title" => documents.OrderByDirection(d => withheld.Contains(d.Id) ? d.SentVersion!.Title : d.Title, request.IsDescending),
-            "status" => documents.OrderByDirection(static d => d.Status, request.IsDescending),
+            "status" => ByStatus(documents, request.Scope == DocumentScope.Archive, request.IsDescending),
+            "signatures" => BySignatures(documents, withheld, request.IsDescending),
+            "author" => documents.OrderByDirection(static d => d.Author!.LastName + " " + d.Author.FirstName, request.IsDescending),
             "created" => documents.OrderByDirection(static d => d.CreatedAt, request.IsDescending),
             "due" => ByDeadline(documents, visibility.AwaitedRoundsOf(me), request.IsDescending),
             null when matches is not null => ByRelevance(documents, matches, request.ShowAnnexes == true),
@@ -286,6 +289,43 @@ internal sealed class DocumentRegister(
             ? documents.OrderByDescending(d => matches.Where(m => m.DocumentId == d.Id).Max(static m => (float?)m.Rank) ?? 0f)
             : documents.OrderByDescending(d => matches.Where(m => m.DocumentId == d.Id || m.PackageId == d.Id).Max(static m => (float?)m.Rank) ?? 0f);
         return ranked.ThenByDescending(static d => d.CreatedAt);
+    }
+
+    /// <summary>
+    /// Sorts the documents by their state, in the order a document passes through them: the states are stored by their names,
+    /// whose alphabet says nothing. The archive shows the state a document had before, so it is sorted by that one.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="archive">Whether they are listed in the archive.</param>
+    /// <param name="descending">Whether the last state comes first.</param>
+    /// <returns>The sorted query.</returns>
+    private static IOrderedQueryable<Document> ByStatus(IQueryable<Document> documents, bool archive, bool descending)
+        => archive
+            ? documents.OrderByDirection(
+                static d => d.ArchivedFrom == DocumentStatus.Draft ? 0 : d.ArchivedFrom == DocumentStatus.InSigning ? 1 : d.ArchivedFrom == DocumentStatus.Rejected ? 2 : d.ArchivedFrom == DocumentStatus.Approved ? 3 : d.ArchivedFrom == DocumentStatus.Signed ? 4 : d.ArchivedFrom == DocumentStatus.Annulled ? 5 : 6,
+                descending)
+            : documents.OrderByDirection(
+                static d => d.Status == DocumentStatus.Draft ? 0 : d.Status == DocumentStatus.InSigning ? 1 : d.Status == DocumentStatus.Rejected ? 2 : d.Status == DocumentStatus.Approved ? 3 : d.Status == DocumentStatus.Signed ? 4 : d.Status == DocumentStatus.Annulled ? 5 : 6,
+                descending);
+
+    /// <summary>
+    /// Sorts the documents by the number of the participants who have acted, counted as the list shows it: of a document being
+    /// corrected, on the route that was sent. An imported document has no route of its own and comes last.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="withheld">The documents shown as they were last sent.</param>
+    /// <param name="descending">Whether the greatest number comes first.</param>
+    /// <returns>The sorted query.</returns>
+    private IOrderedQueryable<Document> BySignatures(IQueryable<Document> documents, IQueryable<Guid> withheld, bool descending)
+    {
+        var all = db.Documents;
+        Expression<Func<Document, int>> acted = d => withheld.Contains(d.Id)
+            ? d.SentVersion!.Signers.Count(static s => s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
+                + d.SentVersion.InvitedSigners.Count(static i => i.Status == SignerStatus.Signed)
+            : d.InvitedSigners.Count(static i => i.Status == SignerStatus.Signed) + d.Signers.Count(s => (s.Status == SignerStatus.Signed || s.Status == SignerStatus.Approved || s.Status == SignerStatus.Acknowledged)
+                && !all.Any(a => a.PackageId == d.Id && a.Signers.Any(o => o.UserId == s.UserId && o.Status == SignerStatus.Pending)));
+        var routed = documents.OrderBy(static d => d.Origin == DocumentOrigin.Imported);
+        return (descending ? routed.ThenByDescending(acted) : routed.ThenBy(acted)).ThenByDescending(static d => d.CreatedAt);
     }
 
     /// <summary>

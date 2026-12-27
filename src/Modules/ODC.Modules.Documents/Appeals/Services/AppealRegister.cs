@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
 
 namespace ODC.Modules.Documents.Appeals.Services;
@@ -17,7 +18,8 @@ namespace ODC.Modules.Documents.Appeals.Services;
 internal sealed class AppealRegister(OrganizationDbContext db, Catalog catalog, TimeProvider timeProvider)
 {
     /// <summary>
-    /// The appeals of a list in its order: those that wait for an answer by their deadline, all of them the newest first.
+    /// The appeals of a list in the order asked for, else in its own: those that wait for an answer by their deadline, all of
+    /// them the newest first.
     /// </summary>
     /// <param name="reader">What the user reads.</param>
     /// <param name="filter">The filters.</param>
@@ -50,10 +52,29 @@ internal sealed class AppealRegister(OrganizationDbContext db, Catalog catalog, 
             appeals = Search(appeals, reader, filter.Search.Trim());
         }
 
-        return view == AppealListView.All
-            ? appeals.OrderByDescending(static a => a.RegisteredAt).ThenByDescending(static a => a.Id)
-            : appeals.OrderBy(static a => a.DueAt).ThenBy(static a => a.Id);
+        return Sort(appeals, reader, filter, view);
     }
+
+    /// <summary>
+    /// Puts the states in the order of the work: the open ones first, then how an appeal ended.
+    /// </summary>
+    /// <param name="appeals">The appeals.</param>
+    /// <param name="descending">Whether the ended ones come first.</param>
+    /// <returns>The ordered query, the earliest deadline first within a state.</returns>
+    private static IQueryable<Appeal> ByState(IQueryable<Appeal> appeals, bool descending)
+        => appeals.OrderByDirection(
+                static a => a.State == AppealState.Registered
+                    ? 0
+                    : a.State == AppealState.InWork
+                        ? 1
+                        : a.State == AppealState.Extended
+                            ? 2
+                            : a.State == AppealState.Answered
+                                ? 3
+                                : a.State == AppealState.Redirected ? 4 : a.State == AppealState.Returned ? 5 : a.State == AppealState.NotConsidered ? 6 : 7,
+                descending)
+            .ThenBy(static a => a.DueAt)
+            .ThenById();
 
     /// <summary>
     /// Narrows the appeals by what is chosen from lists.
@@ -115,5 +136,55 @@ internal sealed class AppealRegister(OrganizationDbContext db, Catalog catalog, 
             || ((managed.Contains(a.RegistrationUnitId) || managed.Contains(a.ResponsibleUnitId))
                 && a.ApplicantName != null
                 && EF.Functions.ILike(a.ApplicantName, pattern, SearchPattern.Escape)));
+    }
+
+    /// <summary>
+    /// Sorts the appeals by a column of the register.
+    /// </summary>
+    /// <param name="appeals">The appeals.</param>
+    /// <param name="reader">What the user reads.</param>
+    /// <param name="filter">The request with the order.</param>
+    /// <param name="view">The tab, whose own order stands when none is asked for or the column is unknown.</param>
+    /// <returns>The ordered query.</returns>
+    private IQueryable<Appeal> Sort(IQueryable<Appeal> appeals, AppealReader reader, AppealSearchRequestDto filter, AppealListView view)
+    {
+        var descending = filter.Descending ?? false;
+        return filter.SortBy switch
+        {
+            "subject" => appeals.OrderByDirection(static a => a.Subject, descending).ThenById(),
+            "applicant" => reader.ByApplicant(appeals, descending),
+            "state" => ByState(appeals, descending),
+            "due" => appeals.OrderByDirection(static a => a.DueAt, descending).ThenById(),
+            "executor" => ByExecutor(appeals, descending),
+            _ when view == AppealListView.All => appeals.OrderByDescending(static a => a.RegisteredAt).ThenByDescending(static a => a.Id),
+            _ => appeals.OrderBy(static a => a.DueAt).ThenBy(static a => a.Id),
+        };
+    }
+
+    /// <summary>
+    /// Sorts the appeals by who carries them out, then by the unit that answers. Those given to nobody yet, which show the
+    /// unit alone, come last in either direction.
+    /// </summary>
+    /// <param name="appeals">The appeals.</param>
+    /// <param name="descending">Whether the last name of the alphabet comes first.</param>
+    /// <returns>The ordered query.</returns>
+    private IQueryable<Appeal> ByExecutor(IQueryable<Appeal> appeals, bool descending)
+    {
+        var members = db.Members;
+        var units = db.OrganizationUnits;
+        var named = appeals.Select(a => new
+        {
+            Appeal = a,
+            Person = members
+                .Where(m => m.Id == a.ExecutorId)
+                .Select(static m => m.LastName + " " + m.FirstName + (m.MiddleName != null ? " " + m.MiddleName : string.Empty))
+                .FirstOrDefault(),
+            Unit = units.Where(u => u.Id == a.ResponsibleUnitId).Select(static u => u.Name).FirstOrDefault(),
+        });
+        var givenFirst = named.OrderBy(static r => r.Appeal.ExecutorId == null);
+        var sorted = descending
+            ? givenFirst.ThenByDescending(static r => r.Person).ThenByDescending(static r => r.Unit)
+            : givenFirst.ThenBy(static r => r.Person).ThenBy(static r => r.Unit);
+        return sorted.ThenBy(static r => r.Appeal.Id).Select(static r => r.Appeal);
     }
 }

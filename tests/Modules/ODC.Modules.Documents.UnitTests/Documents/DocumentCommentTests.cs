@@ -52,6 +52,22 @@ public sealed class DocumentCommentTests(PostgresDatabase database) : DocumentCa
     }
 
     [Fact]
+    public async Task The_comments_are_read_ten_a_page()
+    {
+        var id = await RegisterAsync(submit: true, World.SignerA);
+        for (var number = 1; number <= 11; number++)
+        {
+            await CommentAsync(World.AuthorA, id, $"Коментар {number}");
+        }
+
+        var first = (await Member(World.SignerA).SendAsync(new ListDocumentCommentsQuery(id))).Ok().Comments;
+        Assert.Equal((10, 10, 11), (first.Items.Count, first.PageSize, first.TotalCount));
+        Assert.Equal("Коментар 11", first.Items[0].Body);
+        var second = (await Member(World.SignerA).SendAsync(new ListDocumentCommentsQuery(id, 2))).Ok().Comments;
+        Assert.Equal("Коментар 1", Assert.Single(second.Items).Body);
+    }
+
+    [Fact]
     public async Task A_draft_and_an_archived_document_take_no_comments()
     {
         var draft = await RegisterAsync(submit: false);

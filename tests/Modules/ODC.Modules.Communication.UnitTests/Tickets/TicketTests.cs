@@ -409,6 +409,35 @@ public sealed class TicketTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal((await ListAsync(new() { SortBy = "updated" })).Reverse(), await ListAsync(new()));
     }
 
+    [Fact]
+    public async Task Requests_are_sorted_by_category_author_and_assignee_the_latest_activity_first_among_equals()
+    {
+        var bug = await SubmitAsync();
+        var colleague = _world.As(_world.EmployeeB);
+        var access = (await colleague.SendAsync(new SubmitTicketCommand(TicketCategory.Access, TicketPriority.Normal, "Немає доступу до звітів", "Опис", []))).Ok();
+        var question = (await colleague.SendAsync(new SubmitTicketCommand(TicketCategory.Question, TicketPriority.Normal, "Як додати підписанта", "Опис", []))).Ok();
+        var idea = (await colleague.SendAsync(new SubmitTicketCommand(TicketCategory.Suggestion, TicketPriority.Normal, "Темна тема", "Опис", []))).Ok();
+        var other = (await colleague.SendAsync(new SubmitTicketCommand(TicketCategory.Other, TicketPriority.Normal, "Подяка", "Опис", []))).Ok();
+        var handler = _world.As(_world.HelpDeskB);
+        Assert.True((await handler.SendAsync(new AssignTicketCommand(bug, _world.HelpDeskB.Id))).IsSuccess);
+        Assert.True((await handler.SendAsync(new AssignTicketCommand(access, _world.Admin.Id))).IsSuccess);
+
+        async Task<Guid[]> ListAsync(string sortBy, bool descending)
+            => [.. (await handler.SendAsync(new ListAllTicketsQuery { SortBy = sortBy, Descending = descending })).Ok().Items.Select(static t => t.Id)];
+
+        // The categories stand as the form lists them, not by their English names.
+        Assert.Equal([bug, idea, question, access, other], await ListAsync("category", descending: false));
+        Assert.Equal([other, access, question, idea, bug], await ListAsync("category", descending: true));
+
+        // employee.a before employee.b; the four of employee.b by their latest activity either way.
+        Assert.Equal([bug, access, other, idea, question], await ListAsync("author", descending: false));
+        Assert.Equal([access, other, idea, question, bug], await ListAsync("author", descending: true));
+
+        // admin before help.b; what nobody handles stands last either way.
+        Assert.Equal([access, bug, other, idea, question], await ListAsync("assignee", descending: false));
+        Assert.Equal([bug, access, other, idea, question], await ListAsync("assignee", descending: true));
+    }
+
     /// <summary>
     /// Builds a request.
     /// </summary>

@@ -8,7 +8,8 @@ using ODC.SharedKernel.Security;
 namespace ODC.Modules.Documents.CaseFiles.Queries.ListCaseFiles;
 
 /// <summary>
-/// The nomenclature by year and index, narrowed by a part of an index or a title, the year and the state.
+/// The nomenclature by year and index, narrowed by a part of an index or a title, the year and the state. Sorted by
+/// <c>title</c>, <c>index</c>, <c>year</c>, <c>retention</c>, <c>until</c>, <c>documents</c> or <c>state</c> when asked.
 /// </summary>
 [RequirePermission(Permissions.Documents.View)]
 public sealed record ListCaseFilesQuery : PageRequest, IQuery<PagedResult<CaseFileListItemDto>>

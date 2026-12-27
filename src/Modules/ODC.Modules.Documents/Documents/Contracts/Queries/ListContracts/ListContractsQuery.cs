@@ -10,7 +10,8 @@ using ODC.SharedKernel.Security;
 namespace ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
 
 /// <summary>
-/// Paging, sorting (<c>end</c>, <c>amount</c>, <c>date</c>) and filters of the register of contracts. Not for guests.
+/// Paging, sorting (<c>end</c>, <c>amount</c>, <c>date</c>, <c>contract</c>, <c>counterparties</c>, <c>responsible</c>,
+/// <c>state</c>) and filters of the register of contracts. Not for guests.
 /// </summary>
 [RequirePermission(Permissions.Documents.View)]
 public sealed record ListContractsQuery : PageRequest, IQuery<Result<PagedResult<ContractListItemDto>>>

@@ -15,6 +15,8 @@ using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.SharedKernel.Access;
 
 namespace ODC.Modules.Documents.UnitTests.CaseFiles;
 
@@ -69,6 +71,40 @@ public sealed class DocumentIntegrityTests(PostgresDatabase database) : CaseFile
         Pass(TimeSpan.FromDays(31));
         Assert.Equal(0, await CheckAsync());
         Assert.Single(World.Audit.Actions(), AuditActions.DocumentIntegrityFailed);
+    }
+
+    [Fact]
+    public async Task The_report_is_sorted_by_every_column_and_never_by_a_title_that_is_not_told()
+    {
+        var first = await SignedAsync();
+        await FileAsync(first, await OpenCaseAsync(Details("01-02")));
+        World.Files.Stored[await KeyAsync(first)] = "інший вміст"u8.ToArray();
+        _ = await CheckAsync();
+        Pass(TimeSpan.FromDays(1));
+        var second = await SignedAsync();
+        await FileAsync(second, await OpenCaseAsync(Details("01-01")));
+        _ = World.Files.Stored.Remove(await KeyAsync(second));
+        _ = await CheckAsync();
+        _ = await Dated.Documents.Where(d => d.Id == first).ExecuteUpdateAsync(static s => s.SetProperty(static d => d.Title, "Ялинка"), Token);
+        _ = await Dated.Documents.Where(d => d.Id == second).ExecuteUpdateAsync(static s => s.SetProperty(static d => d.Title, "Акт"), Token);
+
+        Assert.Equal([second, first], await SortedAsync(Keeper, "title"));
+        Assert.Equal([first, second], await SortedAsync(Keeper, "title", descending: true));
+        Assert.Equal([first, second], await SortedAsync(Keeper, "number"));
+        Assert.Equal([second, first], await SortedAsync(Keeper, "number", descending: true));
+        Assert.Equal([second, first], await SortedAsync(Keeper, "case"));
+        Assert.Equal([first, second], await SortedAsync(Keeper, "case", descending: true));
+        Assert.Equal([second, first], await SortedAsync(Keeper, "failure"));
+        Assert.Equal([first, second], await SortedAsync(Keeper, "failure", descending: true));
+        Assert.Equal([first, second], await SortedAsync(Keeper, "failed"));
+        Assert.Equal([second, first], await SortedAsync(Keeper, "failed", descending: true));
+        Assert.Equal([first, second], await SortedAsync(Keeper, "checked"));
+        Assert.Equal([second, first], await SortedAsync(Keeper, "checked", descending: true));
+        Assert.Equal(2, (await SortedAsync(Keeper, "until")).Count);
+
+        // Whoever is not told the titles gets one order both ways.
+        var narrow = World.Person("narrow.a@example.com", "Руденко", "Роман", World.World.A, AddRole("narrow-keeper", Permissions.Documents.View, Permissions.Documents.KeepCaseFiles));
+        Assert.Equal(await SortedAsync(narrow, "title"), await SortedAsync(narrow, "title", descending: true));
     }
 
     [Fact]
@@ -204,6 +240,16 @@ public sealed class DocumentIntegrityTests(PostgresDatabase database) : CaseFile
         var check = new IntegrityHealthCheck(alerts, Registry(), Scopes(services), Options.Create(new LongTermOptions { Enabled = isEnabled }), World.Clock, NullLogger<IntegrityHealthCheck>.Instance);
         return (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status;
     }
+
+    /// <summary>
+    /// The damaged documents in an order.
+    /// </summary>
+    /// <param name="user">Who reads.</param>
+    /// <param name="key">The sort key.</param>
+    /// <param name="descending">Whether the greatest comes first.</param>
+    /// <returns>The documents.</returns>
+    private async Task<List<Guid>> SortedAsync(User user, string key, bool descending = false)
+        => [.. (await Member(user).SendAsync(new ListIntegrityChecksQuery { SortBy = key, Descending = descending })).Documents.Items.Select(static d => d.DocumentId)];
 
     /// <summary>
     /// A signed document in a case.

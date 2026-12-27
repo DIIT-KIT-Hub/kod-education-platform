@@ -1,8 +1,11 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Structure.Units.Services;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
@@ -41,7 +44,13 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
         users = (filter.SortBy switch
         {
             "email" => users.OrderByDirection(static u => u.Email, filter.IsDescending),
-            "lastSignIn" => users.OrderByDirection(static u => u.LastSignInAt, filter.IsDescending),
+            "position" => await OrderByPositionAsync(users, all, units, filter.IsDescending, cancellationToken),
+            "status" => await OrderByStatusAsync(users, now, filter.IsDescending, cancellationToken),
+
+            // Whoever never signed in comes last either way (PostgreSQL puts nothing last only in an ascending order).
+            "lastSignIn" => filter.IsDescending
+                ? users.OrderBy(static u => u.LastSignInAt == null).ThenByDescending(static u => u.LastSignInAt)
+                : users.OrderBy(static u => u.LastSignInAt),
             _ => filter.IsDescending
                 ? users.OrderByDescending(static u => u.LastName).ThenByDescending(static u => u.FirstName)
                 : users.OrderBy(static u => u.LastName).ThenBy(static u => u.FirstName),
@@ -109,6 +118,49 @@ internal sealed class ListUsersHandler(MasterDbContext db, OrganizationDbContext
             page.Page,
             page.PageSize,
             page.TotalCount);
+    }
+
+    /// <summary>
+    /// Orders the people by the title of the position the list shows (the first one inside the scope), then by name;
+    /// whoever has none there comes last either way.
+    /// </summary>
+    /// <param name="users">The people.</param>
+    /// <param name="all">Whether every unit is in the scope.</param>
+    /// <param name="units">The units of the scope.</param>
+    /// <param name="descending">Whether the order is descending.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The ordered people.</returns>
+    private async Task<IOrderedQueryable<Member>> OrderByPositionAsync(IQueryable<Member> users, bool all, List<Guid> units, bool descending, CancellationToken cancellationToken)
+    {
+        var title = PositionTitles.Shown(await catalog.GetRolesAsync(cancellationToken));
+        Expression<Func<Member, string?>> shown = u => organization.StaffPositions
+            .Where(p => p.UserId == u.Id && (all || units.Contains(p.OrganizationUnitId)))
+            .OrderByDescending(static p => p.IsPrimary)
+            .ThenBy(static p => p.Id)
+            .Select(title)
+            .FirstOrDefault();
+        var placed = users.OrderBy(u => !u.Positions.Any(p => all || units.Contains(p.OrganizationUnitId)));
+        return (descending ? placed.ThenByDescending(shown) : placed.ThenBy(shown))
+            .ThenBy(static u => u.LastName)
+            .ThenBy(static u => u.FirstName);
+    }
+
+    /// <summary>
+    /// Orders the people by the status the list shows — active, awaiting activation, locked out for a time, blocked —, then
+    /// by name. The lockouts are the accounts' own, so whoever is locked out now is read from the master database first.
+    /// </summary>
+    /// <param name="users">The people.</param>
+    /// <param name="now">The moment.</param>
+    /// <param name="descending">Whether the order is descending.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The ordered people.</returns>
+    private async Task<IOrderedQueryable<Member>> OrderByStatusAsync(IQueryable<Member> users, DateTimeOffset now, bool descending, CancellationToken cancellationToken)
+    {
+        var lockedOut = await db.Users.AsNoTracking().Where(u => u.LockoutEnd > now).Select(static u => u.Id).ToListAsync(cancellationToken);
+        return users
+            .OrderByDirection(u => !u.IsActive ? 3 : lockedOut.Contains(u.Id) ? 2 : u.AwaitsActivation ? 1 : 0, descending)
+            .ThenBy(static u => u.LastName)
+            .ThenBy(static u => u.FirstName);
     }
 
     /// <summary>

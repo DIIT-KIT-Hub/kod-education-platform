@@ -1,6 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Reassignment.Services;
+using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Seals.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
@@ -36,15 +38,14 @@ internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, Manag
         var waiting = await routes.GetDocumentsOfAsync(from, cancellationToken);
         var documents = db.Documents;
         var steps = db.DocumentSigners;
-        var page = await waiting
-            .OrderBy(static m => m.SubmittedAt)
-            .ThenBy(static m => m.Id)
+        var rows = waiting
             .Select(m => new
             {
                 m.Id,
                 m.RegistrationNumber,
                 m.Title,
                 m.OrganizationUnitId,
+                m.SubmittedAt,
                 Role = steps
                     .Where(s => s.UserId == from && s.Status == SignerStatus.Pending && documents.Any(d => d.Id == s.DocumentId && (d.Id == m.Id || d.PackageId == m.Id)))
                     .OrderBy(static s => s.Order)
@@ -57,18 +58,37 @@ internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, Manag
                 IsPartlySigned = documents.Any(d => (d.Id == m.Id || d.PackageId == m.Id)
                     && d.Signers.Any(s => s.UserId == from && s.Status != SignerStatus.Pending && s.Status != SignerStatus.Superseded)),
                 IsBeingSigned = documents.Any(d => (d.Id == m.Id || d.PackageId == m.Id) && d.SigningTurnUserId != null && d.SigningTurnExpiresAt > now),
-            })
-            .ToPagedResultAsync(request, cancellationToken);
+            });
 
-        // The seal of the document's own organization: whoever keeps that of another one could not put it.
-        var sealable = new HashSet<Guid>();
-        foreach (var unitId in page.Items.Where(static d => d.Role == ParticipantRole.Seal).Select(static d => d.OrganizationUnitId).Distinct())
+        // An order by what stands in the way needs the answer about every seal, not only about those of the page.
+        List<Guid> kept = [];
+        if (request.SortBy == "obstacle")
         {
-            if ((await seals.FindAsync([to], unitId, cancellationToken)).Contains(to))
-            {
-                _ = sealable.Add(unitId);
-            }
+            kept = await FindKeptSealsAsync(to, await rows.Where(static r => r.Role == ParticipantRole.Seal).Select(static r => r.OrganizationUnitId).Distinct().ToListAsync(cancellationToken), cancellationToken);
         }
+
+        var maySign = allowed.Contains(ParticipantRole.Sign);
+        var mayApprove = allowed.Contains(ParticipantRole.Approve);
+        var mayAcknowledge = allowed.Contains(ParticipantRole.Acknowledge);
+        var maySeal = allowed.Contains(ParticipantRole.Seal);
+        var sorted = request.SortBy switch
+        {
+            "document" => rows.OrderByDirection(static r => r.Title, request.IsDescending).ThenBy(static r => r.Id),
+            "role" => rows.OrderByDirection(static r => r.Role == ParticipantRole.Sign ? 0 : r.Role == ParticipantRole.Seal ? 1 : r.Role == ParticipantRole.Approve ? 2 : 3, request.IsDescending).ThenBy(static r => r.Id),
+            "due" => rows.OrderByColumn(static r => r.DueAt, request.IsDescending).ThenBy(static r => r.Id),
+
+            // The documents that can change hands first, then by what ObstacleOf names.
+            "obstacle" => rows.OrderByDirection(
+                r => r.IsOnRoute
+                    ? 1
+                    : (r.Role == ParticipantRole.Sign && !maySign) || (r.Role == ParticipantRole.Approve && !mayApprove) || (r.Role == ParticipantRole.Acknowledge && !mayAcknowledge) || (r.Role == ParticipantRole.Seal && !(maySeal && kept.Contains(r.OrganizationUnitId)))
+                        ? 2
+                        : r.IsPartlySigned ? 3 : r.IsBeingSigned ? 4 : 0,
+                request.IsDescending).ThenBy(static r => r.Id),
+            _ => rows.OrderBy(static r => r.SubmittedAt).ThenBy(static r => r.Id),
+        };
+        var page = await sorted.ToPagedResultAsync(request, cancellationToken);
+        var sealable = await FindKeptSealsAsync(to, page.Items.Where(static d => d.Role == ParticipantRole.Seal).Select(static d => d.OrganizationUnitId).Distinct(), cancellationToken);
 
         List<ReassignableDocumentDto> items =
         [
@@ -103,5 +123,27 @@ internal sealed class PreviewReassignmentHandler(OrganizationDbContext db, Manag
         }
 
         return isBeingSigned ? ReassignmentObstacle.BeingSigned : null;
+    }
+
+    /// <summary>
+    /// Finds the units whose documents a person may seal: the seal is that of the document's own organization, and whoever
+    /// keeps the seal of another one could not put it.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="unitIds">The units of the documents.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those of them whose seal the person keeps.</returns>
+    private async Task<List<Guid>> FindKeptSealsAsync(Guid userId, IEnumerable<Guid> unitIds, CancellationToken cancellationToken)
+    {
+        List<Guid> kept = [];
+        foreach (var unitId in unitIds)
+        {
+            if ((await seals.FindAsync([userId], unitId, cancellationToken)).Contains(userId))
+            {
+                kept.Add(unitId);
+            }
+        }
+
+        return kept;
     }
 }

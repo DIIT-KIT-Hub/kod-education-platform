@@ -113,6 +113,28 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task The_staff_is_sorted_by_every_shown_column_either_way()
+    {
+        _world.StewardA.UpdatePersonalData("Тест", "steward.a", null, "+380440000001");
+        _world.HrA.UpdatePersonalData("Тест", "hr.a", null, "+380440000002");
+        _world.Master.SaveChanges();
+        var (employee, hr, shared, steward) = (_world.EmployeeA.Id, _world.HrA.Id, _world.Shared.Id, _world.StewardA.Id);
+
+        Assert.Equal([employee, hr, shared, steward], await SortedAsync("name", descending: false));
+        Assert.Equal([steward, shared, hr, employee], await SortedAsync("name", descending: true));
+
+        // The role's name where there is no official title; equal ones by name.
+        Assert.Equal([employee, shared, hr, steward], await SortedAsync("position", descending: false));
+        Assert.Equal([steward, hr, employee, shared], await SortedAsync("position", descending: true));
+        Assert.Equal([employee, hr, shared, steward], await SortedAsync("email", descending: false));
+        Assert.Equal([steward, shared, hr, employee], await SortedAsync("email", descending: true));
+
+        // Whoever has no phone comes last either way.
+        Assert.Equal([steward, hr, employee, shared], await SortedAsync("phone", descending: false));
+        Assert.Equal([hr, steward, employee, shared], await SortedAsync("phone", descending: true));
+    }
+
+    [Fact]
     public async Task Blocked_people_are_not_listed_in_the_staff()
     {
         _world.EmployeeA.SetActive(false);
@@ -158,4 +180,13 @@ public sealed class UnitTreeTests : IClassFixture<PostgresDatabase>, IDisposable
         // A unit of another organization is not in this database either: the same answer.
         Assert.Equal(ErrorType.NotFound, (await _world.As(_world.StewardA).SendAsync(new ListUnitStaffQuery(Guid.NewGuid(), new PageRequest()))).Failure());
     }
+
+    /// <summary>
+    /// Reads the staff of the unit A-HR in an order.
+    /// </summary>
+    /// <param name="sortBy">The sort key.</param>
+    /// <param name="descending">Whether the order is descending.</param>
+    /// <returns>The people in the order of the list.</returns>
+    private async Task<List<Guid>> SortedAsync(string sortBy, bool descending)
+        => [.. (await _world.As(_world.StewardA).SendAsync(new ListUnitStaffQuery(_world.AHr.Id, new PageRequest { SortBy = sortBy, Descending = descending }))).Ok().Items.Select(static s => s.UserId)];
 }

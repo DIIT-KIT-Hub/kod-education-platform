@@ -8,7 +8,8 @@ namespace ODC.Modules.Documents.CaseFiles.Queries.ListIntegrityChecks;
 
 /// <summary>
 /// The filed documents whose stored files failed a check or, with a number of months, those whose signatures lose their
-/// verifiability within them.
+/// verifiability within them. Sorted by <c>title</c>, <c>number</c>, <c>case</c>, <c>failure</c>, <c>failed</c>,
+/// <c>until</c> or <c>checked</c> when asked.
 /// </summary>
 [RequirePermission(Permissions.Documents.KeepCaseFiles, Permissions.Documents.Destroy)]
 public sealed record ListIntegrityChecksQuery : PageRequest, IQuery<IntegrityReportDto>

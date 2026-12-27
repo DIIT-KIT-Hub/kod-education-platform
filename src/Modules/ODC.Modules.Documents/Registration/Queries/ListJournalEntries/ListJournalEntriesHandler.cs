@@ -26,7 +26,8 @@ internal sealed class ListJournalEntriesHandler(RegistrationJournalDesk journals
 
         var filter = request.Filter;
         var lines = await book.FindAsync(request.JournalId, new JournalBookFilter(filter.From, filter.To, filter.Correspondent, filter.Search, filter.Descending ?? true), cancellationToken);
-        var page = await lines.ToPagedResultAsync(filter, cancellationToken);
+        var sorted = await book.SortAsync(lines, filter, cancellationToken);
+        var page = await sorted.ToPagedResultAsync(filter, cancellationToken);
         return new PagedResult<JournalEntryDto>(await book.ReadAsync(page.Items, cancellationToken), page.Page, page.PageSize, page.TotalCount);
     }
 }

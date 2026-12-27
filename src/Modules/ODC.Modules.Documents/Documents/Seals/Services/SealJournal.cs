@@ -1,13 +1,16 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Seals.Dtos;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.Modules.Documents.Documents.Seals.Services;
 
@@ -96,6 +99,30 @@ internal sealed class SealJournal(OrganizationDbContext db, ICurrentUser current
             }))
             .OrderByDescending(static u => u.SignedAt)
             .ThenBy(static u => u.Id);
+    }
+
+    /// <summary>
+    /// Sorts selected uses by the column of the journal a person chose. The documents are sorted by their numbers, which the
+    /// journal tells of each: an order by the titles would tell of those withheld from the reader.
+    /// </summary>
+    /// <param name="uses">The uses, the newest first.</param>
+    /// <param name="request">The sorting.</param>
+    /// <returns>The sorted uses, or the same ones when no column was chosen.</returns>
+    public IOrderedQueryable<SealUseRow> Sort(IOrderedQueryable<SealUseRow> uses, PageRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(uses);
+        ArgumentNullException.ThrowIfNull(request);
+        var documents = db.Documents;
+        var people = db.Members;
+        return request.SortBy switch
+        {
+            "document" => uses.OrderByColumn(u => documents.Where(d => d.Id == u.DocumentId).Select(static d => d.RegistrationNumber).FirstOrDefault(), request.IsDescending).ThenBy(static u => u.Id),
+            "used" => uses.OrderByDirection(static u => u.SignedAt, request.IsDescending).ThenBy(static u => u.Id),
+            "person" => uses.OrderByColumn(u => people.Where(m => m.Id == u.UserId).Select(static m => m.LastName + " " + m.FirstName).FirstOrDefault(), request.IsDescending).ThenBy(static u => u.Id),
+            "organization" => uses.OrderByColumn(static u => u.OrganizationName, request.IsDescending).ThenBy(static u => u.Id),
+            "certificate" => uses.OrderByDirection(static u => u.CertificateIssuer + " " + u.CertificateSerialNumber, request.IsDescending).ThenBy(static u => u.Id),
+            _ => uses,
+        };
     }
 
     /// <summary>

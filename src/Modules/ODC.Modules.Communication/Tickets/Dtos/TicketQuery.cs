@@ -5,8 +5,8 @@ using ODC.SharedKernel.Paging;
 namespace ODC.Modules.Communication.Tickets.Dtos;
 
 /// <summary>
-/// Search, filters, sorting (<c>number</c>, <c>created</c>, <c>priority</c>, <c>status</c>; by default the last activity,
-/// newest first) and paging of a request list.
+/// Search, filters, sorting (<c>number</c>, <c>created</c>, <c>category</c>, <c>priority</c>, <c>status</c>,
+/// <c>author</c>, <c>assignee</c>, <c>updated</c>; by default the last activity, newest first) and paging of a request list.
 /// </summary>
 public record TicketQuery : PageRequest
 {

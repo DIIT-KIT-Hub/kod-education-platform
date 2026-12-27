@@ -125,21 +125,7 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
             }
         }
 
-        // Enums are stored as names: the urgency and the state are ordered by their meaning, not alphabetically.
-        return (query.SortBy switch
-        {
-            "number" => tickets.OrderByDirection(static t => t.Number, query.IsDescending),
-            "created" => tickets.OrderByDirection(static t => t.CreatedAt, query.IsDescending),
-            "priority" => tickets.OrderByDirection(
-                    static t => t.Priority == TicketPriority.Critical ? 3 : t.Priority == TicketPriority.High ? 2 : t.Priority == TicketPriority.Normal ? 1 : 0,
-                    query.IsDescending)
-                .ThenByDescending(static t => t.LastActivityAt),
-            "status" => tickets.OrderByDirection(
-                    static t => t.Status == TicketStatus.New ? 0 : t.Status == TicketStatus.InProgress ? 1 : t.Status == TicketStatus.WaitingForAuthor ? 2 : t.Status == TicketStatus.Resolved ? 3 : 4,
-                    query.IsDescending)
-                .ThenByDescending(static t => t.LastActivityAt),
-            _ => tickets.OrderByDirection(static t => t.LastActivityAt, query.SortBy != "updated" || query.IsDescending),
-        }).ThenById();
+        return Order(tickets, query);
     }
 
     /// <summary>
@@ -309,6 +295,50 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
             .Take(1);
         return (await ReadAsync(ticketId, authorId, first, cancellationToken)).FirstOrDefault();
     }
+
+    /// <summary>
+    /// Sorts a request list. Enums are stored as names: the category, the urgency and the state are ordered by their
+    /// meaning (as the forms and the filters list them), not alphabetically. The requests nobody handles stand last by the
+    /// assignee in both directions.
+    /// </summary>
+    /// <param name="tickets">The requests.</param>
+    /// <param name="query">The sorting.</param>
+    /// <returns>The ordered query.</returns>
+    private static IQueryable<Ticket> Order(IQueryable<Ticket> tickets, TicketQuery query) => (query.SortBy switch
+    {
+        "number" => tickets.OrderByDirection(static t => t.Number, query.IsDescending),
+        "created" => tickets.OrderByDirection(static t => t.CreatedAt, query.IsDescending),
+        "category" => tickets.OrderByDirection(
+                static t => t.Category == TicketCategory.Bug ? 0 : t.Category == TicketCategory.Suggestion ? 1 : t.Category == TicketCategory.Question ? 2 : t.Category == TicketCategory.Access ? 3 : 4,
+                query.IsDescending)
+            .ThenByDescending(static t => t.LastActivityAt),
+        "priority" => tickets.OrderByDirection(
+                static t => t.Priority == TicketPriority.Critical ? 3 : t.Priority == TicketPriority.High ? 2 : t.Priority == TicketPriority.Normal ? 1 : 0,
+                query.IsDescending)
+            .ThenByDescending(static t => t.LastActivityAt),
+        "status" => tickets.OrderByDirection(
+                static t => t.Status == TicketStatus.New ? 0 : t.Status == TicketStatus.InProgress ? 1 : t.Status == TicketStatus.WaitingForAuthor ? 2 : t.Status == TicketStatus.Resolved ? 3 : 4,
+                query.IsDescending)
+            .ThenByDescending(static t => t.LastActivityAt),
+        "author" => (query.IsDescending
+                ? tickets.OrderByDescending(static t => t.Author!.LastName).ThenByDescending(static t => t.Author!.FirstName).ThenByDescending(static t => t.Author!.MiddleName)
+                : tickets.OrderBy(static t => t.Author!.LastName).ThenBy(static t => t.Author!.FirstName).ThenBy(static t => t.Author!.MiddleName))
+            .ThenByDescending(static t => t.LastActivityAt),
+        "assignee" => OrderByAssignee(tickets.OrderBy(static t => t.AssigneeId == null), query.IsDescending)
+            .ThenByDescending(static t => t.LastActivityAt),
+        _ => tickets.OrderByDirection(static t => t.LastActivityAt, query.SortBy != "updated" || query.IsDescending),
+    }).ThenById();
+
+    /// <summary>
+    /// Goes on ordering requests by the name of whoever handles them.
+    /// </summary>
+    /// <param name="tickets">The requests, those nobody handles last.</param>
+    /// <param name="descending">Whether the last name comes first.</param>
+    /// <returns>The ordered query.</returns>
+    private static IOrderedQueryable<Ticket> OrderByAssignee(IOrderedQueryable<Ticket> tickets, bool descending)
+        => descending
+            ? tickets.ThenByDescending(static t => t.Assignee!.LastName).ThenByDescending(static t => t.Assignee!.FirstName).ThenByDescending(static t => t.Assignee!.MiddleName)
+            : tickets.ThenBy(static t => t.Assignee!.LastName).ThenBy(static t => t.Assignee!.FirstName).ThenBy(static t => t.Assignee!.MiddleName);
 
     /// <summary>
     /// Reads entries of a history with their files.

@@ -243,6 +243,46 @@ public sealed class SealTests(PostgresDatabase database) : DocumentCardTestBase(
     }
 
     [Fact]
+    public async Task The_journal_is_sorted_by_every_column_and_by_no_title_the_reader_may_not_see()
+    {
+        SetCode(Code);
+        var keeper = Keeper();
+        var role = World.World.AddRole("second-keeper", Permissions.Documents.View, Permissions.Documents.Seal);
+        var other = World.Person("anna.a@example.com", "Гербенко", "Ганна", World.World.AHr, role);
+        var first = await SealAsync(keeper, "Яблука");
+        Pass(TimeSpan.FromHours(1));
+        var second = await SealAsync(other, "Абрикоси");
+        var auditor = World.Person("auditor.a@example.com", "Ревізор", "Роман", World.World.A, World.World.AddRole("seal-auditor", Permissions.Audit.View));
+
+        foreach (var reader in new[] { keeper, auditor })
+        {
+            // By the number, which the journal tells of every use: the titles would give the other order.
+            Assert.Equal([first, second], await OrderAsync("document", descending: false));
+            Assert.Equal([second, first], await OrderAsync("document", descending: true));
+            Assert.Equal([first, second], await OrderAsync("used", descending: false));
+            Assert.Equal([second, first], await OrderAsync("used", descending: true));
+            foreach (var column in new[] { "person", "certificate" })
+            {
+                Assert.Equal([second, first], await OrderAsync(column, descending: false));
+                Assert.Equal([first, second], await OrderAsync(column, descending: true));
+            }
+
+            // One organization: the uses keep one order both ways.
+            Assert.Equal(await OrderAsync("organization", descending: false), await OrderAsync("organization", descending: true));
+
+            async Task<List<string>> OrderAsync(string sortBy, bool descending)
+                => [.. (await Member(reader).SendAsync(new ListSealUsesQuery { SortBy = sortBy, Descending = descending })).Items.Select(static u => u.RegistrationNumber)];
+        }
+
+        async Task<string> SealAsync(User person, string title)
+        {
+            var id = (await Member(World.AuthorA).SendAsync(Create([], submit: true, title: title) with { Stages = [RouteOf.Stage((person.Id, ParticipantRole.Seal))] })).Ok();
+            (await SignAsync(person, id)).Ok();
+            return (await GetAsync(World.AuthorA, id)).RegistrationNumber!;
+        }
+    }
+
+    [Fact]
     public async Task The_export_of_the_journal_writes_no_formula_and_is_audited()
     {
         SetCode(Code);

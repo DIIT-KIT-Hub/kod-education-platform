@@ -274,6 +274,37 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(1, await sender.PruneAsync(_cabinet.Db, Token));
     }
 
+    [Fact]
+    public async Task The_log_is_sorted_by_every_column_and_newest_first_without_one()
+    {
+        var created = await CreateAsync("Облік");
+        var now = _time.GetUtcNow();
+        var waiting = new WebhookDelivery(Guid.NewGuid(), created.Id, Guid.NewGuid(), WebhookEvents.Signed, "{}", now);
+        var delivered = new WebhookDelivery(Guid.NewGuid(), created.Id, Guid.NewGuid(), WebhookEvents.Approved, "{}", now.AddMinutes(1));
+        delivered.Succeeded(204, now.AddMinutes(10));
+        var dead = new WebhookDelivery(Guid.NewGuid(), created.Id, Guid.NewGuid(), WebhookEvents.Refused, "{}", now.AddMinutes(2));
+        for (var i = 0; i < WebhookDelivery.MaxAttempts; i++)
+        {
+            dead.Failed(WebhookFailure.Status, 500, now.AddMinutes(5));
+        }
+
+        _cabinet.Db.AddRange(waiting, delivered, dead);
+        await _cabinet.Db.SaveChangesAsync(Token);
+        _cabinet.Db.DiscardChanges();
+
+        Assert.Equal([dead.Id, delivered.Id, waiting.Id], await LogAsync(created.Id, null));
+        Assert.Equal([dead.Id, delivered.Id, waiting.Id], await LogAsync(created.Id, "unknown"));
+        Assert.Equal([delivered.Id, dead.Id, waiting.Id], await LogAsync(created.Id, "event"));
+        Assert.Equal([waiting.Id, delivered.Id, dead.Id], await LogAsync(created.Id, "status"));
+        Assert.Equal([dead.Id, delivered.Id, waiting.Id], await LogAsync(created.Id, "status", descending: true));
+        Assert.Equal([waiting.Id, delivered.Id, dead.Id], await LogAsync(created.Id, "attempts"));
+        Assert.Equal([waiting.Id, dead.Id, delivered.Id], await LogAsync(created.Id, "time"));
+
+        // A delivery nothing answered has no code and comes last either way.
+        Assert.Equal([delivered.Id, dead.Id, waiting.Id], await LogAsync(created.Id, "code"));
+        Assert.Equal([dead.Id, delivered.Id, waiting.Id], await LogAsync(created.Id, "code", descending: true));
+    }
+
     /// <summary>
     /// The command that sets up a webhook.
     /// </summary>
@@ -295,6 +326,16 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         var created = (await _keeper.SendAsync(Creation(name, type, isActive))).Ok();
         return (created.Id, created.Secret);
     }
+
+    /// <summary>
+    /// Reads the log of a webhook in an order.
+    /// </summary>
+    /// <param name="id">The webhook.</param>
+    /// <param name="sortBy">The column, or <see langword="null"/>.</param>
+    /// <param name="descending">Whether the order is descending.</param>
+    /// <returns>The identifiers of the deliveries.</returns>
+    private async Task<IReadOnlyList<Guid>> LogAsync(Guid id, string? sortBy, bool descending = false)
+        => [.. (await _keeper.SendAsync(new ListWebhookDeliveriesQuery(id, new PageRequest { SortBy = sortBy, Descending = descending }))).Ok().Items.Select(static d => d.Id)];
 
     /// <summary>
     /// Delivers a message of the outbox to the reaction, in a context of its own.

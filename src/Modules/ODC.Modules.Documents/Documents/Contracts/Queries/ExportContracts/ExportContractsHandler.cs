@@ -37,7 +37,7 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
         }
 
         // One row more than the file takes tells that there are too many, without counting them all.
-        var contracts = await register.ReadRowsAsync(ContractRegister.Sort(found.Value, request.Filter).Take(ExportDocumentsHandler.MaxRows + 1), cancellationToken);
+        var contracts = await register.ReadRowsAsync(register.Sort(found.Value, request.Filter).Take(ExportDocumentsHandler.MaxRows + 1), cancellationToken);
         if (contracts.Count > ExportDocumentsHandler.MaxRows)
         {
             return Error.Validation(

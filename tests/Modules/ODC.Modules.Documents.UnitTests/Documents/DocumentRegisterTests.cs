@@ -1,7 +1,11 @@
 using System.IO.Compression;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
+using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
+using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
@@ -119,6 +123,88 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
         Assert.Empty(await FindAsync(new ListDocumentsQuery { ParticipantId = World.SignerS.Id }, World.SignerA));
         Assert.Equal([id], await FindAsync(new ListDocumentsQuery { ParticipantId = World.SignerS.Id }, World.AuthorA));
         Assert.Empty(await Member(World.SignerA).SendAsync(new ListRegisterPeopleQuery("Гончар")));
+    }
+
+    [Fact]
+    public async Task The_states_are_sorted_in_the_order_a_document_passes_through_them_in_the_archive_by_the_former_one()
+    {
+        var signed = await RegisterAsync(submit: true, World.SignerA);
+        (await SignAsync(World.SignerA, signed)).Ok();
+        var approved = (await Member(World.AuthorA).SendAsync(Create([], submit: true) with { Stages = [RouteOf.Stage((World.SignerA.Id, ParticipantRole.Approve))] })).Ok();
+        var sending = (await GetAsync(World.SignerA, approved)).SubmittedAt!.Value;
+        Assert.True((await Member(World.SignerA).SendAsync(new ApproveDocumentCommand(approved, sending, null))).IsSuccess);
+        var refused = await RegisterAsync(submit: true, World.SignerA);
+        await RefuseAsync(refused, World.SignerA);
+        var waiting = await RegisterAsync(submit: true, World.SignerA);
+        var first = await RegisterAsync(submit: false, World.SignerA);
+        var second = await RegisterAsync(submit: false, World.SignerA);
+        var drafts = Sorted(first, second);
+
+        // Documents of one state keep one order among themselves, whichever way the states go.
+        Assert.Equal([.. drafts, waiting, refused, approved, signed], await OrderAsync("status", descending: false, DocumentScope.Authored, World.AuthorA));
+        Assert.Equal([signed, approved, refused, waiting, .. drafts], await OrderAsync("status", descending: true, DocumentScope.Authored, World.AuthorA));
+
+        foreach (var id in new[] { approved, signed, refused })
+        {
+            Assert.True((await Member(World.AuthorA).SendAsync(new ChangeDocumentStatusCommand(id, DocumentStatus.Archived))).IsSuccess);
+        }
+
+        Assert.Equal([refused, approved, signed], await OrderAsync("status", descending: false, DocumentScope.Archive, World.AuthorA));
+        Assert.Equal([signed, approved, refused], await OrderAsync("status", descending: true, DocumentScope.Archive, World.AuthorA));
+    }
+
+    [Fact]
+    public async Task The_register_is_sorted_by_the_name_of_the_author()
+    {
+        var ofS = (await Member(World.SignerS).SendAsync(Create([World.SignerA2], submit: true, unit: World.World.SDev.Id))).Ok();
+        var first = await RegisterAsync(submit: true, World.SignerA);
+        var second = await RegisterAsync(submit: true, World.SignerA);
+        var ofA = Sorted(first, second);
+
+        Assert.Equal([.. ofA, ofS], await OrderAsync("author", descending: false, DocumentScope.Accessible, World.AuditorB));
+        Assert.Equal([ofS, .. ofA], await OrderAsync("author", descending: true, DocumentScope.Accessible, World.AuditorB));
+    }
+
+    [Fact]
+    public async Task The_register_is_sorted_by_how_many_have_acted_the_newest_first_among_equal_ones()
+    {
+        var both = await RegisterAsync(submit: true, World.SignerA, World.SignerA2);
+        (await SignAsync(World.SignerA, both)).Ok();
+        (await SignAsync(World.SignerA2, both)).Ok();
+        var one = await RegisterAsync(submit: true, World.SignerA, World.SignerA2);
+        (await SignAsync(World.SignerA, one)).Ok();
+        var older = await RegisterAsync();
+        Pass(TimeSpan.FromMinutes(1));
+        var newer = await RegisterAsync();
+
+        Assert.Equal([newer, older, one, both], await OrderAsync("signatures", descending: false, DocumentScope.Authored, World.AuthorA));
+        Assert.Equal([both, one, newer, older], await OrderAsync("signatures", descending: true, DocumentScope.Authored, World.AuthorA));
+    }
+
+    [Fact]
+    public async Task An_order_by_how_many_have_acted_tells_a_participant_nothing_of_a_correction()
+    {
+        var other = await RegisterAsync(submit: true, World.SignerA);
+        Pass(TimeSpan.FromMinutes(1));
+        var id = await RegisterAsync(submit: true, World.SignerA, World.SignerA2);
+        (await SignAsync(World.SignerA, id)).Ok();
+        await RefuseAsync(id, World.SignerA2);
+        var corrected = await Member(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            id, await RevisionAsync(id), "Таємна назва", null, BuiltInDocumentTypes.Memo, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id, World.SignerA2.Id), Cades, false, Upload("corrected.pdf", "%PDF-1.4 corrected")));
+        Assert.True(corrected.IsSuccess, corrected.Error?.Message);
+
+        // The participant is shown the version sent, with the signature it had, and the order follows that number: the new
+        // name and the new file change nothing of it.
+        Assert.Equal([other, id], await OrderAsync("signatures", descending: false, DocumentScope.Accessible, World.SignerA));
+        Assert.Equal([id, other], await OrderAsync("signatures", descending: true, DocumentScope.Accessible, World.SignerA));
+        var shown = (await Member(World.SignerA).SendAsync(new ListDocumentsQuery { Scope = DocumentScope.Accessible, SortBy = "signatures", Descending = true })).Ok().Items;
+        Assert.Equal([(id, 1), (other, 0)], shown.Select(static d => (d.Id, d.SignedCount)));
+        Assert.DoesNotContain(shown, static d => d.Title == "Таємна назва");
+
+        // The author's list goes by the number it shows too: a step stays done until the document is sent again.
+        var own = (await Member(World.AuthorA).SendAsync(new ListDocumentsQuery { Scope = DocumentScope.Authored, SortBy = "signatures" })).Ok().Items;
+        Assert.Equal([.. own.OrderBy(static d => d.SignedCount).Select(static d => d.Id)], own.Select(static d => d.Id));
+        Assert.Equal([other, id], own.Select(static d => d.Id));
     }
 
     [Fact]
@@ -264,6 +350,17 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     /// <returns>The sorted identifiers.</returns>
     private async Task<IReadOnlyList<Guid>> FindAsync(ListDocumentsQuery query, User? user = null)
         => Sorted([.. (await Member(user ?? World.AuditorB).SendAsync(query)).Ok().Items.Select(static d => d.Id)]);
+
+    /// <summary>
+    /// The documents of a section in the order of a column.
+    /// </summary>
+    /// <param name="sortBy">The sort key.</param>
+    /// <param name="descending">Whether the greatest comes first.</param>
+    /// <param name="scope">The section.</param>
+    /// <param name="user">The reader.</param>
+    /// <returns>The identifiers in the order of the list.</returns>
+    private async Task<IReadOnlyList<Guid>> OrderAsync(string sortBy, bool descending, DocumentScope scope, User user)
+        => [.. (await Member(user).SendAsync(new ListDocumentsQuery { Scope = scope, SortBy = sortBy, Descending = descending })).Ok().Items.Select(static d => d.Id)];
 
     /// <summary>
     /// Exports the register as the auditor.

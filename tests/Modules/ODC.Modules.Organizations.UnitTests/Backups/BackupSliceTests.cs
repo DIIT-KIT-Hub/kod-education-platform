@@ -127,6 +127,43 @@ public sealed class BackupSliceTests : IClassFixture<PostgresDatabase>, IDisposa
         Assert.Equal(BackupOutcome.Failed, failed.Newest?.Outcome);
     }
 
+    [Fact]
+    public async Task The_list_is_sorted_by_every_column_and_what_a_backup_has_not_comes_last()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var now = DateTimeOffset.UtcNow;
+        await using (var master = new MasterDbContext(_database.MasterOptions))
+        {
+            var platform = new BackupRun(null, "platform", BackupTrigger.Scheduled, null, now.AddMinutes(-40));
+            platform.Succeed("platform-1", 100, now.AddMinutes(-39), null, now);
+            var incomplete = new BackupRun(_world.A.Id, "A", BackupTrigger.Scheduled, null, now.AddMinutes(-30));
+            incomplete.Succeed("a-1", 300, now.AddMinutes(-20), "one file is gone", now);
+            var failed = new BackupRun(_world.B.Id, "B", BackupTrigger.Scheduled, null, now.AddMinutes(-20));
+            failed.Fail("disk full", null, null, now);
+            var queued = new BackupRun(_world.A.Id, "A", BackupTrigger.Administrator, _world.Admin.Id, now.AddMinutes(-10));
+            master.BackupRuns.AddRange(platform, incomplete, failed, queued);
+            await master.SaveChangesAsync(token);
+        }
+
+        // 40 is the platform's, 30 and 10 those of A, 20 that of B: the minutes ago each began.
+        Assert.Equal([40, 10, 30, 20], await SortedAsync("what", descending: false));
+        Assert.Equal([20, 10, 30, 40], await SortedAsync("what", descending: true));
+        Assert.Equal([40, 30, 20, 10], await SortedAsync("when", descending: false));
+        Assert.Equal([10, 20, 30, 40], await SortedAsync("when", descending: true));
+        Assert.Equal([40, 30, 10, 20], await SortedAsync("size", descending: false));
+        Assert.Equal([30, 40, 10, 20], await SortedAsync("size", descending: true));
+        Assert.Equal([10, 40, 30, 20], await SortedAsync("outcome", descending: false));
+        Assert.Equal([20, 30, 40, 10], await SortedAsync("outcome", descending: true));
+        Assert.Equal([40, 30, 10, 20], await SortedAsync("verified", descending: false));
+        Assert.Equal([30, 40, 10, 20], await SortedAsync("verified", descending: true));
+
+        async Task<List<int>> SortedAsync(string sortBy, bool descending)
+        {
+            var page = (await As(_world.Admin).SendAsync(new ListBackupsQuery { SortBy = sortBy, Descending = descending })).Ok();
+            return [.. page.Items.Select(r => (int)Math.Round((now - r.StartedAt).TotalMinutes))];
+        }
+    }
+
     /// <summary>
     /// Builds the services of a user with those of the backups.
     /// </summary>

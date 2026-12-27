@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Dtos;
@@ -8,8 +9,10 @@ using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Identity;
+using ODC.Platform.Shared.Paging;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Paging;
 
 namespace ODC.Modules.Documents.Resolutions.Services;
 
@@ -94,6 +97,53 @@ internal sealed class ResolutionRegister(OrganizationDbContext db, ICurrentUser 
             .Where(c => watched.Any(r => r.Id == c.ResolutionId && documents.Any(d => d.Id == r.DocumentId)))
             .OrderByDescending(static c => c.ChangedAt)
             .ThenBy(static c => c.Id);
+    }
+
+    /// <summary>
+    /// Sorts found resolutions by the column of the list a person chose.
+    /// </summary>
+    /// <param name="resolutions">The resolutions in the order of their list.</param>
+    /// <param name="request">The sorting.</param>
+    /// <returns>The sorted resolutions, or the same ones when no column was chosen.</returns>
+    public IQueryable<Resolution> Sort(IQueryable<Resolution> resolutions, PageRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var people = db.ResolutionAssignees;
+        return request.SortBy switch
+        {
+            "text" => resolutions.OrderByDirection(static r => r.Text, request.IsDescending).ThenById(),
+
+            // The states are stored by their names; an open one with a report comes after those still carried out, as its badge says.
+            "state" => resolutions.OrderByDirection(
+                static r => r.State == ResolutionState.Draft ? 0 : r.State == ResolutionState.Done ? 3 : r.State == ResolutionState.Cancelled ? 4 : r.Assignees.Any(a => a.State == ResolutionPartState.Reported) ? 2 : 1,
+                request.IsDescending).ThenById(),
+            "due" => resolutions.OrderByColumn(static r => r.DueOn, request.IsDescending).ThenById(),
+            "author" => resolutions.OrderByDirection(static r => r.Author!.LastName + " " + r.Author.FirstName, request.IsDescending).ThenById(),
+            "responsible" => resolutions.OrderByColumn(
+                r => people.Where(a => a.ResolutionId == r.Id && a.Part == ResolutionPart.Responsible).Select(static a => a.User!.LastName + " " + a.User.FirstName).FirstOrDefault(),
+                request.IsDescending).ThenById(),
+            _ => resolutions,
+        };
+    }
+
+    /// <summary>
+    /// Sorts found removals from control by the column of the list a person chose.
+    /// </summary>
+    /// <param name="changes">The removals, the latest first.</param>
+    /// <param name="request">The sorting.</param>
+    /// <returns>The sorted removals, or the same ones when no column was chosen.</returns>
+    public IQueryable<ResolutionControlChange> SortRemovals(IQueryable<ResolutionControlChange> changes, PageRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var resolutions = db.Resolutions;
+        return request.SortBy switch
+        {
+            "text" => changes.OrderByColumn(c => resolutions.Where(r => r.Id == c.ResolutionId).Select(static r => r.Text).FirstOrDefault(), request.IsDescending).ThenById(),
+            "by" => changes.OrderByDirection(static c => c.User!.LastName + " " + c.User.FirstName, request.IsDescending).ThenById(),
+            "removedAt" => changes.OrderByDirection(static c => c.ChangedAt, request.IsDescending).ThenById(),
+            "reason" => changes.OrderByColumn(static c => c.Reason, request.IsDescending).ThenById(),
+            _ => changes,
+        };
     }
 
     /// <summary>

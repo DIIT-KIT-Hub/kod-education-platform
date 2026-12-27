@@ -51,6 +51,55 @@ public sealed class ResolutionListTests(PostgresDatabase database) : ResolutionT
     }
 
     [Fact]
+    public async Task The_list_is_sorted_by_every_column_with_one_order_among_equal_rows()
+    {
+        var role = World.World.AddRole("deputy", Permissions.Documents.View, Permissions.Documents.ViewOrganization, Permissions.Documents.Resolve);
+        var deputy = World.Person("deputy.a@example.com", "Авраменко", "Андрій", World.World.A, role);
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        var open = await GiveAsync(Head, document, "Вимоги зібрати", Today.AddDays(3), World.UnitViewerHr);
+        var reported = await GiveAsync(deputy, document, "Акт скласти", null, World.SignerA2);
+        var done = await GiveAsync(Head, document, "Баланс звірити", Today.AddDays(5), World.SignerA2);
+        Assert.True((await ReportAsync(World.SignerA2, reported)).IsSuccess);
+        Assert.True((await ReportAsync(World.SignerA2, done)).IsSuccess);
+        Assert.True((await AcceptAsync(Head, done, World.SignerA2)).IsSuccess);
+        Guid[] ofHead = [.. new[] { open, done }.Order()];
+        Guid[] ofOne = [.. new[] { reported, done }.Order()];
+
+        Assert.Equal([reported, done, open], await OrderAsync("text", descending: false));
+        Assert.Equal([open, done, reported], await OrderAsync("text", descending: true));
+        Assert.Equal([open, reported, done], await OrderAsync("state", descending: false));
+        Assert.Equal([done, reported, open], await OrderAsync("state", descending: true));
+
+        // One without a last day comes last both ways.
+        Assert.Equal([open, done, reported], await OrderAsync("due", descending: false));
+        Assert.Equal([done, open, reported], await OrderAsync("due", descending: true));
+        Assert.Equal([reported, .. ofHead], await OrderAsync("author", descending: false));
+        Assert.Equal([.. ofHead, reported], await OrderAsync("author", descending: true));
+        Assert.Equal([.. ofOne, open], await OrderAsync("responsible", descending: false));
+        Assert.Equal([open, .. ofOne], await OrderAsync("responsible", descending: true));
+    }
+
+    [Fact]
+    public async Task What_was_taken_off_control_is_sorted_by_every_column()
+    {
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        var first = await GiveAsync(Head, document, "Вимоги зібрати", Today.AddDays(3), World.ReaderA);
+        var second = await GiveAsync(Head, document, "Акт скласти", Today.AddDays(3), World.ReaderA);
+        Assert.True((await Member(Head).SendAsync(new ChangeControlCommand(first, false, await ResolutionRevisionAsync(first), "Питання вирішено"))).IsSuccess);
+        Pass(TimeSpan.FromHours(1));
+        Assert.True((await Member(World.RegistrarA).SendAsync(new ChangeControlCommand(second, false, await ResolutionRevisionAsync(second), "Відкладено"))).IsSuccess);
+
+        Assert.Equal([second, first], await RemovalsAsync(null, descending: false));
+        Assert.Equal([first, second], await RemovalsAsync("removedAt", descending: false));
+        Assert.Equal([second, first], await RemovalsAsync("removedAt", descending: true));
+        foreach (var column in new[] { "text", "by", "reason" })
+        {
+            Assert.Equal([second, first], await RemovalsAsync(column, descending: false));
+            Assert.Equal([first, second], await RemovalsAsync(column, descending: true));
+        }
+    }
+
+    [Fact]
     public async Task The_board_counts_the_resolutions_under_control_by_their_responsible_people()
     {
         var (late, _, reported) = await PrepareAsync();
@@ -149,6 +198,15 @@ public sealed class ResolutionListTests(PostgresDatabase database) : ResolutionT
         Pass(TimeSpan.FromDays(1));
         return (late, soon, reported);
     }
+
+    private async Task<Guid> GiveAsync(User author, Guid document, string text, DateOnly? dueOn, User responsible)
+        => (await Member(author).SendAsync(new CreateResolutionCommand(document, new ResolutionDraft(text, dueOn, true, [Leads(responsible)])))).Ok();
+
+    private async Task<List<Guid>> OrderAsync(string sortBy, bool descending)
+        => [.. (await Member(World.RegistrarA).SendAsync(new ListResolutionsQuery { Scope = ResolutionListScope.Controlled, SortBy = sortBy, Descending = descending })).Ok().Items.Select(static r => r.Id)];
+
+    private async Task<List<Guid>> RemovalsAsync(string? sortBy, bool descending)
+        => [.. (await Member(Head).SendAsync(new ListControlRemovalsQuery { Days = 30, SortBy = sortBy, Descending = descending })).Ok().Items.Select(static c => c.Resolution.Id)];
 
     private async Task<List<Guid>> ListAsync(User reader, ResolutionListScope scope, ResolutionListState? state)
         => [.. (await Member(reader).SendAsync(new ListResolutionsQuery { Scope = scope, State = state })).Ok().Items.Select(static r => r.Id)];

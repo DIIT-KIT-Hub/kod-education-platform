@@ -35,8 +35,7 @@ internal sealed class ListDestructionActsHandler(DestructionActDesk acts, CaseFi
                 && (asExpert.Contains(a.Id) || asHead.Contains(a.Id)));
         }
 
-        var page = await visible
-            .OrderByDescending(static a => a.PreparedAt)
+        var page = await Sort(visible, request)
             .ThenById()
             .ToPagedResultAsync(
                 static rows => rows.Select(static a => new
@@ -73,6 +72,28 @@ internal sealed class ListDestructionActsHandler(DestructionActDesk acts, CaseFi
             page.PageSize,
             page.TotalCount);
     }
+
+    /// <summary>
+    /// Sorts the acts by the asked column.
+    /// </summary>
+    /// <param name="found">The acts.</param>
+    /// <param name="request">The sort key and the direction (without a key the latest act comes first).</param>
+    /// <returns>The sorted query.</returns>
+    private static IOrderedQueryable<DestructionAct> Sort(IQueryable<DestructionAct> found, ListDestructionActsQuery request) => request.SortBy switch
+    {
+        // The name of an act is its year and its number in it.
+        "name" => request.IsDescending
+            ? found.OrderByDescending(static a => a.Year).ThenByDescending(static a => a.Number)
+            : found.OrderBy(static a => a.Year).ThenBy(static a => a.Number),
+        "prepared" => found.OrderByDirection(static a => a.PreparedAt, request.IsDescending),
+        "cases" => found.OrderByDirection(static a => a.Cases.Count, request.IsDescending),
+        "documents" => found.OrderByDirection(static a => a.Cases.Sum(static c => c.DocumentCount), request.IsDescending),
+        "approvals" => found.OrderByDirection(static a => (a.ExpertId != null ? 1 : 0) + (a.HeadId != null ? 1 : 0), request.IsDescending),
+
+        // Enums are stored as names: ordered by the life of an act.
+        "state" => found.OrderByDirection(static a => a.State == DestructionActState.Pending ? 0 : a.State == DestructionActState.Approved ? 1 : a.State == DestructionActState.Refused ? 2 : a.State == DestructionActState.Cancelled ? 3 : a.State == DestructionActState.Executing ? 4 : 5, request.IsDescending),
+        _ => found.OrderByDescending(static a => a.PreparedAt),
+    };
 
     /// <summary>
     /// Restricts acts to those whose every case lies in a scope.

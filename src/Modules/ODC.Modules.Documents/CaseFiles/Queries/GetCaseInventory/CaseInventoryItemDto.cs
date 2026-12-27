@@ -3,7 +3,7 @@ namespace ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 /// <summary>
 /// A line of the inventory of a case.
 /// </summary>
-/// <param name="Position">Its place.</param>
+/// <param name="Position">Its place in the order of registration, however the list is sorted.</param>
 /// <param name="RegistrationNumber">The registration number.</param>
 /// <param name="RegisteredAt">The moment of registration.</param>
 /// <param name="DocumentId">The document, when the user may open it.</param>

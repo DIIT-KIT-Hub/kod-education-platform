@@ -110,6 +110,25 @@ public sealed class SignedFileTests(PostgresDatabase database) : DocumentTestBas
     }
 
     [Fact]
+    public async Task The_list_is_sorted_by_the_format_as_it_is_named_and_by_the_check()
+    {
+        await SaveAsync(SignatureFormat.CAdES, SignaturePackaging.Detached, null, ("c.txt", "one"));
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        await SaveAsync(SignatureFormat.XAdES, SignaturePackaging.Detached, "B-LTA", ("a.txt", "two"));
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        await SaveAsync(SignatureFormat.AsicE, SignaturePackaging.Detached, "B-B", ("b.txt", "three"));
+
+        Assert.Equal(["b.txt", "c.txt", "a.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "format" }));
+        Assert.Equal(["a.txt", "c.txt", "b.txt"], await TitlesAsync(new ListSignedFilesQuery { SortBy = "format", Descending = true }));
+
+        // One an earlier version kept without a verification comes after the verified ones.
+        await World.Db.SignedFiles.Where(f => f.Title == "c.txt")
+            .ExecuteUpdateAsync(static s => s.SetProperty(static f => f.Check, (SignatureCheck?)null), TestContext.Current.CancellationToken);
+        Assert.Equal("c.txt", (await TitlesAsync(new ListSignedFilesQuery { SortBy = "check" }))[^1]);
+        Assert.Equal("c.txt", (await TitlesAsync(new ListSignedFilesQuery { SortBy = "check", Descending = true }))[0]);
+    }
+
+    [Fact]
     public async Task A_signature_the_server_cannot_accept_as_the_signers_is_refused_and_nothing_is_kept()
     {
         World.Verifier.Refusal = Error.Validation("Сертифікат видано іншій особі.", "certificate_other_person");

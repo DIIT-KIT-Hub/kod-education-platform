@@ -247,6 +247,35 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task The_role_list_is_sorted_by_kind_permissions_and_users_either_way_and_then_by_name()
+    {
+        // One person holds each of the other roles; nobody the predefined one, which grants nothing.
+        _world.Master.Roles.Add(new Role("sys", "zz-system", null, isSystem: true));
+        _world.Steward.Update(_world.Steward.Name, null, isLeadership: true);
+        _world.Administrator.SetPermissions([.. Permissions.Codes]);
+        _world.Master.SaveChanges();
+
+        Assert.Equal("sys", (await SortedAsync("kind", descending: false))[0]);
+        Assert.Equal("steward", (await SortedAsync("kind", descending: false))[^1]);
+        Assert.Equal("steward", (await SortedAsync("kind", descending: true))[0]);
+        Assert.Equal("sys", (await SortedAsync("kind", descending: true))[^1]);
+
+        Assert.Equal(("sys", "system-admin"), Ends(await SortedAsync("permissions", descending: false)));
+        Assert.Equal(("system-admin", "sys"), Ends(await SortedAsync("permissions", descending: true)));
+
+        Assert.Equal(["sys", "help-desk", "hr-specialist", "steward", "system-admin", "employee"], await SortedAsync("users", descending: false));
+        Assert.Equal(["employee", "help-desk", "hr-specialist", "steward", "system-admin", "sys"], await SortedAsync("users", descending: true));
+
+        // The numbers shown are those the list is sorted by, also on a page of a few.
+        var top = Assert.Single((await _world.As(_world.Admin).SendAsync(new ListRolesQuery { PageSize = 1, SortBy = "users", Descending = true })).Ok().Items);
+        Assert.Equal(("employee", 5), (top.Code, top.UserCount));
+
+        static (string First, string Last) Ends(List<string> codes) => (codes[0], codes[^1]);
+        async Task<List<string>> SortedAsync(string sortBy, bool descending)
+            => [.. (await _world.As(_world.Admin).SendAsync(new ListRolesQuery { PageSize = 100, SortBy = sortBy, Descending = descending })).Ok().Items.Select(static r => r.Code)];
+    }
+
+    [Fact]
     public async Task Only_a_holder_of_roles_manage_works_with_roles()
     {
         var hr = _world.As(_world.HrA);
@@ -406,6 +435,38 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
             var change = Assert.Single(e.Changes);
             Assert.Equal(($"Було {number}", $"Стало {number}"), (change.Before!["Name"], change.After!["Name"]));
         });
+    }
+
+    [Fact]
+    public async Task The_audit_log_is_merged_by_event_and_by_trail_across_pages_with_the_newest_of_each_first()
+    {
+        // Sign-ins: 0, 2 of the platform and 1, 3 of an organization; a later document of the organization and an earlier one of the platform.
+        AuditInBothTrails(4);
+        var start = new DateTimeOffset(2026, 10, 1, 8, 0, 0, TimeSpan.Zero);
+        _world.Master.AuditEntries.Add(new AuditEntry(start.AddHours(-1), AuditActions.DocumentCreated, null, "Рання", null, null, "Документ", "10.0.0.1"));
+        _world.Master.SaveChanges();
+        _world.Db.AuditEntries.Add(new AuditEntry(start.AddHours(1), AuditActions.DocumentCreated, null, "Пізня", null, null, "Документ", "10.0.0.1"));
+        _world.Db.SaveChanges();
+
+        Assert.Equal(["Особа 3", "Особа 2", "Особа 1", "Особа 0", "Пізня", "Рання"], await SortedAsync("event", descending: false));
+        Assert.Equal(["Пізня", "Рання", "Особа 3", "Особа 2", "Особа 1", "Особа 0"], await SortedAsync("event", descending: true));
+        Assert.Equal(["Особа 2", "Особа 0", "Рання", "Пізня", "Особа 3", "Особа 1"], await SortedAsync("trail", descending: false));
+        Assert.Equal(["Пізня", "Особа 3", "Особа 1", "Особа 2", "Особа 0", "Рання"], await SortedAsync("trail", descending: true));
+
+        // What cannot be merged is no order: the log stays newest first.
+        Assert.Equal(["Пізня", "Особа 3", "Особа 2", "Особа 1", "Особа 0", "Рання"], await SortedAsync("user", descending: false));
+
+        async Task<List<string?>> SortedAsync(string sortBy, bool descending)
+        {
+            List<string?> seen = [];
+            for (var page = 1; page <= 3; page++)
+            {
+                var read = (await _world.As(_world.Admin).SendAsync(new ListAuditEntriesQuery { Page = page, PageSize = 2, SortBy = sortBy, Descending = descending })).Ok();
+                seen.AddRange(read.Items.Select(static e => e.UserName));
+            }
+
+            return seen;
+        }
     }
 
     [Fact]

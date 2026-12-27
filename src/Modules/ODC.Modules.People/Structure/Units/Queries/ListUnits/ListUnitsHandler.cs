@@ -55,10 +55,12 @@ internal sealed class ListUnitsHandler(OrganizationDbContext db, Catalog catalog
         {
             "code" => units.OrderByDirection(static u => u.Code, request.IsDescending),
             "type" => units.OrderByDirection(RankOf(types.Values.OrderBy(static t => StoredText.Display(t.Name), StringComparer.CurrentCulture).Select(static t => t.Id).ToList()), request.IsDescending),
+            "staff" => units.OrderByDirection(u => db.StaffPositions.Count(p => p.OrganizationUnitId == u.Id), request.IsDescending).ThenBy(static u => u.Name),
+            "status" => units.OrderByDirection(static u => !u.IsActive, request.IsDescending).ThenBy(static u => u.Name),
             _ => units.OrderByDirection(static u => u.Name, request.IsDescending),
         }).ThenById();
 
-        // The staff is counted for the page's rows only.
+        // The staff is counted for the page's rows only (unless the list is sorted by it).
         var page = await units.ToPagedResultAsync(
             rows => rows.Select(u => new
             {

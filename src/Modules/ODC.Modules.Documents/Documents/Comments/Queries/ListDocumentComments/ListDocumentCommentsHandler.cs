@@ -26,7 +26,7 @@ internal sealed class ListDocumentCommentsHandler(PositionDirectory directory, I
     /// <summary>
     /// How many comments a page has.
     /// </summary>
-    public const int PageSize = 20;
+    public const int PageSize = 10;
 
     /// <inheritdoc />
     public async Task<Result<DocumentCommentsDto>> HandleAsync(ListDocumentCommentsQuery request, CancellationToken cancellationToken)

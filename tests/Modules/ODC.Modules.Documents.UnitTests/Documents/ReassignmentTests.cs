@@ -85,6 +85,31 @@ public sealed class ReassignmentTests(PostgresDatabase database) : DocumentTestB
     }
 
     [Fact]
+    public async Task The_preview_is_sorted_by_every_column_with_one_order_among_equal_rows()
+    {
+        var author = World.As(World.AuthorA);
+        var free = (await author.SendAsync(Create([World.SignerA], submit: true, title: "Вимога"))).Ok();
+        var shared = (await author.SendAsync(Create([World.SignerA, World.SignerA2], submit: true, title: "Акт"))).Ok();
+        var approval = (await author.SendAsync(Create([], submit: true, title: "Баланс") with
+        {
+            Stages = [RouteOf.Stage((World.SignerA.Id, ParticipantRole.Approve)) with { DaysLimit = 2 }],
+        })).Ok();
+        Guid[] signing = [.. new[] { free, shared }.Order()];
+        Guid[] possible = [.. new[] { free, approval }.Order()];
+
+        Assert.Equal([shared, approval, free], await OrderAsync("document", descending: false));
+        Assert.Equal([free, approval, shared], await OrderAsync("document", descending: true));
+        Assert.Equal([.. signing, approval], await OrderAsync("role", descending: false));
+        Assert.Equal([approval, .. signing], await OrderAsync("role", descending: true));
+
+        // Those without a deadline come last both ways.
+        Assert.Equal([approval, .. signing], await OrderAsync("due", descending: false));
+        Assert.Equal([approval, .. signing], await OrderAsync("due", descending: true));
+        Assert.Equal([.. possible, shared], await OrderAsync("obstacle", descending: false));
+        Assert.Equal([shared, .. possible], await OrderAsync("obstacle", descending: true));
+    }
+
+    [Fact]
     public async Task Only_documents_of_the_managers_organization_change()
     {
         var foreign = (await World.As(World.SignerB).SendAsync(new CreateDocumentCommand(
@@ -107,4 +132,7 @@ public sealed class ReassignmentTests(PostgresDatabase database) : DocumentTestB
     }
 
     private static PreviewReassignmentQuery Preview(Guid from, Guid to) => new() { FromId = from, ToId = to };
+
+    private async Task<List<Guid>> OrderAsync(string sortBy, bool descending)
+        => [.. (await World.As(World.RegistrarA).SendAsync(Preview(World.SignerA.Id, World.SignerA2.Id) with { SortBy = sortBy, Descending = descending })).Ok().Items.Select(static d => d.Id)];
 }

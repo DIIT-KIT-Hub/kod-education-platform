@@ -1,10 +1,12 @@
+using System.Linq.Expressions;
 using ODC.Modules.Documents.Documents.Domain;
 
 namespace ODC.Modules.Documents.Documents.Contracts.Domain;
 
 /// <summary>
 /// The one place that works out the state of a contract: a closing is stored, everything else follows from the document, the
-/// term and the day. <see cref="Of"/> and <see cref="In"/> say the same, one of a card and one to the database.
+/// term and the day. <see cref="Of"/>, <see cref="In"/> and <see cref="InOrder"/> say the same: one of a card, the others to the
+/// database.
 /// </summary>
 public static class ContractStates
 {
@@ -70,6 +72,35 @@ public static class ContractStates
             _ => InForce(contracts).Where(t => (t.Prolongation == ContractProlongation.None && (t.EndsOn == null || t.EndsOn > horizon))
                 || (t.Prolongation == ContractProlongation.Automatic && (t.NoticeOn == null || t.NoticeOn < today || t.NoticeOn > horizon))),
         };
+    }
+
+    /// <summary>
+    /// Sorts contracts by their state in the order of a contract's life: a draft, in force, ending soon, expired, terminated,
+    /// completed.
+    /// </summary>
+    /// <param name="contracts">The cards.</param>
+    /// <param name="today">The current Kyiv day.</param>
+    /// <param name="soonDays">How many days ahead the end counts as close.</param>
+    /// <param name="descending">Whether the completed ones come first.</param>
+    /// <returns>The sorted query.</returns>
+    public static IOrderedQueryable<ContractTerms> InOrder(IQueryable<ContractTerms> contracts, DateOnly today, int soonDays, bool descending)
+    {
+        ArgumentNullException.ThrowIfNull(contracts);
+        var horizon = today.AddDays(soonDays);
+
+        // A day that is not set compares as false, so a contract without an end is in force. A prolonged one never expires: what
+        // comes for it is the last day to refuse the prolongation.
+        Expression<Func<ContractTerms, int>> place = t =>
+            t.Closure == ContractClosure.Completed
+                ? 5
+                : t.Closure == ContractClosure.Terminated
+                    ? 4
+                    : t.Document!.Status != DocumentStatus.Signed && t.Document.Status != DocumentStatus.Approved && (t.Document.ArchivedFrom == null || (t.Document.ArchivedFrom != DocumentStatus.Signed && t.Document.ArchivedFrom != DocumentStatus.Approved))
+                        ? 0
+                        : t.Prolongation == ContractProlongation.Automatic
+                            ? (t.NoticeOn >= today && t.NoticeOn <= horizon ? 2 : 1)
+                            : t.EndsOn < today ? 3 : t.EndsOn <= horizon ? 2 : 1;
+        return descending ? contracts.OrderByDescending(place) : contracts.OrderBy(place);
     }
 
     /// <summary>

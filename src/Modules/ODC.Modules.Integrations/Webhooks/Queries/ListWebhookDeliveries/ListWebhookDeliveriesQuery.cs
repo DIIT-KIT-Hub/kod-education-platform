@@ -8,7 +8,8 @@ using ODC.SharedKernel.Security;
 namespace ODC.Modules.Integrations.Webhooks.Queries.ListWebhookDeliveries;
 
 /// <summary>
-/// Lists the deliveries of a webhook, newest first.
+/// Lists the deliveries of a webhook, newest first unless <see cref="PageRequest.SortBy"/> says otherwise (<c>event</c>,
+/// <c>status</c>, <c>attempts</c>, <c>code</c>, <c>time</c>).
 /// </summary>
 /// <param name="Id">The webhook.</param>
 /// <param name="Page">The page.</param>
