@@ -143,3 +143,27 @@
         padding: var(--ds-space-2);
     }
 }
+
+/*
+ * A phone, upright or on its side: the warnings above the pages may take the whole window, so the viewer scrolls and the
+ * pages keep half of it. The padding leaves room for the focus rings, which a scrolling box cuts off.
+ */
+@media (max-width: 480px), (max-height: 480px) {
+    .viewer {
+        margin: calc(-1 * var(--ds-space-2));
+        padding: var(--ds-space-2);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
+    .viewer > * {
+        flex-shrink: 0;
+    }
+
+    .viewer > .stage {
+        flex-shrink: 1;
+        min-height: 50svh;
+        /* At the end of the pages the finger goes on with the viewer around them. */
+        overscroll-behavior: auto;
+    }
+}

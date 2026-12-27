@@ -176,8 +176,12 @@ export function VerifyPanel() {
                         </>
                     )}
                 </div>
-                {protocol && <SignatureReport input={protocol} />}
-                {result?.content && <DownloadButton bytes={result.content.data} fileName={result.content.name} />}
+                {protocol && <SignatureReport input={protocol} headingLevel={2} />}
+                {result?.content && (
+                    <div className={styles.content}>
+                        <DownloadButton bytes={result.content.data} fileName={result.content.name} />
+                    </div>
+                )}
             </div>
             {alone && (
                 <FileDrop

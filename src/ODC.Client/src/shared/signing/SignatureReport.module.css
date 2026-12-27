@@ -364,7 +364,7 @@
     outline-offset: -3px;
 }
 
-.protocol:disabled {
+.protocol[aria-disabled="true"] {
     cursor: progress;
 }
 

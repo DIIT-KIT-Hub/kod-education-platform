@@ -4,8 +4,22 @@
     justify-items: end;
 }
 
+/* The button names the file it saves: a long name wraps instead of being cut off. */
+.content {
+    display: grid;
+    justify-items: start;
+}
+
+.content > button {
+    padding-block: var(--ds-space-2);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
 @media (max-width: 479.98px) {
-    .again {
+    .again,
+    .content {
         justify-items: stretch;
     }
 }

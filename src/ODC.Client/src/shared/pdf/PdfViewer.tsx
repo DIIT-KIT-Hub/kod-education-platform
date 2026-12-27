@@ -428,6 +428,7 @@ function PageNumber({ current, count, onGo }: PageNumberProps) {
                 compact
                 className={styles.input}
                 inputMode="numeric"
+                enterKeyHint="go"
                 autoComplete="off"
                 aria-label={t`Номер сторінки`}
                 disabled={count === 0}

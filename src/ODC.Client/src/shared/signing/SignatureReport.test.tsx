@@ -204,7 +204,7 @@ describe("SignatureReport", () => {
         expect(saved[0]?.name).toBe("Наказ_Validation_Report.pdf");
         expect(writer.written).toHaveLength(1);
         expect(writer.written[0]?.lines.some((line) => line.kind === "field" && line.value === "Наказ.pdf.p7s")).toBe(true);
-        await waitFor(() => expect(button).toBeEnabled());
+        await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
     });
 
     it("names the protocol after the signature file when it covers several files or none", () => {
@@ -237,6 +237,6 @@ describe("SignatureReport", () => {
 
         expect(await screen.findByText("Не вдалося створити протокол. Спробуйте ще раз.")).toBeInTheDocument();
         expect(saved).toEqual([]);
-        await waitFor(() => expect(button).toBeEnabled());
+        await waitFor(() => expect(button).not.toHaveAttribute("aria-disabled"));
     });
 });

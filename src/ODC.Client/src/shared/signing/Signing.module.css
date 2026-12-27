@@ -23,6 +23,11 @@
     animation: var(--ds-anim-scale-in);
 }
 
+.owner strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 /* The certificates of a key read in the browser, inside the owner's card (an inverse surface). */
 .certificates {
     display: grid;
@@ -137,6 +142,10 @@
     min-width: 0;
 }
 
+.resultTitle {
+    font-size: var(--ds-fs-xl);
+}
+
 .resultText {
     color: var(--ds-color-text-muted);
     overflow-wrap: anywhere;
@@ -242,6 +251,39 @@
     white-space: nowrap;
 }
 
+/* Phones: the size goes under the name, so a long name has more than a few letters a line. */
+@media (max-width: 479.98px) {
+    .file:has(> .fileSize) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        gap: 0 var(--ds-space-3);
+        padding: var(--ds-space-3);
+    }
+
+    .file:has(> .fileSize) > .fileIcon {
+        grid-row: 1 / span 2;
+        width: 2.5rem;
+        height: 2.5rem;
+    }
+
+    .file:has(> .fileSize) > .fileName {
+        grid-row: 1;
+        grid-column: 2;
+        align-self: end;
+    }
+
+    .file > .fileSize {
+        grid-row: 2;
+        grid-column: 2;
+        align-self: start;
+    }
+
+    .file:has(> .fileSize) > button {
+        grid-row: 1 / span 2;
+        grid-column: 3;
+    }
+}
+
 /* What the check of a document found: a quiet line, since nothing is asked of the signer. */
 .fact {
     display: flex;
@@ -264,4 +306,36 @@
     font-size: var(--ds-fs-sm);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* A phone, upright or on its side: the window itself scrolls, a frame that scrolls inside it would hold the finger. */
+@media (max-width: 479.98px), (max-height: 479.98px) {
+    .statement {
+        max-height: none;
+    }
+}
+
+/* Phones: the button beside the owner's name goes under it, the names of the certificates take the room of an icon. */
+@media (max-width: 479.98px) {
+    .summary,
+    .owner,
+    .statement {
+        padding: var(--ds-space-4);
+    }
+
+    .owner > :first-child {
+        flex-wrap: wrap;
+    }
+
+    .owner > :first-child > button {
+        margin-inline-start: auto;
+    }
+
+    .certificate {
+        padding: var(--ds-space-3);
+    }
+
+    .certificateIcon:first-child {
+        display: none;
+    }
 }

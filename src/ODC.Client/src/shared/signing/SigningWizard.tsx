@@ -943,9 +943,11 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         return (
             <SigningResult
                 title={t`Файл підписано`}
+                // Files are signed on a page of their own, right under its title.
+                headingLevel={2}
                 text={filesResult.summary}
                 fileName={filesResult.fileName}
-                report={report && <SignatureReport input={report} ownSerial={ownSerial} />}
+                report={report && <SignatureReport input={report} ownSerial={ownSerial} headingLevel={3} />}
                 note={
                     filesResult.copy.kind === "kept" ? (
                         <p className={styles.resultSaved}>
@@ -1290,6 +1292,8 @@ async function uploadSignature(
 interface SigningResultProps {
     /** The heading. */
     readonly title: string;
+    /** Its level: 3 in a dialog, under the dialog's title. */
+    readonly headingLevel?: 2 | 3;
     /** The line under it: the format, level and time. */
     readonly text: string;
     /** The name of the signed file, when there is one to download. */
@@ -1307,7 +1311,8 @@ interface SigningResultProps {
  * @param props The props.
  * @returns The result.
  */
-export function SigningResult({ title, text, fileName, note, children, report }: SigningResultProps) {
+export function SigningResult({ title, headingLevel = 3, text, fileName, note, children, report }: SigningResultProps) {
+    const Heading = headingLevel === 2 ? "h2" : "h3";
     const root = useRef<HTMLDivElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
 
@@ -1327,9 +1332,9 @@ export function SigningResult({ title, text, fileName, note, children, report }:
             </span>
             {/* Only the outcome is announced: the sheet of signatures under it is searched and paged. */}
             <div className={styles.resultOutcome} role="status">
-                <h3 ref={heading} tabIndex={-1}>
+                <Heading ref={heading} className={styles.resultTitle} tabIndex={-1}>
                     {title}
-                </h3>
+                </Heading>
                 <p className={styles.resultText}>{text}</p>
             </div>
             {fileName && (

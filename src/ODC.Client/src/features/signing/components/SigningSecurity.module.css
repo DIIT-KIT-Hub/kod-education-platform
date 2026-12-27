@@ -233,7 +233,8 @@
 
     .table tbody td {
         display: grid;
-        grid-template-columns: 8.5rem minmax(0, 1fr);
+        /* On the narrowest phones the place gives way, so the answer keeps room for its words. */
+        grid-template-columns: minmax(0, 8.5rem) minmax(8rem, 1fr);
         gap: var(--ds-space-3);
     }
 

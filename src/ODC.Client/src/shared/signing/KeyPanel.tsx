@@ -157,7 +157,11 @@ export function KeyPanel({ client, onRead }: KeyPanelProps) {
                         onChange={(event) => setPassword(event.target.value)}
                         onKeyDown={readOnEnter}
                         autoComplete="new-password"
+                        // A shown password is a text field: the keyboard of a phone would capitalize and correct it.
+                        autoCapitalize="none"
+                        autoCorrect="off"
                         spellCheck={false}
+                        enterKeyHint="go"
                     />
                 )}
             </Field>

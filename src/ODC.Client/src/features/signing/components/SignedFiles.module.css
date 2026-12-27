@@ -95,6 +95,13 @@
     gap: var(--ds-space-1);
 }
 
+/* Fingers: deleting stands a safe distance from downloading. */
+@media (pointer: coarse) {
+    .actions {
+        gap: var(--ds-space-2);
+    }
+}
+
 /* Where the rows are cards (DataGrid), the values stand on the right. */
 :global([data-cards]) .check {
     justify-items: end;

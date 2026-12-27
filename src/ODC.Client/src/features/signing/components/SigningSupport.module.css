@@ -85,7 +85,9 @@
     text-wrap: pretty;
 }
 
+/* Its own room decides how much stands side by side: the menu and the heading of the chapter take theirs from the page. */
 .chapterBody {
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--ds-space-5);
@@ -201,7 +203,7 @@
     gap: var(--ds-space-1);
 }
 
-/* The levels: one bar that fills step by step, down on phones and tablets, across on wider screens. */
+/* The levels: one bar that fills step by step, down where the chapter is narrow, across where each has room for its text. */
 .ladder {
     display: grid;
 }
@@ -292,7 +294,7 @@
     }
 }
 
-@media (min-width: 1024px) {
+@container (min-width: 48rem) {
     .formats li {
         grid-template-columns: 5.5rem minmax(0, 8rem) minmax(0, 1fr) minmax(0, 1fr);
         gap: var(--ds-space-5);

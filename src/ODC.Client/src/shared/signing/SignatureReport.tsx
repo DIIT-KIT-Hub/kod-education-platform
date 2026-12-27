@@ -34,6 +34,8 @@ export interface SignatureReportProps {
     readonly input: ProtocolInput;
     /** The serial number of the certificate the person has just signed with: their signature is marked and in sight. */
     readonly ownSerial?: string;
+    /** The level of its heading: the one after the heading it stands under. */
+    readonly headingLevel?: 2 | 3 | 4;
 }
 
 /** A signature of the sheet with what its row shows. */
@@ -98,8 +100,9 @@ function factsOf(result: VerifyResult, signature: VerifiedSignature, index: numb
  * @param props The props.
  * @returns The report.
  */
-export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
+export function SignatureReport({ input, ownSerial, headingLevel = 4 }: SignatureReportProps) {
     const { t } = useLingui();
+    const Heading = `h${headingLevel}` as const;
     const titleId = useId();
     const { result } = input;
     const count = result.signatures.length;
@@ -152,23 +155,14 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
     return (
         <section className={styles.sheet} aria-labelledby={titleId}>
             <header className={styles.head}>
-                <h4 id={titleId} className={styles.title}>
+                <Heading id={titleId} className={styles.title}>
                     {count === 1 ? t`Підпис у файлі` : t`Підписи у файлі: ${count}`}
-                </h4>
+                </Heading>
                 {count > pageSize && (
                     <div className={styles.tools}>
-                        <SearchInput
-                            value={term}
-                            placeholder={t`Прізвище або організація`}
-                            onSearch={(next) => narrow(next, warnedOnly)}
-                        />
+                        <SearchInput value={term} placeholder={t`Прізвище або організація`} onSearch={(next) => narrow(next, warnedOnly)} />
                         {warned > 0 && warned < count && (
-                            <Button
-                                variant="secondary"
-                                icon={TriangleAlert}
-                                pressed={warnedOnly}
-                                onClick={() => narrow(term, !warnedOnly)}
-                            >
+                            <Button variant="secondary" icon={TriangleAlert} pressed={warnedOnly} onClick={() => narrow(term, !warnedOnly)}>
                                 {t`Із зауваженнями: ${warned}`}
                             </Button>
                         )}
@@ -215,8 +209,13 @@ export function SignatureReport({ input, ownSerial }: SignatureReportProps) {
                 className={`${ink.ink} ${styles.protocol}`}
                 aria-label={t`Завантажити протокол ${fileName}`}
                 aria-busy={busy}
-                disabled={busy}
-                onClick={() => void download()}
+                // Not disabled: the keyboard stays on it.
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                    if (!busy) {
+                        void download();
+                    }
+                }}
             >
                 <FileText aria-hidden className={styles.protocolIcon} />
                 <span className={styles.protocolText}>
