@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -9,6 +10,11 @@ namespace ODC.Web.UnitTests.Hosting;
 /// </summary>
 public sealed class ContainerSamplesTests
 {
+    /// <summary>
+    /// The file with which the operator has the proxy answer instead of the cabinet.
+    /// </summary>
+    private const string MaintenanceSwitch = "/etc/nginx/odc-switch/maintenance.on";
+
     /// <summary>
     /// What would turn a check of the cabinet or a protection of the container off.
     /// </summary>
@@ -142,6 +148,115 @@ public sealed class ContainerSamplesTests
     }
 
     [Fact]
+    public void The_operators_switch_makes_the_proxy_answer_503_by_itself()
+    {
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+        var condition = sample.IndexOf($"    if (-f {MaintenanceSwitch}) {{");
+
+        Assert.True(condition >= 0, "The switch is not looked for.");
+        Assert.Equal("        return 503;", sample[condition + 1]);
+        Assert.Contains("    error_page 503 $odc_maintenance;", sample);
+        Assert.All(
+            ["@odc_maintenance_problem", "@odc_maintenance_page"],
+            name =>
+            {
+                var answer = LocationOf(sample, name);
+
+                // A location with a header of its own takes none from above, so each names them all.
+                Assert.Contains("        add_header Retry-After 120 always;", answer);
+                Assert.Contains("        add_header Cache-Control no-store always;", answer);
+                Assert.Contains("        add_header X-Content-Type-Options nosniff always;", answer);
+                Assert.Contains(answer, static line => line.StartsWith("        add_header Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline';", StringComparison.Ordinal) && line.EndsWith(" always;", StringComparison.Ordinal));
+            });
+        Assert.Contains("        root /etc/nginx/odc;", LocationOf(sample, "@odc_maintenance_page"));
+        Assert.Contains("        try_files /maintenance.html =503;", LocationOf(sample, "@odc_maintenance_page"));
+    }
+
+    [Fact]
+    public void The_proxys_maintenance_is_the_problem_the_application_answers_while_it_is_closed()
+    {
+        const string Before = "        return 503 '";
+        const string After = "';";
+        var answer = LocationOf(Lines(Read("deploy/nginx/odc.conf")), "@odc_maintenance_problem");
+        var returned = Assert.Single(answer, static line => line.StartsWith(Before, StringComparison.Ordinal));
+        Assert.EndsWith(After, returned, StringComparison.Ordinal);
+        using var problem = JsonDocument.Parse(returned[Before.Length..^After.Length]);
+
+        Assert.Contains("        default_type application/problem+json;", answer);
+        Assert.Equal(503, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal("maintenance", problem.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("detail").GetString()));
+
+        // The proxy knows neither the mode nor the planned end, and says nothing of them.
+        Assert.False(problem.RootElement.TryGetProperty("maintenance", out _));
+    }
+
+    [Theory]
+    [InlineData("GET:/", true)]
+    [InlineData("HEAD:/o/FUND/documents", true)]
+    [InlineData("GET:/verify/ORG-ABCD", true)]
+    [InlineData("GET:/apiary", true)]
+    [InlineData("POST:/", false)]
+    [InlineData("GET:/api/v1/documents", false)]
+    [InlineData("GET:/o/FUND/api/v1/live/negotiate", false)]
+    [InlineData("GET:/media/0f8fad5b-d9cb-469f-a165-70867728950e", false)]
+    [InlineData("GET:/health/ready", false)]
+    [InlineData("POST:/csp-reports", false)]
+    public void During_the_proxys_maintenance_a_page_gets_the_page_and_a_program_the_problem(string request, bool isPage)
+    {
+        const string After = "\" @odc_maintenance_page;";
+        const string Before = "    \"~*";
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+        var map = sample.IndexOf("map \"$request_method:$uri\" $odc_maintenance {");
+
+        Assert.True(map >= 0, "The answers are not told apart.");
+        Assert.Equal("    default @odc_maintenance_problem;", sample[map + 1]);
+        Assert.StartsWith(Before, sample[map + 2], StringComparison.Ordinal);
+        Assert.EndsWith(After, sample[map + 2], StringComparison.Ordinal);
+        var pattern = sample[map + 2][Before.Length..^After.Length];
+        Assert.Equal(isPage, Regex.IsMatch(request, pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact]
+    public void The_page_of_the_maintenance_needs_nothing_but_itself()
+    {
+        var page = Read("deploy/nginx/maintenance.html");
+
+        Assert.Contains("<html lang=\"uk\">", page, StringComparison.Ordinal);
+        Assert.Contains("<section lang=\"en\">", page, StringComparison.Ordinal);
+        Assert.Contains("prefers-color-scheme: dark", page, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex\">", page, StringComparison.Ordinal);
+        Assert.All(
+            ["<script", "http://", "https://", "@import", "url(", "src=", "href=", "mailto:"],
+            outside => Assert.DoesNotContain(outside, page, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("deploy/nginx/odc.conf")]
+    [InlineData("deploy/container/proxy-start.sh")]
+    [InlineData("deploy/stack/nginx/proxy-start.sh")]
+    [InlineData("deploy/stack/nginx/log-format.conf")]
+    public void No_proxy_replaces_an_answer_of_the_application(string file)
+        => Assert.DoesNotContain("proxy_intercept_errors on", Read(file), StringComparison.OrdinalIgnoreCase);
+
+    [Fact]
+    public void The_trials_proxy_has_the_page_of_the_maintenance_and_only_reads_its_switch()
+    {
+        var trial = Lines(Read("deploy/container/compose.yaml"));
+
+        Assert.All(
+            [("../nginx/maintenance.html", "/etc/nginx/odc/maintenance.html"), ("./trial/maintenance", "/etc/nginx/odc-switch")],
+            mount =>
+            {
+                var source = trial.IndexOf($"        source: {mount.Item1}");
+                Assert.True(source >= 0, $"{mount.Item1} is not mounted.");
+                Assert.Equal($"        target: {mount.Item2}", trial[source + 1]);
+                Assert.Equal("        read_only: true", trial[source + 2]);
+            });
+        Assert.Contains("mkdir -p trial/maintenance", Lines(Read("deploy/container/trial-setup.sh")));
+    }
+
+    [Fact]
     public void The_proxys_sample_logs_neither_the_code_of_a_printed_copy_nor_the_parameters_of_a_request()
     {
         var sample = Read("deploy/nginx/odc.conf");
@@ -202,6 +317,19 @@ public sealed class ContainerSamplesTests
             .ToList();
         Assert.Equal(3, map.Count);
         return map;
+    }
+
+    /// <summary>
+    /// What stands in a named location of the proxy's sample.
+    /// </summary>
+    /// <param name="sample">The lines of the sample.</param>
+    /// <param name="name">The name of the location.</param>
+    /// <returns>The lines between its brackets.</returns>
+    private static List<string> LocationOf(List<string> sample, string name)
+    {
+        var start = sample.IndexOf($"    location {name} {{");
+        Assert.True(start >= 0, $"There is no location {name}.");
+        return [.. sample.Skip(start + 1).TakeWhile(static line => line != "    }")];
     }
 
     /// <summary>

@@ -331,6 +331,24 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
+    public void The_proxy_has_the_page_of_the_maintenance_and_only_reads_its_switch()
+    {
+        var proxy = Services(Main)["proxy"];
+
+        // Where deploy/nginx/odc.conf looks for both (ContainerSamplesTests).
+        Assert.Contains("        target: /etc/nginx/odc/maintenance.html", proxy);
+        Assert.Contains("  proxy_maintenance_page: { file: ../nginx/maintenance.html }", Section(Main, "configs"));
+        var folder = proxy.IndexOf("        source: ${ODC_STATE:-./state}/maintenance");
+        Assert.True(folder > 0, "The folder of the switch is not mounted.");
+        Assert.Equal("        target: /etc/nginx/odc-switch", proxy[folder + 1]);
+        Assert.Equal("        read_only: true", proxy[folder + 2]);
+
+        // Every run of the setup makes the folder, also in a state made before it.
+        Assert.Contains("mkdir -p ca tls maintenance", Lines("stack-setup.sh"));
+        Assert.Contains("chmod 0755 . ca tls maintenance", Lines("stack-setup.sh"));
+    }
+
+    [Fact]
     public void Only_the_web_process_and_the_worker_may_ask_the_processing_service()
     {
         // The service keeps its own default at every place of the list that no setting takes. The web process sends images

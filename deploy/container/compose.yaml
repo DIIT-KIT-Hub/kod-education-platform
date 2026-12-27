@@ -162,6 +162,17 @@ services:
         target: /etc/ssl/odc
         read_only: true
         bind: { create_host_path: false }
+      # The page of the maintenance and its switch: a file maintenance.on in the folder (docs/CONTAINERS.md).
+      - type: bind
+        source: ../nginx/maintenance.html
+        target: /etc/nginx/odc/maintenance.html
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: ./trial/maintenance
+        target: /etc/nginx/odc-switch
+        read_only: true
+        bind: { create_host_path: false }
     networks:
       front:
         ipv4_address: ${ODC_NETWORK:-172.30.87}.10

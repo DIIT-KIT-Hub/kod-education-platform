@@ -11,6 +11,7 @@
 # state/secrets       a folder per reader (shared, auth, web, worker, db, logs, fluent-bit), a file per value, called like the setting
 # state/rabbitmq      definitions.json with salted hashes of the passwords
 # state/valkey        users.acl with hashes of the passwords
+# state/maintenance   the switch of the proxy: a file maintenance.on here closes the site (docs/STACK.md, «Обслуговування»)
 # state/companions    the keys of compose.companions.yaml, only with ODC_COMPANIONS
 #
 # OpenSearch's accounts have no hashes here: its init.sh has OpenSearch's own tool make them.
@@ -73,8 +74,9 @@ quiet() {
     fi
 }
 
-mkdir -p ca tls
-chmod 0755 . ca tls
+mkdir -p ca tls maintenance
+# The proxy's workers look into maintenance as the account nginx.
+chmod 0755 . ca tls maintenance
 # Fluent Bit's image has no folder of its account, so the volume of its positions would belong to root.
 if [ -d /volumes/fluent-bit ]; then
     chown "$cabinet" /volumes/fluent-bit

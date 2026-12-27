@@ -6,6 +6,7 @@
 # trial/db, trial/odc  the passwords of the database, the connection strings, the certificate of Data Protection
 # trial/proxy          the certificate of the site, signed by a certification authority of this trial alone, whose key is
 #                      thrown away; ca.pem is what the browser has to trust
+# trial/maintenance    the switch of the proxy: a file maintenance.on here closes the site (docs/CONTAINERS.md)
 #
 # Nothing that exists is written again: the passwords would no longer open the database, nor the certificate the data. To
 # renew the site's certificate (it lasts 397 days) or change ODC_HOST delete trial/proxy and run this again.
@@ -27,8 +28,9 @@ postgres=999
 
 work="$(mktemp -d /work/.trial-new.XXXXXX)"
 trap 'rm -rf "$work"' EXIT
-mkdir -p trial
-chmod 0755 trial
+mkdir -p trial/maintenance
+# The proxy's workers look into maintenance as the account nginx.
+chmod 0755 trial trial/maintenance
 
 # give OWNER FOLDER: the folder may be entered by all, each file read by its owner alone.
 give() {

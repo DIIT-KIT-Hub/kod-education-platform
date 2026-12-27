@@ -771,6 +771,16 @@ services:
         target: /etc/odc/log-format.conf
       - source: proxy_start
         target: /etc/odc/proxy-start.sh
+      - source: proxy_maintenance_page
+        target: /etc/nginx/odc/maintenance.html
+    # The switch of the maintenance: with a file maintenance.on in this folder the proxy itself answers 503 (docs/STACK.md,
+    # «Обслуговування»). The folder, not the file: a file that does not exist yet could not be mounted.
+    volumes:
+      - type: bind
+        source: ${ODC_STATE:-./state}/maintenance
+        target: /etc/nginx/odc-switch
+        read_only: true
+        bind: { create_host_path: false }
     healthcheck:
       test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
       interval: 15s
@@ -899,3 +909,4 @@ configs:
   proxy_sample: { file: ../nginx/odc.conf }
   proxy_log_format: { file: ./nginx/log-format.conf }
   proxy_start: { file: ./nginx/proxy-start.sh }
+  proxy_maintenance_page: { file: ../nginx/maintenance.html }
