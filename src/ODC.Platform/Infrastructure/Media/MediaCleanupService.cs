@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Files;
@@ -24,6 +25,7 @@ namespace ODC.Platform.Infrastructure.Media;
 /// <param name="sweep">Walks through the stored images.</param>
 /// <param name="options">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class MediaCleanupService(
@@ -32,6 +34,7 @@ internal sealed partial class MediaCleanupService(
     OrphanSweep sweep,
     IOptions<StorageOptions> options,
     IHostEnvironment environment,
+    MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<MediaCleanupService> logger) : BackgroundService
 {
@@ -111,6 +114,7 @@ internal sealed partial class MediaCleanupService(
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();

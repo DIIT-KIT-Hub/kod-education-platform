@@ -14,7 +14,8 @@ internal sealed class GetAuthenticatorKeyEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapGet("login/authenticator", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: the key of an authenticator that has to be connected to finish it");
 
     /// <summary>
     /// Creates the authenticator key of the pending user (once) with its QR code.

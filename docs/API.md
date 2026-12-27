@@ -494,6 +494,17 @@
 | `/backups` | `GET`, `POST` |
 | `/backups/status` | `GET` |
 
+## Обслуговування
+
+| Адреса | Методи |
+| --- | --- |
+| `/maintenance` | `GET` (без входу) |
+| `/maintenance/bypass` | `PUT`, `DELETE` |
+| `/maintenance/limits` | `GET` |
+| `/maintenance/windows` | `GET`, `POST` |
+| `/maintenance/windows/{id}` | `PUT` |
+| `/maintenance/windows/{id}/end` | `POST` |
+
 ## Користувачі
 
 | Адреса | Методи |

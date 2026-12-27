@@ -3,6 +3,9 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Organizations.Backups.Endpoints;
 using ODC.Modules.Organizations.Backups.Options;
 using ODC.Modules.Organizations.Backups.Services;
+using ODC.Modules.Organizations.Maintenance.Endpoints;
+using ODC.Modules.Organizations.Maintenance.Options;
+using ODC.Modules.Organizations.Maintenance.Services;
 using ODC.Modules.Organizations.Organizations.Endpoints;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -11,7 +14,7 @@ namespace ODC.Modules.Organizations;
 
 /// <summary>
 /// The organizations of the platform: the registry as the platform administrator sees it (list, card, suspension,
-/// resumption, deletion, password rotation), and the backups.
+/// resumption, deletion, password rotation), the backups, and the maintenance of the whole cabinet.
 /// </summary>
 public sealed class OrganizationsModule : IModule
 {
@@ -27,6 +30,12 @@ public sealed class OrganizationsModule : IModule
             var limit = settings.Value.BackupRequests;
             options.AddPolicy(BackupRateLimitPolicies.BackupRequests, context => PersonRateLimits.Within(context, BackupRateLimitPolicies.BackupRequests, limit, TimeSpan.FromHours(1)));
         });
+        services.AddOptions<MaintenanceRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<MaintenanceRateLimitOptions>>(static (options, settings) =>
+        {
+            var limit = settings.Value.MaintenanceChanges;
+            options.AddPolicy(MaintenanceRateLimitPolicies.MaintenanceChanges, context => PersonRateLimits.Within(context, MaintenanceRateLimitPolicies.MaintenanceChanges, limit, TimeSpan.FromHours(1)));
+        });
     }
 
     /// <inheritdoc />
@@ -34,5 +43,6 @@ public sealed class OrganizationsModule : IModule
     {
         endpoints.MapOrganizations();
         endpoints.MapBackups();
+        endpoints.MapMaintenance();
     }
 }

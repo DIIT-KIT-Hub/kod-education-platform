@@ -17,7 +17,8 @@ internal sealed class VerifyCaseEvidenceEndpoint : IEndpoint
         => group.MapPost("{id:guid}/evidence/verification", HandleAsync)
             .RequirePermission(Permissions.Documents.KeepCaseFiles)
             .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
-            .WithLongAnswer();
+            .WithLongAnswer()
+            .WorksWhileReadOnly("a check of a kept record that changes nothing but the audit trail");
 
     /// <summary>
     /// Reads every file of a case again and verifies its evidence record whole (409 <c>evidence_missing</c> before the first

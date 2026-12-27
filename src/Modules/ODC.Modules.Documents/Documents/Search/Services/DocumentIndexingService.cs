@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Search.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -14,6 +15,7 @@ namespace ODC.Modules.Documents.Documents.Search.Services;
 /// <param name="scopes">Runs the work in an organization.</param>
 /// <param name="queue">The organizations with new files.</param>
 /// <param name="options">The period and the size of a batch.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class DocumentIndexingService(
@@ -21,6 +23,7 @@ internal sealed partial class DocumentIndexingService(
     OrganizationScopes scopes,
     DocumentIndexQueue queue,
     IOptions<SearchOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<DocumentIndexingService> logger) : BackgroundService
 {
@@ -66,6 +69,7 @@ internal sealed partial class DocumentIndexingService(
         var nextRound = time.GetUtcNow();
         while (!stoppingToken.IsCancellationRequested)
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 if (time.GetUtcNow() >= nextRound)

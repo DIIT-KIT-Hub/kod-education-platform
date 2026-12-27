@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Security;
 
@@ -45,6 +46,7 @@ internal static partial class CspReports
         => app.MapPost(SecurityHeadersMiddleware.ReportPath, ReceiveAsync)
             .AllowAnonymous()
             .WithMetadata(new WithoutSignInAttribute(), new RequestSizeLimitAttribute(MaxLength))
+            .WorksDuringMaintenance("the client's page is served then too; a report is a line of the log")
             .ExcludeFromDescription();
 
     /// <summary>

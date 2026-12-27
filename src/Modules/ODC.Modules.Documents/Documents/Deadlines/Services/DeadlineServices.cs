@@ -20,7 +20,7 @@ internal static class DeadlineServices
         services.AddOptions<DeadlineOptions>().BindConfiguration(DeadlineOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<WorkCalendars>();
         services.AddScoped<DeadlineReminders>();
-        services.AddBackgroundWork<DeadlineReminderService>(WorkPlace.Worker);
+        services.AddBackgroundWork<DeadlineReminderService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         services.AddOptions<DeadlineRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<DeadlineRateLimitOptions>>(static (options, settings) =>

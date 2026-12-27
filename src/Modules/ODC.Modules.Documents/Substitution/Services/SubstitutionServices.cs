@@ -33,7 +33,7 @@ internal static class SubstitutionServices
 
         services.AddOptions<SubstitutionOptions>().BindConfiguration(SubstitutionOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<RouteUpkeep>();
-        services.AddBackgroundWork<RouteUpkeepService>(WorkPlace.Worker);
+        services.AddBackgroundWork<RouteUpkeepService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         services.AddOptions<SubstitutionRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<SubstitutionRateLimitOptions>>(static (options, settings) =>

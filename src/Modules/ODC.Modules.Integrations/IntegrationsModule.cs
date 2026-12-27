@@ -101,7 +101,7 @@ public sealed class IntegrationsModule : IModule
         services.AddScoped<ICredentialCopies, ApiKeyCopies>();
         services.AddScoped<ApiKeyLists>();
         services.AddScoped<ApiKeyAdministration>();
-        services.AddBackgroundWork<ApiKeyRetentionService>(WorkPlace.Worker);
+        services.AddBackgroundWork<ApiKeyRetentionService>(WorkPlace.Worker, DuringMaintenance.Pauses);
     }
 
     /// <summary>
@@ -151,6 +151,6 @@ public sealed class IntegrationsModule : IModule
         services.AddSingleton<WebhookSchedule>();
         services.AddScoped<WebhookService>();
         services.AddSingleton<WebhookSender>();
-        services.AddBackgroundWork<WebhookDeliveryService>(WorkPlace.Worker);
+        services.AddBackgroundWork<WebhookDeliveryService>(WorkPlace.Worker, DuringMaintenance.Continues);
     }
 }

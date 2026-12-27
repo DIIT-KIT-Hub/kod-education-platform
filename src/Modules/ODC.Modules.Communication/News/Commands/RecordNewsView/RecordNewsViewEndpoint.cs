@@ -12,7 +12,8 @@ internal sealed class RecordNewsViewEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost("{id:guid}/views", HandleAsync);
+        => group.MapPost("{id:guid}/views", HandleAsync)
+            .WorksWhileReadOnly("a mark of what the person has read");
 
     /// <summary>
     /// Records that the current user opened a published article (once per reader).

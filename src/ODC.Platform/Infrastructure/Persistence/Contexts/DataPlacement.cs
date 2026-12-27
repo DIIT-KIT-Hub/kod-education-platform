@@ -11,6 +11,7 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Maintenance;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -57,6 +58,7 @@ public static class DataPlacement
         typeof(Participation),
         typeof(PlatformSecret),
         typeof(BackupRun),
+        typeof(MaintenanceWindow),
         typeof(OutboxEmail),
         typeof(MemberRepair),
         typeof(OutboxMessage),

@@ -3,6 +3,7 @@ using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
@@ -10,6 +11,7 @@ using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -282,6 +284,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
         listener.SetMeasurementEventCallback<long>((_, count, tags, _) => counted.Add((count, (string?)tags[0].Value)));
         listener.Start();
         var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
+        using var maintenance = new MaintenanceState(scopeFactory, World.Clock, NullLogger<MaintenanceState>.Instance);
         using var service = new StoredFileOrphanService(
             [new DocumentFileReferences()],
             new OrphanSweep(new OdcMetrics(factory), World.Clock, NullLogger<OrphanSweep>.Instance),
@@ -289,6 +292,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
             new OrganizationScopes(scopeFactory, new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance),
             scopeFactory,
             new BlobStores(store, null),
+            new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), World.Clock),
             World.Clock,
             NullLogger<StoredFileOrphanService>.Instance);
 

@@ -14,7 +14,8 @@ internal sealed class EnrollAuthenticatorEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/authenticator", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: it is not finished without an authenticator");
 
     /// <summary>
     /// Verifies the first authenticator code, enables two-factor authentication, issues recovery codes and signs in.

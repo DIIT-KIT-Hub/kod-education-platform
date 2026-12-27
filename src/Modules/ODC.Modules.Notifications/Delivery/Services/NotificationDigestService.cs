@@ -1,4 +1,5 @@
 using ODC.Modules.Notifications.Delivery.Persistence;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Notifications.Delivery.Services;
@@ -9,9 +10,10 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 /// of the messages of the other channels.
 /// </summary>
 /// <param name="scopes">Creates the scope of a round.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class NotificationDigestService(IServiceScopeFactory scopes, TimeProvider time, ILogger<NotificationDigestService> logger) : BackgroundService
+internal sealed partial class NotificationDigestService(IServiceScopeFactory scopes, MaintenancePause pause, TimeProvider time, ILogger<NotificationDigestService> logger) : BackgroundService
 {
     /// <summary>
     /// How often the digests are looked for.
@@ -45,6 +47,7 @@ internal sealed partial class NotificationDigestService(IServiceScopeFactory sco
         using var timer = new PeriodicTimer(Period, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 var sent = await RunOnceAsync(stoppingToken);

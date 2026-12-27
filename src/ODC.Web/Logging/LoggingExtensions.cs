@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using Npgsql;
 using NpgsqlTypes;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -361,6 +362,12 @@ internal static partial class LoggingExtensions
     /// <returns>The level.</returns>
     private static LogEventLevel LevelOf(HttpContext context, double elapsed, Exception? exception)
     {
+        // A refusal of the maintenance is no failure: the gate tells of them once a minute, with their number.
+        if (exception is null && MaintenanceMiddleware.Refused(context))
+        {
+            return LogEventLevel.Debug;
+        }
+
         if (exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
         {
             return LogEventLevel.Error;

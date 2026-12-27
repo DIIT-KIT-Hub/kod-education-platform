@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Substitution.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -12,12 +13,14 @@ namespace ODC.Modules.Documents.Substitution.Services;
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs the work in an organization.</param>
 /// <param name="options">The period.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class RouteUpkeepService(
     OrganizationRegistry registry,
     OrganizationScopes scopes,
     IOptions<SubstitutionOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<RouteUpkeepService> logger) : BackgroundService
 {
@@ -50,6 +53,7 @@ internal sealed partial class RouteUpkeepService(
         using var timer = new PeriodicTimer(options.Value.Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 var changed = await RunOnceAsync(stoppingToken);

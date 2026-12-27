@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -21,6 +22,7 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="scopes">Runs work in an organization.</param>
 /// <param name="scopeFactory">Creates scopes for the platform's files.</param>
 /// <param name="stores">Where the files are.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class StoredFileOrphanService(
@@ -30,6 +32,7 @@ internal sealed partial class StoredFileOrphanService(
     OrganizationScopes scopes,
     IServiceScopeFactory scopeFactory,
     BlobStores stores,
+    MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<StoredFileOrphanService> logger) : BackgroundService
 {
@@ -87,6 +90,7 @@ internal sealed partial class StoredFileOrphanService(
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await SweepAsync(stoppingToken);

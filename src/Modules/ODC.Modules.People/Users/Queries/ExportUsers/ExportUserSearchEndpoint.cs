@@ -13,7 +13,8 @@ internal sealed class ExportUserSearchEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost(string.Empty, HandleAsync);
+        => group.MapPost(string.Empty, HandleAsync)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Exports the accounts holding a taxpayer number (platform administrators only). The number comes in the body, never

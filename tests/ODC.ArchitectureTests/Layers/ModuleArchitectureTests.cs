@@ -31,7 +31,9 @@ public sealed class ModuleArchitectureTests
     private static readonly string[] StepUpRequests =
     [
         "ApproveDestructionActCommand",
+        "BeginMaintenanceBypassCommand",
         "CancelOrganizationDeletionCommand",
+        "ChangeMaintenanceCommand",
         "ChangePasswordCommand",
         "CheckSignInDirectoryCommand",
         "CreateApiKeyCommand",
@@ -43,6 +45,7 @@ public sealed class ModuleArchitectureTests
         "DeleteOrganizationCommand",
         "DeleteRoleCommand",
         "DeleteSignInProviderCommand",
+        "EndMaintenanceCommand",
         "EndSessionCommand",
         "EraseAppealApplicantCommand",
         "ExecuteDestructionActCommand",
@@ -59,6 +62,7 @@ public sealed class ModuleArchitectureTests
         "ResumeOrganizationCommand",
         "RotateOrganizationPasswordsCommand",
         "RotateWebhookSecretCommand",
+        "ScheduleMaintenanceCommand",
         "SetUserStatusCommand",
         "SuspendOrganizationCommand",
         "UnlockUserCommand",
@@ -97,6 +101,7 @@ public sealed class ModuleArchitectureTests
         ["SignOutEverywhereCommand"] = "It only ends the person's other sign-ins: what one does in a hurry against an intruder.",
         ["SetProfilePhotoCommand"] = "A photo opens nothing.",
         ["UpdateColorsCommand"] = "The colours of the interface open nothing.",
+        ["EndMaintenanceBypassCommand"] = "It only takes the administrator's own exception away: this sign-in is refused like everybody's again.",
     };
 
     [Fact]

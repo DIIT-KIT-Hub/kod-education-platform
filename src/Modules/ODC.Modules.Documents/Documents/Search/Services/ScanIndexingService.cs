@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.Search.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -17,6 +18,7 @@ namespace ODC.Modules.Documents.Documents.Search.Services;
 /// <param name="recognizer">Reads the scans.</param>
 /// <param name="search">The period.</param>
 /// <param name="options">Whether it is on, and how many scans are read at once.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class ScanIndexingService(
@@ -25,6 +27,7 @@ internal sealed partial class ScanIndexingService(
     ITextRecognizer recognizer,
     IOptions<SearchOptions> search,
     IOptions<RecognitionOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<ScanIndexingService> logger) : BackgroundService
 {
@@ -69,6 +72,7 @@ internal sealed partial class ScanIndexingService(
 
         while (!stoppingToken.IsCancellationRequested)
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 if (await RunOnceAsync(stoppingToken) is > 0 and var count)

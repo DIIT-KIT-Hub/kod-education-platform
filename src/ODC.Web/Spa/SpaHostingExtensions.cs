@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Options;
 using Microsoft.Net.Http.Headers;
+using ODC.Platform.Endpoints;
 using ODC.Platform.Security;
 
 namespace ODC.Web.Spa;
@@ -18,6 +19,11 @@ internal static partial class SpaHostingExtensions
     /// bookmarks still work.
     /// </summary>
     private const string FormerBasePath = "/app";
+
+    /// <summary>
+    /// Why the client's page answers during a maintenance.
+    /// </summary>
+    private const string ClientReason = "the client's page shows the maintenance";
 
     /// <summary>
     /// The MIME types of the client's files: the known ones and those the PDF viewer reads (<c>assets/pdf</c>: character
@@ -58,7 +64,8 @@ internal static partial class SpaHostingExtensions
         /// Maps <c>index.html</c> as the fallback of every client-side route. Unknown API addresses stay 404 problem
         /// details, and the former <c>/app/…</c> addresses redirect to the same page at the root. Any other address
         /// nothing answers at (a file that does not exist) is 404 for everybody: no token is read for it (review PIPE-03),
-        /// so without an endpoint of its own the fallback policy would challenge it, signed in or not.
+        /// so without an endpoint of its own the fallback policy would challenge it, signed in or not. During a maintenance
+        /// all of it answers but the unknown API addresses: a 404 there would tell a program that the address is gone.
         /// </summary>
         /// <returns>The web application.</returns>
         public WebApplication MapSpaFallback()
@@ -67,12 +74,13 @@ internal static partial class SpaHostingExtensions
                 .AllowAnonymous()
                 .WithMetadata(new WithoutSignInAttribute())
                 .ExcludeFromDescription();
-            app.MapGet(FormerBasePath, FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).ExcludeFromDescription();
-            app.MapGet($"{FormerBasePath}/{{**path}}", FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).ExcludeFromDescription();
+            app.MapGet(FormerBasePath, FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).WorksDuringMaintenance(ClientReason).ExcludeFromDescription();
+            app.MapGet($"{FormerBasePath}/{{**path}}", FormerPage).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).WorksDuringMaintenance(ClientReason).ExcludeFromDescription();
 
             app.MapFallback("{**path}", static () => Results.StatusCode(StatusCodes.Status404NotFound))
                 .AllowAnonymous()
                 .WithMetadata(new WithoutSignInAttribute())
+                .WorksDuringMaintenance("a file that does not exist: nothing of the cabinet is read")
                 .ExcludeFromDescription();
 
             if (app.SpaFiles() is { } files)
@@ -83,7 +91,8 @@ internal static partial class SpaHostingExtensions
                     OnPrepareResponse = static context => context.Context.Response.Headers.CacheControl = "no-cache",
                 })
                 .AllowAnonymous()
-                .WithMetadata(new WithoutSignInAttribute());
+                .WithMetadata(new WithoutSignInAttribute())
+                .WorksDuringMaintenance(ClientReason);
             }
 
             return app;

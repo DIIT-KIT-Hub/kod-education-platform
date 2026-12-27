@@ -69,7 +69,7 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<IValidateOptions<ActivationOptions>, ActivationSettings>();
         services.AddScoped<AccountActivationService>();
         services.AddScoped<IActivationRequests, ActivationRequests>();
-        services.AddBackgroundWork<ActivationCleanupService>(WorkPlace.Worker);
+        services.AddBackgroundWork<ActivationCleanupService>(WorkPlace.Worker, DuringMaintenance.Pauses);
         AddSso(services);
         AddLdap(services);
 

@@ -13,7 +13,8 @@ internal sealed class ConfirmAuthenticatorCodeEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/authenticator/email-code/confirmation", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: the e-mailed code asked for before a new authenticator is connected");
 
     /// <summary>
     /// Checks the code e-mailed to the pending user: the authenticator can be connected in this browser from then on.

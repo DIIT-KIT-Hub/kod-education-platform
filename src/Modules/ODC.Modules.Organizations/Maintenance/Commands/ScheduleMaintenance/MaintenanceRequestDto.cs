@@ -1,0 +1,38 @@
+using System.ComponentModel.DataAnnotations;
+using ODC.Platform.Infrastructure.Maintenance;
+using ODC.Platform.Shared.Domain.Maintenance;
+
+namespace ODC.Modules.Organizations.Maintenance.Commands.ScheduleMaintenance;
+
+/// <summary>
+/// Body of <c>POST /api/v1/maintenance/windows</c>.
+/// </summary>
+/// <param name="Mode">What it closes.</param>
+/// <param name="StartsAt">The planned start; nothing: now.</param>
+/// <param name="EndsAt">The planned end.</param>
+/// <param name="AnnouncedFrom">Since when the pages tell of it; nothing: now.</param>
+/// <param name="EndsAutomatically">Whether it ends by itself at the planned end.</param>
+/// <param name="MessageUk">What the people are told, in Ukrainian. Public.</param>
+/// <param name="MessageEn">The same in English.</param>
+public sealed record MaintenanceRequestDto(
+    [Display(Name = "Режим обслуговування")][Required] MaintenanceMode? Mode,
+    [Display(Name = "Початок обслуговування")] DateTimeOffset? StartsAt,
+    [Display(Name = "Плановий кінець обслуговування")][Required] DateTimeOffset? EndsAt,
+    [Display(Name = "Показувати оголошення з")] DateTimeOffset? AnnouncedFrom,
+    [Display(Name = "Завершити автоматично")] bool EndsAutomatically,
+    [Display(Name = "Повідомлення українською")][MaxLength(MaintenanceWindow.MessageMaxLength)] string? MessageUk,
+    [Display(Name = "Повідомлення англійською")][MaxLength(MaintenanceWindow.MessageMaxLength)] string? MessageEn)
+{
+    /// <summary>
+    /// Turns the body, once it was checked, into the plan. PostgreSQL keeps moments in UTC, whatever offset they came with.
+    /// </summary>
+    /// <returns>The plan.</returns>
+    internal MaintenancePlan ToPlan() => new(
+        Mode!.Value,
+        StartsAt?.ToUniversalTime(),
+        EndsAt!.Value.ToUniversalTime(),
+        AnnouncedFrom?.ToUniversalTime(),
+        EndsAutomatically,
+        MessageUk,
+        MessageEn);
+}

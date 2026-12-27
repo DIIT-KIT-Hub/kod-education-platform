@@ -23,7 +23,7 @@ internal static class LongTermCopyServices
         services.AddScoped<LongTermCopySchedule>();
         services.AddScoped<LongTermCopyStamper>();
         services.AddSingleton<LongTermCopyAlerts>();
-        services.AddBackgroundWork<LongTermCopyService>(WorkPlace.Worker);
+        services.AddBackgroundWork<LongTermCopyService>(WorkPlace.Worker, DuringMaintenance.Pauses);
         services.AddHealthChecks().AddCheck<LongTermCopyHealthCheck>("documents-long-term-copies", tags: [HealthCheckTags.Ready]);
     }
 }

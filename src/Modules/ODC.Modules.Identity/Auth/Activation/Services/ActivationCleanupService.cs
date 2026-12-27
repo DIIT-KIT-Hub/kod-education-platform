@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Auth.Activation.Domain;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Identity.Auth.Activation.Services;
@@ -9,10 +10,12 @@ namespace ODC.Modules.Identity.Auth.Activation.Services;
 /// are kept no longer than that.
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class ActivationCleanupService(
     IServiceScopeFactory scopeFactory,
+    MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<ActivationCleanupService> logger) : BackgroundService
 {
@@ -45,6 +48,7 @@ internal sealed partial class ActivationCleanupService(
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();

@@ -19,7 +19,8 @@ internal sealed class ReadNewFileEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("readings", HandleAsync)
             .RequireRateLimiting(CaptureRateLimitPolicies.Captures)
-            .LimitRequestSize(DocumentFileRules.MaxDocumentRequestSize);
+            .LimitRequestSize(DocumentFileRules.MaxDocumentRequestSize)
+            .WorksWhileReadOnly("a read: proposals from a file that is not kept");
 
     /// <summary>
     /// Reads the file of a new document and proposes values for its card. Nothing is saved (multipart form with the file).

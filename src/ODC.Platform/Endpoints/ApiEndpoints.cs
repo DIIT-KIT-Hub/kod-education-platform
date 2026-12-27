@@ -124,6 +124,30 @@ public static class ApiEndpoints
         => builder.WithMetadata(new LongAnswerAttribute());
 
     /// <summary>
+    /// Lets a change go on working while the cabinet is read-only for maintenance (ADR 0011): it changes nothing of the
+    /// cabinet's content. Once the cabinet is closed it is refused like the rest.
+    /// </summary>
+    /// <typeparam name="TBuilder">The endpoint or group builder.</typeparam>
+    /// <param name="builder">The builder.</param>
+    /// <param name="reason">Why it may: what it is, if not a change of content.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    public static TBuilder WorksWhileReadOnly<TBuilder>(this TBuilder builder, string reason)
+        where TBuilder : IEndpointConventionBuilder
+        => builder.WithMetadata(new DuringMaintenanceAttribute(MaintenanceReach.ReadOnly, reason));
+
+    /// <summary>
+    /// Lets an address answer during every maintenance, also while the cabinet is closed (ADR 0011): the sign-in, the
+    /// state of the maintenance and what manages it.
+    /// </summary>
+    /// <typeparam name="TBuilder">The endpoint or group builder.</typeparam>
+    /// <param name="builder">The builder.</param>
+    /// <param name="reason">Why it must answer then.</param>
+    /// <returns>The same builder, for chaining.</returns>
+    public static TBuilder WorksDuringMaintenance<TBuilder>(this TBuilder builder, string reason)
+        where TBuilder : IEndpointConventionBuilder
+        => builder.WithMetadata(new DuringMaintenanceAttribute(MaintenanceReach.Always, reason));
+
+    /// <summary>
     /// Requires the antiforgery token (the <c>X-CSRF-TOKEN</c> header) for every state-changing request. Replaces the
     /// framework's form check, which would ask for the token in the form instead of the header.
     /// </summary>

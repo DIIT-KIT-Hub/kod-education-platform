@@ -32,7 +32,7 @@ internal static class AppealServices
         services.AddScoped<AppealRetention>();
         services.AddScoped<IAppealFacts, AppealFacts>();
         services.AddScoped<IPersonalDuties, AppealDuties>();
-        services.AddBackgroundWork<AppealRetentionService>(WorkPlace.Worker);
+        services.AddBackgroundWork<AppealRetentionService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         services.AddOptions<AppealOptions>().BindConfiguration(AppealOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AppealRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

@@ -27,7 +27,9 @@ internal sealed class AnswerMcpMessageEndpoint : IEndpoint
 
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost(string.Empty, HandleAsync).LimitRequestSize(MaxBody);
+        => group.MapPost(string.Empty, HandleAsync)
+            .LimitRequestSize(MaxBody)
+            .WorksWhileReadOnly("a read: its tools only read documents");
 
     /// <summary>
     /// Whether a page of another site sent the request: a browser names the page's origin, any other program none.

@@ -2,6 +2,7 @@ using System.Net.Mime;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Modules;
@@ -22,11 +23,16 @@ namespace ODC.Web.Hosting;
 /// </summary>
 internal static class WebApplicationExtensions
 {
+    /// <summary>
+    /// Why the health of the process answers during a maintenance.
+    /// </summary>
+    private const string HealthReason = "the process is healthy during a maintenance, and its supervisor must know";
+
     /// <param name="app">The web application.</param>
     extension(WebApplication app)
     {
         /// <summary>
-        /// Applies database migrations and seeds the initial data.
+        /// Applies database migrations, seeds the initial data and reads whether a maintenance is open.
         /// </summary>
         /// <returns>A task that completes when the database is ready.</returns>
         public async Task InitializeDatabaseAsync()
@@ -34,6 +40,10 @@ internal static class WebApplicationExtensions
             await using var scope = app.Services.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<DatabaseInitializer>().InitializeAsync(app.Lifetime.ApplicationStopping);
             await app.PrepareLogTableAsync();
+
+            // Before the first request and the first round of the background work: a process started in the middle of a
+            // maintenance refuses and waits from the beginning (ADR 0011). A read that fails is made again by the next round.
+            await app.Services.GetRequiredService<MaintenanceState>().TryRefreshAsync(app.Lifetime.ApplicationStopping);
         }
 
         /// <summary>
@@ -96,12 +106,13 @@ internal static class WebApplicationExtensions
             app.UseMiddleware<LiveConnectionLimitMiddleware>();
             app.UseMiddleware<LiveBackplaneMiddleware>();
 
-            app.MapStaticAssets().AllowAnonymous().WithMetadata(new WithoutSignInAttribute());
+            app.MapStaticAssets().AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).WorksDuringMaintenance("static files of the client");
             app.MapModules(ModuleCatalog.All, app.Services.GetRequiredService<IProcessRole>());
 
             // SignalR checks the user only when connecting: closing at the token expiry makes the client reconnect with
             // a fresh token, so a blocked user or an ended sign-in stops receiving chat messages.
-            app.MapHub<LiveHub>(LiveHub.Route, static options => options.CloseOnAuthenticationExpiration = true);
+            app.MapHub<LiveHub>(LiveHub.Route, static options => options.CloseOnAuthenticationExpiration = true)
+                .WorksWhileReadOnly("the live connection: it tells the pages of changes and makes none");
 
             app.MapHealth();
             app.MapCspReports();
@@ -166,6 +177,10 @@ internal static class WebApplicationExtensions
             // organization of the request: a flood stops here (review I6).
             app.UseRateLimiter();
 
+            // A maintenance refuses here (ADR 0011): the endpoint, the person and the language are known, and no organization's
+            // database was touched.
+            app.UseMiddleware<MaintenanceMiddleware>();
+
             // After authentication, before authorization: the organization of the request and the permissions there.
             app.UseMiddleware<OrganizationMiddleware>();
             app.UseAuthorization();
@@ -179,8 +194,8 @@ internal static class WebApplicationExtensions
         /// </summary>
         private void MapHealth()
         {
-            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics();
-            app.Map("/health/ready", GetReadinessAsync).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).DisableHttpMetrics().ExcludeFromDescription();
+            app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = static _ => false }).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).WorksDuringMaintenance(HealthReason).DisableHttpMetrics();
+            app.Map("/health/ready", GetReadinessAsync).AllowAnonymous().WithMetadata(new WithoutSignInAttribute()).WorksDuringMaintenance(HealthReason).DisableHttpMetrics().ExcludeFromDescription();
         }
     }
 

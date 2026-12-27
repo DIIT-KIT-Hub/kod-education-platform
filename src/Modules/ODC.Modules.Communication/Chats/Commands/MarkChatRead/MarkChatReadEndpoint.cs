@@ -12,7 +12,8 @@ internal sealed class MarkChatReadEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPut("{id:guid}/read", HandleAsync);
+        => group.MapPut("{id:guid}/read", HandleAsync)
+            .WorksWhileReadOnly("a mark of what the person has read");
 
     /// <summary>
     /// Moves the read position of the current user.

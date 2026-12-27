@@ -1,3 +1,4 @@
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -9,11 +10,13 @@ namespace ODC.Modules.Documents.Appeals.Services;
 /// </summary>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs work in an organization.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class AppealRetentionService(
     OrganizationRegistry registry,
     OrganizationScopes scopes,
+    MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<AppealRetentionService> logger) : BackgroundService
 {
@@ -52,6 +55,7 @@ internal sealed partial class AppealRetentionService(
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 _ = await SweepAsync(stoppingToken);

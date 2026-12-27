@@ -15,7 +15,8 @@ internal sealed class SearchUsersEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("searches", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads);
+            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
+            .WorksWhileReadOnly("a read: a search whose taxpayer number travels in the body");
 
     /// <summary>
     /// Lists the accounts holding a taxpayer number (platform administrators only). The number comes in the body, never

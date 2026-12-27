@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -13,6 +14,7 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
 /// <param name="scopes">Work in their databases.</param>
 /// <param name="alerts">Keeps what is damaged or late for the readiness.</param>
 /// <param name="options">The settings.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class LongTermCopyService(
@@ -20,6 +22,7 @@ internal sealed partial class LongTermCopyService(
     OrganizationScopes scopes,
     LongTermCopyAlerts alerts,
     IOptions<LongTermCopyOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<LongTermCopyService> logger) : BackgroundService
 {
@@ -53,6 +56,7 @@ internal sealed partial class LongTermCopyService(
         using var timer = new PeriodicTimer(options.Value.Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await RunOnceAsync(stoppingToken);

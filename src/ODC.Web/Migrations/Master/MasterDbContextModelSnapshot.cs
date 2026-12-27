@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226184455_InitialCreate";
+    public override string LastMigrationId => "20261227172202_MaintenanceWindows";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -2391,6 +2391,108 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 NpgsqlIndexBuilderExtensions.HasOperators(index1, new[] { "gin_trgm_ops" });
 
                 b.ToTable("audit_entries");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Shared.Domain.Maintenance.MaintenanceWindow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<DateTimeOffset>("AnnouncedFrom")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("announced_from");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid?>("CreatedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_id")
+                    .HasComment("users.id; no foreign key: the row outlives the account. Null: the operator's command");
+
+                b.Property<DateTimeOffset?>("EndedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ended_at");
+
+                b.Property<Guid?>("EndedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("ended_by_id")
+                    .HasComment("users.id; no foreign key: the row outlives the account. Null: the operator's command or the clock");
+
+                b.Property<DateTimeOffset>("EndsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("ends_at");
+
+                b.Property<bool>("EndsAutomatically")
+                    .HasColumnType("boolean")
+                    .HasColumnName("ends_automatically");
+
+                b.Property<bool>("IsOpen")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_open");
+
+                b.Property<string>("MessageEn")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("message_en");
+
+                b.Property<string>("MessageUk")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("message_uk");
+
+                b.Property<string>("Mode")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("mode");
+
+                b.Property<string>("Outcome")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("outcome");
+
+                b.Property<int>("Revision")
+                    .HasColumnType("integer")
+                    .HasColumnName("revision");
+
+                b.Property<DateTimeOffset?>("StartNotedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("start_noted_at");
+
+                b.Property<DateTimeOffset>("StartsAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("starts_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_maintenance_windows");
+
+                b.HasIndex("StartsAt", "Id")
+                    .HasDatabaseName("ix_maintenance_windows_starts_at_id");
+
+                b.HasIndex(new[] { "IsOpen" }, "ix_maintenance_windows_open")
+                    .IsUnique()
+                    .HasDatabaseName("ix_maintenance_windows_open")
+                    .HasFilter("is_open");
+
+                b.ToTable("maintenance_windows", t =>
+                    {
+                        t.HasCheckConstraint("ck_maintenance_windows_ended", "is_open = (ended_at IS NULL) AND is_open = (outcome IS NULL)");
+
+                        t.HasCheckConstraint("ck_maintenance_windows_mode", "\"mode\" IN ('ReadOnly', 'Full')");
+
+                        t.HasCheckConstraint("ck_maintenance_windows_outcome", "\"outcome\" IN ('Completed', 'Cancelled')");
+
+                        t.HasCheckConstraint("ck_maintenance_windows_times", "ends_at > starts_at AND announced_from <= starts_at");
+                    });
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Media.MediaFile", b =>

@@ -1,3 +1,4 @@
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -10,11 +11,13 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 /// </summary>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs the work in an organization.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class NotificationDeliveryService(
     OrganizationRegistry registry,
     OrganizationScopes scopes,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<NotificationDeliveryService> logger) : BackgroundService
 {
@@ -49,6 +52,7 @@ internal sealed partial class NotificationDeliveryService(
         using var timer = new PeriodicTimer(Period, time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 var sent = await RunOnceAsync(stoppingToken);

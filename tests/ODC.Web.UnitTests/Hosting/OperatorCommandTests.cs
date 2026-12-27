@@ -4,6 +4,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
+using ODC.Platform.Infrastructure.Maintenance;
+using ODC.Platform.Shared.Domain.Maintenance;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -58,6 +60,42 @@ public sealed class OperatorCommandTests
         Assert.Equal(["--urls=https://+:7180"], others);
     }
 
+    [Fact]
+    public void The_maintenance_keeps_its_options_with_their_values_and_leaves_the_settings_to_the_host()
+    {
+        string[] own = ["maintenance", "on", "full", "--from", "2026-12-28 22:00", "--for", "90", "--auto-end", "--message-uk", "--- Оновлення ---"];
+
+        var (command, settings) = OperatorCommands.Parse([.. own, "--Logging:LogLevel:Default=Warning"]);
+
+        Assert.Equal(own, command!);
+        Assert.Equal(["--Logging:LogLevel:Default=Warning"], settings);
+    }
+
+    [Fact]
+    public void The_maintenance_reads_its_times_as_kyiv_time()
+    {
+        var now = new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);
+
+        var planned = MaintenanceOrder.Read(["maintenance", "ON", "read-only", "--from", "2026-12-28 22:00", "--announce-from", "2026-07-02 08:00", "--for", "90", "--message-en", "Soon"], now);
+        var atOnce = MaintenanceOrder.Read(["maintenance", "on", "full", "--auto-end"], now);
+        var moved = MaintenanceOrder.Read(["maintenance", "until", "2026-07-01 13:30"], now);
+
+        // Kyiv is two hours ahead of UTC in winter and three in summer.
+        Assert.Equal(
+            new MaintenancePlan(
+                MaintenanceMode.ReadOnly,
+                new DateTimeOffset(2026, 12, 28, 20, 0, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 12, 28, 21, 30, 0, TimeSpan.Zero),
+                new DateTimeOffset(2026, 7, 2, 5, 0, 0, TimeSpan.Zero),
+                EndsAutomatically: false,
+                MessageUk: null,
+                MessageEn: "Soon"),
+            planned!.Plan);
+        Assert.Equal(new MaintenancePlan(MaintenanceMode.Full, null, now.AddHours(1), null, true, null, null), atOnce!.Plan);
+        Assert.Equal(new DateTimeOffset(2026, 7, 1, 10, 30, 0, TimeSpan.Zero), moved!.EndsAt);
+        Assert.Equal("2026-07-01 13:30", MaintenanceOrder.Write(moved.EndsAt!.Value));
+    }
+
     [Theory]
     [InlineData]
     [InlineData("migrate", "ORG")]
@@ -105,6 +143,22 @@ public sealed class OperatorCommandTests
     [InlineData("grant-administrator", "--all", "--yes")]
     [InlineData("grant-administrator", "ivan@example.com", "--force")]
     [InlineData("grant-administrator", "ivan@example.com", "--yes", "--yes")]
+    [InlineData("maintenance")]
+    [InlineData("maintenance", "status", "now")]
+    [InlineData("maintenance", "off", "now")]
+    [InlineData("maintenance", "until")]
+    [InlineData("maintenance", "until", "28.12.2026 22:00")]
+    [InlineData("maintenance", "until", "2026-03-29 03:30")]
+    [InlineData("maintenance", "on")]
+    [InlineData("maintenance", "on", "closed")]
+    [InlineData("maintenance", "on", "full", "--from")]
+    [InlineData("maintenance", "on", "full", "--from", "22:00")]
+    [InlineData("maintenance", "on", "full", "--for", "0")]
+    [InlineData("maintenance", "on", "full", "--for", "1.5")]
+    [InlineData("maintenance", "on", "full", "--for", "30", "--for", "40")]
+    [InlineData("maintenance", "on", "full", "--for", "30", "--until", "2026-12-28 23:00")]
+    [InlineData("maintenance", "on", "full", "--auto-end", "yes")]
+    [InlineData("maintenance", "on", "full", "--force")]
     public async Task Wrong_arguments_print_the_usage_and_exit_with_two(params string[] command)
     {
         await using var services = new ServiceCollection().BuildServiceProvider();

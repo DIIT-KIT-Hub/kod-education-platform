@@ -26,7 +26,7 @@ internal static class PreservationServices
         services.AddSingleton<TimeStampTrust>();
         services.AddSingleton<TimeStampAuthority>();
         services.AddSingleton<EvidenceAlerts>();
-        services.AddBackgroundWork<CaseEvidenceService>(WorkPlace.Worker);
+        services.AddBackgroundWork<CaseEvidenceService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         // Every process tells of a late renewal: one that does not stamp asks the organizations' databases, so a worker that
         // stopped is not what hides it.

@@ -1,7 +1,8 @@
 namespace ODC.Platform.Modules;
 
 /// <summary>
-/// Registers the background services of the cabinet, each with the place it runs in. <c>AddHostedService</c> itself is
+/// Registers the background services of the cabinet, each with the place it runs in and with what it does during a
+/// maintenance (a service that pauses awaits <c>MaintenancePause.WaitAsync</c> before each round; ADR 0011). <c>AddHostedService</c> itself is
 /// banned (<c>src/BannedSymbols.txt</c>): a service without a place would run twice once the cabinet is split.
 /// </summary>
 public static class BackgroundWork
@@ -13,12 +14,13 @@ public static class BackgroundWork
     /// <typeparam name="TService">The background service.</typeparam>
     /// <param name="services">The service collection.</param>
     /// <param name="place">Where it runs.</param>
+    /// <param name="maintenance">Whether it goes on or waits while the cabinet is read-only or closed.</param>
     /// <returns>The same collection.</returns>
-    public static IServiceCollection AddBackgroundWork<TService>(this IServiceCollection services, WorkPlace place)
+    public static IServiceCollection AddBackgroundWork<TService>(this IServiceCollection services, WorkPlace place, DuringMaintenance maintenance)
         where TService : class, IHostedService
     {
         ArgumentNullException.ThrowIfNull(services);
-        services.AddSingleton(new BackgroundWorkPlacement(typeof(TService), place));
+        services.AddSingleton(new BackgroundWorkPlacement(typeof(TService), place, maintenance));
         if (!IsHere(place, services.FindProcessRole()))
         {
             return services;

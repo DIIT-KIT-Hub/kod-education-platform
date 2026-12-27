@@ -18,6 +18,7 @@ internal static class StepUpEndpoints
     public static void MapStepUp(this IEndpointRouteBuilder endpoints)
         => endpoints.MapGroup($"{ApiRoutes.Root}/auth/step-up")
             .WithTags("Auth")
+            .WorksDuringMaintenance("ending or changing the maintenance needs a fresh confirmation")
             .MapEndpoint<ConfirmStepUpEndpoint>()
             .MapEndpoint<StartPasskeyStepUpEndpoint>()
             .MapEndpoint<ConfirmStepUpWithPasskeyEndpoint>();

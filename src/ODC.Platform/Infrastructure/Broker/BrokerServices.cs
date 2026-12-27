@@ -44,7 +44,7 @@ internal static class BrokerServices
 
             if (!string.IsNullOrWhiteSpace(configuration[BrokerOptions.HostKey]))
             {
-                services.AddBackgroundWork<BrokerService>(WorkPlace.Every);
+                services.AddBackgroundWork<BrokerService>(WorkPlace.Every, DuringMaintenance.Continues);
                 services.AddHealthChecks().AddCheck<BrokerHealthCheck>("broker", tags: [HealthCheckTags.Ready]);
             }
 

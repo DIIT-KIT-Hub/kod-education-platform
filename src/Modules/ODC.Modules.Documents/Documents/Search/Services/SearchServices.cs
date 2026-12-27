@@ -33,10 +33,10 @@ internal static class SearchServices
         services.AddScoped<DocumentTextSearch>();
         services.AddScoped<ManagedTexts>();
         services.AddScoped<DocumentIndexer>();
-        services.AddBackgroundWork<DocumentIndexingService>(WorkPlace.Worker);
+        services.AddBackgroundWork<DocumentIndexingService>(WorkPlace.Worker, DuringMaintenance.Pauses);
         services.AddSingleton<ITextRecognizer, RemoteTextRecognizer>();
         services.AddScoped<ScanIndexer>();
-        services.AddBackgroundWork<ScanIndexingService>(WorkPlace.Worker);
+        services.AddBackgroundWork<ScanIndexingService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RateLimitOptions>>(static (options, settings) =>
         {

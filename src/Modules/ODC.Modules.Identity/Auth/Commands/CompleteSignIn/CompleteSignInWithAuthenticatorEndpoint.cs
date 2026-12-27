@@ -14,7 +14,8 @@ internal sealed class CompleteSignInWithAuthenticatorEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/two-factor", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: the second factor");
 
     /// <summary>
     /// Completes the sign-in with an authenticator code.

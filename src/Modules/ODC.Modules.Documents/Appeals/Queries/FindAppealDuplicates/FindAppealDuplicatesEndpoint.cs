@@ -16,7 +16,8 @@ internal sealed class FindAppealDuplicatesEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("duplicate-searches", HandleAsync)
             .RequirePermission(Permissions.Appeals.Manage)
-            .RequireRateLimiting(AppealRateLimitPolicies.Searches);
+            .RequireRateLimiting(AppealRateLimitPolicies.Searches)
+            .WorksWhileReadOnly("a read: a search whose names travel in the body");
 
     /// <summary>
     /// Finds earlier appeals of the same applicant about the same. It only suggests: nothing is refused by it.

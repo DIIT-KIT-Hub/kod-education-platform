@@ -14,7 +14,8 @@ internal sealed class SignOutEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("logout", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("whoever leaves a computer must be able to sign out of it");
 
     /// <summary>
     /// Signs out: revokes the refresh token family, removes the token cookies and has the browser forget what it kept

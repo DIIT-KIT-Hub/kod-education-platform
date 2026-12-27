@@ -11,7 +11,9 @@ namespace ODC.Modules.Documents.Documents.External.Commands.LeaveExternalSession
 internal sealed class LeaveExternalSessionEndpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder group) => group.MapDelete("session", Handle);
+    public static void Map(IEndpointRouteBuilder group)
+        => group.MapDelete("session", Handle)
+            .WorksWhileReadOnly("the browser forgets its visit; nothing of the server changes");
 
     /// <summary>
     /// Removes the cookie.

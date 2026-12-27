@@ -15,7 +15,8 @@ internal sealed class ExportSealUsesEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("exports", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads);
+            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Writes the uses of the seal the filters select to an XLSX or CSV file.

@@ -12,6 +12,7 @@ using ODC.Modules.Identity.Auth.Activation.Persistence;
 using ODC.Modules.Identity.Auth.Activation.Services;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Access;
@@ -1102,7 +1103,10 @@ public sealed partial class AccountActivationTests : IClassFixture<PostgresDatab
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
 
-        using var cleanup = new ActivationCleanupService(_services.GetRequiredService<IServiceScopeFactory>(), _clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ActivationCleanupService>.Instance);
+        var scopes = _services.GetRequiredService<IServiceScopeFactory>();
+        using var maintenance = new MaintenanceState(scopes, _clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<MaintenanceState>.Instance);
+        var pause = new MaintenancePause(maintenance, Microsoft.Extensions.Options.Options.Create(new MaintenanceOptions()), _clock);
+        using var cleanup = new ActivationCleanupService(scopes, pause, _clock, Microsoft.Extensions.Logging.Abstractions.NullLogger<ActivationCleanupService>.Instance);
         await cleanup.StartAsync(TestContext.Current.CancellationToken);
         await Eventually.UntilAsync(async () => await CountChallengesAsync() == 1, TimeSpan.FromSeconds(10), "the request of yesterday swept at the start");
 

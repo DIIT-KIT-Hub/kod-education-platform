@@ -4,6 +4,7 @@ using ODC.Modules.Integrations.ApiKeys.Domain;
 using ODC.Modules.Integrations.ApiKeys.Options;
 using ODC.Modules.Integrations.ApiKeys.Persistence;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -15,11 +16,13 @@ namespace ODC.Modules.Integrations.ApiKeys.Services;
 /// </summary>
 /// <param name="scopeFactory">Opens a scope for a round.</param>
 /// <param name="options">The limits of the keys.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class ApiKeyRetentionService(
     IServiceScopeFactory scopeFactory,
     IOptions<ApiKeyOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<ApiKeyRetentionService> logger) : BackgroundService
 {
@@ -70,6 +73,7 @@ internal sealed partial class ApiKeyRetentionService(
         using var timer = new PeriodicTimer(Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();

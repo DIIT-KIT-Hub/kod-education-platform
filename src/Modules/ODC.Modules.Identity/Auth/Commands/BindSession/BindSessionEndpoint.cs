@@ -16,7 +16,8 @@ internal sealed class BindSessionEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("session/binding", HandleAsync)
-            .WithMetadata(new WithoutAntiforgeryAttribute("The proof is a signature over a challenge issued to this very sign-in, and no other site sends its cookies."));
+            .WithMetadata(new WithoutAntiforgeryAttribute("The proof is a signature over a challenge issued to this very sign-in, and no other site sends its cookies."))
+            .WorksDuringMaintenance("the browser binds a new sign-in to its device by itself");
 
     /// <summary>
     /// Binds the sign-in to a key of the browser's device. The browser itself sends it, right after a sign-in that offered

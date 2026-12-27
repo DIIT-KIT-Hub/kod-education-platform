@@ -14,7 +14,8 @@ internal sealed class RecordDocumentViewEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/views", HandleAsync)
-            .RequireRateLimiting(DocumentCardRateLimitPolicies.DocumentViews);
+            .RequireRateLimiting(DocumentCardRateLimitPolicies.DocumentViews)
+            .WorksWhileReadOnly("a mark of what the person has read");
 
     /// <summary>
     /// Records that the current user opened the card of a document (the author's own views are not counted).

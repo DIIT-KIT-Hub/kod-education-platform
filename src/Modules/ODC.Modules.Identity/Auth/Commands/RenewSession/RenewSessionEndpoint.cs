@@ -18,7 +18,8 @@ internal sealed class RenewSessionEndpoint : IEndpoint
             .AllowAnonymous()
             .WithMetadata(
                 new WithoutSignInAttribute(),
-                new WithoutAntiforgeryAttribute("The proof is a signature over a challenge issued to this very sign-in, and scripts cannot set the header that names it."));
+                new WithoutAntiforgeryAttribute("The proof is a signature over a challenge issued to this very sign-in, and scripts cannot set the header that names it."))
+            .WorksDuringMaintenance("the browser renews a sign-in bound to its device by itself: a maintenance ends nobody's sign-in");
 
     /// <summary>
     /// Renews a sign-in bound to a device: the browser itself sends it when the access cookie is over; the client's code never

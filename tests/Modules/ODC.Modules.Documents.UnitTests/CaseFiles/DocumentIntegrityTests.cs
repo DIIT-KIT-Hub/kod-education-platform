@@ -10,6 +10,7 @@ using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Queries.ListIntegrityChecks;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -166,7 +167,8 @@ public sealed class DocumentIntegrityTests(PostgresDatabase database) : CaseFile
     {
         await using var services = Services();
         var alerts = new IntegrityAlerts();
-        using var service = new CaseFileIntegrityService(Registry(), Scopes(services), alerts, Options.Create(new LongTermOptions { Enabled = true }), World.Clock, NullLogger<CaseFileIntegrityService>.Instance);
+        using var maintenance = new MaintenanceState(services.GetRequiredService<IServiceScopeFactory>(), World.Clock, NullLogger<MaintenanceState>.Instance);
+        using var service = new CaseFileIntegrityService(Registry(), Scopes(services), alerts, Options.Create(new LongTermOptions { Enabled = true }), new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), World.Clock), World.Clock, NullLogger<CaseFileIntegrityService>.Instance);
         await service.RunOnceAsync(Token);
 
         // Found by another server since: this one learns of it in its next round.

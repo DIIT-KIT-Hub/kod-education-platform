@@ -14,7 +14,8 @@ internal sealed class StartPasskeySignInEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/passkey/options", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in with a passkey: its challenge");
 
     /// <summary>
     /// Begins a sign-in with a passkey.

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Notifications.Telegram.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 
 namespace ODC.Modules.Notifications.Telegram.Services;
 
@@ -8,9 +9,10 @@ namespace ODC.Modules.Notifications.Telegram.Services;
 /// </summary>
 /// <param name="polling">Reads a batch.</param>
 /// <param name="options">The bot.</param>
+/// <param name="maintenance">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class TelegramPollingService(TelegramPolling polling, IOptions<TelegramOptions> options, TimeProvider time, ILogger<TelegramPollingService> logger) : BackgroundService
+internal sealed partial class TelegramPollingService(TelegramPolling polling, IOptions<TelegramOptions> options, MaintenancePause maintenance, TimeProvider time, ILogger<TelegramPollingService> logger) : BackgroundService
 {
     /// <summary>
     /// The pause after another server had the turn.
@@ -40,6 +42,7 @@ internal sealed partial class TelegramPollingService(TelegramPolling polling, IO
         {
             while (!stoppingToken.IsCancellationRequested)
             {
+                await maintenance.WaitAsync(stoppingToken);
                 switch (await RunAsync(stoppingToken))
                 {
                     case TelegramRound.Done:

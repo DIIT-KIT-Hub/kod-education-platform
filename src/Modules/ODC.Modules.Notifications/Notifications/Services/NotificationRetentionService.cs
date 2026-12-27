@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -15,12 +16,14 @@ namespace ODC.Modules.Notifications.Notifications.Services;
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs the work in an organization.</param>
 /// <param name="options">The retention.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class NotificationRetentionService(
     OrganizationRegistry registry,
     OrganizationScopes scopes,
     IOptions<NotificationRetentionOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<NotificationRetentionService> logger) : BackgroundService
 {
@@ -93,6 +96,7 @@ internal sealed partial class NotificationRetentionService(
         using var timer = new PeriodicTimer(Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 var deleted = await RunOnceAsync(stoppingToken);

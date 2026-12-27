@@ -17,7 +17,8 @@ internal sealed class ExportAppealReportEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("report-exports", HandleAsync)
             .RequirePermission(Permissions.Appeals.View, Permissions.Appeals.Manage)
-            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads);
+            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Writes the report of a period into a file.

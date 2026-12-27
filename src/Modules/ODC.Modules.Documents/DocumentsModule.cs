@@ -230,7 +230,7 @@ public sealed class DocumentsModule : IModule
             options.AddPolicy(SigningRateLimitPolicies.TaxNumberConfirmations, context => PersonRateLimits.Within(context, SigningRateLimitPolicies.TaxNumberConfirmations, limit, TimeSpan.FromHours(1)));
         });
         services.AddScoped<SignedFileRetention>();
-        services.AddBackgroundWork<SignedFileRetentionService>(WorkPlace.Worker);
+        services.AddBackgroundWork<SignedFileRetentionService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         // Which stored files are still named: the platform deletes the others a day later.
         services.AddSingleton<IStoredFileReferences, DocumentFileReferences>();
@@ -270,9 +270,9 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<INationalSignatures>(static provider => provider.GetRequiredService<IitSignatureVerifier>());
         services.AddSingleton<TrustDecisions>();
         services.AddSingleton<ITrustListApproval, TrustListApproval>();
-        services.AddBackgroundWork<TrustListRefreshService>(WorkPlace.Web);
+        services.AddBackgroundWork<TrustListRefreshService>(WorkPlace.Web, DuringMaintenance.Continues);
         services.AddSingleton<ISigningLibraryIntegrity, SigningLibraryIntegrity>();
-        services.AddBackgroundWork<SigningLibraryCheckService>(WorkPlace.Web);
+        services.AddBackgroundWork<SigningLibraryCheckService>(WorkPlace.Web, DuringMaintenance.Continues);
 
         // The readiness of the signing (/health/ready), where signatures are verified: with the requests. It keeps its answer,
         // so it is one instance.

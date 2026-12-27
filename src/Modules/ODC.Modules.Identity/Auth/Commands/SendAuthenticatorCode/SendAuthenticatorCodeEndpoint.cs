@@ -13,7 +13,8 @@ internal sealed class SendAuthenticatorCodeEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/authenticator/email-code", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: the e-mailed code asked for before a new authenticator is connected");
 
     /// <summary>
     /// E-mails the code that lets the pending user connect a new authenticator after an administrator's reset (audit AUTH-02:

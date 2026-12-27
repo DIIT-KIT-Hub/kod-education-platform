@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -16,6 +17,7 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Services;
 /// <param name="alerts">The late renewals the readiness tells of.</param>
 /// <param name="integrity">The damaged files it tells of, found here as well as by the regular check.</param>
 /// <param name="options">The settings.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class CaseEvidenceService(
@@ -24,6 +26,7 @@ internal sealed partial class CaseEvidenceService(
     EvidenceAlerts alerts,
     IntegrityAlerts integrity,
     IOptions<PreservationOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<CaseEvidenceService> logger) : BackgroundService
 {
@@ -60,6 +63,7 @@ internal sealed partial class CaseEvidenceService(
         using var timer = new PeriodicTimer(options.Value.Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await RunOnceAsync(stoppingToken);

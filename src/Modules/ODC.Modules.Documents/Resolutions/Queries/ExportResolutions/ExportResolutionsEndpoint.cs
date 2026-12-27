@@ -15,7 +15,8 @@ internal sealed class ExportResolutionsEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("exports", HandleAsync)
-            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads);
+            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Writes a list of resolutions with its filters into a file (at most 10 000).

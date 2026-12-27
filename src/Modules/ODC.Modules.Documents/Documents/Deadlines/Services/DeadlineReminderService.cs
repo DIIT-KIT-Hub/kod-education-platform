@@ -5,6 +5,7 @@ using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
 using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Resolutions.Services;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -19,12 +20,14 @@ namespace ODC.Modules.Documents.Documents.Deadlines.Services;
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="scopes">Runs the work in an organization.</param>
 /// <param name="options">The period.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class DeadlineReminderService(
     OrganizationRegistry registry,
     OrganizationScopes scopes,
     IOptions<DeadlineOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<DeadlineReminderService> logger) : BackgroundService
 {
@@ -106,6 +109,7 @@ internal sealed partial class DeadlineReminderService(
         using var timer = new PeriodicTimer(options.Value.Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 var reminded = await RunOnceAsync(stoppingToken);

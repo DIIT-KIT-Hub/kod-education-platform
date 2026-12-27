@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -14,6 +15,7 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 /// <param name="scopes">Runs the work in an organization.</param>
 /// <param name="signal">The organizations whose act was just begun.</param>
 /// <param name="options">The period.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class DestructionService(
@@ -21,6 +23,7 @@ internal sealed partial class DestructionService(
     OrganizationScopes scopes,
     DestructionSignal signal,
     IOptions<CaseFileOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<DestructionService> logger) : BackgroundService
 {
@@ -52,6 +55,7 @@ internal sealed partial class DestructionService(
         var nextRound = time.GetUtcNow();
         while (!stoppingToken.IsCancellationRequested)
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 if (time.GetUtcNow() >= nextRound)

@@ -3,5 +3,6 @@
 # A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.ArchitectureTests -c <configuration> --no-build -- --filter-class ODC.ArchitectureTests.MigrationHistory.MigrationOperationsTests
 # After a deliberate squash: ODC_UPDATE_MIGRATION_LIST=rewrite with the same command.
 Master|20261226184455_InitialCreate|70efa21e0af65c77f9018b5e7dcbb2896801c2a8d709949de81fe1d032500828
+Master|20261227172202_MaintenanceWindows|2314de5f8f735c6e52082dae986ef699524c0d8e0583bd23239e8a569df94db9
 Organization|20261226184746_InitialCreate|79160bb8c92defa7eab25da4aa8935772f54f5f3eebec8628bfc12a19b3a88a7
 Organization|20261226230828_AppealTermsTypeSignsLongTermCopies|f63482661d950df1a2e5daa711a4cc55fda5c04bfc42bc867ce1f49502a43491

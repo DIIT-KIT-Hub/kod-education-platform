@@ -58,6 +58,11 @@ public static class SignalNames
     public const string SignInEnded = "sign-in.ended";
 
     /// <summary>
+    /// The maintenance of the cabinet was planned, changed or ended.
+    /// </summary>
+    public const string MaintenanceChanged = "maintenance.changed";
+
+    /// <summary>
     /// Every name; a signal with another one is ignored.
     /// </summary>
     internal static readonly FrozenSet<string> All = new[]
@@ -72,5 +77,6 @@ public static class SignalNames
         RegistryChanged,
         AccessChanged,
         SignInEnded,
+        MaintenanceChanged,
     }.ToFrozenSet(StringComparer.Ordinal);
 }

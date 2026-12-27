@@ -16,7 +16,8 @@ internal sealed class SearchAppealsEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("searches", HandleAsync)
-            .RequireRateLimiting(AppealRateLimitPolicies.Searches);
+            .RequireRateLimiting(AppealRateLimitPolicies.Searches)
+            .WorksWhileReadOnly("a read: a search whose names travel in the body");
 
     /// <summary>
     /// Lists the appeals. The filters come in the body: a searched name never gets into an address.

@@ -25,7 +25,7 @@ internal static class CompositionServices
         services.AddSingleton<IDocumentConverter>(static provider => provider.GetRequiredService<IOptions<ProcessingOptions>>().Value.IsConfigured
             ? provider.GetRequiredService<RemoteDocumentConverter>()
             : provider.GetRequiredService<LibreOfficeConverter>());
-        services.AddBackgroundWork<ConversionCheckService>(WorkPlace.Web);
+        services.AddBackgroundWork<ConversionCheckService>(WorkPlace.Web, DuringMaintenance.Continues);
         services.AddScoped<CompositionFactsReader>();
         services.AddScoped<DocumentComposer>();
         services.AddScoped<DocumentSources>();

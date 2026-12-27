@@ -17,7 +17,8 @@ internal sealed class CountAcquaintanceRecipientsEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/acquaintance/recipient-counts", HandleAsync)
             .RequireRateLimiting(RateLimitPolicies.PeopleSearch)
-            .RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage, Permissions.Documents.Acquaint);
+            .RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage, Permissions.Documents.Acquaint)
+            .WorksWhileReadOnly("a read: how many people a choice reaches");
 
     /// <summary>
     /// Counts the people a choice of units, positions, groups and people comes to. A POST only because the choice is long:

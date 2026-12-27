@@ -12,7 +12,8 @@ internal sealed class MarkAllNotificationsReadEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPut("read", HandleAsync);
+        => group.MapPut("read", HandleAsync)
+            .WorksWhileReadOnly("a mark of what the person has read");
 
     /// <summary>
     /// Marks every notification read.

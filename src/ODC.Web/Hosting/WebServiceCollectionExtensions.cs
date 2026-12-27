@@ -84,7 +84,7 @@ internal static class WebServiceCollectionExtensions
             services.AddSignalR(static options => options.AddFilter<OrganizationHubFilter>()).AddJsonProtocol(static options => ConfigureJson(options.PayloadSerializerOptions)).AddBackplane(configuration);
             services.AddSingleton<LiveConnections>();
             services.AddSingleton<ILiveSignIns>(static sp => sp.GetRequiredService<LiveConnections>());
-            services.AddBackgroundWork<LiveSignInCheckService>(WorkPlace.Web);
+            services.AddBackgroundWork<LiveSignInCheckService>(WorkPlace.Web, DuringMaintenance.Continues);
             services.AddSingleton<TypingSignals>();
             services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
             services.AddSingleton<ILiveMessages, LiveMessages>();

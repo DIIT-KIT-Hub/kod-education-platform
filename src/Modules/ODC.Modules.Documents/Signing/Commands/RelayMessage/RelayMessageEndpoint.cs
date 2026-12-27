@@ -16,7 +16,8 @@ internal sealed class RelayMessageEndpoint : IEndpoint
         => group.MapMethods("proxy", [HttpMethods.Get, HttpMethods.Post], HandleAsync)
             .RequireRateLimiting(SigningRateLimitPolicies.EuSignProxy)
             .LimitRequestSize(EuSignRelay.MaxBodyLength)
-            .WithLongAnswer();
+            .WithLongAnswer()
+            .WorksWhileReadOnly("the signing library asks the providers through it, also to verify a signature; nothing is kept");
 
     /// <summary>
     /// Passes a message of the signing library to a server of a provider (<see cref="EuSignRelay"/>). It binds nothing of the

@@ -14,7 +14,8 @@ internal sealed class SignInEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: an administrator must be able to come in and end the maintenance");
 
     /// <summary>
     /// Verifies the e-mail and password.

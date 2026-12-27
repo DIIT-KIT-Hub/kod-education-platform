@@ -14,7 +14,8 @@ internal sealed class GetPendingSignInEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapGet("login/pending", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: what the page asks for next");
 
     /// <summary>
     /// Describes the sign-in waiting for the second factor.

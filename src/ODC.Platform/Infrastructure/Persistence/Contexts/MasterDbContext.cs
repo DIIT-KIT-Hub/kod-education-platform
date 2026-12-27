@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Maintenance;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -93,6 +94,11 @@ public sealed class MasterDbContext(DbContextOptions<MasterDbContext> options)
     /// Gets the records of the backups.
     /// </summary>
     public DbSet<BackupRun> BackupRuns => Set<BackupRun>();
+
+    /// <summary>
+    /// Gets the maintenance windows of the cabinet: the open one, if any, and the history (ADR 0011).
+    /// </summary>
+    public DbSet<MaintenanceWindow> MaintenanceWindows => Set<MaintenanceWindow>();
 
     /// <summary>
     /// Gets the e-mails waiting to be sent (encrypted), with their attempts.

@@ -17,6 +17,7 @@ internal static class SsoEndpoints
     public static void MapSso(this IEndpointRouteBuilder endpoints)
         => endpoints.MapGroup($"{ApiRoutes.Root}/auth/sso")
             .WithTags("Auth")
+            .WorksDuringMaintenance("the sign-in at the provider of an organization")
             .MapEndpoint<ListSsoProvidersEndpoint>()
             .MapEndpoint<StartSsoEndpoint>()
             .MapEndpoint<CompleteSsoEndpoint>();

@@ -16,6 +16,7 @@ using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -73,6 +74,16 @@ public static class DependencyInjection
 
             services.AddSingleton(TimeProvider.System);
             services.AddMemoryCache();
+
+            // The maintenance of the cabinet (ADR 0011). Its watch reads it before the host starts any other service, so the
+            // others and the listener know from the beginning that the cabinet is closed.
+            services.Configure<MaintenanceOptions>(configuration.GetSection(MaintenanceOptions.SectionName));
+            services.AddSingleton<MaintenanceState>();
+            services.AddSingleton<MaintenancePause>();
+            services.AddSingleton<MaintenanceBypass>();
+            services.AddScoped<MaintenanceAdministration>();
+            services.AddScoped<MaintenanceEmails>();
+            services.AddBackgroundWork<MaintenanceWatchService>(WorkPlace.Every, DuringMaintenance.Continues);
             services.Configure<DatabaseOptions>(configuration.GetSection(DatabaseOptions.SectionName));
             services.Configure<OrganizationOptions>(configuration.GetSection(OrganizationOptions.SectionName));
             services.AddSingleton<OrganizationSecrets>();
@@ -98,7 +109,7 @@ public static class DependencyInjection
             services.AddSingleton<AccessCache>();
             services.AddSingleton<MemberRepairs>();
             services.AddSingleton<MemberCopies>();
-            services.AddBackgroundWork<MemberRepairService>(WorkPlace.Worker);
+            services.AddBackgroundWork<MemberRepairService>(WorkPlace.Worker, DuringMaintenance.Continues);
             services.AddSingleton<IAccountPermissions, AccountPermissions>();
             services.AddSingleton<PlatformAdministrators>();
             services.AddSingleton<AdministratorGrants>();
@@ -117,9 +128,9 @@ public static class DependencyInjection
             services.AddScoped<IOrganizationProvisioning>(static provider => provider.GetRequiredService<OrganizationProvisioning>());
             services.AddSingleton<OrganizationCreationQueue>();
             services.AddSingleton<OrganizationCreationService>();
-            services.AddBackgroundWork<OrganizationCreationService>(WorkPlace.Worker);
+            services.AddBackgroundWork<OrganizationCreationService>(WorkPlace.Worker, DuringMaintenance.Continues);
             services.AddSingleton<DeferredOrganizationsService>();
-            services.AddBackgroundWork<DeferredOrganizationsService>(WorkPlace.Every);
+            services.AddBackgroundWork<DeferredOrganizationsService>(WorkPlace.Every, DuringMaintenance.Continues);
 
             // Backups: by the schedule, on request and by the operator's command, all recorded.
             services.Configure<BackupOptions>(configuration.GetSection(BackupOptions.SectionName));
@@ -128,7 +139,7 @@ public static class DependencyInjection
             services.AddSingleton<BackupPruning>();
             services.AddSingleton<BackupQueue>();
             services.AddScoped<BackupStatusReader>();
-            services.AddBackgroundWork<BackupService>(WorkPlace.Worker);
+            services.AddBackgroundWork<BackupService>(WorkPlace.Worker, DuringMaintenance.Continues);
 
             // The cabinet's own metrics and the database commands of a request (its log line, OpenTelemetry).
             services.AddMetrics();
@@ -148,7 +159,7 @@ public static class DependencyInjection
             services.AddScoped<AuditChainInterceptor>();
             services.Configure<AuditChainOptions>(configuration.GetSection(AuditChainOptions.SectionName));
             services.AddSingleton<AuditTrails>();
-            services.AddBackgroundWork<AuditCheckpointService>(WorkPlace.Worker);
+            services.AddBackgroundWork<AuditCheckpointService>(WorkPlace.Worker, DuringMaintenance.Continues);
             services.AddScoped<OutboxLedger>();
             services.AddScoped<OutboxInterceptor>();
             services.AddScoped<OutboxDelivery>();
@@ -160,7 +171,7 @@ public static class DependencyInjection
             services.AddSingleton<OutboxSchedule>();
             services.AddSingleton<OutboxGate>();
             services.AddSingleton<OutboxAdministration>();
-            services.AddBackgroundWork<OutboxDispatcher>(WorkPlace.Worker);
+            services.AddBackgroundWork<OutboxDispatcher>(WorkPlace.Worker, DuringMaintenance.Continues);
             services.AddScoped(static provider => new MemberSync(provider.GetRequiredService<MemberCopies>().CopyAsync, provider.GetRequiredService<MemberRepairs>()));
             services.AddScoped<MemberQueueInterceptor>();
             services.AddDbContext<MasterDbContext>((provider, options) => options
@@ -230,7 +241,7 @@ public static class DependencyInjection
             services.AddSingleton<StorageCopy>();
             services.AddScoped<IFileStorage, LocalFileStorage>();
             services.AddSingleton<OrphanSweep>();
-            services.AddBackgroundWork<StoredFileOrphanService>(WorkPlace.Worker);
+            services.AddBackgroundWork<StoredFileOrphanService>(WorkPlace.Worker, DuringMaintenance.Pauses);
             services.AddFileScanning(configuration);
             services.AddSingleton<StorageUsage>();
             services.AddSingleton<IStorageSpace, StorageSpace>();
@@ -252,14 +263,14 @@ public static class DependencyInjection
                 provider.GetRequiredService<ICurrentUser>(),
                 provider.GetRequiredService<ImageFairness>()));
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
-            services.AddBackgroundWork<MediaCleanupService>(WorkPlace.Worker);
+            services.AddBackgroundWork<MediaCleanupService>(WorkPlace.Worker, DuringMaintenance.Pauses);
             services.AddSingleton<EmailQueue>();
             services.AddScoped<EmailWakeInterceptor>();
             services.AddScoped<IEmailOutbox, EmailOutbox>();
             services.AddSingleton<EmailAdministration>();
             services.AddSingleton<IDomainRecords, DnsDomainRecords>();
             services.AddSingleton<SenderDomain>();
-            services.AddBackgroundWork<SmtpEmailSender>(WorkPlace.Worker);
+            services.AddBackgroundWork<SmtpEmailSender>(WorkPlace.Worker, DuringMaintenance.Continues);
 
             return services;
         }
@@ -351,7 +362,7 @@ public static class DependencyInjection
             }
 
             services.AddSingleton<JwtTokenService>();
-            services.AddBackgroundWork<JwtKeyMonitor>(WorkPlace.Auth);
+            services.AddBackgroundWork<JwtKeyMonitor>(WorkPlace.Auth, DuringMaintenance.Continues);
             services.AddSingleton<SignInStandings>();
             services.AddSingleton<RefreshTokenStore>();
             services.AddSingleton<TokenCookies>();
@@ -360,9 +371,9 @@ public static class DependencyInjection
             services.AddScoped<SignInRenewal>();
             services.AddScoped<IStepUp, StepUp>();
             services.AddSingleton<TwoFactorRedemptions>();
-            services.AddBackgroundWork<RefreshTokenCleanupService>(WorkPlace.Worker);
+            services.AddBackgroundWork<RefreshTokenCleanupService>(WorkPlace.Worker, DuringMaintenance.Pauses);
             services.AddSingleton<SignInGuardStore>();
-            services.AddBackgroundWork<SignInGuardCleanupService>(WorkPlace.Worker);
+            services.AddBackgroundWork<SignInGuardCleanupService>(WorkPlace.Worker, DuringMaintenance.Continues);
             services.AddScoped<AccountAddresses>();
         }
 

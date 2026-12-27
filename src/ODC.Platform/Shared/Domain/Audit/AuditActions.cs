@@ -960,4 +960,38 @@ public static class AuditActions
 
     /// <summary>A SCIM connection let an account go: blocked, without the position the connection gave.</summary>
     public const string ScimUserRemoved = "integrations.scim-user-removed";
+
+    /// <summary>
+    /// A maintenance of the cabinet was planned (ADR 0011): by a platform administrator or by the operator's command
+    /// <c>maintenance on</c>. The platform's trail; the entity is the window; the details name its mode and its planned
+    /// start and end in Kyiv time.
+    /// </summary>
+    public const string MaintenanceScheduled = "maintenance.scheduled";
+
+    /// <summary>A planned or running maintenance was changed: its time, its mode, how it ends or its message.</summary>
+    public const string MaintenanceChanged = "maintenance.changed";
+
+    /// <summary>
+    /// A maintenance began: the cabinet is read-only or closed. Written once per window — with the change that begins it
+    /// at once, else by the background work when the planned start has come (by the system).
+    /// </summary>
+    public const string MaintenanceStarted = "maintenance.started";
+
+    /// <summary>
+    /// A maintenance that had begun ended: by a platform administrator, by the operator (<c>maintenance off</c>) or, for
+    /// a window that ends as planned, by the clock (by the system).
+    /// </summary>
+    public const string MaintenanceEnded = "maintenance.ended";
+
+    /// <summary>A planned maintenance was called off before it began.</summary>
+    public const string MaintenanceCancelled = "maintenance.cancelled";
+
+    /// <summary>
+    /// A platform administrator began to work in the cabinet during a maintenance (the bypass of their sign-in), after a
+    /// fresh confirmation with the second factor.
+    /// </summary>
+    public const string MaintenanceBypassStarted = "maintenance.bypass-started";
+
+    /// <summary>A platform administrator ended the bypass of their sign-in.</summary>
+    public const string MaintenanceBypassEnded = "maintenance.bypass-ended";
 }

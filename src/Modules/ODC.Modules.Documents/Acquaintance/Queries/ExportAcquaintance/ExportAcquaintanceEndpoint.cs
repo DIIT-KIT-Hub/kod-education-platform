@@ -17,7 +17,8 @@ internal sealed class ExportAcquaintanceEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/acquaintance/rounds/{roundId:guid}/exports", HandleAsync)
             .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
-            .RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage, Permissions.Documents.Acquaint);
+            .RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage, Permissions.Documents.Acquaint)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Writes the sheet of a round to an XLSX or CSV file.

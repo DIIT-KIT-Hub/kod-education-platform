@@ -26,12 +26,12 @@ internal static class CaseFileServices
         services.AddOptions<CaseFileOptions>().BindConfiguration(CaseFileOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<DestructionSignal>();
         services.AddScoped<DocumentDestruction>();
-        services.AddBackgroundWork<DestructionService>(WorkPlace.Worker);
+        services.AddBackgroundWork<DestructionService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         services.AddOptions<LongTermOptions>().BindConfiguration(LongTermOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<DocumentIntegrity>();
         services.AddSingleton<IntegrityAlerts>();
-        services.AddBackgroundWork<CaseFileIntegrityService>(WorkPlace.Worker);
+        services.AddBackgroundWork<CaseFileIntegrityService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         // The alerts of a finished round are in the memory of the process that checks the files (for an organization whose
         // round it has not finished the check asks the database), so only its readiness tells them.

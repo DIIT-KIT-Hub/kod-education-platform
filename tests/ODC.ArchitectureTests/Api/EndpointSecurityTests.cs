@@ -25,7 +25,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     /// cookie of the browser and nothing else), the client's page and its
     /// former addresses, the renewal of a sign-in bound to its device (its access cookie is over; the refresh cookie and a
     /// signature with the device's key say who it is), the public facts of a document for whoever holds a copy with its code (160 random bits,
-    /// the same 404 for whatever leads nowhere), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
+    /// the same 404 for whatever leads nowhere), whether the cabinet is under maintenance (only what is announced: whoever cannot sign in
+    /// then has to know why), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
     /// document with its reference page.
     /// </summary>
     private static readonly HashSet<string> Anonymous =
@@ -73,6 +74,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "GET /api/v1/notifications/unsubscribe",
         "POST /api/v1/notifications/unsubscribe",
         "GET /api/v1/verification/{code}",
+        "GET /api/v1/maintenance",
     ];
 
     /// <summary>
@@ -95,6 +97,14 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /api/v1/auth/session/renewal",
         "POST /api/v1/notifications/unsubscribe",
     ];
+
+    /// <summary>
+    /// The anonymous endpoints outside the sign-in that read the sign-in when there is one, with the reason.
+    /// </summary>
+    private static readonly Dictionary<string, string> ReadingTheSignIn = new(StringComparer.Ordinal)
+    {
+        ["GET /api/v1/maintenance"] = "it tells a platform administrator that they manage the maintenance and whether their sign-in works during it",
+    };
 
     /// <summary>
     /// The host.
@@ -145,7 +155,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
 
     /// <summary>
     /// Audit RATE-03: the cookies of a request to the client's page, a file or a health word are not read, so none of them
-    /// asks the database or renews a token. Everything else outside the API needs a reason to be on the list.
+    /// asks the database or renews a token. Everything else outside the API needs a reason to be on the list, and an anonymous
+    /// address of the API that does read the sign-in is in <see cref="ReadingTheSignIn"/>.
     /// </summary>
     [Fact]
     public void The_pages_and_files_outside_the_api_read_no_sign_in()
@@ -155,7 +166,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
             .Select(static e => e.Name)
             .Where(static name => !name.Contains(" /api/v1/auth/", StringComparison.Ordinal) && !name.Contains(" /openapi/", StringComparison.Ordinal) && !name.Contains(" /scalar/", StringComparison.Ordinal));
 
-        Assert.Empty(reading);
+        Assert.Equal(ReadingTheSignIn.Keys, reading);
     }
 
     [Fact]

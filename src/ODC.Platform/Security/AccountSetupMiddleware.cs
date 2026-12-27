@@ -16,6 +16,12 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
     private static readonly PathString[] AllowedPaths = [new(ApiRoutes.Root + "/auth"), new(ApiRoutes.Root + "/profile/photo")];
 
     /// <summary>
+    /// The state of a maintenance (ADR 0011): every page asks for it, the page of the setup too. Only this very address:
+    /// the administration of a maintenance under it waits for the photo like everything else.
+    /// </summary>
+    private static readonly PathString MaintenanceStatus = new(ApiRoutes.Root + "/maintenance");
+
+    /// <summary>
     /// Processes the request.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
@@ -30,7 +36,8 @@ public sealed class AccountSetupMiddleware(RequestDelegate next)
             || user.ExternalInvitationId is not null
             || user.ScimConnectionId is not null
             || !context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-            || Array.Exists(AllowedPaths, p => context.Request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase)))
+            || Array.Exists(AllowedPaths, p => context.Request.Path.StartsWithSegments(p, StringComparison.OrdinalIgnoreCase))
+            || (HttpMethods.IsGet(context.Request.Method) && context.Request.Path.Equals(MaintenanceStatus, StringComparison.OrdinalIgnoreCase)))
         {
             return next(context);
         }

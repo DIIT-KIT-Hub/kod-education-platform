@@ -33,7 +33,7 @@ internal static class ExternalServices
         services.AddScoped<ExternalReminders>();
         services.AddSingleton<ExternalSessions>();
         services.AddSingleton<ExternalChallenges>();
-        services.AddBackgroundWork<ExternalUpkeepService>(WorkPlace.Worker);
+        services.AddBackgroundWork<ExternalUpkeepService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         // Wherever requests are answered, the authentication server too: the host names this scheme for every request.
         if (services.FindProcessRole().AnswersRequests)

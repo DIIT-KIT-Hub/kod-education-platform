@@ -19,7 +19,8 @@ internal sealed class ReadIncomingFileEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("readings", HandleAsync)
             .RequireRateLimiting(CaptureRateLimitPolicies.Captures)
-            .LimitRequestSize(DocumentFileRules.MaxDocumentRequestSize);
+            .LimitRequestSize(DocumentFileRules.MaxDocumentRequestSize)
+            .WorksWhileReadOnly("a read: proposals from a file that is not kept");
 
     /// <summary>
     /// Reads a received file and proposes values for its registration. Nothing is saved (multipart form with the file).

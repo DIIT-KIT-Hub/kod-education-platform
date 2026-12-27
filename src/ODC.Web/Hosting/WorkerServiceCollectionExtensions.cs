@@ -48,7 +48,7 @@ internal static class WorkerServiceCollectionExtensions
 
             // No connection is open here: those of a sign-in that ends in this process are closed by the web process's check
             // (LiveSignInCheckService), which is named here only so that every process knows the same table of places.
-            services.AddBackgroundWork<LiveSignInCheckService>(WorkPlace.Web);
+            services.AddBackgroundWork<LiveSignInCheckService>(WorkPlace.Web, DuringMaintenance.Continues);
             services.AddSingleton<LiveConnections>();
             services.AddSingleton<ILiveSignIns>(static sp => sp.GetRequiredService<LiveConnections>());
 

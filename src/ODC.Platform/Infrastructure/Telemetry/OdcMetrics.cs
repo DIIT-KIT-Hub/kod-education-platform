@@ -93,6 +93,26 @@ public sealed class OdcMetrics
     private readonly Counter<long> _brokerSignals;
 
     /// <summary>
+    /// The requests refused because of a maintenance by its mode.
+    /// </summary>
+    private readonly Counter<long> _maintenanceRefusals;
+
+    /// <summary>
+    /// The meter, for the instrument created only once somebody can answer it.
+    /// </summary>
+    private readonly Meter _meter;
+
+    /// <summary>
+    /// Guards <see cref="_maintenancePhase"/>.
+    /// </summary>
+    private readonly Lock _observing = new();
+
+    /// <summary>
+    /// Where the cabinet stands in a maintenance; nothing until <see cref="ObserveMaintenancePhase"/>.
+    /// </summary>
+    private ObservableGauge<int>? _maintenancePhase;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="OdcMetrics"/> class.
     /// </summary>
     /// <param name="meterFactory">Creates the meter of the container.</param>
@@ -119,6 +139,8 @@ public sealed class OdcMetrics
         _brokerPublished = meter.CreateCounter<long>("odc.broker.published", unit: "{message}", description: "The messages given to the broker by their kind and outcome.");
         _brokerConsumed = meter.CreateCounter<long>("odc.broker.consumed", unit: "{message}", description: "The pointers to the outbox taken from the broker by what became of them.");
         _brokerSignals = meter.CreateCounter<long>("odc.broker.signals", unit: "{signal}", description: "The signals received from other processes by their name.");
+        _maintenanceRefusals = meter.CreateCounter<long>("odc.maintenance.refusals", unit: "{request}", description: "The requests refused because of a maintenance of the cabinet, by its mode.");
+        _meter = meter;
     }
 
     /// <summary>
@@ -253,4 +275,27 @@ public sealed class OdcMetrics
     /// </summary>
     /// <param name="name">One of the fixed names of the signals.</param>
     public void RecordSignalReceived(string name) => _brokerSignals.Add(1, new KeyValuePair<string, object?>("odc.broker.signal", name));
+
+    /// <summary>
+    /// Records a request refused because of a maintenance.
+    /// </summary>
+    /// <param name="mode"><c>read_only</c> or <c>full</c>.</param>
+    public void RecordMaintenanceRefusal(string mode) => _maintenanceRefusals.Add(1, new KeyValuePair<string, object?>("odc.maintenance.mode", mode));
+
+    /// <summary>
+    /// Has the gauge <c>odc.maintenance.phase</c> tell where the cabinet stands. It is created by the first call; another one
+    /// changes nothing.
+    /// </summary>
+    /// <param name="phase">Answers 0 (none), 1 (announced), 2 (read-only) or 3 (closed).</param>
+    public void ObserveMaintenancePhase(Func<int> phase)
+    {
+        ArgumentNullException.ThrowIfNull(phase);
+        lock (_observing)
+        {
+            _maintenancePhase ??= _meter.CreateObservableGauge(
+                "odc.maintenance.phase",
+                phase,
+                description: "The maintenance of the cabinet: 0 none, 1 announced, 2 read-only, 3 closed.");
+        }
+    }
 }

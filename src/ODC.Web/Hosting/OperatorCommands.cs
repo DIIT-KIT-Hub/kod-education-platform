@@ -67,6 +67,9 @@ namespace ODC.Web.Hosting;
 /// <item><c>anonymize-account EMAIL [--yes]</c>: says what the erasure of a blocked account's personal data changes and
 /// what stays; with <c>--yes</c> does it, audited (audit finding DB-13; <see cref="AccountAnonymization"/>).</item>
 /// <item><c>storage copy --to s3|folder [--verify]</c>: copies every stored file to the other store (<see cref="StorageCopy"/>).</item>
+/// <item><c>maintenance status | on read-only|full […] | until "YYYY-MM-DD HH:mm" | off</c>: shows, begins or plans, prolongs
+/// and ends the maintenance of the cabinet (ADR 0011, <see cref="MaintenanceOrder"/>), audited; the running processes find
+/// the change in the database within <c>Maintenance:RefreshSeconds</c>.</item>
 /// </list>
 /// </summary>
 internal static partial class OperatorCommands
@@ -84,12 +87,12 @@ internal static partial class OperatorCommands
     /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | email domain | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify]";
+    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | email domain | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify] | maintenance status | maintenance on read-only|full [--from \"YYYY-MM-DD HH:mm\"] [--until \"YYYY-MM-DD HH:mm\" | --for MINUTES] [--announce-from \"YYYY-MM-DD HH:mm\"] [--auto-end] [--message-uk \"…\"] [--message-en \"…\"] | maintenance until \"YYYY-MM-DD HH:mm\" | maintenance off (Kyiv time)";
 
     /// <summary>
     /// The commands.
     /// </summary>
-    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator", "anonymize-account", "storage" };
+    private static readonly HashSet<string> Names = new(StringComparer.OrdinalIgnoreCase) { "migrate", "backup", "restore", "rotate-passwords", "rotate-file-key", "trust-list", "audit-archive", "audit-verify", "outbox", "email", "platform-key", "grant-administrator", "anonymize-account", "storage", MaintenanceOrder.Name };
 
     /// <summary>
     /// Splits the command (and its own arguments) from the host's settings (<c>--key=value</c>).
@@ -102,6 +105,12 @@ internal static partial class OperatorCommands
         if (args.Length == 0 || !Names.Contains(args[0]))
         {
             return (null, args);
+        }
+
+        if (string.Equals(args[0], MaintenanceOrder.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            var own = MaintenanceOrder.CountArguments(args);
+            return (args[..own], args[own..]);
         }
 
         var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes" or "--to" or "--verify" or WithoutTrail).ToArray();
@@ -586,6 +595,9 @@ internal static partial class OperatorCommands
             case "email" when command.Length == 3 && string.Equals(command[1], "retry", StringComparison.OrdinalIgnoreCase) && (command[2] == "--all" || Guid.TryParse(command[2], out _)):
             case "email" when command.Length is 3 or 4 && string.Equals(command[1], "discard", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(command[2], out _) && (command.Length == 3 || command[3] == "--yes"):
                 return await RunEmailAsync(services.GetRequiredService<EmailAdministration>(), command, output, error, cancellationToken);
+
+            case MaintenanceOrder.Name when MaintenanceOrder.Read(command, (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow()) is { } order:
+                return await RunMaintenanceAsync(services, order, output, error, cancellationToken);
         }
 
         await error.WriteLineAsync(Usage.AsMemory(), cancellationToken);

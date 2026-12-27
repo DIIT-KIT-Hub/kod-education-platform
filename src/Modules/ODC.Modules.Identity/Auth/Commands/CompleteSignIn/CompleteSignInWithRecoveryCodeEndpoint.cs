@@ -14,7 +14,8 @@ internal sealed class CompleteSignInWithRecoveryCodeEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/recovery", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in: a recovery code instead of the second factor");
 
     /// <summary>
     /// Completes the sign-in with a one-time recovery code instead of the authenticator.

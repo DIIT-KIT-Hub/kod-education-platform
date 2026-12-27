@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Platform.Infrastructure.Identity.Tokens;
@@ -9,11 +10,13 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
 /// <param name="redemptions">The uses of the second-factor tokens.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class RefreshTokenCleanupService(
     IServiceScopeFactory scopeFactory,
     TwoFactorRedemptions redemptions,
+    MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<RefreshTokenCleanupService> logger) : BackgroundService
 {
@@ -28,6 +31,7 @@ internal sealed partial class RefreshTokenCleanupService(
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();

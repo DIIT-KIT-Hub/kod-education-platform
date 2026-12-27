@@ -13,7 +13,8 @@ internal sealed class SignInWithPasskeyEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("login/passkey", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the sign-in with a passkey");
 
     /// <summary>
     /// Signs in with a passkey: it replaces the password and the authenticator code.

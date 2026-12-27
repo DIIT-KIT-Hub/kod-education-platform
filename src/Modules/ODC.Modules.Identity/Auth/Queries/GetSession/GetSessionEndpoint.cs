@@ -15,7 +15,8 @@ internal sealed class GetSessionEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapGet("session", HandleAsync);
+        => group.MapGet("session", HandleAsync)
+            .WorksDuringMaintenance("when the sign-in ends: a maintenance ends nobody's sign-in");
 
     /// <summary>
     /// Tells how long the sign-in of this browser still lasts. Asking does not prolong it, and neither does any other

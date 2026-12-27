@@ -24,7 +24,8 @@ internal sealed class GetAuthContextEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapGet("context", HandleAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("who is signed in: every page begins with it, the sign-in and the page of the maintenance too");
 
     /// <summary>
     /// Gets the start context of the application: language, antiforgery token, the signed-in user and their

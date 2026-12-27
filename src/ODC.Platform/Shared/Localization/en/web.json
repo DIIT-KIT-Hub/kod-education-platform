@@ -153,5 +153,7 @@
   "document-pack|Оплата рахунка": "Invoice payment",
   "Кабінет зараз читає інші файли. Спробуйте ще раз за хвилину або заповніть картку самостійно.": "The cabinet is reading other files now. Try again in a minute or fill in the card yourself.",
   "Читання даних із файлу вимкнено в цьому кабінеті.": "Reading data from files is turned off in this cabinet.",
-  "Дані з файлу бачить лише той, хто заповнює картку документа.": "Only the person who fills in the document’s card sees the data read from the file."
+  "Дані з файлу бачить лише той, хто заповнює картку документа.": "Only the person who fills in the document’s card sees the data read from the file.",
+  "Триває обслуговування кабінету. Спробуйте пізніше.": "The cabinet is under maintenance. Try again later.",
+  "Триває обслуговування кабінету: зараз його можна лише читати. Зміни не збережено — повторіть їх після завершення.": "The cabinet is under maintenance and is read-only for now. Your changes were not saved. Make them again once the maintenance is over."
 }

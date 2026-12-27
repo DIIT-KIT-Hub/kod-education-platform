@@ -22,6 +22,7 @@ using ODC.Modules.Notifications.Notifications.Options;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.Notifications.Notifications.Queries.ListNotifications;
 using ODC.Modules.Notifications.Notifications.Services;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -408,10 +409,12 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var services = _world.As(_world.EmployeeA);
+        using var maintenance = new MaintenanceState(services.Get<IServiceScopeFactory>(), clock, NullLogger<MaintenanceState>.Instance);
         using var service = new NotificationRetentionService(
             services.Get<OrganizationRegistry>(),
             services.Get<OrganizationScopes>(),
             Options.Create(new NotificationRetentionOptions()),
+            new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), clock),
             clock,
             NullLogger<NotificationRetentionService>.Instance);
         await service.StartAsync(TestContext.Current.CancellationToken);

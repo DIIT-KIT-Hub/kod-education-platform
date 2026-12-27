@@ -210,6 +210,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         ["/api/v1/auth/sso/{id}/start"] = "a step of the sign-in before anybody is signed in: the providers belong to the platform",
         ["/api/v1/sign-in-providers/{id}"] = "the providers belong to the platform (administration.all alone: SsoTests)",
         ["/api/v1/profile/sessions/{id}"] = "the person's own sign-ins, the same in every organization (SessionTests: nobody ends another's)",
+        ["/api/v1/maintenance/windows/{id}"] = "the maintenance is the whole cabinet's (administration.all alone: MaintenanceTests)",
+        ["/api/v1/maintenance/windows/{id}/end"] = "the maintenance is the whole cabinet's (administration.all alone: MaintenanceTests)",
         ["/api/v1/verification/{code}"] = "public on purpose: the code itself opens the few facts of its document to anybody (DocumentVerificationTests)",
     };
 

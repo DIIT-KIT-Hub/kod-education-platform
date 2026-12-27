@@ -17,7 +17,8 @@ internal sealed class PreviewLetterheadEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("preview", HandleAsync)
             .Produces(StatusCodes.Status200OK, contentType: MediaTypeNames.Application.Pdf)
-            .RequireRateLimiting(LetterheadRateLimitPolicies.LetterheadPreviews);
+            .RequireRateLimiting(LetterheadRateLimitPolicies.LetterheadPreviews)
+            .WorksWhileReadOnly("a read: a sample page that is not kept");
 
     /// <summary>
     /// Makes a sample document on a letterhead as it is typed; nothing is saved.

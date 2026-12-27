@@ -15,6 +15,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.EventHandlers;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -119,7 +120,8 @@ public sealed class DeadlineReminderTests(PostgresDatabase database) : DocumentC
         var factory = services.GetRequiredService<IServiceScopeFactory>();
         var registry = World.As(World.RegistrarA).Get<OrganizationRegistry>();
         var scopes = new OrganizationScopes(factory, new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance);
-        using var service = new DeadlineReminderService(registry, scopes, Options.Create(new DeadlineOptions()), World.Clock, NullLogger<DeadlineReminderService>.Instance);
+        using var maintenance = new MaintenanceState(factory, World.Clock, NullLogger<MaintenanceState>.Instance);
+        using var service = new DeadlineReminderService(registry, scopes, Options.Create(new DeadlineOptions()), new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), World.Clock), World.Clock, NullLogger<DeadlineReminderService>.Instance);
 
         // The tests keep both organizations in one database: B's round finds what A's could not.
         Assert.Equal(1, await service.RunOnceAsync(Token));

@@ -26,8 +26,8 @@ internal static class ScanningServices
                 return options.Value.IsConfigured ? new ClamAvScanner(options, provider.GetRequiredService<TimeProvider>()) : new NoScanner();
             });
             services.AddSingleton<SignatureAge>();
-            services.AddBackgroundWork<SignatureAgeService>(WorkPlace.Web);
-            services.AddBackgroundWork<UnscannedUploadsNotice>(WorkPlace.Web);
+            services.AddBackgroundWork<SignatureAgeService>(WorkPlace.Web, DuringMaintenance.Continues);
+            services.AddBackgroundWork<UnscannedUploadsNotice>(WorkPlace.Web, DuringMaintenance.Continues);
             return services;
         }
     }

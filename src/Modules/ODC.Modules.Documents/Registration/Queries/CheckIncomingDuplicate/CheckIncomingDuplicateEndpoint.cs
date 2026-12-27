@@ -15,7 +15,8 @@ internal sealed class CheckIncomingDuplicateEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("duplicate-checks", HandleAsync)
-            .RequireRateLimiting(RegistrationRateLimitPolicies.Registrations);
+            .RequireRateLimiting(RegistrationRateLimitPolicies.Registrations)
+            .WorksWhileReadOnly("a read: a check whose correspondent travels in the body");
 
     /// <summary>
     /// Tells whether the same document of a correspondent is registered already.

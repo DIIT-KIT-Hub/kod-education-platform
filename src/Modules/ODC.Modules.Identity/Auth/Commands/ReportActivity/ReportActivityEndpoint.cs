@@ -15,7 +15,8 @@ internal sealed class ReportActivityEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPut("session/activity", HandleAsync);
+        => group.MapPut("session/activity", HandleAsync)
+            .WorksDuringMaintenance("the person is at work: a maintenance ends nobody's sign-in");
 
     /// <summary>
     /// Reports that the person used the pointer or the keyboard: the sign-in goes on for the idle timeout from then, never

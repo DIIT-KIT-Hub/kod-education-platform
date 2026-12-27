@@ -17,7 +17,8 @@ internal sealed class ExportJournalEndpoint : IEndpoint
     public static void Map(IEndpointRouteBuilder group)
         => group.MapPost("{id:guid}/exports", HandleAsync)
             .RequirePermission(Permissions.Documents.Register, Permissions.Documents.Manage)
-            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads);
+            .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Exports the lines of a journal (at most 10 000; more answers 400 <c>export_too_large</c>).

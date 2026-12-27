@@ -280,5 +280,14 @@
   "appeal|Повернуто для виправлення": "Returned for correction",
   "Поверніть звернення заявнику": "Return the appeal to the applicant",
   "Перевірте, чи не треба переслати звернення": "Check whether the appeal has to be forwarded",
-  "Дайте відповідь або письмово повідомте про продовження": "Answer or give written notice of the extension"
+  "Дайте відповідь або письмово повідомте про продовження": "Answer or give written notice of the extension",
+  "Режим обслуговування": "Maintenance mode",
+  "Початок обслуговування": "Start of the maintenance",
+  "Плановий кінець обслуговування": "Planned end of the maintenance",
+  "Показувати оголошення з": "Show the announcement from",
+  "Завершити автоматично": "End automatically",
+  "Повідомлення українською": "Message in Ukrainian",
+  "Повідомлення англійською": "Message in English",
+  "Версія обслуговування": "Version of the maintenance",
+  "Зараз обслуговування не триває, тому кабінет і так працює для всіх.": "No maintenance is under way, so the cabinet already works for everybody."
 }

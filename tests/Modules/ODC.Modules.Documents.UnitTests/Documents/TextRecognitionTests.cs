@@ -12,6 +12,7 @@ using ODC.Modules.Documents.Documents.Search.Domain;
 using ODC.Modules.Documents.Documents.Search.Options;
 using ODC.Modules.Documents.Documents.Search.Persistence;
 using ODC.Modules.Documents.Documents.Search.Services;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -227,12 +228,14 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
         };
         listener.SetMeasurementEventCallback<long>((_, count, tags, _) => counted.Add((count, (string?)tags[0].Value)));
         listener.Start();
+        using var maintenance = new MaintenanceState(services.GetRequiredService<IServiceScopeFactory>(), World.Clock, NullLogger<MaintenanceState>.Instance);
         using var service = new ScanIndexingService(
             World.As(World.AuthorA).Get<OrganizationRegistry>(),
             new OrganizationScopes(services.GetRequiredService<IServiceScopeFactory>(), new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance),
             _recognizer,
             Options.Create(new SearchOptions()),
             Options.Create(new RecognitionOptions { Enabled = true }),
+            new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), World.Clock),
             World.Clock,
             NullLogger<ScanIndexingService>.Instance);
 

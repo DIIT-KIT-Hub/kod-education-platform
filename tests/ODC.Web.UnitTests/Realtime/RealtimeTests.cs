@@ -216,6 +216,15 @@ public sealed class RealtimeTests
     }
 
     [Fact]
+    public void A_message_to_everyone_goes_to_every_open_page()
+    {
+        new LiveMessages(Context(), NullLogger<LiveMessages>.Instance).SendToEveryone("MaintenanceChanged");
+        new LiveMessages(Context(fail: true), NullLogger<LiveMessages>.Instance).SendToEveryone("MaintenanceChanged");
+
+        Assert.Equal(["all: MaintenanceChanged()"], _sent);
+    }
+
+    [Fact]
     public void Notifications_go_to_their_user_with_the_unread_count()
     {
         var events = new LiveNotificationEvents(new RecordingLive(_sent));
@@ -415,6 +424,9 @@ public sealed class RealtimeTests
                 log.Add($"users {string.Join(',', users)}: {method}({string.Join(", ", arguments.Select(Describe))})");
             }
         }
+
+        /// <inheritdoc />
+        public void SendToEveryone(string method, params object?[] arguments) => log.Add($"all: {method}({string.Join(", ", arguments.Select(Describe))})");
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Options;
+using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 
@@ -13,6 +14,7 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 /// <param name="scopes">Runs the work in an organization.</param>
 /// <param name="alerts">What the readiness tells.</param>
 /// <param name="options">The settings.</param>
+/// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class CaseFileIntegrityService(
@@ -20,6 +22,7 @@ internal sealed partial class CaseFileIntegrityService(
     OrganizationScopes scopes,
     IntegrityAlerts alerts,
     IOptions<LongTermOptions> options,
+    MaintenancePause pause,
     TimeProvider time,
     ILogger<CaseFileIntegrityService> logger) : BackgroundService
 {
@@ -53,6 +56,7 @@ internal sealed partial class CaseFileIntegrityService(
         using var timer = new PeriodicTimer(options.Value.Period, time);
         do
         {
+            await pause.WaitAsync(stoppingToken);
             try
             {
                 await RunOnceAsync(stoppingToken);

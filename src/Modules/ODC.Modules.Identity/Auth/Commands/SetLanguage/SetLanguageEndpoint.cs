@@ -22,11 +22,13 @@ internal sealed class SetLanguageEndpoint : IEndpoint
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
     {
-        group.MapPut(Address, SaveAsync);
+        group.MapPut(Address, SaveAsync)
+            .WorksDuringMaintenance("the language of the page that tells of the maintenance");
 
         // A POST: the general limits count it among the anonymous requests of the sign-in.
         group.MapPost(Address, Remember)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WorksDuringMaintenance("the language of the page that tells of the maintenance");
     }
 
     /// <summary>

@@ -15,4 +15,11 @@ public interface ILiveMessages
     /// <param name="method">The client method (e.g. <c>ChatMessageAdded</c>).</param>
     /// <param name="arguments">Its arguments.</param>
     void Send(IReadOnlyCollection<Guid> users, string method, params object?[] arguments);
+
+    /// <summary>
+    /// Sends a message to every open page, whoever is signed in there; so it carries nothing about anybody.
+    /// </summary>
+    /// <param name="method">The client method (e.g. <c>MaintenanceChanged</c>).</param>
+    /// <param name="arguments">Its arguments.</param>
+    void SendToEveryone(string method, params object?[] arguments);
 }

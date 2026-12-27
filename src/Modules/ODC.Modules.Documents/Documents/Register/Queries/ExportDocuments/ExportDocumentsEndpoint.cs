@@ -13,7 +13,8 @@ internal sealed class ExportDocumentsEndpoint : IEndpoint
 {
     /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder group)
-        => group.MapPost(string.Empty, HandleAsync);
+        => group.MapPost(string.Empty, HandleAsync)
+            .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
     /// Exports the documents of the register the current user sees (at most 10 000; more answers 400
