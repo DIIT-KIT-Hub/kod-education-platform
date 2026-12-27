@@ -231,9 +231,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   breadcrumbs pass `to` through `viewTarget`, so `/documents?scope=AwaitingMe` opens `/documents` with that view; a
   plain `<Link>`/`navigate` to another page's view uses `viewTarget` too. (`DataGrid` sorts by `sortBy`/`descending`,
   `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`. Every grid offers 10, 20, 50 and 100 rows
-  and starts at 10: read the size with `pageSizeOf(params)`, and page a list loaded whole on the client the same way:
-  `pageOf`, `matchesWords` of `shared/lib/pagedList.ts`. A short column beside something else, or a list in a dialog,
-  takes `Pager`: two arrows, a page kept by the caller.) `DatePicker` (`shared/ui`) takes and returns `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
+  and starts at 10: read the size with `pageSizeOf(params)`. A list loaded whole goes to the grid as `rows`, which sorts
+  and pages it; a filter of such a list is `matchesWords` of `shared/lib/pagedList.ts`. A short column beside something
+  else, or a list in a dialog, takes `Pager` or `PagedItems`: two arrows, ten items. The rules of a grid: "Design system".) `DatePicker` (`shared/ui`) takes and returns `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
 - **Documents**: sending, archiving and restoring run at once (busy button, toast); withdrawing and deleting ask. The
   signing window stays open with the wizard's result until «Готово». The home page's figures count every organization of
   the person (`dashboardQuery` in `shared/api/dashboard.ts`, `organizations` says what each adds), so a card leads to this
@@ -322,7 +322,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   comment of a `#comment-…` link, opens on its own.
 - **Administration**: `shared/session/adminSections.ts` lists the sections of the hub and who sees them; a person with a
   single section is led straight to it, and `useAdminCrumbs` leaves «Адміністрування» out of their breadcrumbs. Lists have
-  no row actions: the name is the link. «Скинути фільтри» (`ResetFilters`) stands in the toolbar while a filter is set
+  no row actions: the row opens the record. «Скинути фільтри» (`ResetFilters`) stands in the toolbar while a filter is set
   and in an empty list. The import offers «Імпортувати» only after a check without errors. The requests of all users
   start with the open ones (tabs «Відкриті», «Призначені мені», «Усі»).
 - **The news editor** has two verbs, «Опублікувати» and «Зберегти чернетку» («Зняти з публікації» for a published one), no
@@ -546,13 +546,32 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   anew after every click: a late search would cancel the opening of a chosen row and bring the person back to the list. It therefore needs a data router in tests (`renderPage`).
 - A date in a table cell is `formatDay` (25.10.2026), the moment in its tooltip where the time matters; `formatDate`
   (25 жовтня 2026) is for texts and cards.
-- `DataGrid` decides between a table and cards by its own room (the container `data-grid`), and its rules reach only its own
-  rows (child selectors), so a table in a dialog opened from a cell keeps its own look.
-- `DataGrid`: `end` right-aligns a column of numbers; on phones rows become cards, and a «Сортувати» drop-down replaces the
-  sortable headings. `pageParam` names the page's view parameter when a page has two grids. The title of a row
-  (`GridPrimary`) is its underlined link, and on phones the whole card is its target, so a grid has no column «Відкрити».
-  `emptyAction` is the way on from an empty list («Скинути фільтри», the first item). `Pagination` shows nothing while
-  everything fits on the smallest page.
+- **A grid is a table at every width** (`DataGrid` of `shared/ui`; the owner's decision of 2026-12-27: rows never become
+  cards). From 320 px it scrolls sideways by swipe inside its own frame — edge shadows show that there is more
+  (`shared/lib/scrollEdges.ts`), and the frame, named by `caption`, takes the keyboard's focus while it overflows —, and
+  the page itself never scrolls sideways. The row's title (`primary`) stands first and stays in sight meanwhile. Its
+  rules reach only its own rows (child selectors), so a table in a dialog opened from a cell keeps its own look.
+- **Every list of records is paged and every column sorts.** A grid whose list the server pages takes `result` and
+  columns that name the API's `sortBy` value (`sortKey`: `GridColumn`); one that got its list whole takes `rows` and
+  sorts and pages it by itself (`sortValue`: `ListColumn`; `shared/lib/sorting.ts` compares texts by the Ukrainian
+  alphabet, and nothing sorts last). The types refuse a column that says neither: one that truly cannot be sorted gives
+  the reason in `unsorted`, the column of a row's buttons is `actions`. A new column of a server-paged grid therefore
+  needs its `sortBy` on the server, with a stable tie-breaker; where an order would tell what the reader may not see
+  (masked taxpayer numbers, titles of documents out of their reach) the column stays unsorted or sorts by something
+  else. `pageParam` names the page's view parameter when a page has two grids, which then keep an order of their own
+  too (`gridParamNames`); a grid in a dialog keeps its view itself (`state` of `useGridState`, `shared/lib/gridView.ts`)
+  and pages with two arrows. A short list on a card or in a dialog that is no table pages by ten with `PagedItems`.
+- **A cell is one line.** A longer text ends in an ellipsis and gets a tooltip with the whole of it
+  (`shared/lib/cutText.ts`); `width` is the widest a column is before the person resizes it. Every heading has a handle
+  on its edge — pointer, finger or arrow keys; a double click or Enter fits the content — and the widths
+  (`shared/lib/columnWidths.ts`, 5.5 to 80 rem) last for the visit in the page's memory, never in the browser's storage.
+  A press on the handle never sorts.
+- **The whole row opens its record.** `GridPrimary` is the one real link of a row: it looks like a title, not like a
+  link, the row is the pointer's target (Ctrl, Shift or the wheel open a new tab), the link the keyboard's and a screen
+  reader's. No other cell links anywhere: what a cell used to lead to is reached from the opened record. Buttons, check
+  boxes and handles inside a row never open it, and a grid whose rows lead nowhere has neither the pointer nor the
+  hover. So a grid has no column «Відкрити». `end` right-aligns a column of numbers; `emptyAction` is the way on from an
+  empty list («Скинути фільтри», the first item); `Pagination` shows nothing while everything fits on the smallest page.
 - Words: «підписант», «кабінет» (not «система»), «електронна пошта», «застосунок-автентифікатор», «Довірчий список»,
   «надіслати на підпис», «Статус» (never «Стан»); of a signature: «формат» (CAdES, PAdES, ASiC-E), «рівень» (CAdES-T, B-LT), «розміщення» (detached,
   enveloped), «тип» only for «кваліфікований» / «удосконалений», a certificate is «кваліфікований» or «некваліфікований», the CA is
