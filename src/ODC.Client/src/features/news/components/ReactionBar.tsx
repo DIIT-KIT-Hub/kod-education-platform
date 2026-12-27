@@ -1,8 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { SmilePlus } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactionKind, ReactionSummaryDto } from "@/shared/api/schema";
 import { reactions } from "@/shared/i18n/display";
+import { shiftIntoWindow } from "@/shared/lib/keepInWindow";
 import layout from "@/shared/styles/layout.module.css";
 import { Icon } from "@/shared/ui/Icon";
 import styles from "./ReactionBar.module.css";
@@ -33,6 +34,25 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
     const [busy, setBusy] = useState(false);
     const picker = useRef<HTMLSpanElement>(null);
     const trigger = useRef<HTMLButtonElement>(null);
+    const menu = useRef<HTMLSpanElement>(null);
+
+    // The menu begins where its button does: beside a button near the right edge (a row of chips before it, a comment
+    // deep in a branch) it is moved back into the window. Its own width is read, not its box: it grows as it appears.
+    useLayoutEffect(() => {
+        const panel = menu.current;
+        const anchor = picker.current;
+        if (!open || !panel || !anchor || panel.offsetWidth === 0) {
+            return;
+        }
+
+        const place = () => {
+            const shift = shiftIntoWindow(anchor.getBoundingClientRect().left, panel.offsetWidth, document.documentElement.clientWidth);
+            panel.style.translate = shift === 0 ? "" : `${shift}px 0`;
+        };
+        place();
+        window.addEventListener("resize", place);
+        return () => window.removeEventListener("resize", place);
+    }, [open]);
 
     // A click elsewhere or Escape closes the picker; Escape gives the focus back to the button that opened it.
     useEffect(() => {
@@ -113,7 +133,7 @@ export function ReactionBar({ summary, canReact, onReact, compact }: ReactionBar
                         {!compact && summary.counts.length === 0 && <span>{t`Поставити реакцію`}</span>}
                     </button>
                     {open && (
-                        <span className={styles.menu} role="menu">
+                        <span ref={menu} className={styles.menu} role="menu">
                             {reactions.map((reaction) => (
                                 <button
                                     key={reaction.kind}

@@ -102,14 +102,8 @@
     background: var(--ds-color-surface-3);
 }
 
-/* On phones the menu spans from the edge of the whole row, so it never leaves the screen. */
+/* On phones the menu takes two rows; `ReactionBar` keeps it inside the window at every width. */
 @media (max-width: 767.98px) {
-    .reactions {
-        position: relative;
-    }
-    .picker {
-        position: static;
-    }
     .menu {
         grid-template-columns: repeat(5, auto);
         border-radius: var(--ds-radius-lg);

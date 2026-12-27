@@ -383,7 +383,9 @@ export function Composer({ chatId, editing }: ComposerProps) {
                     {files.map((file, index) => (
                         <li key={`${file.name}-${index}`} className={styles.pendingFile}>
                             <Icon icon={FileText} size="sm" />
-                            <span className={styles.fileName}>{file.name}</span>
+                            <span className={styles.fileName} title={file.name}>
+                                {file.name}
+                            </span>
                             <span className={styles.fileSize}>{formatFileSize(file.size)}</span>
                             <button
                                 type="button"

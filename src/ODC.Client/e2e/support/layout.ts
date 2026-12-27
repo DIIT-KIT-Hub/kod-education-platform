@@ -154,6 +154,33 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
         };
 
         /**
+         * The part of a picture its frames inside a control show: a picture that grows under the pointer (a card's
+         * photo) is cut by its frame, so it is the frame's edge that the person sees.
+         * @param picture The picture.
+         * @param control The control that holds it.
+         * @returns The edges of what is shown.
+         */
+        const shownBox = (picture: Element, control: Element): { left: number; right: number; top: number; bottom: number } => {
+            const rect = picture.getBoundingClientRect();
+            let [left, right, top, bottom] = [rect.left, rect.right, rect.top, rect.bottom];
+            for (let node = picture.parentElement; node && control.contains(node); node = node.parentElement) {
+                const style = getComputedStyle(node);
+                const box = node.getBoundingClientRect();
+                if (style.overflowX !== "visible") {
+                    left = Math.max(left, box.left + node.clientLeft);
+                    right = Math.min(right, box.left + node.clientLeft + node.clientWidth);
+                }
+
+                if (style.overflowY !== "visible") {
+                    top = Math.max(top, box.top + node.clientTop);
+                    bottom = Math.min(bottom, box.top + node.clientTop + node.clientHeight);
+                }
+            }
+
+            return { left, right, top, bottom };
+        };
+
+        /**
          * What the containers of an element leave of it: how much they cut off on each axis, and whether one of them
          * scrolls sideways (what it holds is reached by scrolling and is never "off the screen").
          * @param element The element.
@@ -373,7 +400,7 @@ export async function inspectLayout(page: Page, options: LayoutOptions = {}): Pr
                     control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement || control instanceof HTMLSelectElement;
                 if (!isField && !isInlineLink) {
                     for (const picture of control.querySelectorAll("svg, img")) {
-                        const box = picture.getBoundingClientRect();
+                        const box = shownBox(picture, control);
                         if (
                             isShown(picture) &&
                             (box.left < rect.left - 1.5 ||

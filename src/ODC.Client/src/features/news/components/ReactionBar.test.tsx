@@ -106,6 +106,30 @@ describe("ReactionBar", () => {
         expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
 
+    it("moves the menu back into the window beside a button near its right edge", async () => {
+        // Nothing is laid out here: the picker stands 60 px before the right edge of a 1024 px window, the menu is 414 px wide.
+        const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(414);
+        const place = vi
+            .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+            .mockReturnValue({ left: 964, right: 1000, top: 300, bottom: 336, width: 36, height: 36, x: 964, y: 300, toJSON: () => ({}) });
+        const viewport = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1024);
+        try {
+            const { user } = renderBar();
+            await user.click(screen.getByRole("button", { name: "Поставити реакцію" }));
+            // 1024 - 8 - (964 + 414)
+            expect(screen.getByRole("menu").style.translate).toBe("-362px 0");
+
+            // A wider window has room for it where it is.
+            viewport.mockReturnValue(1600);
+            fireEvent(window, new Event("resize"));
+            expect(screen.getByRole("menu").style.translate).toBe("");
+        } finally {
+            width.mockRestore();
+            place.mockRestore();
+            viewport.mockRestore();
+        }
+    });
+
     it("blocks the bar while a reaction is being saved", async () => {
         let finish = () => {};
         const onReact = vi.fn(

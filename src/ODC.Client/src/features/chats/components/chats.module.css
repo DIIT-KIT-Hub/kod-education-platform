@@ -607,11 +607,11 @@ a.file:hover {
     min-width: 0;
 }
 
+/* A file is chosen by its name and its extension stands at the end, so the name is shown whole: it wraps. */
 .fileName {
-    overflow: hidden;
+    min-width: 0;
     font-weight: 650;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .fileSize {
@@ -942,9 +942,13 @@ a.file:hover {
     font-size: var(--ds-fs-sm);
 }
 
+/* A chip of a file not sent yet stays one line. */
 .pendingFile .fileName {
     flex: 1;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .removeFile {
