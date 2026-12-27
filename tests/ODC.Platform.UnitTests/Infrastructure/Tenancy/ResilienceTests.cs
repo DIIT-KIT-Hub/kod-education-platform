@@ -152,6 +152,35 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_copy_another_request_wrote_first_is_written_over_instead_of_failing()
+    {
+        // The parallel requests of a page a platform administrator opens in an organization for the first time all copy
+        // the profile; every one but the first met the primary key and answered 409 `duplicate`.
+        database.Reset();
+        var profile = MemberProfile.Of(new User("kovalenko@odc.test", "Коваленко", "Олена", null));
+        var saves = 0;
+        var racing = new BeforeSaving(async () =>
+        {
+            if (Interlocked.Increment(ref saves) == 1)
+            {
+                await using var other = new OrganizationDbContext(database.OrganizationOptions);
+                await MemberSync.CopyAsync(other, [profile], Token);
+            }
+        });
+        await using (var organization = new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>(database.OrganizationOptions)
+            .AddInterceptors(racing)
+            .Options))
+        {
+            await MemberSync.CopyAsync(organization, [profile with { FirstName = "Ольга" }], Token);
+        }
+
+        Assert.Equal(2, saves);
+        await using var check = new OrganizationDbContext(database.OrganizationOptions);
+        var member = await check.Members.AsNoTracking().SingleAsync(Token);
+        Assert.Equal((profile.Id, "Ольга"), (member.Id, member.FirstName));
+    }
+
+    [Fact]
     public async Task A_registry_read_that_raced_a_change_is_not_kept()
     {
         database.Reset();
@@ -451,6 +480,20 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         }
 
         return services;
+    }
+
+    /// <summary>
+    /// Calls back right before every save (what another request does in between).
+    /// </summary>
+    /// <param name="saving">The callback.</param>
+    private sealed class BeforeSaving(Func<Task> saving) : SaveChangesInterceptor
+    {
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await saving();
+            return result;
+        }
     }
 
     /// <summary>

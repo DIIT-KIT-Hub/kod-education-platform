@@ -32,6 +32,11 @@ internal sealed class MemberSync(
     MemberRepairs? repairs) : SaveChangesInterceptor, IDbTransactionInterceptor
 {
     /// <summary>
+    /// How often the copies of the same people are written before a save that keeps losing to another writer fails.
+    /// </summary>
+    private const int MaxCopyAttempts = 3;
+
+    /// <summary>
     /// The profiles of accounts before the Identity store attached them (it marks every property changed, so the
     /// original values no longer tell what changed); <see langword="null"/> for an account it got detached.
     /// </summary>
@@ -83,20 +88,37 @@ internal sealed class MemberSync(
         // The latest profile of each account wins.
         var latest = profiles.GroupBy(static p => p.Id).Select(static g => g.Last()).ToList();
         var ids = latest.Select(static p => p.Id).ToList();
-        var members = await organization.Members.Where(m => ids.Contains(m.Id)).ToDictionaryAsync(static m => m.Id, cancellationToken);
-        foreach (var profile in latest)
+        for (var attempt = 1; ; attempt++)
         {
-            if (members.TryGetValue(profile.Id, out var member))
+            var members = await organization.Members.Where(m => ids.Contains(m.Id)).ToDictionaryAsync(static m => m.Id, cancellationToken);
+            foreach (var profile in latest)
             {
-                member.Copy(profile);
+                if (members.TryGetValue(profile.Id, out var member))
+                {
+                    member.Copy(profile);
+                }
+                else
+                {
+                    organization.Members.Add(new Member(profile));
+                }
             }
-            else
+
+            try
             {
-                organization.Members.Add(new Member(profile));
+                await organization.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateException exception) when (attempt < MaxCopyAttempts && DatabaseErrors.IsUniqueViolation(exception))
+            {
+                // Another request copied one of these people first (the parallel requests of a page a platform
+                // administrator opens in an organization for the first time): the copies are read again and the
+                // profiles written over them, instead of the request answering 409.
+                foreach (var entry in organization.ChangeTracker.Entries<Member>().Where(e => ids.Contains(e.Entity.Id)).ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
             }
         }
-
-        await organization.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
