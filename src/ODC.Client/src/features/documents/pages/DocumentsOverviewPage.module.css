@@ -58,3 +58,11 @@
     padding: 0;
     list-style: none;
 }
+
+/* On the narrowest phones a card leaves the value some 110 px: without the photo a surname stands whole instead of
+   breaking in the middle. */
+@media (max-width: 359.98px) {
+    .people li > span > :first-child {
+        display: none;
+    }
+}
