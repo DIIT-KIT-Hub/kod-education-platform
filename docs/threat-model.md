@@ -57,6 +57,7 @@ the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authe
 | Requests to the platform support and their files | people describe their problems there, across organizations: only the author and holders of `tickets.manage` read them; kept in the master, the files with the platform's key |
 | Backups (an organization's, the platform's) | a whole copy of everything above: encrypted, sealed and bound together ("Operations" below); the platform's opens with the Data Protection certificate |
 | The e-mail queue (`email_outbox`) | activation codes and invitations, encrypted with Data Protection; a lost row is a lost e-mail |
+| The switch of the maintenance (`maintenance_windows` in the master, the proxy's file `maintenance.on`; ADR 0011) | whoever holds it closes the cabinet to everybody; its message is read by anybody who opens the site |
 | Availability of each organization | one organization's failure must not stop the others |
 
 ## Actors
@@ -65,7 +66,9 @@ the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authe
   health words, the address of the browsers' CSP reports (`/csp-reports`), the unsubscribe link of an e-mail
   (`/api/v1/notifications/unsubscribe`, with its token) and the verification of a printed copy (`/verify`,
   `GET /api/v1/verification/{code}`, with its code), the names of the enabled identity providers with the start and the
-  callback of a sign-in through one (`/api/v1/auth/sso`), and the page `/about-emails`.
+  callback of a sign-in through one (`/api/v1/auth/sso`), the page `/about-emails`, and the state of a maintenance
+  (`GET /api/v1/maintenance`): its mode, planned times and the administrator's public message, nothing before it is
+  announced, never a reason, a version or a name.
 - **A program with an API key** — acts as the key's owner in one organization, at the addresses of `ApiKeySurface`, with the
   key's scopes of what the owner may do there at that moment.
 - **An organization's identity system (SCIM)** — a program with the token of a connection: at `/api/v1/scim/v2` alone, over the accounts
@@ -95,7 +98,7 @@ the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authe
   not belong to is audited twice.
 - **Operator** — runs the server, PostgreSQL and the operator commands (`migrate`, `backup`, `restore`,
   `rotate-passwords`, `rotate-file-key`, `trust-list`, `audit-archive`, `audit-verify`, `outbox`, `email`, `platform-key`,
-  `grant-administrator`, `anonymize-account`, `storage`); holds the production secrets.
+  `grant-administrator`, `anonymize-account`, `storage`, `maintenance`); holds the production secrets and the proxy's switch.
 - **A taken-over web process** beside an authentication server — it opens strangers' PDFs and signatures and calls the providers; it
   holds the accounts of the databases, but no key that signs tokens.
 - **A taken-over service of the stack** — the processing service, the scanner, the broker, Valkey or the log store under the control
@@ -270,6 +273,9 @@ Only a cabinet split into processes has it: `POST /internal/v1/renewals` and `GE
 | An applicant of a citizens' appeal is seen by those who need not | `AppealReader`: the applicant and the content only for the appeals' managers, the executor and the unit that answers; a stranger's appeal is 404, a search by a name finds only managed ones, names stay out of addresses and notifications. **Residual**: linked documents and earlier backups keep the data after an erasure | `AppealAccessTests` |
 | A resolution, an acquaintance or a contract opens more than its document | each is one ground of `DocumentVisibility`, for the organization's own people alone, and shows the version sent; closing a round takes the access of whoever did not confirm | `ResolutionTests`, `AcquaintanceRoundTests` |
 | A hidden protocol of disagreements shows through its contract | the state is worked out from the protocols the reader sees, is stored nowhere and is not written into the contract's history; a reminder names it only to whoever sees the protocol | `ContractDisagreementsTests` |
+| The cabinet closed to everybody through a taken-over administrator (denial of service by the maintenance) | every change needs `administration.all` and a fresh second factor, and is limited in number and in length (`Maintenance:LongestWindowHours`, 72); it is audited in the platform's trail and e-mailed to every platform administrator with a proven address; the way out always works: any platform administrator signs in and ends the window, the operator runs `maintenance off`. **Residual**: whoever holds an administrator's second factor closes the cabinet until somebody notices | `ModuleArchitectureTests` (step-up), `IncidentResponseTests` |
+| Somebody works on in a closed cabinet, or past the read-only mode | one gate after the sign-in and the limits; an address that answers in spite of it says why (`WorksWhileReadOnly`, `WorksDuringMaintenance`). The bypass is a cookie encrypted with Data Protection and bound to the account, the sign-in and the window, believed only beside `administration.all` in the token of the request; no header, address parameter or IP address turns it on, nor does an API key or a SCIM token; turning it on needs the second factor, is audited and shows as a strip on every page | `MaintenanceSurfaceTests` |
+| The message of a maintenance used to attack its readers | plain text of at most 500 characters, never HTML; the form says that it is public | review rule |
 
 ### Signing
 
@@ -450,6 +456,7 @@ stays the only place where an event is kept.
 | Requests reach the web process past the proxy and its limits | it listens only on its address in the proxy's network and on loopback; the worker's health answers on loopback alone | `StackSamplesTests.Requests_reach_the_web_process_only_through_the_proxy` |
 | A refused upload breaks somebody else's request | after a 413 on HTTP/1.x the answer says `Connection: close`, so the proxy never reuses a connection with an unread body | `SecurityTests.A_body_refused_for_its_size_ends_the_connection_it_came_on` |
 | The container's secrets read from the host | compose keeps them as plain files, unlike systemd's encrypted credentials: the host's own protection only (docs/CONTAINERS.md) | — |
+| The proxy's answer during a maintenance leaks something or runs something | the switch is a file only root (in the stack: whoever owns `state/`) creates, which the proxy only reads; the page is static, with no script, form or outside address, under a policy of its own (`default-src 'none'`); it names no reason, version or address. **Residual**: the file leaves no entry in the audit trail | `ContainerSamplesTests`, `StackSamplesTests` |
 | A backup that nobody noticed failing | scheduled backups are recorded and read back, a failed or old one degrades the readiness; only folders the schedule named itself are ever deleted. **Residual**: copying them off the machine is the operator's | `BackupServiceTests`, `BackupHealthCheckTests` |
 ### What was tried on the running stack (2026-12-26)
 
@@ -498,6 +505,9 @@ client's real address behind the proxy (every client of the test had one address
 - While the worker is stopped nothing is e-mailed, reminded, backed up or verified, and the readiness of the web process does not
   say so: watch the worker's own.
 
+- The read-only maintenance is no lock of the databases: sessions, the audit trail, read marks and the background work that
+  continues still write. A process learns of a change within `Maintenance:RefreshSeconds` (15 s) without the broker, and while
+  the master does not answer it keeps the last state it knew.
 - After a revocation another server may answer reads for up to 5 seconds (changes are refused at once), and a live
   connection already open there receives events for up to 30 seconds (on the server that ended the sign-in it closes at
   once); while the database does not answer that check, until its access token expires, at most 5 minutes.

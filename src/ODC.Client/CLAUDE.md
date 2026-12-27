@@ -165,6 +165,13 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   failed never takes away what the page shows**: a page decides by its data, not by `isError` — `data === undefined ||
   isGone(error)` (403, 404, 410) is the empty or "not found" state, anything else (no connection, a busy server, a limit)
   keeps the loaded data under the toast.
+- **Maintenance** (`shared/maintenance`; root `CLAUDE.md`, "Maintenance mode"): `useMaintenance()` tells the phase, worked out from the
+  window's times and the server's clock. The shell shows the banner, the strip of the bypass and the closed page, a layer
+  under which the page stays mounted, so what was typed is still there. A refused change (503 `maintenance_read_only` or
+  `maintenance`) is handled centrally, by one message: a feature adds no toast, retry or handling of its own for these codes.
+  While the cabinet is closed to the person, `MaintenanceLive` holds the live connection back (`holdLive` of
+  `shared/realtime/live.ts`): a closed cabinet refuses a new one, so nothing knocks; it starts again, after a random pause,
+  once the cabinet opens. `MaintenanceLive` stands before everything else of the shell that listens, so its effect runs first.
 - **Downloads the server prepares** (exports, templates) go through `downloadFile(url, fallbackName)`
   (`shared/lib/download.ts`: fetch, `Content-Disposition` name, a temporary link) so the page knows when the file is
   ready; a file asked for with a POST, whose body carries what must not stand in an address (the export by a taxpayer

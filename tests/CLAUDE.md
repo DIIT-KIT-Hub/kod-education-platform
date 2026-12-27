@@ -109,8 +109,8 @@ since nobody signs without it).
     secret in a variable, which process holds which secret, the roles and the delivery, the broker accounts' rights, no
     check turned off;
   - `ContainerSamplesTests` (`deploy/container`, `deploy/nginx`): pinned versions, the database and the proxy of CI,
-    only the lines a trial changes, the proxy's own 429, no code or parameter in its log, nothing of the trial in
-    production;
+    only the lines a trial changes, the proxy's own 429, its switch of the maintenance (503, the page and the problem
+    JSON), no code or parameter in its log, nothing of the trial in production;
   - `DeploymentSamplesTests`: the units of systemd, the worker's `odc-worker.service` too;
   - `LogStackSamplesTests`: Fluent Bit reads only the cabinet's files, no other container can write as the cabinet,
     nothing is lost silently, the masks and the mapping, the rights of OpenSearch's accounts, no default password, the

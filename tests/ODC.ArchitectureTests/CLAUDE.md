@@ -33,6 +33,9 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
 - `ModelWarningTests` (the models are built without a warning of Entity Framework Core);
 - `DestructionBoundaryTests` (what may delete a completed document and its files);
 - `StoredFileCategoryTests` (every storage category answered for by one `IStoredFileReferences`, every column with a storage key listed);
+- `MaintenanceSurfaceTests` (the addresses that answer during a maintenance, read from the real pipeline: every one marked
+  `WorksDuringMaintenance` or `WorksWhileReadOnly` is on the list with its method, nothing else is, every mark gives a reason, the
+  activation and the profile stay closed and no plain read carries the read-only mark; a failure prints the lines to add or remove);
 - `EndpointSecurityTests` (every endpoint of `RealPipeline`: anonymous only on the list — sign-in, activation, the
   client's page, health, OpenAPI —, the signing library's public files under `/lib/eusign/` only, antiforgery on every
   state-changing method; an endpoint mapped without methods counts as `*`);

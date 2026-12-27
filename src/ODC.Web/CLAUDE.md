@@ -222,8 +222,12 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   background service needs is registered for both roles (`WorkerHostTests` starts a worker).
 - **A new background service** is registered where its feature is — the platform's in `AddInfrastructure`, a module's in
   its `AddServices`, the host's own in **both** `AddWebServices` and `AddWorkerServices` (`LiveSignInCheckService`), so
-  every process knows the same table of places — with `AddBackgroundWork<T>(WorkPlace.…)`. The place is `Worker` unless
-  it keeps something of this very process: the rule is in the root `CLAUDE.md`, the exceptions in `BackgroundWorkTests`.
+  every process knows the same table of places — with `AddBackgroundWork<T>(WorkPlace.…, DuringMaintenance.…)`. The place is
+  `Worker` unless it keeps something of this very process: the rule is in the root `CLAUDE.md`, the exceptions in
+  `BackgroundWorkTests`; whether it waits during a maintenance: "Maintenance mode" there.
+- **The gate of the maintenance** (`MaintenanceMiddleware`) stands in both pipelines, a web process's and the authentication
+  server's, after the sign-in and the limits and before `OrganizationMiddleware`. What the host maps itself (health, the client's
+  page, `/csp-reports`) carries `WorksDuringMaintenance`, the live connection `WorksWhileReadOnly`.
 - The settings of several processes are checked with the others: `SettingsValidation.OrganizationSettings` (`Servers`,
   `AuthServers`, `Processes`, the role), `JwtSettings` (the private key for who issues, public ones alone for a web process), `RealtimeSettings` (Redis with more than one process), `BrokerSettings` (a host name alone, an
   account, TLS to another machine, a readable authority), `OutboxSettings` (`Broker` needs `Broker:Host`), the

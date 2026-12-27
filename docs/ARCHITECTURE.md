@@ -56,12 +56,12 @@ CQRS (розділ 6), запити мають детальний журнал, 
 `Hosting:Role` вирішує, що робить процес: `All` (типово) — усе, `Auth` — впускає людей і видає токени, `Web` — відповідає на решту
 запитів, `Worker` — виконує фонову роботу ([ADR 0010](adr/0010-authentication-server.md)).
 Збірки, образ і міграції ті самі. Кожна фонова служба називає своє місце під час реєстрації —
-`AddBackgroundWork<T>(WorkPlace.…)`; `AddHostedService` заборонено (`src/BannedSymbols.txt`), а таблицю тримає
+`AddBackgroundWork<T>(WorkPlace.…, DuringMaintenance.…)`; `AddHostedService` заборонено (`src/BannedSymbols.txt`), а таблицю тримає
 `BackgroundWorkTests`.
 
 | Місце | Фонова робота |
 | --- | --- |
-| `Every` — кожен процес | `DeferredOrganizationsService` (його стан — у пам'яті саме цього процесу), `BrokerService` (лише з `Broker:Host`) |
+| `Every` — кожен процес | `DeferredOrganizationsService` і `MaintenanceWatchService` (їхній стан — у пам'яті саме цього процесу), `BrokerService` (лише з `Broker:Host`) |
 | `Auth` — де видають токени | `JwtKeyMonitor` |
 | `Web` — де запити кабінету | `LiveSignInCheckService`, `UnscannedUploadsNotice`, `SignatureAgeService`, `TrustListRefreshService`, `SigningLibraryCheckService`, `ConversionCheckService` |
 | `Worker` — платформа | `MemberRepairService` (черга — таблиця `member_repairs`), `OutboxDispatcher`, `SmtpEmailSender`, `OrganizationCreationService`, `BackupService`, `AuditCheckpointService`, `MediaCleanupService`, `StoredFileOrphanService`, `RefreshTokenCleanupService`, `SignInGuardCleanupService` |
@@ -84,6 +84,10 @@ CQRS (розділ 6), запити мають детальний журнал, 
 - **Живі повідомлення.** Сповіщення народжується у воркері, а з'єднання браузера тримає веб, тож більш ніж один процес без
   `Realtime:Redis:ConnectionString` не стартує (`RealtimeSettings`). Через Valkey ідуть лише живі повідомлення; там нічого не
   зберігається. Поки він недоступний, спиняються тільки вони: дані лишаються правильними через REST.
+- **Обслуговування** ([ADR 0011](adr/0011-maintenance-mode.md)). Стан — один рядок `maintenance_windows` у майстер-базі, а фазу кожен
+  процес обчислює сам із цього рядка й годинника (`MaintenanceState`). Запити перевіряє одна брама, `MaintenanceMiddleware`;
+  адреса, що працює попри обслуговування, називає причину (`WorksWhileReadOnly`, `WorksDuringMaintenance`). Кожна фонова служба під час
+  реєстрації каже, чи вона тоді триває, чи чекає: `AddBackgroundWork<T>(WorkPlace.…, DuringMaintenance.Continues | Pauses)`.
 
 ### Служба обробки файлів
 
@@ -313,7 +317,8 @@ flowchart LR
 [ADR 0005](adr/0005-folders-by-feature-and-kind.md); кінцеві точки у слайсах —
 [ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)); модуль інтеграцій —
 [ADR 0008](adr/0008-integrations-and-api-keys.md); ролі процесу, брокер і служби довкола —
-[ADR 0009](adr/0009-services-around-the-monolith.md), сервер автентифікації — [ADR 0010](adr/0010-authentication-server.md).
+[ADR 0009](adr/0009-services-around-the-monolith.md), сервер автентифікації — [ADR 0010](adr/0010-authentication-server.md),
+режим обслуговування — [ADR 0011](adr/0011-maintenance-mode.md).
 
 ```
 ODC.Modules.<Module>/
@@ -388,6 +393,7 @@ ODC.Modules.<Module>.Contracts/
 | `DataPlacementTests` | кожна сутність має базу; лише аудит із ланцюжком, outbox з inbox і резерв місця в обох базах; те, що лише додається (`AppendOnly`) чи є чиєюсь роботою (`Work`), — у своїй базі |
 | `OutboxTests`, `OutboxDeliveryTests` | запис разом зі збереженням, доставка раз, повтор, мертве повідомлення, диспетчер у scope організації, допуск перед рештою партії (і на сторінці диспетчера), команди оператора для мертвих повідомлень |
 | `BackgroundWorkTests`, `ProcessRoleTests` | кожна фонова служба має одне місце, а веб і воркер разом роблять рівно те, що один процес |
+| `MaintenanceSurfaceTests` | які адреси працюють під час обслуговування і чому |
 | `PointerDeliveryTests`, `BrokerMessageTests`, `SignalTests` | вказівник без даних, доставка воркером один раз, порядок партії, підроблений вказівник нічого не робить, без брокера доставляє обхід |
 | `RealBrokerTests` | те саме на справжньому RabbitMQ ([DEVELOPMENT.md](DEVELOPMENT.md)) |
 | `ProcessingConnectionTests`, `RenditionTests`, `ODC.Processing.Tests` | взаємний TLS з обох боків, відмова зміненому зображенню, межі служби |

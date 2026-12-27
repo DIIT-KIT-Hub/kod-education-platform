@@ -200,6 +200,11 @@ docker compose -f compose.production.yaml up --detach --wait
 Не йдіть далі, якщо команда завершилася не з кодом 0. Пробу оновлюють так само: копії, `docker compose build`,
 `docker compose up --detach --wait`. Перехід на нову основну версію PostgreSQL сам не відбувається (`pg_upgrade`).
 
+**Попередити людей і закрити кабінет** на цей час — [DEPLOYMENT.md](DEPLOYMENT.md), «Обслуговування кабінету»; команда тут —
+`docker compose -f compose.production.yaml run --rm odc maintenance status`. Поки контейнер кабінету зупинено, відповідає
+nginx хоста: файл `/etc/nginx/odc-switch/maintenance.on`, як і без контейнерів. У пробі перемикач —
+`trial/maintenance/maintenance.on`; теку створює `setup`, тож для проби, створеної раніше, запустіть його ще раз.
+
 Базові образи закріплено дайджестами: виправлення безпеки ОС, .NET, nginx і PostgreSQL потрапляють у контейнер лише з новим
 дайджестом і новою збіркою.
 

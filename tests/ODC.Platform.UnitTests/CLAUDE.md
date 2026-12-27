@@ -144,6 +144,14 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   can cause (`LogThrottleTests`: RATE-06);
 - the addresses the server may call (`Infrastructure/Net/PublicAddressesTests`: only public ones, also after the name is
   resolved);
+- the maintenance (`Shared/MaintenanceWindowTests`: the phases of a window by the clock, an end that comes by itself or waits for a
+  person, what a change may move; `Infrastructure/Maintenance/` — `MaintenanceGateTests`: the whole rule as a matrix of phase,
+  method, mark and bypass, the refusal with its code, state, `Retry-After`, language and SCIM form, no cookie touched;
+  `MaintenanceBypassTests`: the cookie bound to the account, the sign-in and the window, believed only with `administration.all`
+  and never from an API key; on **PostgreSQL** `MaintenanceStateTests` (the state read at the start, on a change and each round, the
+  last one kept while the master is silent), `MaintenanceAdministrationTests` (one open window, the revision, the audit entries of
+  an administrator and of the operator, the start noted and an automatic end settled once among several processes — the process
+  of the tests is `MaintenanceProcess`) and `MaintenancePauseTests` (routine work waits and resumes spread out));
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
 - security (`RateLimitShareTests`: a server's share of the limits, RATE-N1; `SecurityTests`: headers, HSTS and CSP, the photo requirement, permission policies, the current user; `ClientAddressTests`: the
   networks a client is counted by and `Retry-After` — RATE-09, RATE-11 —; `PasskeySettingsTests`);

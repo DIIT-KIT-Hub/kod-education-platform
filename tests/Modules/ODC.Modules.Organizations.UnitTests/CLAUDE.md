@@ -22,4 +22,7 @@ dotnet test tests/Modules/ODC.Modules.Organizations.UnitTests -c Lead --no-build
   restore wait for it and decide on the state read under it, review R5-08; the creation's root choice and steps and the
   queue that wakes the background work are in `OrganizationDomainTests` of `ODC.Platform.UnitTests`);
 - the page of the backups and the request for one (`Backups/BackupSliceTests`);
+- the maintenance of the cabinet (`Maintenance/MaintenanceSliceTests`: only a platform administrator plans, changes and ends a
+  window, with the step-up; the public status tells nothing before the announcement; the limits, the list of windows, a stale
+  revision, the bypass turned on only during a maintenance and audited);
 - the rest is in the integration tests.

@@ -150,7 +150,9 @@ AWS CloudTrail чи ledger SQL Server):
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
 результатом: clean, infected, unavailable), `odc.capture.readings` (файли, прочитані для картки документа, за джерелом тексту й станом читання), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
-unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.log.failures`. З брокером ще `odc.broker.published` (вказівники й сигнали за
+unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.log.failures`,
+`odc.maintenance.phase` (стан обслуговування: 0 — немає, 1 — оголошено, 2 — лише читання, 3 — закрито) і `odc.maintenance.refusals`
+(запити, відхилені через нього, за `odc.maintenance.mode`: read_only, full). З брокером ще `odc.broker.published` (вказівники й сигнали за
 `odc.broker.message` і результатом: published, dropped, failed), `odc.broker.consumed` (вказівники, взяті воркером: delivered,
 nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (отримані сигнали за назвою). Рядки логу про вебхук називають лише
 хост його адреси, а про відхилені ключі API — їхню кількість раз на хвилину, без самих ключів. Запис аудиту дії, яку
@@ -187,7 +189,7 @@ the https port for redirect»; `Degraded`, поки завантажений с�
 попередження про повільні команди на слабкій машині.
 
 Тривоги варто будувати на `odc.outbox.deliveries{odc.outcome="dead"}`, `odc.outbox.lost`, `odc.email.dead`, `odc.log.failures`, частці
-відповідей 5xx (`http.server.request.duration`) і p95 `odc.request.duration`. Готовий перелік сигналів безпеки з порогами
+відповідей 5xx (`http.server.request.duration`; поки `odc.maintenance.phase` дорівнює 2 чи 3, відповіді 503 очікувані) і p95 `odc.request.duration`. Готовий перелік сигналів безпеки з порогами
 й діями — [INCIDENT-RESPONSE.md](INCIDENT-RESPONSE.md).
 
 ## Що лишилося на потім

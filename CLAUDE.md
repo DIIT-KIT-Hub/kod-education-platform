@@ -114,7 +114,7 @@ another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Host
 `dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|platform|--all` | `restore CODE FOLDER [--without-trail]` | `restore platform FOLDER` |
 `rotate-passwords CODE|--all` | `rotate-file-key CODE|platform|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `audit-verify CODE|platform|--all` | `audit-verify accept CODE|platform --yes` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
-`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `email domain` | `storage copy --to s3|folder [--verify]` | `platform-key lost [--yes]` | `grant-administrator EMAIL [--yes]` | `anonymize-account EMAIL [--yes]`
+`outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `email domain` | `storage copy --to s3|folder [--verify]` | `maintenance status` | `maintenance on read-only|full […]` | `maintenance until "YYYY-MM-DD HH:mm"` | `maintenance off` | `platform-key lost [--yes]` | `grant-administrator EMAIL [--yes]` | `anonymize-account EMAIL [--yes]`
 (`Hosting/OperatorCommands`).
 
 **CI** (`.github/workflows/ci.yml`, on pushes to `develop` and `KOD/full-refactoring`, pull requests and by hand; a newer
@@ -379,6 +379,33 @@ One process that does everything is the default and stays supported; everything 
   `odc-worker`. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
   several networks, and Docker answers a name with an address of any of them (found live: the renewals were refused). A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
   of the containers' ways out.
+
+### Maintenance mode
+
+The whole cabinet, never one organization (that is a suspension), is announced, read-only or closed (ADR 0011; the operator's
+side: `docs/DEPLOYMENT.md`, «Обслуговування кабінету»).
+
+- **The truth is one open row** of the master's `maintenance_windows` (`MaintenanceWindow`), and the phase (`None`, `Announced`,
+  `ReadOnly`, `Full`) a function of that row and the clock: the start comes by itself in every process. The planned end is an
+  estimate (`overrun`), and a person ends the window unless it `EndsAutomatically`. `MaintenanceState` keeps the row in memory: read at
+  the start, on the signal `maintenance.changed` and every `Maintenance:RefreshSeconds` (15); a master that does not answer leaves the last state.
+- **One gate**, `MaintenanceMiddleware`, after the sign-in and the limits and before the organization is chosen. `ReadOnly` lets GET,
+  HEAD and OPTIONS pass, `Full` nothing. **A new address is refused by itself**; one that must answer says why:
+  `WorksWhileReadOnly("why")` for a read sent by POST or a mark of what was read, `WorksDuringMaintenance("why")` for the sign-in, the health
+  and the maintenance itself; `MaintenanceSurfaceTests` lists them. A GET that changes something would slip through: write none.
+- **The refusal** is 503 with `Retry-After`, `maintenance_read_only` or `maintenance`, and the state in the member `maintenance` (for
+  SCIM in its own format); never a 401, a 404 or cleared cookies. API keys, SCIM, MCP and invited signers meet the same gate.
+- **Who works meanwhile**: a platform administrator who turned the bypass on (`MaintenanceBypass`: the cookie `__Host-Http-odc.maintenance`, bound to
+  the account, the sign-in and the window, believed only with `administration.all` in the token; step-up, audited). Never add a
+  bypass by a header, an address or an IP.
+- **A change** goes through `MaintenanceAdministration` (the page `/admin/maintenance` with the step-up, the operator's command): audited
+  as `maintenance.*` in the platform's trail and e-mailed to every platform administrator. The messages are public plain text.
+- **Every background service says what it does then**: `AddBackgroundWork<T>(place, DuringMaintenance.Continues | Pauses)`. `Continues` finishes what
+  is saved or guards the process (outbox, e-mail, backups, the audit chain); `Pauses` is routine work that changes content, reminds or loads the storage,
+  and awaits `MaintenancePause.WaitAsync` at the top of every round, before it opens a scope.
+- The readiness is not degraded (that process serves the page of the maintenance). Read-only is no lock of the database.
+- **While the application is stopped the proxy speaks**: the file `maintenance.on` makes `deploy/nginx/odc.conf` answer 503 with `maintenance.html` or
+  the problem JSON (without the member). `proxy_intercept_errors` stays off. A restored master brings the state of its backup: `maintenance on full` before the servers start.
 
 ### Databases (master + organizations)
 

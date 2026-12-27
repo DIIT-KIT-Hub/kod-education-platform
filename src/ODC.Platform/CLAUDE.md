@@ -46,8 +46,9 @@ Rules of this project:
   counterparties both use it.
 - **Where files lie**: `IBlobStore` (`FolderBlobStore`, `S3BlobStore`, chosen by `Storage:Provider`) under `LocalFileStorage` and the
   media storage; the encryption is above it. Nobody else opens a file of the storage, and `StorageCopy` moves them all.
-- **The place of the background work** (`Modules/`): `AddBackgroundWork<T>(WorkPlace.Worker | Web | Auth | Every)` is the only
-  way to register a hosted service (`AddHostedService` is banned: `src/BannedSymbols.txt`). Every process registers the
+- **The place of the background work** (`Modules/`): `AddBackgroundWork<T>(WorkPlace.Worker | Web | Auth | Every,
+  DuringMaintenance.Continues | Pauses)` is the only way to register a hosted service (`AddHostedService` is banned:
+  `src/BannedSymbols.txt`). One that pauses awaits `MaintenancePause.WaitAsync` before each round. Every process registers the
   whole table and runs its part (`IProcessRole`). A service that is a singleton of its own already runs as that very
   instance.
 - **Two ways of delivery** (`Infrastructure/Outbox`, `Outbox:Delivery`): `IIntegrationEventOutbox` is `OutboxDelivery`
@@ -69,6 +70,9 @@ Rules of this project:
   handler returns at once, never publishes the same signal and believes nothing: the signal may be lost, repeated or
   forged, so it only makes the work look at the database earlier. The sending process is not told. A new name goes into
   `SignalNames`, and its work keeps a round of its own.
+- **Maintenance** (`Infrastructure/Maintenance`, `Shared/Domain/Maintenance`; root `CLAUDE.md`, "Maintenance mode"): `MaintenanceState` answers
+  from memory (no request asks the database), `MaintenanceAdministration` alone changes a window, `MaintenanceMiddleware` with
+  `MaintenanceRefusal` is the gate, `MaintenanceBypass` the administrator's cookie.
 - **Renewing a sign-in** (`Infrastructure/Identity/BackChannel`): `SignInRenewal` asks `ISignInRenewals` —
   `LocalSignInRenewals` where the process issues tokens, `RemoteSignInRenewals` in a web process, which sends the
   refresh token, the browser's address and agent to the authentication server (`AuthServerClient`: mutual TLS, the

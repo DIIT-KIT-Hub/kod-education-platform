@@ -51,8 +51,10 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   the dependencies; handlers and EF configurations are found in its assembly (`ModuleCatalog`), endpoints are listed by hand.
 - Reads and writes its entities with `db.Set<T>()` (the contexts keep only the platform's sets; an extension property
   cannot appear in a query's expression tree). Another module's entities cannot be named.
-- **Background work declares its place** in `AddServices`: `AddBackgroundWork<T>(WorkPlace.Worker)`, or `Web` / `Every`
-  when it keeps something of this very process (root `CLAUDE.md`, "Processes and services"; `BackgroundWorkTests`). A
+- **Background work declares its place and what it does during a maintenance** in `AddServices`:
+  `AddBackgroundWork<T>(WorkPlace.Worker, DuringMaintenance.Pauses)`, or `Web` / `Every`
+  when it keeps something of this very process (root `CLAUDE.md`, "Processes and services"; `BackgroundWorkTests`), and
+  `Continues` when it finishes what is already saved ("Maintenance mode"). A
   health check of such work is registered only where it runs (`services.FindProcessRole().RunsBackgroundWork`:
   `CaseFileServices`), one of what the requests use only where they are answered (`DocumentsModule`). One that reads its
   answer from the databases may stand in every process, so a stopped worker does not hide it (`PreservationServices`:
@@ -61,6 +63,8 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   from the event and the database: no singleton the request filled, no file under a temporary folder, no `HttpContext`.
   A cache or a queue of a module that another process must notice publishes a signal after the commit (`ISignals`:
   `WebhookSchedule`, `DocumentIndexQueue`, `DestructionSignal`), and its service still looks by itself in its own round.
+- **An endpoint is refused during a maintenance unless it says why not**: a read sent by POST (a search, an export) or a mark of
+  what was read adds `.WorksWhileReadOnly("why")` in its `Map` (`MaintenanceSurfaceTests`).
 - **Strangers' bytes are not parsed by a new native library here**: such work goes to the processing service
   (`services/processing`), like `RemoteDocumentConverter` beside `LibreOfficeConverter` (`IDocumentConverter`), or
   `RemoteTextRecognizer` (`ITextRecognizer`), which has no counterpart in this process.

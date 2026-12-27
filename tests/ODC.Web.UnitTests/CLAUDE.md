@@ -34,6 +34,9 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   (`LiveSignInsTests`: PIPE-04), the CSP reports (`CspReportsTests`), the text log
   (`TextLogTests`: an event stays on its line, a full file is followed by another one) and the log table's step of the start
   (`LogTableTests` on **PostgreSQL**: it touches the table only while the application role holds something of it, R4-X03);
+- the gate of the maintenance in the real pipeline (`MaintenanceHostTests`: the marks of what the host maps itself — the health, the
+  client's page, the reports of the policy, the live connection —, and the health of every role answering during one); the
+  rule itself is `MaintenanceGateTests` of `ODC.Platform.UnitTests`, the operator's `maintenance` command `OperatorCommandTests`;
 - the secrets systemd hands over and the data folders open to every account (`ServiceCredentialsTests`, audit OPS-04);
 - the operator commands (`OperatorCommandTests`: the command and the host's settings apart, wrong arguments exit 2 with
   the usage — `audit-archive` too —, `trust-list` shows the held list and approves only by its tag, `outbox`, `email`
