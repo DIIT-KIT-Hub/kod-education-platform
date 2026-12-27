@@ -43,7 +43,7 @@
         saved === "dark" || saved === "light" ? saved : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 
     document.documentElement.setAttribute("data-theme", theme);
-    var background = theme === "dark" ? "#000000" : "#f5f5f5";
+    var background = theme === "dark" ? "#101012" : "#f5f5f5";
     colorsOf(theme).forEach(([name, value]) => {
         document.documentElement.style.setProperty(name, value);
         if (name === "--ds-color-bg") {

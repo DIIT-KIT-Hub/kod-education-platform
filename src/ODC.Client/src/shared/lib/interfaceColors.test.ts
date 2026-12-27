@@ -48,7 +48,7 @@ describe("showColors", () => {
 
         setTheme("dark");
         expect(document.documentElement.getAttribute("style") ?? "").toBe("");
-        expect(bar()).toBe("#000000");
+        expect(bar()).toBe("#101012");
 
         showColors({ light: ocean, dark: night });
         expect(token("text")).toBe("#e8f1fb");

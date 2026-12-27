@@ -228,12 +228,12 @@
 
 :global([data-theme="dark"]) {
     color-scheme: dark;
-    --ds-color-bg: var(--ds-black);
-    --ds-color-surface: var(--ds-gray-900);
-    --ds-color-surface-2: #1c1c1c;
+    --ds-color-bg: #101012;
+    --ds-color-surface: #18181a;
+    --ds-color-surface-2: #1e1e20;
     --ds-color-surface-3: var(--ds-gray-800);
     --ds-color-selected: var(--ds-gray-700);
-    --ds-color-text: var(--ds-white);
+    --ds-color-text: #f2f2f3;
     --ds-color-text-muted: var(--ds-gray-400);
     --ds-color-text-subtle: #8c8c8c;
     --ds-color-border: var(--ds-gray-800);

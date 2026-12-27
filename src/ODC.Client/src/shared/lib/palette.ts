@@ -36,7 +36,7 @@ const controlContrast = 3;
  */
 export const defaultPalettes: Readonly<Record<Theme, Palette>> = {
     light: { accent: "#000000", background: "#f5f5f5", surface: "#ffffff", text: "#000000" },
-    dark: { accent: "#ffffff", background: "#000000", surface: "#141414", text: "#ffffff" },
+    dark: { accent: "#ffffff", background: "#101012", surface: "#18181a", text: "#f2f2f3" },
 };
 
 /**

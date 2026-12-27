@@ -178,7 +178,7 @@ describe("ColorsCard", () => {
 
         act(() => setTheme("dark"));
         expect(await screen.findByText("Для темної теми")).toBeInTheDocument();
-        expect(screen.getByLabelText("Тло сторінки")).toHaveValue("#000000");
+        expect(screen.getByLabelText("Тло сторінки")).toHaveValue("#101012");
         expect(accent()).toBe("");
 
         act(() => setTheme("light"));
