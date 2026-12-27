@@ -59,9 +59,9 @@ const answers = [
     'Роз\'яснюємо порядок розв\'язання порушеного питання та перелік документів, які слід подати.',
 ];
 
-/** The courses the appeals take and how many of 92 take each. */
+/** The courses the appeals take and how many of 96 take each. */
 const courses = plan({
-    registered: 9, assigned: 22, extended: 9, soon: 8, overdue: 6, urgent: 4, redirected: 6, drafted: 4, answered: 7, closed: 9, told: 9, anonymous: 4, reopened: 3,
+    registered: 9, assigned: 22, extended: 9, soon: 8, overdue: 6, urgent: 4, redirected: 6, drafted: 4, answered: 7, closed: 9, told: 9, anonymous: 4, reopened: 3, returned: 4,
 });
 
 /**
@@ -143,7 +143,7 @@ function describeAppeal(world, course, place, index) {
     const { organization } = place;
     const clerk = place.clerks[index % place.clerks.length];
     // The days of an ordinary appeal begin with its registration, today: only a request may be near its end or late.
-    const isRequest = ['soon', 'overdue', 'urgent'].includes(course) || (!['anonymous', 'redirected'].includes(course) && world.chance(0.2));
+    const isRequest = ['soon', 'overdue', 'urgent'].includes(course) || (!['anonymous', 'redirected', 'returned'].includes(course) && world.chance(0.2));
     const kind = isRequest ? 'InformationRequest' : world.pick(['Statement', 'Statement', 'Statement', 'Complaint', 'Complaint', 'Proposal']);
     const way = course === 'urgent' ? 'Email' : world.pick(['InPerson', 'Post', 'Post', 'Email', 'Email', 'Phone', 'Electronic', 'Forwarded']);
     const daysAgo = {
@@ -157,7 +157,7 @@ function describeAppeal(world, course, place, index) {
         ? world.pick(place.absent)
         : world.pick(world.who(organization).filter(p => !p.worksIn(organization, 'head', 'system-admin')));
     const unitId = executor.positions.find(p => p.organization === organization).unitId;
-    const hasExecutor = !['registered', 'anonymous', 'redirected'].includes(course);
+    const hasExecutor = !['registered', 'anonymous', 'redirected', 'returned'].includes(course);
     const approvers = world.who(organization, 'head', 'deputy-head', 'head-of-unit').filter(p => p !== executor);
     return {
         course,
@@ -169,8 +169,10 @@ function describeAppeal(world, course, place, index) {
         assignment: hasExecutor && index % 2 === 0 ? { unitId, executorId: executor.id, isControlled: world.chance(0.3), note: world.pick(assignmentNotes) } : null,
         applicant,
         hasScan: way !== 'Phone' && world.chance(0.35),
-        redirect: { addressee: world.pick(addressees), day: day(), note: 'Порушене питання належить до повноважень іншого органу, заявника повідомлено.' },
+        redirect: { addressee: world.pick(addressees), day: day(), informedOn: day(), note: 'Порушене питання належить до повноважень іншого органу, заявника повідомлено.' },
         extension: { reason: world.pick(extensionReasons), share: world.between(3, 10) / 10 },
+        // An appeal drawn up wrongly goes back to its applicant; the cabinet only records it.
+        returning: { reason: 'Improper', day: day(), explanation: 'У зверненні немає підпису заявника. Його повернуто з роз\'ясненням, як оформити звернення.' },
         outcome: world.pick(['Satisfied', 'Satisfied', 'Explained', 'Explained', 'Refused', 'Other']),
         note: world.pick(closingNotes),
         reopening: world.pick(reopeningReasons),
@@ -266,7 +268,11 @@ async function makeAppeal(world, organization, appeal, place, made) {
         const most = (Date.parse(card.rights.extendUntil) - Date.parse(card.dueOn)) / 86_400_000;
         await clerk.post(`${address}/extension`, {
             dueOn: addDays(card.dueOn, Math.max(1, Math.floor(most * appeal.extension.share))), reason: appeal.extension.reason, informedOn: day(), revision: card.revision,
+            // A request names the ground the law gives, an appeal who decided.
+            ...(card.kind === 'InformationRequest' ? { ground: 'LargeVolume' } : { decidedBy: 'Керівник організації' }),
         });
+    } else if (course === 'returned') {
+        await change((browser, revision) => browser.post(`${address}/return`, { ...appeal.returning, revision }));
     } else if (course === 'redirected') {
         await change((browser, revision) => browser.post(`${address}/redirection`, { ...appeal.redirect, revision }));
     } else if (course === 'told' || course === 'reopened') {
