@@ -17,6 +17,14 @@
 .tree {
     /* The space around a row's contents: the folding control of a branch is laid over the first of them. */
     --_pad: var(--ds-space-3);
+    --_block: var(--ds-space-2);
+}
+
+/* Fingers: a row is 44 px high, and so are its folding control and its name. */
+@media (pointer: coarse) {
+    .tree {
+        --_block: 0.625rem;
+    }
 }
 
 .item {
@@ -34,8 +42,18 @@
     display: grid;
     place-items: center;
     inline-size: calc(var(--_pad) * 2 + 1em);
-    block-size: calc(var(--ds-space-2) * 2 + 1lh);
+    block-size: calc(var(--_block) * 2 + 1lh);
     border-radius: var(--ds-radius-sm);
+}
+/* Fingers: the control reaches over the icon beside it, while its arrow keeps its place. */
+@media (pointer: coarse) {
+    .toggle::after {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        inline-size: 2.75rem;
+        content: "";
+    }
 }
 .item:has(> .branch > .toggle:hover) > .row {
     background: var(--ds-color-surface-2);
@@ -53,7 +71,7 @@
     display: flex;
     align-items: center;
     gap: var(--_pad);
-    padding: var(--ds-space-2) var(--_pad);
+    padding: var(--_block) var(--_pad);
     border-radius: var(--ds-radius-sm);
     transition: background-color var(--ds-duration-fast);
 }
@@ -90,6 +108,13 @@ details[open] > ul {
     overflow-wrap: break-word;
     hyphens: auto;
 }
+/* The link takes the whole height of its row; the margin gives the room back. */
+@media (pointer: coarse) {
+    .name {
+        padding-block: var(--_block);
+        margin-block: calc(-1 * var(--_block));
+    }
+}
 .name:hover {
     text-decoration: underline;
 }
@@ -117,5 +142,15 @@ details[open] > ul {
 
     .tree {
         --_pad: var(--ds-space-2);
+    }
+}
+
+/* The narrowest phones: the names need the room of the icon and smaller letters, or their words break in the middle. */
+@media (max-width: 359.98px) {
+    .row > svg {
+        display: none;
+    }
+    .name {
+        font-size: var(--ds-fs-sm);
     }
 }

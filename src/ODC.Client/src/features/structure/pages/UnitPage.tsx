@@ -197,7 +197,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
             key: "email",
             title: t`Електронна пошта`,
             render: (item) => (
-                <a className={layout.link} href={`mailto:${item.email}`}>
+                <a className={[layout.link, styles.contact].join(" ")} href={`mailto:${item.email}`}>
                     {item.email}
                 </a>
             ),
@@ -208,7 +208,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
             nowrap: true,
             render: (item) =>
                 item.phoneNumber ? (
-                    <a className={layout.link} href={`tel:${item.phoneNumber}`}>
+                    <a className={[layout.link, styles.contact].join(" ")} href={`tel:${item.phoneNumber}`}>
                         {item.phoneNumber}
                     </a>
                 ) : (

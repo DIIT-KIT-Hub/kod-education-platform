@@ -42,6 +42,24 @@
     overflow-wrap: anywhere;
 }
 
+/* Contacts: one field a row, two where the card (a container) is wide; the button stands below them. ---------------- */
+
+.contacts {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-4);
+}
+
+@container (min-width: 40rem) {
+    .contacts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .contacts > :last-child {
+        grid-column: 1 / -1;
+    }
+}
+
 /* Security: the cards, two per row from tablet widths (the cards of a row share its height). ----------------------- */
 
 .security {

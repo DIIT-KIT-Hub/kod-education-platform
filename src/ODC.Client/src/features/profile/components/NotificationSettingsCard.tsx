@@ -292,7 +292,8 @@ export function NotificationSettingsCard({ settings }: { readonly settings: Noti
                                                     disabled={isBlocked}
                                                     onChange={() => change({ ...choice, [field]: mode })}
                                                 >
-                                                    <span className={layout.visuallyHidden}>{`${title}: ${t(name)}`}</span>
+                                                    <span className={layout.visuallyHidden}>{`${title}: `}</span>
+                                                    <span className={styles.mode}>{t(name)}</span>
                                                 </Checkbox>
                                             </td>
                                         ))}

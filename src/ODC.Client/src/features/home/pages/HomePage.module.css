@@ -1,13 +1,48 @@
+/* The width of the page, not of the window, decides how the figures stand: the menu beside it folds. */
+.page {
+    container: home / inline-size;
+}
+
 /* Six figures fit one row on a laptop screen (the shared minimum would leave the last ones alone below). */
 section.stats {
     --_col-min: 9.25rem;
 }
 
-/* Two columns on phones: with an odd number of figures the first one, the documents awaiting the signature, takes the
-   whole row, so none is left alone at the end. */
-@media (max-width: 479.98px) {
+/* Five to seven figures in whole rows: where a row is not full, the first one, the documents awaiting the person, takes the
+   rest of it, so none is left alone at the end. Two columns on phones. */
+@container home (max-width: 31.99rem) {
+    section.stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     section.stats > :first-child:nth-last-child(odd) {
         grid-column: 1 / -1;
+    }
+}
+
+/* Three on a tablet. */
+@container home (min-width: 32rem) and (max-width: 60.49rem) {
+    section.stats {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    section.stats > :first-child:nth-last-child(3n + 1) {
+        grid-column: 1 / -1;
+    }
+
+    section.stats > :first-child:nth-last-child(3n + 2) {
+        grid-column: span 2;
+    }
+}
+
+/* Seven do not fit the row that holds six: two rows of four, the first figure two wide. */
+@container home (min-width: 60.5rem) and (max-width: 70.99rem) {
+    section.stats:has(> :nth-child(7)) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    section.stats > :first-child:nth-last-child(7) {
+        grid-column: span 2;
     }
 }
 

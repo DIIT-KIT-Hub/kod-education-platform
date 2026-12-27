@@ -124,7 +124,7 @@ export function OrganizationPage() {
             <div className={layout.stackLg}>
                 <StateNotice organization={organization} />
                 <KeyFigures organization={organization} />
-                <div className={[styles.pair, styles.even].join(" ")}>
+                <div className={[layout.cols, styles.pair, styles.even].join(" ")}>
                     <AdministratorsCard organization={organization} />
                     <FactsCard organization={organization} />
                 </div>

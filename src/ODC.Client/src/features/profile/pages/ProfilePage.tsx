@@ -241,15 +241,7 @@ function TaxNumber({ profile }: ProfileCardProps) {
                         hint={t`Сервер звіряє цей номер із РНОКПП у сертифікаті Вашого ключа. Якщо змінити номер, його доведеться знову підтвердити підписом.`}
                         error={formState.errors.taxNumber?.message}
                     >
-                        {(ids) => (
-                            <TextInput
-                                {...ids}
-                                {...register("taxNumber")}
-                                inputMode="numeric"
-                                autoComplete="off"
-                                maxLength={10}
-                            />
-                        )}
+                        {(ids) => <TextInput {...ids} {...register("taxNumber")} inputMode="numeric" autoComplete="off" maxLength={10} />}
                     </Field>
                     <div>
                         <Button type="submit" variant="secondary" icon={Save} busy={formState.isSubmitting} disabled={!formState.isDirty}>
@@ -468,7 +460,7 @@ function Contacts({ profile }: ProfileCardProps) {
 
     return (
         <Card title={editable ? t`Особисті дані` : t`Контакти`}>
-            <form className={layout.stack} noValidate onSubmit={handleSubmit(save)}>
+            <form className={styles.contacts} noValidate onSubmit={handleSubmit(save)}>
                 {editable && (
                     <>
                         <Field label={t`Прізвище`} required error={formState.errors.lastName?.message}>

@@ -39,10 +39,13 @@
         box-shadow var(--ds-hover-duration) var(--ds-hover-ease),
         border-color var(--ds-duration-base);
 }
-.section:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--ds-shadow-md);
-    border-color: var(--ds-color-border-strong);
+/* Only where a pointer hovers: a tapped card would stay lifted. */
+@media (hover: hover) {
+    .section:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--ds-shadow-md);
+        border-color: var(--ds-color-border-strong);
+    }
 }
 .section:active {
     transform: translateY(-1px) scale(0.995);
@@ -325,4 +328,12 @@
     min-width: max-content;
     margin-inline-start: calc(-1 * var(--ds-space-2));
     padding-inline: var(--ds-space-2);
+}
+
+/* In a card of the list the values end at the right edge, and so do the lines of this one. */
+:global([data-cards]) .origin {
+    justify-items: end;
+}
+:global([data-cards]) .origin > button {
+    margin-inline: 0 calc(-1 * var(--ds-space-2));
 }

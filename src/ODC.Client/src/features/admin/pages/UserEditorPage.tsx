@@ -626,13 +626,13 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                             ) : (
                                 <fieldset className={styles.formGrid} disabled={!canEditAccount}>
                                     <Field label={t`Прізвище`} required={canEditAccount} error={formState.errors.lastName?.message}>
-                                        {(ids) => <TextInput {...ids} {...register("lastName")} maxLength={64} />}
+                                        {(ids) => <TextInput {...ids} {...register("lastName")} autoComplete="off" maxLength={64} />}
                                     </Field>
                                     <Field label={t`Ім'я`} required={canEditAccount} error={formState.errors.firstName?.message}>
-                                        {(ids) => <TextInput {...ids} {...register("firstName")} maxLength={64} />}
+                                        {(ids) => <TextInput {...ids} {...register("firstName")} autoComplete="off" maxLength={64} />}
                                     </Field>
                                     <Field label={t`По батькові`}>
-                                        {(ids) => <TextInput {...ids} {...register("middleName")} maxLength={64} />}
+                                        {(ids) => <TextInput {...ids} {...register("middleName")} autoComplete="off" maxLength={64} />}
                                     </Field>
                                     <Field label={t`Телефон`}>
                                         {(ids) => (
@@ -640,6 +640,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                 {...ids}
                                                 {...register("phoneNumber")}
                                                 type="tel"
+                                                autoComplete="off"
                                                 maxLength={32}
                                                 placeholder="+380…"
                                             />
@@ -680,6 +681,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                 {...register("email")}
                                                 type="email"
                                                 inputMode="email"
+                                                autoComplete="off"
                                                 maxLength={256}
                                                 readOnly={isOwn}
                                             />

@@ -49,8 +49,8 @@ export function SecurityPage() {
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
                     <SignInLinksCard />
                     <RecoveryCodes profile={profile.data} codes={codes} onCreated={setCodes} />
-                    <ActiveSessionsCard />
                     <OtherDevices />
+                    <ActiveSessionsCard />
                 </div>
             )}
         </>

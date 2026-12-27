@@ -53,6 +53,16 @@
     min-height: 2.75rem;
 }
 
+/* What a choice is called: the header of its column says it to the eye, the radio button itself to a screen reader. */
+.mode {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .hour {
     max-width: 24rem;
 }
@@ -66,5 +76,56 @@
     .table thead th {
         width: 8rem;
         font-size: var(--ds-fs-sm);
+    }
+}
+
+/*
+ * A narrow card (it is a container): three columns of choices leave the names a few letters a line. The category takes the
+ * whole width and its choices stand under it, each with its own name instead of the header of a column.
+ */
+@container (max-width: 26rem) {
+    .table,
+    .table tbody {
+        display: block;
+    }
+
+    .table thead {
+        display: none;
+    }
+
+    .table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding-block: var(--ds-space-3) var(--ds-space-1);
+        border-bottom: 1px solid var(--ds-color-border);
+    }
+
+    .table tbody th,
+    .table tbody td {
+        padding: 0;
+        border-bottom: 0;
+    }
+
+    .table tbody th {
+        grid-column: 1 / -1;
+    }
+
+    .table .choice {
+        flex-direction: column;
+        gap: var(--ds-space-1);
+        justify-content: flex-start;
+        padding: var(--ds-space-2) var(--ds-space-1);
+    }
+
+    .table .mode {
+        position: static;
+        width: auto;
+        height: auto;
+        overflow: visible;
+        clip-path: none;
+        white-space: normal;
+        font-size: var(--ds-fs-xs);
+        font-weight: 600;
+        line-height: 1.3;
     }
 }

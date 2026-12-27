@@ -105,7 +105,7 @@ export function HomePage() {
             )}
 
             {summary.data && (
-                <div className={layout.stackLg}>
+                <div className={[layout.stackLg, styles.page].join(" ")}>
                     {canDocuments && (
                         <section className={[layout.colsStats, styles.stats, layout.stagger].join(" ")} aria-label={t`Показники`}>
                             <StatCard
