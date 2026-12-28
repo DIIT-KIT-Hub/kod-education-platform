@@ -1,0 +1,18 @@
+[
+  { "label": "asn-deep-200k", "files": [{ "path": "out/asn_deep.p7s", "name": "a.p7s" }] },
+  { "label": "asn-biglen", "files": [{ "path": "out/asn_biglen.p7s", "name": "a.p7s" }] },
+  { "label": "asn-fanout-2M", "files": [{ "path": "out/asn_fanout.p7s", "name": "a.p7s" }] },
+  { "label": "xxe-file-alone", "files": [{ "path": "out/xxe_file.xml", "name": "x.xml" }] },
+  { "label": "xxe-file-paired", "files": [{ "path": "out/xxe_file.xml", "name": "x.xml" }, { "path": "out/xxe_file.txt", "name": "x.txt" }] },
+  { "label": "xxe-bomb", "files": [{ "path": "out/xxe_bomb.xml", "name": "b.xml" }, { "path": "out/xxe_file.txt", "name": "b.txt" }] },
+  { "label": "xml-deep-100k", "files": [{ "path": "out/xml_deep.xml", "name": "d.xml" }, { "path": "out/xxe_file.txt", "name": "d.txt" }] },
+  { "label": "cms-trailer", "files": [{ "path": "out/env_trailer.p7s", "name": "t.p7s" }] },
+  { "label": "cms-as-pdf", "files": [{ "path": "out/cms_as.pdf", "name": "m.pdf" }] },
+  { "label": "pdf-as-p7s", "files": [{ "path": "out/pdf_as.p7s", "name": "m.p7s" }] },
+  { "label": "zipbomb-big", "files": [{ "path": "out/zipbomb_big.asice", "name": "z.asice" }] },
+  { "label": "zip-total-60mb", "files": [{ "path": "out/zip_total.asice", "name": "z.asice" }] },
+  { "label": "zip-manyentries", "files": [{ "path": "out/zip_manyentries.asice", "name": "z.asice" }] },
+  { "label": "zip-dupnames", "files": [{ "path": "out/zip_dupnames.asice", "name": "z.asice" }] },
+  { "label": "zip-traversal", "files": [{ "path": "out/zip_traversal.asice", "name": "z.asice" }] },
+  { "label": "zip-badsig", "files": [{ "path": "out/zip_badsig.asice", "name": "z.asice" }] }
+]

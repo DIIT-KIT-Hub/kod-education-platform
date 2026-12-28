@@ -1,0 +1,7 @@
+[
+  {"label":"S01_selfsigned_trial", "files":[{"path":"out/s_selfsigned_cades.p7s","name":"s9b-selfsigned.p7s"}]},
+  {"label":"S02_selfsigned_commit", "commit":true, "files":[{"path":"out/s_selfsigned_cades.p7s","name":"s9b-selfsigned.p7s"}]},
+  {"label":"S03_selfsigned2_commit","commit":true, "files":[{"path":"out/s_selfsigned_cades2.p7s","name":"s9b-selfsigned-2.p7s"}]},
+  {"label":"R03_oversize_121mb",    "files":[{"path":"out/big121.bin","name":"s9b-big.bin"}]},
+  {"label":"R04_reimport_identical","commit":true, "files":[{"path":"out/s_selfsigned_cades.p7s","name":"s9b-selfsigned.p7s"}]}
+]

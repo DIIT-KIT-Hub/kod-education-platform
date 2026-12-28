@@ -1,0 +1,13 @@
+[
+  {"label":"P01_redef_catalog",   "files":[{"path":"out/p_redef_catalog.pdf"}]},
+  {"label":"P02_add_object",      "files":[{"path":"out/p_add_object.pdf"}]},
+  {"label":"P03_fake_sigdict",    "files":[{"path":"out/p_fake_sigdict.pdf"}]},
+  {"label":"P04_dss_only",        "files":[{"path":"out/p_dss_only.pdf"}]},
+  {"label":"P05_double_startxref","files":[{"path":"out/p_double_startxref.pdf"}]},
+  {"label":"P06_hidden_words",    "files":[{"path":"out/p_hidden_words.pdf"}]},
+  {"label":"C01_chain_ownca",     "files":[{"path":"out/c_chain_ownca.p7s"}]},
+  {"label":"C02_internal_aia",    "files":[{"path":"out/c_internal_aia.p7s"}]},
+  {"label":"C03_100signers",      "files":[{"path":"out/c_100signers.p7s"}]},
+  {"label":"C04_101signers",      "files":[{"path":"out/c_101signers.p7s"}]},
+  {"label":"C05_2signers_same",   "files":[{"path":"out/c_2signers_same.p7s"}]}
+]

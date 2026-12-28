@@ -1,0 +1,26 @@
+[
+  {"label":"P07_change_page",   "files":[{"path":"out/p_change_page.pdf"}]},
+  {"label":"X01_xades_ext_http", "files":[{"path":"out/m_xades_ext_http.xml"},{"path":"out/m_xades_ext_http.txt"}]},
+  {"label":"A01_asice_nested",   "files":[{"path":"out/m_asice_nested.asice"}]},
+  {"label":"A02_asice_traversal","files":[{"path":"out/m_asice_traversal.asice"}]},
+  {"label":"A03_asice_nomime",   "files":[{"path":"out/m_asice_nomime.asice"}]},
+  {"label":"Z01_zipbomb_big",    "files":[{"path":"out/zipbomb_big.asice"}]},
+  {"label":"Z02_zip_total",      "files":[{"path":"out/zip_total.asice"}]},
+  {"label":"Z03_zip_manyentries","files":[{"path":"out/zip_manyentries.asice"}]},
+  {"label":"Z04_zip_dupnames",   "files":[{"path":"out/zip_dupnames.asice"}]},
+  {"label":"Z05_zip_traversal",  "files":[{"path":"out/zip_traversal.asice"}]},
+  {"label":"N01_asn_deep",       "files":[{"path":"out/asn_deep.p7s"}]},
+  {"label":"N02_asn_fanout",     "files":[{"path":"out/asn_fanout.p7s"}]},
+  {"label":"N03_asn_biglen",     "files":[{"path":"out/asn_biglen.p7s"}]},
+  {"label":"X02_xxe_bomb",       "files":[{"path":"out/xxe_bomb.xml"},{"path":"out/m_xades_ext_http.txt","name":"xxe_bomb.txt"}]},
+  {"label":"X03_xml_deep",       "files":[{"path":"out/xml_deep.xml"},{"path":"out/m_xades_ext_http.txt","name":"xml_deep.txt"}]},
+  {"label":"R01_dup_in_request", "files":[{"path":"out/b_cades_env_bes.p7s","name":"dupA.p7s"},{"path":"out/b_cades_env_bes.p7s","name":"dupB.p7s"}]},
+  {"label":"R02_21files", "files":[
+    {"path":"out/orig.txt","name":"f00.txt"},{"path":"out/orig.txt","name":"f01.txt"},{"path":"out/orig.txt","name":"f02.txt"},
+    {"path":"out/orig.txt","name":"f03.txt"},{"path":"out/orig.txt","name":"f04.txt"},{"path":"out/orig.txt","name":"f05.txt"},
+    {"path":"out/orig.txt","name":"f06.txt"},{"path":"out/orig.txt","name":"f07.txt"},{"path":"out/orig.txt","name":"f08.txt"},
+    {"path":"out/orig.txt","name":"f09.txt"},{"path":"out/orig.txt","name":"f10.txt"},{"path":"out/orig.txt","name":"f11.txt"},
+    {"path":"out/orig.txt","name":"f12.txt"},{"path":"out/orig.txt","name":"f13.txt"},{"path":"out/orig.txt","name":"f14.txt"},
+    {"path":"out/orig.txt","name":"f15.txt"},{"path":"out/orig.txt","name":"f16.txt"},{"path":"out/orig.txt","name":"f17.txt"},
+    {"path":"out/orig.txt","name":"f18.txt"},{"path":"out/orig.txt","name":"f19.txt"},{"path":"out/orig.txt","name":"f20.txt"}]}
+]

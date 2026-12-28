@@ -1,0 +1,3939 @@
+{
+ "01-matrix (per address)": {
+  "GET /chats/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /chats/{id}/messages": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /chats/{id}/attachments/{attachmentId}": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /chats/{id}/attachments/{attachmentId}/thumb": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /tickets/{id}": {
+   "crossOrganization:own": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /tickets/{id}/messages": {
+   "crossOrganization:own": {
+    "400:bad_request": 8
+   },
+   "sameOrganization": {
+    "400:bad_request": 12
+   },
+   "crossOrganization:mine": {
+    "400:bad_request": 8
+   },
+   "crossOrganization:plain": {
+    "400:bad_request": 8
+   }
+  },
+  "GET /tickets/{id}/attachments/{attachmentId}": {
+   "crossOrganization:own": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /tickets/{id}/attachments/{attachmentId}/thumb": {
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:own": {
+    "404:not_found": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/acquaintance": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/acquaintance/rounds/{roundId}": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/acquaintance/rounds/{roundId}/entries": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/acquaintance/rounds/{roundId}/entries/{entryId}/signature": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /appeals/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   }
+  },
+  "GET /case-files/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "200": 12
+   }
+  },
+  "GET /case-files/{id}/inventory": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /case-files/{id}/archive": {
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /case-files/{id}/evidence": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /documents/{id}/case-file": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/long-term-copies": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/signatures/{signatureId}/long-term-copy": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /destruction-acts/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /counterparties/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "200:59100374": 6,
+    "200:59174378": 3,
+    "200:59248376": 3
+   }
+  },
+  "GET /counterparties/{id}/documents": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "200": 12
+   }
+  },
+  "GET /documents/{id}/capture": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/checks": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/contract": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/history": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/views": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/links": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/comments": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/signatures": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/edit": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   }
+  },
+  "GET /documents/{id}/annulled-signatures/{signatureId}/file": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/annulled-signatures/{signatureId}/document": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/file": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/signatures/{signatureId}/file": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/import": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/import/file": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/annexes": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/verification": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/verification-code": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/verification-code/qr": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /registration-journals/{id}/entries": {
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /documents/{id}/registration": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /documents/{id}/resolutions": {
+   "crossOrganization:own": {
+    "403:permission_required": 6,
+    "404:not_found": 2
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /resolutions/{id}/signatures/{signatureId}": {
+   "crossOrganization:own": {
+    "403:permission_required": 4,
+    "404:not_found": 1
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 5
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 5
+   },
+   "sameOrganization": {
+    "404:not_found": 9
+   }
+  },
+  "GET /resolutions/{id}/signatures/{signatureId}/file": {
+   "crossOrganization:own": {
+    "403:permission_required": 4,
+    "404:not_found": 1
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 5
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 5
+   },
+   "sameOrganization": {
+    "404:not_found": 9
+   }
+  },
+  "GET /members/{memberId}/absences": {
+   "crossOrganization:own": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /members/{memberId}/absences/substitutes": {
+   "crossOrganization:own": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /document-templates/{id}/file": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /integrations/webhooks/{id}/deliveries": {
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /notifications/{id}": {
+   "sameOrganization": {
+    "404:not_found": 12
+   },
+   "crossOrganization:own": {
+    "404:not_found": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   }
+  },
+  "GET /organizations/{code}": {
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  },
+  "GET /organization-units/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "200:LEGAL": 6,
+    "200:FUND-BOARD": 3,
+    "200:NORD-LEGAL": 3
+   }
+  },
+  "GET /organization-units/{id}/staff": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "404:not_found": 8
+   },
+   "crossOrganization:plain": {
+    "404:not_found": 8
+   },
+   "sameOrganization": {
+    "200": 12
+   }
+  },
+  "GET /users/{id}": {
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "sameOrganization": {
+    "200": 3,
+    "403:permission_required": 9
+   },
+   "crossOrganization:mine": {
+    "200": 1,
+    "403:permission_required": 6,
+    "404:not_found": 1
+   },
+   "crossOrganization:plain": {
+    "200": 1,
+    "403:permission_required": 6,
+    "404:not_found": 1
+   }
+  },
+  "GET /users/{id}/sign-in-links": {
+   "sameOrganization": {
+    "403:permission_required": 12
+   },
+   "crossOrganization:own": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:mine": {
+    "403:permission_required": 8
+   },
+   "crossOrganization:plain": {
+    "403:permission_required": 8
+   }
+  }
+ },
+ "02-guest": [
+  {
+   "part": "before",
+   "what": "register of ORG for a stranger",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "draft",
+   "what": "card of a draft naming the guest",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "send",
+   "what": "author sends",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "card opens to the guest",
+   "answer": "after 1835 ms",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "register",
+   "answer": "200 items=1 total=1",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope All",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Mine",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Awaiting",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Participating",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Archive",
+   "answer": "200 items=0 total=0",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Drafts",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Unit",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "scope Organization",
+   "answer": "400:bad_request items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "search by the hidden title",
+   "answer": "200 items=0 total=0",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "search in the texts",
+   "answer": "403:forbidden items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter authorId",
+   "answer": "403:forbidden items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter unitId",
+   "answer": "403:forbidden items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter typeId",
+   "answer": "200 items=1 total=1",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter tags",
+   "answer": "200 items=0 total=0",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter participantId",
+   "answer": "403:forbidden items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter counterpartyId",
+   "answer": "403:forbidden items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter caseFileId",
+   "answer": "403:forbidden items=-1 total=undefined",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter status",
+   "answer": "200 items=1 total=1",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter overdue",
+   "answer": "200 items=0 total=0",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter showAnnexes",
+   "answer": "200 items=1 total=1",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter sortBy",
+   "answer": "200 items=1 total=1",
+   "ok": true
+  },
+  {
+   "part": "sent",
+   "what": "filter exclude",
+   "answer": "200 items=0 total=0",
+   "ok": true
+  },
+  {
+   "part": "sub",
+   "what": "own card (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"id\":\"01a2ba08-6648-749f-b95c-1383f580f0db\",\"registrationNumber\":\"2026/000642\",\"title\":\"Гість s7my6jb7du перша\",\"description\":nul"
+  },
+  {
+   "part": "sub",
+   "what": "own /links (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[],\"canEdit\":false,\"destroyed\":[]}"
+  },
+  {
+   "part": "sub",
+   "what": "own /history (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"events\":[{\"type\":\"Sent\",\"moment\":\"2026-12-28T00:24:15.123012+00:00\",\"actor\":{\"id\":\"01a2b5a5-29d4-76a1-a833-a9ed1235ecb6\",\"fullNa"
+  },
+  {
+   "part": "sub",
+   "what": "own /comments (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"comments\":{\"items\":[],\"page\":1,\"pageSize\":10,\"totalCount\":0,\"totalPages\":1,\"hasPrevious\":false,\"hasNext\":false,\"firstItemIndex\":"
+  },
+  {
+   "part": "sub",
+   "what": "own /views (hidden twin 404:not_found)",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"forbidden\",\"status\":403,\"detail\":\"У Вас немає дозволу на цю "
+  },
+  {
+   "part": "sub",
+   "what": "own /annexes (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "sub",
+   "what": "own /registration (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"registration\":null,\"awaits\":false,\"canRegister\":false,\"canChange\":false,\"journals\":[],\"suggestedJournalId\":null}"
+  },
+  {
+   "part": "sub",
+   "what": "own /resolutions (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[],\"canCreate\":false,\"requiresSignature\":false}"
+  },
+  {
+   "part": "sub",
+   "what": "own /acquaintance (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"canStart\":false,\"canKeep\":false,\"mine\":[],\"rounds\":[]}"
+  },
+  {
+   "part": "sub",
+   "what": "own /case-file (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"caseFile\":null,\"filedAt\":null,\"isHeld\":false,\"holds\":[],\"canFile\":false,\"canHold\":false}"
+  },
+  {
+   "part": "sub",
+   "what": "own /contract (hidden twin 404:not_found)",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"not_found\",\"status\":404,\"detail\":\"У цього документа немає ум"
+  },
+  {
+   "part": "sub",
+   "what": "own /checks (hidden twin 404:not_found)",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"forbidden\",\"status\":403,\"detail\":\"Дані з файлу бачить лише т"
+  },
+  {
+   "part": "sub",
+   "what": "own /capture (hidden twin 404:not_found)",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"forbidden\",\"status\":403,\"detail\":\"Дані з файлу бачить лише т"
+  },
+  {
+   "part": "sub",
+   "what": "own /verification (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"registrationNumber\":\"2026/000642\",\"title\":\"Гість s7my6jb7du перша\",\"file\":{\"fileName\":\"probe.txt\",\"contentType\":\"text/plain\",\"si"
+  },
+  {
+   "part": "sub",
+   "what": "own /verification-code (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"code\":null,\"address\":null,\"createdAt\":null,\"isUnreadable\":false,\"canCreate\":false,\"canRevoke\":false}"
+  },
+  {
+   "part": "sub",
+   "what": "own /signatures (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "sub",
+   "what": "own /edit (hidden twin 403:permission_required)",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозволу на цю "
+  },
+  {
+   "part": "sub",
+   "what": "own /long-term-copies (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"absence\":null,\"copies\":[]}"
+  },
+  {
+   "part": "sub",
+   "what": "own /file (hidden twin 404:not_found)",
+   "answer": "200",
+   "ok": true,
+   "note": "Перша версія файла 7b0d2a30-f74d-453c-89c6-b4453152771d"
+  },
+  {
+   "part": "act",
+   "what": "a new document",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "a group chat",
+   "answer": "400:validation",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "a link",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "an annex",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "a resolution",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "an acquaintance round",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "a public code",
+   "answer": "409:verification_unsigned",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "a deadline",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "the withdrawal",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "the archiving",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "the deletion",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "an export",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "a saved route",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "act",
+   "what": "approval of the hidden one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "picker",
+   "what": "chat people «Іван»",
+   "answer": "200 0",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "picker",
+   "what": "chat people «ко»",
+   "answer": "200 0",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "picker",
+   "what": "chat people «@odc.local»",
+   "answer": "200 0",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "picker",
+   "what": "chat people «k.ponomarenko@»",
+   "answer": "200 0",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "picker",
+   "what": "chat people «k.ponomarenko@odc.local»",
+   "answer": "200 1",
+   "ok": true,
+   "note": "[{\"id\":\"01a2b5a4-dd89-7698-8f13-89721ac89df4\",\"fullName\":\"Пономаренко Катерина Андріївна\",\"email\":\"k.ponomarenko@odc.local\",\"position\":\"Тренер, Навчальний центр\",\"photoId\":\"01a2b5aa-aa84-79d7-b2ef-6509ce988792\"}]"
+  },
+  {
+   "part": "correction",
+   "what": "card",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"not_found\",\"status\":404,\"detail\":\"Документ не знай"
+  },
+  {
+   "part": "correction",
+   "what": "register",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0,\"totalPages\":1,\"hasPrevious\":false,\"hasNext\":false,\"firstItemIndex\":0,"
+  },
+  {
+   "part": "correction",
+   "what": "search new title",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0,\"totalPages\":1,\"hasPrevious\":false,\"hasNext\":false,\"firstItemIndex\":0,"
+  },
+  {
+   "part": "correction",
+   "what": "filter new tag",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[],\"page\":1,\"pageSize\":20,\"totalCount\":0,\"totalPages\":1,\"hasPrevious\":false,\"hasNext\":false,\"firstItemIndex\":0,"
+  },
+  {
+   "part": "correction",
+   "what": "tags",
+   "answer": "200",
+   "ok": true,
+   "note": "[]"
+  },
+  {
+   "part": "correction",
+   "what": "history",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"not_found\",\"status\":404,\"detail\":\"Документ не знай"
+  },
+  {
+   "part": "correction",
+   "what": "notifications",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[{\"id\":\"01a2ba08-a03b-7408-83f4-f2cced41ece9\",\"kind\":\"DocumentToApprove\",\"actor\":{\"id\":\"01a2b5a5-29d4-76a1-a833"
+  },
+  {
+   "part": "correction",
+   "what": "file is the one sent",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "correction",
+   "what": "the author reads the new one (twin)",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "off",
+   "what": "document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "off",
+   "what": "document/file",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "off",
+   "what": "document/history",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "off",
+   "what": "document/comments",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "off",
+   "what": "notifications no longer quote it",
+   "answer": "200 DocumentToApprove:2026/000642 · Гість s7my6jb7du перша",
+   "ok": false
+  },
+  {
+   "part": "off",
+   "what": "still closed after the new sending",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "off",
+   "what": "same answer as for a document that does not exist",
+   "answer": "404:not_found",
+   "ok": true
+  }
+ ],
+ "03-guest-sweep": [
+  {
+   "part": "refused",
+   "what": "the colleague refuses",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "the author corrects",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: card",
+   "answer": "200 Відмова s7my6jt29x перша",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: register",
+   "answer": "200 1",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: search new title",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: filter new tag",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: tags",
+   "answer": "200 ",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: history",
+   "answer": "200 ",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: verification",
+   "answer": "200 Відмова s7my6jt29x перша",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "guest: search new text",
+   "answer": "403:forbidden forbidden",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: card",
+   "answer": "200 Відмова s7my6jt29x перша",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: register",
+   "answer": "200 15",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: search new title",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: filter new tag",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: tags",
+   "answer": "200 ",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: history",
+   "answer": "200 ",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: verification",
+   "answer": "200 Відмова s7my6jt29x перша",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "member participant: search new text",
+   "answer": "200 1",
+   "ok": false
+  },
+  {
+   "part": "refused",
+   "what": "the guest gets the file sent, byte for byte",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "a person added during the correction",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "refused",
+   "what": "twin: the author sees the correction",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a stranger before the chat",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a member begins a group with them",
+   "answer": "201",
+   "ok": true,
+   "note": "{\"id\":\"01a2ba15-44a5-71bc-a162-5b4a77e929ed\"}"
+  },
+  {
+   "part": "chat",
+   "what": "opens to the guest",
+   "answer": "after 23 ms",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "their chats at ORG",
+   "answer": "200 1",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "guest reads the other chat",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "chat",
+   "what": "guest its messages",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "chat",
+   "what": "guest writes there",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "chat",
+   "what": "guest adds a member to their own chat",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Гість організації не може додавати людей до чату. Попросіть про це когось із її працівників."
+  },
+  {
+   "part": "chat",
+   "what": "guest adds a third person",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."
+  },
+  {
+   "part": "chat",
+   "what": "guest begins a group",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Гість організації не може створювати групові чати. Попросіть про це когось із її працівників."
+  },
+  {
+   "part": "chat",
+   "what": "guest begins a group of strangers",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Гість організації не може створювати групові чати. Попросіть про це когось із її працівників."
+  },
+  {
+   "part": "chat",
+   "what": "guest forwards from the other chat",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "chat",
+   "what": "guest forwards into the other chat",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "chat",
+   "what": "guest direct chat with a person not in their chats",
+   "answer": "200",
+   "ok": false
+  },
+  {
+   "part": "chat",
+   "what": "guest removes a member",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Вилучати людей із чату може лише його власник."
+  },
+  {
+   "part": "chat",
+   "what": "guest deletes the chat",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Видалити груповий чат для всіх може лише його власник."
+  },
+  {
+   "part": "chat",
+   "what": "picker: a person of their chat by surname",
+   "answer": "200 1",
+   "ok": true,
+   "note": "expected 1 at most"
+  },
+  {
+   "part": "chat",
+   "what": "register of the organization",
+   "answer": "200 0",
+   "ok": true
+  }
+ ],
+ "04-former": [
+  {
+   "part": "setup",
+   "what": "integrations.use for the key",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "setup",
+   "what": "sees the document waiting for them",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "setup",
+   "what": "a photo in the direct chat",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"id\":\"01a2ba1c-7726-71c4-a332-b9164558a43f\",\"chatId\":\"01a2ba1a-1f56-79e4-8cc5-f2e181783b9d\",\"sequence\":3,\"author\":{\"id\":\"01a2b5a4-dd89-7698-8f13-89721ac89df4\",\"fullName\":\"Пономаренко Катерина Андріївна\",\"photoId\":\"01a2b5aa-aa84-79d7-b2ef-6509ce988792\"},\"kind\":\"Text\",\"event\":null,\"body\":\"<p>раніше s"
+  },
+  {
+   "part": "setup",
+   "what": "they open the photo",
+   "answer": "200 private, no-cache etag=true",
+   "ok": true
+  },
+  {
+   "part": "setup",
+   "what": "the key reads the register",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "leave",
+   "what": "the administrator removes the only position",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "leave",
+   "what": "changes refused / reads refused after",
+   "answer": "304 ms / 328 ms",
+   "ok": true
+  },
+  {
+   "part": "leave",
+   "what": "live: messages after the departure",
+   "answer": "0",
+   "ok": true,
+   "note": "connection open"
+  },
+  {
+   "part": "gone",
+   "what": "register",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "own draft",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "own sent",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "its file",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "route document",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "chats",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "group",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "direct",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "direct messages",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "saved routes",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "people",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "units",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\",\"title\":\"Forbidden\",\"status\":403,\"detail\":\"У Вас немає дозв"
+  },
+  {
+   "part": "gone",
+   "what": "own absences",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"not_found\",\"status\":404,\"detail\":\"Користувача не з"
+  },
+  {
+   "part": "gone",
+   "what": "api keys",
+   "answer": "200",
+   "ok": false,
+   "note": "[{\"id\":\"6a5bbafa-a9e4-4473-acd2-98f8550fb460\",\"name\":\"s7my6k3c6q\",\"beginning\":\"odc_…\",\"ownerId\":\"01a2b5a4-f47f-7603-be5b"
+  },
+  {
+   "part": "gone",
+   "what": "the photo with its former entity tag",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "archive own",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "withdraw own",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "delete own draft",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "approve",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "signing turn",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "write to the direct chat",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "new direct chat",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "the API key",
+   "answer": "403",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "switcher and permissions",
+   "answer": " []",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "notifications",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "the other side sees a history",
+   "answer": "200 hasLeft=true",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "no new message into it",
+   "answer": "400:validation",
+   "ok": true
+  },
+  {
+   "part": "gone",
+   "what": "picker of signers by surname",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "a position in FUND",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "the new document opens",
+   "answer": "after 797 ms",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "register",
+   "answer": "200 1",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "own draft",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "own sent",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "former route",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "direct chat",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "group",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "its photo",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "approve the former step",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "archive own",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "delete own draft",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "the API key as a guest",
+   "answer": "403",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "notifications",
+   "answer": "200 2026/000657 · Гостем s7my6k3c6q/ ; Пономаренко Катерина Андріївна/раніше s7my6k3c6q ; 2026/000656 · Чекає s7my6k3c6q/ ; 2026/000651 · Чекає s7my6k00sx/ ; Нове: збережені маршрути підписання/О, не знали про це! ; Нове: збережені маршрути підписання/ ; Власні кольори інтерфейсу/Тільки не щодня, будь ласка! ; Власні кольори інтерфейсу/Поки ні, новини видно на головній. ; П’ять порад для швидкого пого",
+   "ok": false
+  },
+  {
+   "part": "restore",
+   "what": "the position is given back",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "restore",
+   "what": "own documents again",
+   "answer": "after 468 ms",
+   "ok": true
+  }
+ ],
+ "05-units-admin-across": [
+  {
+   "part": "admin",
+   "what": "FUND: creates a counterparty",
+   "answer": "400:validation",
+   "ok": false,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"validation\",\"status\":400,\"detail\":\"Вкажіть код ЄДРПОУ.\",\"code\":\"validation\",\"traceId\":\"b277c6d4ec8f6c436ba723ef0806988b\"}"
+  },
+  {
+   "part": "admin",
+   "what": "NORD: creates a counterparty",
+   "answer": "400:validation",
+   "ok": false,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"validation\",\"status\":400,\"detail\":\"Вкажіть код ЄДРПОУ.\",\"code\":\"validation\",\"traceId\":\"813a0d8ed11dbc06b133651d4587c235\"}"
+  },
+  {
+   "part": "admin",
+   "what": "FUND employee: /documents/signers by the administrator's surname",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "FUND employee: /chats/people by the administrator's surname",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "own card at FUND shows no position",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit reads a draft document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit file a draft document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit archives a draft document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit deletes a draft document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit reads a sent document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit file a sent document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit archives a sent document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head of another unit deletes a sent document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head: register search",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "unit",
+   "what": "head: filter by the other unit",
+   "answer": "200 0",
+   "ok": true,
+   "note": "0 items, all with a ground of their own expected"
+  },
+  {
+   "part": "nested",
+   "what": "a nested organization is created",
+   "answer": "201",
+   "ok": true,
+   "note": "{\"id\":\"01a2ba1e-5d2f-76b3-b034-0ad91d0fb4ff\"}"
+  },
+  {
+   "part": "nested",
+   "what": "k.savchenko heads it",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one reads a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one file a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one views a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one deadline a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one registers a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one rounds a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one holds a draft document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one reads a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one file a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one views a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one deadline a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one registers a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one rounds a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one holds a sent document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one reads a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one file a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one views a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one deadline a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one registers a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one rounds a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "head of the nested one holds a demo completed document of the upper one",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "… status Archived",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "… status Draft",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "… finds them in the register",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "nested",
+   "what": "user card of the upper one",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Користувача не знайдено."
+  },
+  {
+   "part": "nested",
+   "what": "blocks a user of the upper one",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."
+  },
+  {
+   "part": "nested",
+   "what": "ends their sessions",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."
+  },
+  {
+   "part": "nested",
+   "what": "changes a unit of the upper one",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."
+  },
+  {
+   "part": "nested",
+   "what": "a unit under the upper root",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."
+  },
+  {
+   "part": "nested",
+   "what": "reassigns people of the upper one",
+   "answer": "200",
+   "ok": false,
+   "note": "{\"replaced\":0,\"skipped\":0,\"remaining\":0}"
+  },
+  {
+   "part": "nested",
+   "what": "a case of the upper one",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."
+  },
+  {
+   "part": "nested",
+   "what": "the inventory of its case",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."
+  },
+  {
+   "part": "nested",
+   "what": "audit trail",
+   "answer": "404",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"Not Found\",\"status\":404,\"trace"
+  },
+  {
+   "part": "restore",
+   "what": "positions of k.savchenko",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "restore",
+   "what": "the nested organization is deleted",
+   "answer": "404",
+   "ok": false,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.5\",\"title\":\"Not Found\",\"status\":404,\"traceId\":\"2adcb0c542f851baad148c52b0c04511\"}"
+  },
+  {
+   "part": "across",
+   "what": "switcher of d.semeniuk",
+   "answer": "[[\"ORG\",\"Member\"],[\"FUND\",\"Member\"]]",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "plain /notifications?pageSize=100",
+   "answer": "200 FUND,ORG",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "/o/ORG /notifications?pageSize=100",
+   "answer": "200 FUND,ORG",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "/o/FUND /notifications?pageSize=100",
+   "answer": "200 FUND,ORG",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "plain /dashboard",
+   "answer": "200 ORG,FUND",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "/o/ORG /dashboard",
+   "answer": "200 ORG,FUND",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "/o/FUND /dashboard",
+   "answer": "200 ORG,FUND",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "plain /chats",
+   "answer": "200 FUND,ORG",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "/o/ORG /chats",
+   "answer": "200 FUND,ORG",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "/o/FUND /chats",
+   "answer": "200 FUND,ORG",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "NORD, where they are nobody",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "marking a FUND notification read at /o/ORG",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "PUT another person's notification",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "across",
+   "what": "DELETE another person's notification",
+   "answer": "404:not_found",
+   "ok": true
+  }
+ ],
+ "06-live-caches": [
+  {
+   "part": "admin",
+   "what": "FUND: creates a counterparty",
+   "answer": "201",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "FUND: own trail",
+   "answer": "200 counterparties.deleted «Перевірка s7my6k80gn» (000321,counterparties.created «Перевірка s7my6k80gn» (000321",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "FUND: platform trail",
+   "answer": "200 counterparties.deleted [FUND] «Перевірка s7my6k80gn» ,counterparties.created [FUND] «Перевірка s7my6k80gn» ",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "NORD: creates a counterparty",
+   "answer": "201",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "NORD: own trail",
+   "answer": "200 counterparties.deleted «Перевірка s7my6k80gn» (000321,counterparties.created «Перевірка s7my6k80gn» (000321",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "NORD: platform trail",
+   "answer": "200 counterparties.deleted [NORD] «Перевірка s7my6k80gn» ,counterparties.created [NORD] «Перевірка s7my6k80gn» ",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "connecting at an unknown organization",
+   "answer": "404:organization_not_found",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "a message reaches",
+   "answer": "S,A,K",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "Typing of people not in the chat reaches",
+   "answer": "[]",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "twin: Typing of a member reaches",
+   "answer": "[\"S\",\"K\"]",
+   "ok": true
+  },
+  {
+   "part": "cache",
+   "what": "twin: the photo again with its tag",
+   "answer": "304",
+   "ok": true
+  },
+  {
+   "part": "cache",
+   "what": "chats.use is denied",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "cache",
+   "what": "refused after: change / read",
+   "answer": "28 / 20 ms (49 in all)",
+   "ok": true
+  },
+  {
+   "part": "cache",
+   "what": "the photo with its tag",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "after chats.use was taken a message reaches",
+   "answer": "A,K",
+   "ok": true,
+   "note": "S connection open"
+  },
+  {
+   "part": "live",
+   "what": "their Typing reaches",
+   "answer": "1",
+   "ok": false
+  },
+  {
+   "part": "restore",
+   "what": "chats.use is back",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "the owner removes S",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "after the removal a message reaches",
+   "answer": "A,K",
+   "ok": true
+  },
+  {
+   "part": "cache",
+   "what": "the photo with its tag after the removal",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "live",
+   "what": "a removed member keeps the quoted message in a notification",
+   "answer": "true",
+   "ok": true,
+   "note": "ChatMessage: Живий s7my6k80gn / першеs7my6k80gn"
+  },
+  {
+   "part": "media",
+   "what": "k.ponomarenko /media/{id}",
+   "answer": "404",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "k.ponomarenko /media/{id}/thumb",
+   "answer": "404",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "k.ponomarenko /api/v1/news/{draft slug}",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "k.ponomarenko /api/v1/news/{id}/edit",
+   "answer": "404",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "a.nesterenko /media/{id}",
+   "answer": "404",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "a.nesterenko /media/{id}/thumb",
+   "answer": "404",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "a.nesterenko /api/v1/news/{draft slug}",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "media",
+   "what": "a.nesterenko /api/v1/news/{id}/edit",
+   "answer": "404",
+   "ok": true
+  }
+ ],
+ "07-identifiers": [
+  {
+   "part": "spelling",
+   "what": "upper case",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "without dashes",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "braces",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "parentheses",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "encoded",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "trailing space",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "trailing dot",
+   "answer": "404",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "trailing slash",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "matrix parameter",
+   "answer": "404",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "suffix .json",
+   "answer": "404",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "NUL",
+   "answer": "400",
+   "ok": true
+  },
+  {
+   "part": "spelling",
+   "what": "two ids",
+   "answer": "404",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "dot segments",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "encoded dot segments",
+   "answer": "404",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "query override",
+   "answer": "200",
+   "ok": true,
+   "note": "own document"
+  },
+  {
+   "part": "spelling",
+   "what": "org twice",
+   "answer": "200",
+   "ok": false,
+   "note": "<!doctype html> <html lang=\"uk\"> <head> <meta charset=\"utf-8"
+  },
+  {
+   "part": "spelling",
+   "what": "lower-case code",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\""
+  },
+  {
+   "part": "spelling",
+   "what": "encoded code",
+   "answer": "403:permission_required",
+   "ok": true,
+   "note": "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.4\""
+  },
+  {
+   "part": "spelling",
+   "what": "encoded slash",
+   "answer": "200",
+   "ok": false,
+   "note": "<!doctype html> <html lang=\"uk\"> <head> <meta charset=\"utf-8"
+  },
+  {
+   "part": "spelling",
+   "what": "double slash",
+   "answer": "200",
+   "ok": false,
+   "note": "<!doctype html> <html lang=\"uk\"> <head> <meta charset=\"utf-8"
+  },
+  {
+   "part": "spelling",
+   "what": "header X-Organization",
+   "answer": "200",
+   "ok": true,
+   "note": "{\"items\":[{\"id\":\"01a2ba21-4076-757a-8dcf-39b9c6b580ef\",\"regi"
+  },
+  {
+   "part": "alike",
+   "what": "document",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/file",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/history",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/links",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/comments",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/annexes",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/verification",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/registration",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/resolutions",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/acquaintance",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/case-file",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/contract",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/signatures",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/views",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/edit",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/import",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/checks",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "document/capture",
+   "answer": "404:not_found / 404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "median ms: hidden / of FUND / absent",
+   "answer": "24.9 / 20.1 / 64.9",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "chat as a document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "document as a chat",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "person as a document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "document as a notification",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "document as a case",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "unit as a person",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "kinds",
+   "what": "message as an attachment",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: change",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: send",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: withdraw",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: archive",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: delete",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: approve",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: acknowledge",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: comment",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: annex",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: link",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: round",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: resolution",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: turn",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: public code",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: deadline",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: terms",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: annul",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "draft: view",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: change",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: send",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: withdraw",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: archive",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: delete",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: approve",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: acknowledge",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: comment",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: annex",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: link",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: round",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: resolution",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: turn",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: public code",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: deadline",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: terms",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: annul",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "change",
+   "what": "sent: view",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "body",
+   "what": "authored in another unit",
+   "answer": "201",
+   "ok": false
+  },
+  {
+   "part": "body",
+   "what": "unit of another department",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Оберіть підрозділ, до якого Ви належите."
+  },
+  {
+   "part": "body",
+   "what": "unit of FUND",
+   "answer": "400:validation",
+   "ok": true
+  },
+  {
+   "part": "body",
+   "what": "counterparty of FUND",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Оберіть контрагентів зі списку."
+  },
+  {
+   "part": "body",
+   "what": "template of FUND",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Оберіть щось одне: файл, шаблон або текст, написаний у кабінеті."
+  },
+  {
+   "part": "body",
+   "what": "type of FUND",
+   "answer": "201",
+   "ok": false
+  },
+  {
+   "part": "body",
+   "what": "participant who exists nowhere",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із маршруту а"
+  },
+  {
+   "part": "body",
+   "what": "a FUND person by identifier alone",
+   "answer": "201",
+   "ok": true
+  },
+  {
+   "part": "body",
+   "what": "link to a hidden document",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Документ не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "link to an absent one",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Документ не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "link to a FUND one",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Документ не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "forward from a chat one is not in",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "forward a foreign message as if of one’s own chat",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Деякі з цих повідомлень не можна переслати."
+  },
+  {
+   "part": "body",
+   "what": "forward into a chat one is not in",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Чат не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "saved route naming a stranger",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Деяких учасників маршруту заблоковано, вже немає в кабінеті або вони не мають потрібних прав. Приберіть їх із "
+  },
+  {
+   "part": "body",
+   "what": "shared saved route",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Базові маршрути організації створюють і змінюють лише ті, хто має на це дозвіл."
+  },
+  {
+   "part": "body",
+   "what": "another person’s saved route",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Маршрут не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "deleting it",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Маршрут не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "annex order naming a foreign document",
+   "answer": "409:concurrency",
+   "ok": true,
+   "note": "Перелік додатків змінився. Оновіть сторінку й спробуйте ще раз."
+  },
+  {
+   "part": "body",
+   "what": "annex of another package",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Поле «Вид документа» є обов'язковим."
+  },
+  {
+   "part": "body",
+   "what": "deleting another document as an annex",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Додаток не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "absence of a colleague",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Користувача не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "comment under one document by the id of another",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Коментар не знайдено."
+  },
+  {
+   "part": "body",
+   "what": "exclude naming a hidden document",
+   "answer": "200 4",
+   "ok": true
+  },
+  {
+   "part": "body",
+   "what": "export filtered by the colleague",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "texts",
+   "what": "the participant searches the corrected text",
+   "answer": "200 0",
+   "ok": true
+  },
+  {
+   "part": "texts",
+   "what": "twin: the text they were sent",
+   "answer": "200 1",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "direct chat by identifier with an employee of ORG",
+   "answer": "200",
+   "ok": false
+  },
+  {
+   "part": "guest",
+   "what": "direct chat by identifier with another guest of ORG",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."
+  },
+  {
+   "part": "guest",
+   "what": "direct chat by identifier with a person ORG does not know",
+   "answer": "200",
+   "ok": false
+  },
+  {
+   "part": "guest",
+   "what": "direct chat by identifier with nobody",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."
+  },
+  {
+   "part": "tell",
+   "what": "search by a taxpayer number without administration.all",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Фільтр за РНОКПП доступний лише адміністратору всіх організацій."
+  },
+  {
+   "part": "tell",
+   "what": "number in the address is ignored",
+   "answer": "99 = 99",
+   "ok": true
+  }
+ ],
+ "08-administrator": [
+  {
+   "part": "body",
+   "what": "a type that exists nowhere",
+   "answer": "400:validation",
+   "ok": true
+  },
+  {
+   "part": "body",
+   "what": "template of FUND, no file",
+   "answer": "400:validation",
+   "ok": true,
+   "note": "Оберіть шаблон зі списку."
+  },
+  {
+   "part": "tickets",
+   "what": "k.ponomarenko GET /tickets/{id}/messages?before={id}",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "tickets",
+   "what": "k.ponomarenko GET /tickets/{id}",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "tickets",
+   "what": "k.ponomarenko POST /tickets/{id}/messages",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "tickets",
+   "what": "a.nesterenko GET /tickets/{id}/messages?before={id}",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "tickets",
+   "what": "a.nesterenko GET /tickets/{id}",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "tickets",
+   "what": "a.nesterenko POST /tickets/{id}/messages",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "alike",
+   "what": "median ms interleaved",
+   "answer": "hidden 33.3, fund 35.4, absent 29.2",
+   "ok": true
+  },
+  {
+   "part": "guest",
+   "what": "direct chat at ORG with a person who takes no part there",
+   "answer": "400:validation",
+   "ok": true
+  },
+  {
+   "part": "admin",
+   "what": "powers over people for a while",
+   "answer": "204",
+   "ok": true
+  },
+  {
+   "part": "address",
+   "what": "new account with the address of a person of ORG",
+   "answer": "409:conflict",
+   "ok": true,
+   "note": "Користувач із такою електронною поштою вже існує."
+  },
+  {
+   "part": "address",
+   "what": "new account with the address of a person of FUND unknown at ORG",
+   "answer": "409:address_unavailable",
+   "ok": true,
+   "note": "Цю адресу не можна використати. Якщо вона справді належить власнику цього облікового запису, зверніться до адміністратора платформи."
+  },
+  {
+   "part": "address",
+   "what": "new account with the address of a FUND guest of ORG",
+   "answer": "409:address_unavailable",
+   "ok": true,
+   "note": "Цю адресу не можна використати. Якщо вона справді належить власнику цього облікового запису, зверніться до адміністратора платформи."
+  },
+  {
+   "part": "address",
+   "what": "new account with the address of a member of ORG and FUND",
+   "answer": "409:conflict",
+   "ok": true,
+   "note": "Користувач із такою електронною поштою вже існує."
+  },
+  {
+   "part": "number",
+   "what": "number of a colleague (address refused last)",
+   "answer": "409:address_unavailable",
+   "ok": true,
+   "note": "Цю адресу не можна використати. Якщо вона справді належить власнику цього облікового запису, зверніться до адм"
+  },
+  {
+   "part": "number",
+   "what": "number of a person of FUND (address refused last)",
+   "answer": "409:address_unavailable",
+   "ok": true,
+   "note": "Цю адресу не можна використати. Якщо вона справді належить власнику цього облікового запису, зверніться до адм"
+  },
+  {
+   "part": "number",
+   "what": "number of a member of ORG and FUND (address refused last)",
+   "answer": "409:address_unavailable",
+   "ok": true,
+   "note": "Цю адресу не можна використати. Якщо вона справді належить власнику цього облікового запису, зверніться до адм"
+  },
+  {
+   "part": "people",
+   "what": "card of a FUND person",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Користувача не знайдено."
+  },
+  {
+   "part": "people",
+   "what": "card of an absent one",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Користувача не знайдено."
+  },
+  {
+   "part": "people",
+   "what": "card of a FUND guest",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Користувача не знайдено."
+  },
+  {
+   "part": "people",
+   "what": "reset of their password",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Користувача не знайдено."
+  },
+  {
+   "part": "people",
+   "what": "password of a member of two organizations",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише посади у своїх о"
+  },
+  {
+   "part": "people",
+   "what": "sessions of a member of two",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише посади у своїх о"
+  },
+  {
+   "part": "people",
+   "what": "authenticator of a member of two",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише посади у своїх о"
+  },
+  {
+   "part": "people",
+   "what": "blocking a member of two",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Користувач також обіймає посади в організаціях, якими Ви не керуєте. Ви можете змінювати лише посади у своїх о"
+  },
+  {
+   "part": "people",
+   "what": "password of the platform administrator",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Цей обліковий запис має більше прав, ніж Ви, тому Ви не можете ним керувати."
+  },
+  {
+   "part": "people",
+   "what": "lock of the platform administrator",
+   "answer": "403:forbidden",
+   "ok": true,
+   "note": "Цей обліковий запис має більше прав, ніж Ви, тому Ви не можете ним керувати."
+  },
+  {
+   "part": "people",
+   "what": "card of a member of two: number and positions elsewhere",
+   "answer": "200 number=hidden positions=1",
+   "ok": true
+  },
+  {
+   "part": "people",
+   "what": "users of FUND",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "people",
+   "what": "users of NORD",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "people",
+   "what": "the list names no guest of FUND",
+   "answer": "200 1",
+   "ok": true
+  },
+  {
+   "part": "restore",
+   "what": "k.savchenko as before",
+   "answer": "204",
+   "ok": true
+  }
+ ],
+ "09-own-objects": [
+  {
+   "part": "annex",
+   "what": "colleague reads an annex",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "colleague reads an annex/file",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "colleague reads an annex/history",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "colleague reads an annex/verification",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "guest of ORG reads an annex",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "guest of ORG reads an annex/file",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "guest of ORG reads an annex/history",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "guest of ORG reads an annex/verification",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "head of another unit reads an annex",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "head of another unit reads an annex/file",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "head of another unit reads an annex/history",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "head of another unit reads an annex/verification",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "annex",
+   "what": "twin: the participant reads it",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "comment",
+   "what": "the author changes another person's",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "comment",
+   "what": "a colleague changes another person's",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "comment",
+   "what": "a guest changes another person's",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "comment",
+   "what": "a colleague deletes it",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "comment",
+   "what": "a guest deletes it",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "the author begins a round for k.savchenko",
+   "answer": "201",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "twin: opens to its recipient",
+   "answer": "200",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "the recipient entries",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "the recipient reminds",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "the recipient adds people",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "the recipient closes",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "the recipient exports",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a participant entries",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a participant reminds",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a participant adds people",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a participant closes",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a participant exports",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a head of another unit entries",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a head of another unit reminds",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a head of another unit adds people",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a head of another unit closes",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a head of another unit exports",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a guest entries",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a guest reminds",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a guest adds people",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a guest closes",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "a guest exports",
+   "answer": "403:permission_required",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "entries at another document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "closure at another document",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "round",
+   "what": "somebody not asked confirms",
+   "answer": "404:not_found",
+   "ok": true,
+   "note": "Документ не знайдено."
+  },
+  {
+   "part": "round",
+   "what": "closed: who did not confirm loses it",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a member edits another’s message",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a member deletes it for everyone",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a member removes the owner",
+   "answer": "400:validation",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a member deletes the group",
+   "answer": "403:forbidden",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague reads",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague messages",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague photo",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague thumb",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague writes",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague reacts",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague hides",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague renames",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague marks read",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague joins",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a colleague deletes",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest reads",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest messages",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest photo",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest thumb",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest writes",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest reacts",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest hides",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest renames",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest marks read",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest joins",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "a guest deletes",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "chat",
+   "what": "an attachment by the address of another chat",
+   "answer": "404:not_found",
+   "ok": true
+  },
+  {
+   "part": "key",
+   "what": "a colleague revokes it",
+   "answer": "404:not_found",
+   "ok": true
+  }
+ ]
+}

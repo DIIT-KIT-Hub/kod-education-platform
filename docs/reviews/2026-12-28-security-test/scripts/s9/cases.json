@@ -1,0 +1,8 @@
+[
+  { "label": "honest-enveloped", "files": [{ "path": "mat/env_cades.p7s", "name": "contract.txt.p7s" }] },
+  { "label": "honest-detached-paired", "files": [{ "path": "mat/det_cades.p7s", "name": "doc.txt.p7s" }, { "path": "mat/doc.txt", "name": "doc.txt" }] },
+  { "label": "detached-no-original", "files": [{ "path": "mat/det_cades.p7s", "name": "lonely.p7s" }] },
+  { "label": "detached-over-other-bytes", "files": [{ "path": "mat/det_other.p7s", "name": "doc.txt.p7s" }, { "path": "mat/doc.txt", "name": "doc.txt" }] },
+  { "label": "enveloped-no-cades-attr", "files": [{ "path": "mat/env_nocades.p7s", "name": "a.txt.p7s" }] },
+  { "label": "two-signers", "files": [{ "path": "mat/env_two.p7s", "name": "b.txt.p7s" }] }
+]
