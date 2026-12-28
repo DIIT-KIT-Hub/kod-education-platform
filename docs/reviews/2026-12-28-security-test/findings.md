@@ -300,9 +300,9 @@ tables above hold it.
 | Finding | On the stack | Observed |
 | --- | --- | --- |
 | S3-01 the audit log's days | Held | `From=0001-01-01&To=9999-12-31`, each end alone, and per trail: 200 with entries; an inverted range 200 with none. Formerly 500 |
-| S5-01 "at most N" under parallel requests | Held | Webhooks: 9 there, 20 at once, 1 created and 19 refused, 10 in the end. API keys: the same, 19 refused with `api_key_limit`, 10 active in the database. The other limits use the same call and were not raced |
+| S5-01 "at most N" under parallel requests | Held for the two raced | Webhooks: 9 there, 20 at once, 1 created and 19 refused, 10 in the end. API keys: the same, 19 refused with `api_key_limit`, 10 active in the database. The other limits (saved routes, types, links and the rest) were not raced on the stack: `CountLimitsTests` and the slices' tests hold them |
 | S5-02 MCP batches | Held | A batch of 11 is 400; 11 batches of 10 pass; the 12th is refused whole with 429 and `Retry-After` |
-| S5, a webhook's connection | Held, by reading the deployed code | No proxy, no redirect, no cookie; every connection goes through `PublicAddresses.ConnectAsync` |
+| S5, a webhook's connection | Read, not tried | No proxy, no redirect, no cookie; every new connection goes through `PublicAddresses.ConnectAsync`, and one that is open is used again for five minutes at most (`PooledConnectionLifetime`): it stays the socket to the address that was checked when it was opened. No delivery was seen on the stack |
 | S1-01, S1-05, App #19 the proxy's own answers | Seen deployed | On the build of `e821a766`: no version, the 429 as problem JSON with `Retry-After` and HSTS |
 | R18 PostgreSQL logs connections | Seen deployed | Connection and disconnection lines with the prefix, on the build of `e821a766` |
 | R1, R8 which process warns | Seen deployed | On the build of `e821a766` the processes that take no files warned of a missing scan too; `d0ef4da9` leaves that to the process that takes them (`MissingProtectionsTests`), not seen again |
@@ -310,7 +310,7 @@ tables above hold it.
 | W4A-02 no memory dump | Seen deployed, in part | The main processes of `web`, `worker` and `auth` are not dumpable (their `/proc` files belong to root); no new dump had appeared in the host's folder when it was last listed, after the rebuilt stack started. The exit code 1 of a start without a database is held by `StartRefusalTests` on Windows; the cold start on the stack was not repeated, nor the processing service's flag read (its first process is the container's init) |
 | W4A-01 the proxy's 503 | Seen deployed, not triggered | The running proxy accepted the configuration (`nginx -t` at its start) and holds the new locations; no service was stopped to see the answer |
 | W4A-08 the header timeout | Seen deployed, not timed | The running proxy names the timeout in its three servers |
-| S7-02, S7-03 | Not repeated | Both need a position or a permission taken from a person, which the stream might not do; read again in the deployed code |
+| S7-02, S7-03 | Not repeated | Both need a position or a permission taken from a person, which the stream might not do |
 | S3B-01, S3B-02, the workbook's shared strings, S7-01, S9-01, S10-04 | Not repeated | The scripts are written (`scripts/w4b`); the uploads need the scanner, whose start was what ended the machine twice |
 | S10-01 with S3C-01, S10-03 | Not repeated | Need the browser container, the heaviest of all |
 | S11-04, S11-05, R9 the other warnings of a start | Not repeated | |
@@ -325,14 +325,17 @@ So for the rows "not repeated" the proof is what it was before wave 4: the unit,
   cookie set, at one address of each closed family (the audit log, users, the export of users, the keys themselves, news, chats,
   requests, a document's comments); the register answered.
 - **MCP**: `initialize`, the list of tools (the saved routes hidden from a key without `documents.create`) and every tool once.
-- **Webhooks**: no delivery was received, and the reason is worth knowing. A receiver beside the stack cannot be reached, by three
-  rules that each hold alone: the connection goes only to a public address (every address inside the stack is private), the
-  certificate is judged by the system's authorities (the stack's own authority is used only where a client pins it), and the
-  firewall lets the worker out through one network. A partner on the internet with a public certificate is what the design
-  accepts. Read in the deployed code instead: no redirect followed, no cookie kept, at most 4 KB of an answer read and only its
-  status kept, one deadline of 10 s, 410 switching the webhook off at once and 50 failures in a row later, the signature over
-  the time and the body, the connected address being the checked one (so a name that answers a public address first and a
-  private one next gains nothing), a visit per organization under its own lock.
+- **Webhooks**: no delivery was received and nothing of the channel was tried live. A receiver beside the stack is refused by
+  the first rule alone: the connection goes only to a public address, and every address inside the stack is private. Whether
+  the worker would also refuse its certificate (the system's authorities, or the stack's own) and what the firewall adds was
+  not settled, nor was a network with public-range addresses tried. Read in the code instead: no redirect followed, no cookie
+  kept, at most 4 KB of an answer read and only its status kept, one deadline of 10 s, 410 switching the webhook off at once
+  and 50 failures in a row later, the signature over the time and the body, the connected address being the checked one (so a
+  name that answers a public address first and a private one next gains nothing).
+- **An observation, not proven a defect**: a round of the deliveries visits four organizations at once and waits for all of
+  them before the next round, and one organization's batch of slow receivers can take some 40 s (20 deliveries, 10 s each).
+  The others are served in the same round; what is delayed is the start of the next one. Bounded, and by design
+  (`WebhookDeliveryService.Parallelism`), but never measured.
 - **Not reached**: the delivery pipeline against a public name, the test delivery, who may see deliveries and secrets; SCIM, the
   one-click unsubscribe and the off state of push and Telegram on the new build (all three held in wave 2, on the earlier build).
 
@@ -353,6 +356,10 @@ removed, the data, the backups and the mail folder with them. A new stack starts
 - The WSL machine was ended by Windows some ten times (03:17, 03:19, 03:24, 07:03, 07:04, 08:08, 08:24 and then about every five
   minutes; UTC). Each time the containers came back by their restart policy and the firewall, which nothing applies at a start in
   this WSL, had to be applied again. No data was lost by it; checks that were cut off were repeated or are named as not done.
+- **The re-check stream removed data that was not its own.** Its race scripts deleted every webhook the first organization had,
+  to make room for the race, and ended every API key of the administrator's account it worked as, not only those it had
+  made; neither was recorded first. They were demo data, and the whole stack was removed afterwards, so nothing is to be put
+  back; the scripts are kept as they ran and their index says so. A stream's cleanup must name what it created.
 - A stream ended a loop of its own with a command that stops every container of the shared probe image; whether it ended another
   stream's probe cannot be told (w4a's report).
 - The cold starts of w4a left eleven memory dumps in a folder of the Windows user (W4A-02). The stream counted two of them, read

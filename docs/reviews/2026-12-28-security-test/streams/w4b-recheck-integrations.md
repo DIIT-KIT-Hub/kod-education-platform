@@ -11,6 +11,25 @@ Accounts used: `engineer@odc.local` (ORG system-admin, all permissions), `b.karp
 
 ---
 
+## Corrections made at the pause (these override anything below that says otherwise)
+
+1. **Webhooks that were not mine were probably deleted.** `p1-races.mjs` deleted every webhook ORG had before the race and
+   did not record them, and `cleanup-keys.mjs` deletes every one too. The demo webhook of ORG (the one with 24 failures) was
+   very likely among them. To check: `integrations.webhook-*` entries of ORG's audit trail. Likewise the key scripts ended every
+   key listed for `engineer`, not only those named `w4b-*`; whether an active key of the demo data was among them is unknown.
+2. **S5 webhook connection reuse is NOT confirmed.** `WebhookConnection.CreateHandler` sets `PooledConnectionLifetime` to
+   5 minutes and `WebhookClient` reads the answer "so the connection can be used again": a delivery may reuse a connection whose
+   address was checked when it was opened. That is not "each delivery connects anew". Open, to be tried live.
+3. **S7-02 is not confirmed by code.** `NotificationOffboarding` was not read in this stream. S7-03: only
+   `GetChatMemberIdsHandler` was read; the hub's caller was not.
+4. **A slow receiver may hold back other organizations.** `WebhookDeliveryService.RunOnceAsync` waits for all organizations
+   of a round before the next begins; 20 deliveries, 5 at once, 10 s each, is about 40 s. "Unaffected" below is wrong. Open.
+5. **The worker's trust store was not inspected.** That it does not trust the stack's authority is read from the Dockerfile
+   alone; a comment in `compose.yaml` speaks of that authority in the system's store. The conclusion that a local delivery
+   is impossible is therefore not proven, nor was a network with public-range addresses tried.
+6. **Deleted webhook delivers nothing**: from code only, not "confirmed live".
+7. S5-01 was raced for webhooks and API keys only. That the other limits use the same call was not read here.
+
 ## Part 1 — every fix, tried again on the deployed build
 
 Legend: **HELD** = fix stands; **BROKEN** = still reproducible; **N/R** = could not be repeated (reason).
@@ -24,7 +43,7 @@ Legend: **HELD** = fix stands; **BROKEN** = still reproducible; **N/R** = could 
 | workbook huge shared strings | _pending_ | |
 | S5-01 "at most N" races | **HELD** | Webhooks (limit 10): pre-filled 9, raced 20 → 1 created, 19 refused, final **10**. API keys (limit 10/person): pre-filled 9, raced 20 → 1 created, 19 refused `api_key_limit`, DB active=**10**. `CountLimits.LockAsync(db,"…",owner)` under an open tx is the shared mechanism; types/links/saved-routes/journals/etc use the identical call (limits too high to pre-fill cheaply — not raced, same code path). |
 | S5-02 MCP batch count | **HELD** | Batch of 11 → **400** (max 10/batch). 11 batches × 10 pings (110 msgs) passed; the 12th batch → **429 whole** (`Retry-After: 58`, body not an array). Counts every message; refused whole, not partially. |
-| S5 webhook connection reuse | HELD (code) | `WebhookConnection.CreateHandler`: `UseProxy=false`, `AllowAutoRedirect=false`, `UseCookies=false`, `ConnectCallback`=`PublicAddresses.ConnectAsync` per connection; `PooledConnectionLifetime` 5 min. Each attempt re-resolves + re-checks the address (Part 2). |
+| S5 webhook connection reuse | **OPEN** (correction 2) | `WebhookConnection.CreateHandler`: `UseProxy=false`, `AllowAutoRedirect=false`, `UseCookies=false`, `ConnectCallback`=`PublicAddresses.ConnectAsync` per connection; `PooledConnectionLifetime` 5 min. Each attempt re-resolves + re-checks the address (Part 2). |
 | S7-01 guest direct chat | _pending_ | |
 | S7-02 former member notifications | _pending_ | |
 | S7-03 typing signal | _pending_ | |
@@ -125,8 +144,8 @@ endpoint; (c) address refusals and DNS-rebinding by code; (d) access control; (e
 
 ## Status at pause (≈08:35 UTC) — stack stopped by coordinator (Windows OOM)
 
-**Part 1 done:** S3-01 **HELD**; S5-01 **HELD** (webhooks + api-keys); S5-02 **HELD**; S5 webhook connection-reuse
-**HELD (code)**.
+**Part 1 done:** S3-01 **HELD**; S5-01 **HELD** (webhooks + api-keys); S5-02 **HELD**; S5 webhook connection reuse
+**open** (correction 2).
 **Part 1 pending (need a stable stack / clamd / browser):** S1-05/App#19, S3B-01, S3B-02, workbook shared-strings,
 S7-01, S7-02, S7-03, S9-01, S10-04, S10-01/S3C-01, S10-03, S11-04/05+R1/R8/R9, R18, W4A-01, W4A-02, W4A-08, W4A-03/06/07.
 Scripts for S7-01 (`p1-s7-guest.mjs`), the upload batch (`p1-uploads.mjs`), and S9-01 (`gen-cms.sh`+`p1-s9.mjs`) are
@@ -145,6 +164,7 @@ via a route is not a position change.)
 
 ## What I left in the stack's data
 
+- **Removed, not mine:** the webhooks ORG had before the race (correction 1); to be identified from the audit trail.
 - **Nothing persistent of mine remains active.** All webhooks I created were deleted; all API keys I created (≈23,
   across the race runs incl. the machine-killed first attempt) are **ended** (soft-deleted; `ended_at` set) — DB confirms
   engineer active api_keys = **0**. Soft-deleted/ended rows remain in `api_keys` (by design; they cannot be hard-deleted

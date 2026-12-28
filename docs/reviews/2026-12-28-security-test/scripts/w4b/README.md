@@ -4,6 +4,10 @@ Run like every stream's probes, through the shared runner beside the stack (`RUL
 network with the site's authority, the demo password in `ODC_DEMO_PASSWORD` and the stream's state folder as `/state`). None holds
 a secret. The stream was cut short when the host ran out of memory, so some of these were written and never run.
 
+**Do not run the race scripts or `cleanup-keys.mjs` against data you want to keep.** To make room they delete every webhook of the
+organization and end every API key of the account they sign in as, not only the ones named `w4b-*`. Limit them to their own
+names first.
+
 | Script | What it does | Ran |
 | --- | --- | --- |
 | `lib.mjs`, `ids.mjs`, `gen.mjs` | the shared client, the identifiers of the demo data, generators of hostile files | — |

@@ -287,7 +287,7 @@ Cut short: the host ran out of memory (findings.md, "Wave 4"). What it finished:
 | S3-01, S5-01 (webhooks and API keys raced), S5-02 on the rebuilt stack | Held |
 | The API key surface: one closed address of each family | Held: 403 `api_key_not_allowed`, no cookie |
 | MCP: every tool, the limits of a batch and of a minute | Held |
-| A webhook delivered to a receiver beside the stack | Not possible by design (public address, public certificate, the firewall); the channel was read in the deployed code |
+| A webhook delivered to a receiver | Not tested: a receiver beside the stack has a private address, which is refused; the channel was read in code only |
 | The other fixes on the stack | Seen deployed or not repeated: the table "The fixes, tried again on the stack" of findings.md |
 | SCIM, unsubscribe, push and Telegram off, on the new build | Not tested (held in wave 2 on the earlier build) |
 
