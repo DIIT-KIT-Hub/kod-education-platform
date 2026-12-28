@@ -1,4 +1,5 @@
 import { i18n } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
 
 /**
  * The time zone of the cabinet: dates are shown in Kyiv time wherever the user is.
@@ -75,11 +76,16 @@ export function formatNumber(value: number): string {
 }
 
 /**
- * Formats a length of time in its largest fitting unit («2,5 дня», «7 годин», «12 хвилин»).
+ * Formats a length of time in its largest fitting unit («2,5 дня», «7 годин», «12 хвилин»); one shorter than a minute is
+ * said so, since «0 хвилин» reads as a mistake.
  * @param seconds The length in seconds.
  * @returns The text.
  */
 export function formatDuration(seconds: number): string {
+    if (seconds < 60) {
+        return i18n._(msg`менше хвилини`);
+    }
+
     const minutes = seconds / 60;
     const [value, unit] = minutes >= 24 * 60 ? [minutes / (24 * 60), "day"] : minutes >= 60 ? [minutes / 60, "hour"] : [minutes, "minute"];
     return new Intl.NumberFormat(formattingLocale(), {

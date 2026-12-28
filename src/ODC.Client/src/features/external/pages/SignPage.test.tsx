@@ -273,6 +273,8 @@ describe("SignPage", () => {
         open();
 
         expect(await screen.findByText("Підписання за запрошенням вимкнено")).toBeInTheDocument();
+        // Not a dead end: the way to the cabinet.
+        expect(screen.getByRole("link", { name: "До сторінки входу" })).toHaveAttribute("href", "/");
         expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
         expect(screen.queryByText("Що буде далі")).not.toBeInTheDocument();
     });

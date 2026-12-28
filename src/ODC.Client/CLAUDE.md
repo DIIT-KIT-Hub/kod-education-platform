@@ -586,6 +586,10 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   (`shared/lib/scrollEdges.ts`), and the frame, named by `caption`, takes the keyboard's focus while it overflows —, and
   the page itself never scrolls sideways. The row's title (`primary`) stands first and stays in sight meanwhile. Its
   rules reach only its own rows (child selectors), so a table in a dialog opened from a cell keeps its own look.
+  **The heading stays in sight while the page scrolls** (the owner's wish of 2026-12-29), under `--ds-sticky-top`, which the
+  shell sets to the height of its bars and a dialog to 0. It is CSS alone: `thead` is `sticky`, and the area scrolls one way
+  only (`overflow-y: clip`), so it follows the page. An ancestor with `overflow: hidden` or `auto` breaks it: cut with
+  `overflow: clip`. A browser without areas of one direction lets the heading scroll away.
 - **Every list of records is paged and every column sorts.** A grid whose list the server pages takes `result` and
   columns that name the API's `sortBy` value (`sortKey`: `GridColumn`); one that got its list whole takes `rows` and
   sorts and pages it by itself (`sortValue`: `ListColumn`; `shared/lib/sorting.ts` compares texts by the Ukrainian
@@ -654,8 +658,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   header, authenticator issuer).
 - Popovers (`Select`, `DatePicker`) are `popover="manual"` panels in the top layer, placed next to their control, so
   they also open above modal dialogs.
-- Scrollbars of dialogs, listboxes and the manual's contents are styled; in Chromium do not set `scrollbar-width`
-  on them (it disables the `::-webkit-scrollbar` styles).
+- **One scrollbar everywhere** (`global.module.css`; the page's own, dialogs, grids, lists): a rounded thumb without arrows or
+  a track. An area with round corners adds only a margin of its track (`Dialog`, `DataGrid`). In Chromium do not set
+  `scrollbar-width` or `scrollbar-color` (they switch the `::-webkit-scrollbar` styles off) but to hide a scrollbar.
 - **Fluid scale** (`global.module.css`): the root font size is `clamp(100%, 75% + 0.3125vw, 125%)` — 16 px up to a
   1280 px viewport, 20 px at 2560 px. Write every size in `rem` (never `px` for layout, type, space or panels) so it
   scales; `px` stays for hairlines, shadows, blur and media-query breakpoints (media queries ignore the root size).

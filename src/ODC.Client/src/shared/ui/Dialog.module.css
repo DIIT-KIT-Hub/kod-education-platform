@@ -1,5 +1,7 @@
 .dialog {
     --_scroll-inset: 1.75rem;
+    /* Nothing stands over the top of a dialog: what stays in sight in it (the heading of a grid) stays at its edge. */
+    --ds-sticky-top: 0px;
     /* The room at each side; on a phone on its side it keeps clear of the notch. */
     --_side: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
     width: min(100% - 2 * var(--_side), 34rem);
@@ -53,19 +55,9 @@
     animation: var(--ds-anim-fade-in);
 }
 
-/* Scrollbar inside the rounded corners. In Chromium, do not set scrollbar-width (it disables these styles). */
-.dialog::-webkit-scrollbar {
-    width: 0.75rem;
-}
+/* The scrollbar (global.module.css) keeps inside the rounded corners. */
 .dialog::-webkit-scrollbar-track {
     margin-block: var(--_scroll-inset);
-    background: transparent;
-}
-
-.dialog::-webkit-scrollbar-thumb {
-    border: 0.25rem solid transparent;
-    border-radius: var(--ds-radius-pill);
-    background: var(--ds-color-border-strong) padding-box;
 }
 
 .inner {

@@ -1,5 +1,6 @@
 /* The pages for people without an account: no menu, one column that fits a phone. */
 .page {
+    --_width: 48rem;
     display: grid;
     grid-template-rows: auto 1fr;
     gap: var(--ds-space-6);
@@ -9,21 +10,40 @@
     background: var(--ds-color-bg);
 }
 
+/* The parts of the page stand side by side: more of a wide window, and a title of its size. */
+.page[data-wide] {
+    --_width: 68rem;
+}
+
+.page[data-wide] .header h1 {
+    font-size: var(--ds-fs-3xl);
+}
+
 .brand {
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);
-    width: min(100%, 48rem);
+    width: min(100%, var(--_width));
     margin-inline: auto;
     font-weight: 800;
     letter-spacing: 0.04em;
+}
+
+/* The mark that leads home: a target of the size of the mark. */
+.homeMark {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-height: 2.75rem;
+    color: inherit;
+    text-decoration: none;
 }
 
 .main {
     display: grid;
     align-content: start;
     gap: var(--ds-space-6);
-    width: min(100%, 48rem);
+    width: min(100%, var(--_width));
     min-width: 0;
     margin-inline: auto;
 }

@@ -20,9 +20,11 @@
 .default {
     --_variant: default;
 }
+/* Cut by `clip`, not `hidden`: that would make the card an area of its own to scroll, and the heading of a grid in it would not
+   stay in sight as the page scrolls. */
 .flush {
     padding: 0;
-    overflow: hidden;
+    overflow: clip;
 }
 .inverse {
     background: var(--ds-color-inverse);

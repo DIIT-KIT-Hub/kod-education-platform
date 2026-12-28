@@ -289,6 +289,45 @@
     scrollbar-gutter: stable;
 }
 
+/*
+ * One scrollbar everywhere, the page's own included: a rounded thumb on nothing, without the arrows of the system, which
+ * stood out of the rounded corners of a grid. An area with round corners keeps its thumb clear of them by the margin of
+ * its track. In Chromium do not set `scrollbar-width` or `scrollbar-color` on an area: they switch these styles off.
+ * Fingers get the scrollbar of the system, which lies over the content and takes no room.
+ */
+@media (pointer: fine) {
+    :global(*)::-webkit-scrollbar {
+        width: 0.75rem;
+        height: 0.75rem;
+    }
+
+    :global(*)::-webkit-scrollbar-track,
+    :global(*)::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    :global(*)::-webkit-scrollbar-thumb {
+        min-width: 2.5rem;
+        min-height: 2.5rem;
+        border: 0.25rem solid transparent;
+        border-radius: var(--ds-radius-pill);
+        background: var(--ds-color-border-strong) padding-box;
+    }
+
+    :global(*)::-webkit-scrollbar-thumb:hover,
+    :global(*)::-webkit-scrollbar-thumb:active {
+        background: var(--ds-color-border-field) padding-box;
+    }
+}
+
+/* A browser without these parts (Firefox) draws its own thin scrollbar in the same colour. */
+@supports not selector(::-webkit-scrollbar) {
+    :global(*) {
+        scrollbar-width: thin;
+        scrollbar-color: var(--ds-color-border-strong) transparent;
+    }
+}
+
 /* The backdrop of a dialog does not reach that room, and the browser paints it with a plain colour only: it takes the colour of
    the darkened page instead of standing out as a light strip. */
 :global(html:has(dialog:modal)) {

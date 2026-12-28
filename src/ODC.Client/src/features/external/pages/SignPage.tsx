@@ -126,7 +126,7 @@ export function SignPage() {
 
     const off = info.data?.externalSigning === false;
     return (
-        <PublicPage>
+        <PublicPage home={off}>
             <PublicHeading title={t`Підписання за запрошенням`} focus={end !== null}>
                 {!off && t`Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ електронного підпису.`}
             </PublicHeading>

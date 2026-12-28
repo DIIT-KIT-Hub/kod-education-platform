@@ -1,0 +1,237 @@
+/* The sample letter beside the signs it shows; one under the other where both do not fit. */
+.compare {
+    display: grid;
+    gap: var(--ds-space-8);
+    padding-block: var(--ds-space-2) var(--ds-space-4);
+}
+
+@media (min-width: 900px) {
+    .compare {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: var(--ds-space-12);
+    }
+}
+
+/* The number that joins a place of the letter with its sign. */
+.mark {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
+    font-size: var(--ds-fs-sm);
+    font-weight: 800;
+    line-height: 1;
+}
+
+.letter {
+    min-width: 0;
+    margin: 0;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-xl);
+    background: var(--ds-color-surface);
+    box-shadow: var(--ds-shadow-md);
+    overflow: clip;
+}
+
+.caption {
+    padding: var(--ds-space-3) var(--ds-space-5);
+    border-bottom: 1px solid var(--ds-color-border);
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-xs);
+    font-weight: 700;
+}
+
+.head,
+.facts {
+    display: grid;
+    margin: 0;
+    font-size: var(--ds-fs-sm);
+}
+
+.head > div,
+.facts > div {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+    min-height: 3rem;
+    padding: var(--ds-space-2) var(--ds-space-5);
+    border-bottom: 1px solid var(--ds-color-border);
+}
+
+.head dt,
+.facts dt {
+    flex: none;
+    color: var(--ds-color-text-muted);
+}
+
+.head dt {
+    min-width: 2.75rem;
+}
+
+.head dd,
+.facts dd {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ds-space-3);
+    min-width: 0;
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.head dd > span:first-child {
+    min-width: 0;
+}
+
+.address {
+    font-weight: 400;
+}
+
+.body {
+    display: grid;
+    justify-items: start;
+    gap: var(--ds-space-4);
+    padding: var(--ds-space-6) var(--ds-space-5);
+}
+
+.body > strong {
+    font-size: var(--ds-fs-xl);
+    font-weight: 750;
+    line-height: var(--ds-lh-tight);
+    letter-spacing: -0.02em;
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    font-size: var(--ds-fs-sm);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+.facts {
+    width: 100%;
+}
+
+.facts > div {
+    padding-inline: 0;
+    border-top: 1px solid var(--ds-color-border);
+}
+
+.act {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-3);
+}
+
+/* A picture of a button: it has the shape of one and acts on nothing. */
+.button {
+    padding: 0.75rem 1.5rem;
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-inverse);
+    color: var(--ds-color-on-inverse);
+    font-size: var(--ds-fs-sm);
+    font-weight: 700;
+}
+
+/* The address a browser shows while the pointer is on the button. */
+.target {
+    max-width: 100%;
+    padding: 0.25rem 0.625rem;
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface-3);
+    font-size: var(--ds-fs-xs);
+    overflow-wrap: anywhere;
+}
+
+.signs {
+    display: grid;
+    gap: var(--ds-space-6);
+    min-width: 0;
+}
+
+.signs h2 {
+    font-size: var(--ds-fs-xl);
+}
+
+.signs ol,
+.never {
+    display: grid;
+    gap: var(--ds-space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sign {
+    display: flex;
+    gap: var(--ds-space-4);
+}
+
+.sign > div {
+    display: grid;
+    gap: var(--ds-space-1);
+    min-width: 0;
+}
+
+.sign h3 {
+    font-size: var(--ds-fs-md);
+    line-height: 1.75rem; /* On the line of its number. */
+}
+
+.sign p {
+    margin: 0;
+    max-width: 60ch;
+    color: var(--ds-color-text-muted);
+    text-wrap: pretty;
+}
+
+.sign .value {
+    color: var(--ds-color-text);
+    font-size: var(--ds-fs-lg);
+    font-weight: 750;
+    overflow-wrap: anywhere;
+}
+
+.never {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    padding-top: var(--ds-space-2);
+}
+
+.never > li {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-2);
+}
+
+.never span {
+    opacity: 0.78;
+    text-wrap: pretty;
+}
+
+.steps {
+    display: grid;
+    gap: var(--ds-space-3);
+    max-width: 70ch;
+    margin: 0;
+    padding-inline-start: 1.4rem;
+}
+
+.steps > li::marker {
+    font-weight: 700;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-3);
+    padding-top: var(--ds-space-2);
+}

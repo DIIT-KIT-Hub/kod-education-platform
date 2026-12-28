@@ -6,6 +6,7 @@ import {
     formatDate,
     formatDateTime,
     formatDay,
+    formatDuration,
     formatFileSize,
     formatNearMoment,
     formatNumber,
@@ -45,6 +46,19 @@ describe("formatDate", () => {
         expect(formatDate(null)).toBe("—");
         expect(formatDate(undefined)).toBe("—");
         expect(formatDate("")).toBe("—");
+    });
+});
+
+describe("formatDuration", () => {
+    it("takes the largest unit that fits", () => {
+        expect(formatDuration(60)).toBe("1 хвилина");
+        expect(formatDuration(7 * 3600)).toBe("7 годин");
+        expect(formatDuration(2.5 * 86_400)).toBe("2,5 дня");
+    });
+
+    it("says that a length is under a minute instead of writing zero", () => {
+        expect(formatDuration(0)).toBe("менше хвилини");
+        expect(formatDuration(59.9)).toBe("менше хвилини");
     });
 });
 

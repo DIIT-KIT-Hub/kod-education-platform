@@ -24,6 +24,8 @@
 
 /* Shell. --ds-strip-height is the strip above everything while an administrator works in spite of a maintenance. */
 .shell {
+    /* Where the bars at the top of the window end: what stays in sight while the page scrolls stays under them. */
+    --ds-sticky-top: calc(var(--ds-topbar-height) + env(safe-area-inset-top) + var(--ds-strip-height, 0px));
     min-height: calc(100dvh - var(--ds-strip-height, 0px));
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -425,6 +427,7 @@
      * is laid out at every width on the way, so its right side never leaves its place.
      */
     .shell {
+        --ds-sticky-top: var(--ds-strip-height, 0px); /* No top bar here. */
         --_sidebar-width: 19.5rem; /* «Звернення громадян» stays whole at every root font size, also as the current entry, whose letters are bolder. */
         --_rail-width: 5.25rem;
         --_sidebar-current: var(--_sidebar-width);

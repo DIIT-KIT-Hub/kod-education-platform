@@ -228,6 +228,41 @@ test.describe("experience", () => {
         await expectNoHorizontalScroll(page);
     });
 
+    test("the heading of a grid stays in sight, under the top bar too, while the page scrolls down its rows", async ({
+        page,
+        problems,
+    }) => {
+        void problems;
+        await signInPage(page, accounts.lviv);
+        for (const size of [
+            { width: 1366, height: 420 },
+            { width: 768, height: 420 },
+        ]) {
+            await page.setViewportSize(size);
+            await page.goto("/admin/users");
+            const grid = page.getByRole("table").first();
+            await expect(grid.getByRole("row").nth(5)).toBeVisible();
+            const places = await grid.evaluate(async (table) => {
+                const head = table.querySelector("thead");
+                const last = table.querySelector("tbody > tr:last-child");
+                if (!head || !last) {
+                    throw new Error("The grid has no rows.");
+                }
+
+                const bar = [...document.querySelectorAll("header")].find((header) => getComputedStyle(header).position === "sticky");
+                window.scrollTo({ top: window.scrollY + last.getBoundingClientRect().top - window.innerHeight / 2, behavior: "instant" });
+                await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+                return {
+                    frame: table.getBoundingClientRect().top,
+                    head: head.getBoundingClientRect().top,
+                    under: bar && bar.offsetHeight > 0 ? bar.getBoundingClientRect().bottom : 0,
+                };
+            });
+            expect(places.frame, "the table began above the window").toBeLessThan(places.under - 20);
+            expect(Math.abs(places.head - places.under), "the heading stands at the edge of what covers the page").toBeLessThan(2);
+        }
+    });
+
     test("the skip link moves the focus to the content", async ({ page, problems }) => {
         void problems;
         await signInPage(page, accounts.lviv);

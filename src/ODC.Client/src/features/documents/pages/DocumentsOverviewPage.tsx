@@ -152,7 +152,8 @@ function Durations({ overview }: { readonly overview: DocumentsOverviewDto }) {
         );
     }
 
-    const longest = Math.max(averageSeconds, medianSeconds, 1);
+    // Never less than a minute, so lengths the text does not tell apart draw no full bars.
+    const longest = Math.max(averageSeconds, medianSeconds, 60);
     const rows = [
         { key: "median", label: t`Половина документів — не довше ніж`, seconds: medianSeconds },
         { key: "average", label: t`У середньому`, seconds: averageSeconds },
