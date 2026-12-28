@@ -122,7 +122,7 @@ export function StartAcquaintanceDialog({ documentId, open, onClose }: StartAcqu
                 <Checkbox
                     checked={requiresSignature}
                     disabled={saving}
-                    hint={t`Кожен підпише заяву про ознайомлення своїм кваліфікованим підписом. Сам документ при цьому не підписують.`}
+                    hint={t`Кожен підпише заяву про ознайомлення своїм електронним підписом. Сам документ при цьому не підписують.`}
                     onChange={(event) => setRequiresSignature(event.target.checked)}
                 >
                     {t`Ознайомлення під підпис`}

@@ -174,6 +174,21 @@ public sealed class DocumentImportTests : DocumentTestBase, IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_signature_with_bytes_added_behind_it_is_no_second_document()
+    {
+        // Security test S9-01: the duplicate is known by the digest of the whole file, and the decoder ignored what
+        // follows the signature, so the same signed contract entered the register once more with every byte added.
+        var original = Encoding.UTF8.GetBytes("Договір № 7");
+        var signature = SignedElsewhere.Cades(original, detached: true, _signer);
+        (await ImportAsync(World.RegistrarA, commit: true, ("contract.txt", original), ("contract.txt.p7s", signature))).Ok();
+
+        var again = (await ImportAsync(World.RegistrarA, commit: true, ("contract.txt", original), ("contract.txt.p7s", [.. signature, .. "додано"u8]))).Ok();
+
+        Assert.Equal((0, 1), (again.Accepted, again.Refused));
+        Assert.Equal(1, await World.Db.Documents.CountAsync(Token));
+    }
+
+    [Fact]
     public async Task A_file_twice_in_one_request_is_imported_once()
     {
         var content = SignedPdf();

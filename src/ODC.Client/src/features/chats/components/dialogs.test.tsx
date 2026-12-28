@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { authContextQuery } from "@/shared/session/session";
+import { makeAuthContext, makeOrganization } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import { chatQuery } from "@/features/chats/api/chatsApi";
@@ -81,6 +83,24 @@ describe("NewChatDialog", () => {
         expect(Object.fromEntries(people[0]?.query ?? [])).toEqual({ term: "Мар" });
         expect(direct[0]?.body).toEqual({ userId: maria.id });
         expect(onClose).toHaveBeenCalled();
+    });
+
+    it("names the person by the found address when a guest of the organization begins the chat", async () => {
+        mockApi("get", "/api/v1/chats/people", [makePerson(maria, { position: "Бухгалтер" })]);
+        const direct = mockApi("post", "/api/v1/chats/direct", { id: "chat-9" });
+        const page = renderDialog(<NewChatDialog open onClose={vi.fn()} />);
+        // The server lets a guest write to somebody they share no chat with only by the whole address, never by an identifier alone.
+        page.queryClient.setQueryData(authContextQuery.queryKey, {
+            ...makeAuthContext(me),
+            organization: makeOrganization({ access: "Guest" }),
+        });
+
+        await search(page, "maria@odc.local");
+        await page.user.click(await screen.findByRole("button", { name: /Бухгалтер/ }));
+        await page.user.click(screen.getByRole("button", { name: "Почати чат" }));
+
+        expect(await navigatedTo()).toBe("/chats/chat-9");
+        expect(direct[0]?.body).toEqual({ userId: maria.id, email: makePerson(maria).email });
     });
 
     it("creates a group with a trimmed title when several people are chosen", async () => {

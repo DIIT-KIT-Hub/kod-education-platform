@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Commands.RemoveDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
@@ -113,6 +114,32 @@ public sealed class DocumentLinkTests(PostgresDatabase database) : DocumentCardT
         Assert.Equal(theirs, Assert.Single(read.Items).DocumentId);
         Assert.False(read.CanEdit);
         Assert.Equal(ErrorType.Forbidden, (await Guest(World.SignerB).SendAsync(new AddDocumentLinkCommand(draft, theirs, DocumentLinkKind.AnswerTo))).Failure());
+    }
+
+    [Fact]
+    public async Task Links_added_at_the_same_moment_never_pass_the_limit_of_a_document_together()
+    {
+        DocumentLinkKind[] kinds =
+        [
+            DocumentLinkKind.Replaces, DocumentLinkKind.AnnexTo, DocumentLinkKind.AnswerTo, DocumentLinkKind.SupplementTo, DocumentLinkKind.ActTo,
+            DocumentLinkKind.DisagreementsTo, DocumentLinkKind.SettlementTo,
+        ];
+        var draft = await RegisterAsync(submit: false);
+        var targets = new List<Guid>();
+        for (var i = 0; i < 8; i++)
+        {
+            targets.Add(await RegisterAsync(submit: false));
+        }
+
+        // Seven kinds of links to each of seven documents: one less than a document may have.
+        var links = targets.Take(7).SelectMany(to => kinds.Select(kind => new DocumentLink(draft, to, kind, World.Clock.Now))).ToList();
+        Assert.Equal(DocumentLink.MaxPerDocument - 1, links.Count);
+        await FillAsync(links);
+
+        var results = await SendAtOnceAsync(World.AuthorA, i => new AddDocumentLinkCommand(draft, targets[i], DocumentLinkKind.Related));
+
+        AssertOneFits(results, "validation");
+        Assert.Equal(DocumentLink.MaxPerDocument, await World.Db.Set<DocumentLink>().CountAsync(l => l.FromId == draft, Token));
     }
 
     /// <summary>

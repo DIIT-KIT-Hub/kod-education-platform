@@ -116,6 +116,20 @@ public sealed partial class StackSamplesTests
             static service => Assert.Contains("    network_mode: none", service.Value));
     }
 
+    [Fact]
+    public void The_database_listens_on_its_socket_alone()
+    {
+        // Security test S4-F2: the image's pg_hba.conf ends with a rule for every address and the socket is open to
+        // every account of its volume (the cabinet runs under another one). Both are harmless only while nothing listens
+        // on a network and every local connection proves a password.
+        var database = string.Join('\n', Services(Main)["db"]) + "\n";
+
+        Assert.Contains("    network_mode: none", database);
+        Assert.Contains("      - --listen_addresses=\n", database, StringComparison.Ordinal);
+        Assert.Contains("--auth-local=scram-sha-256 --auth-host=scram-sha-256", database);
+        Assert.DoesNotContain("ports:", database);
+    }
+
     [Theory]
     [InlineData(Main)]
     [InlineData("compose.logs.yaml")]
@@ -256,6 +270,73 @@ public sealed partial class StackSamplesTests
         Assert.Contains("egress-auth", ways);
         Assert.All(ways, way => Assert.Contains($"allow {way} ", script, StringComparison.Ordinal));
         Assert.Contains("auth_ports=\"${ODC_EGRESS_AUTH_PORTS:-443,636,8443}\"", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_machine_itself_is_closed_to_every_network_of_the_stack()
+    {
+        // Security test S11-01: only the ways out were closed, so a container of an internal network or of the proxy's
+        // still reached whatever the machine listens with on every address, at the gateway of its own network.
+        var script = Read("stack-egress.sh");
+
+        Assert.Contains("docker network ls --filter \"label=com.docker.compose.project=$project\" --format '{{.Name}}'", script, StringComparison.Ordinal);
+        Assert.Contains("iptables -w -A \"$into_host\" -i \"$bridge\" -m conntrack --ctstate NEW -j REJECT --reject-with icmp-admin-prohibited", script, StringComparison.Ordinal);
+
+        // Applied once for all the networks, after the rules of the ways out, and never per way out alone.
+        var apply = script[script.IndexOf("    apply)", StringComparison.Ordinal)..script.IndexOf("    remove)", StringComparison.Ordinal)];
+        Assert.Contains("        close_host\n", apply, StringComparison.Ordinal);
+        var allow = script[script.IndexOf("allow() {", StringComparison.Ordinal)..script.IndexOf("case \"${1:-}\" in", StringComparison.Ordinal)];
+        Assert.DoesNotContain("$host_chain", allow, StringComparison.Ordinal);
+        Assert.DoesNotContain("$into_host", allow, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_rules_of_the_firewall_are_replaced_in_one_step_and_can_be_asked_for()
+    {
+        // The review of 2026-12-28 (R2): "apply" took the old rules away before it wrote the new ones, nothing applied
+        // them after a reboot and nothing told that they were missing.
+        var script = Read("stack-egress.sh").ReplaceLineEndings("\n");
+        var apply = script[script.IndexOf("    apply)", StringComparison.Ordinal)..script.IndexOf("    check)", StringComparison.Ordinal)];
+
+        // The new chains are filled and put before the old ones, which go only then.
+        var steps = new[]
+        {
+            "        into=\"$chain-NEW\"\n",
+            "        iptables -w -N \"$into\"\n",
+            "        close_host\n",
+            "        iptables -w -I DOCKER-USER 1 -j \"$into\"\n",
+            "        iptables -w -I INPUT 1 -j \"$into_host\"\n",
+            "        drop \"$chain\" \"$host_chain\"\n",
+            "        iptables -w -E \"$into\" \"$chain\"\n",
+            "        iptables -w -E \"$into_host\" \"$host_chain\"\n",
+        };
+        var places = steps.Select(step => apply.IndexOf(step, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, places);
+        Assert.Equal(places.Order(), places);
+        Assert.DoesNotContain("        remove\n", apply, StringComparison.Ordinal);
+
+        Assert.Contains("iptables -w -C DOCKER-USER -j \"$chain\"", script, StringComparison.Ordinal);
+        Assert.Contains("iptables -w -C INPUT -j \"$host_chain\"", script, StringComparison.Ordinal);
+        Assert.Contains("Usage: stack-egress.sh apply|show|check|remove", script, StringComparison.Ordinal);
+
+        var unit = Read("odc-stack-egress.service").ReplaceLineEndings("\n");
+        Assert.Contains("After=docker.service\n", unit, StringComparison.Ordinal);
+        Assert.Contains("PartOf=docker.service\n", unit, StringComparison.Ordinal);
+        Assert.Contains("Type=oneshot\nRemainAfterExit=yes\n", unit, StringComparison.Ordinal);
+        Assert.Contains("stack-egress.sh apply\n", unit, StringComparison.Ordinal);
+        Assert.DoesNotContain("ExecStop", unit.Split('\n').Where(static line => !line.StartsWith('#')).Aggregate(string.Empty, static (all, line) => all + line + "\n"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(Main)]
+    [InlineData("compose.logs.yaml")]
+    [InlineData("compose.scan.yaml")]
+    [InlineData("compose.small.yaml")]
+    [InlineData("compose.companions.yaml")]
+    public void No_network_of_the_stack_has_addresses_the_firewall_does_not_cover(string file)
+    {
+        // The rules are of iptables alone, so a network with IPv6 would have a way out nothing closes.
+        Assert.DoesNotContain("enable_ipv6", Read(file), StringComparison.Ordinal);
     }
 
     [Fact]

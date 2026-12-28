@@ -49,10 +49,12 @@ internal sealed class WebhookClient(IHttpClientFactory clients, IOptions<Webhook
         }
 
         using var deadline = new CancellationTokenSource(Timeout, time);
+        var connection = new WebhookConnection();
         using var either = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, cancellationToken);
         try
         {
             using var request = Compose(uri, secret, delivery);
+            connection.Follow(request);
             using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token);
             await SkipBodyAsync(response, either.Token);
             var status = (int)response.StatusCode;
@@ -60,7 +62,7 @@ internal sealed class WebhookClient(IHttpClientFactory clients, IOptions<Webhook
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return new WebhookOutcome(null, WebhookFailure.Timeout);
+            return new WebhookOutcome(null, connection.IsOpening ? WebhookFailure.Connection : WebhookFailure.Timeout);
         }
         catch (Exception exception) when (exception is HttpRequestException or IOException or System.Net.Sockets.SocketException)
         {

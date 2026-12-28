@@ -7,6 +7,7 @@ using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.SignerGroups.Commands.CreateSignerGroup;
 using ODC.Modules.Documents.SignerGroups.Commands.DeleteSignerGroup;
 using ODC.Modules.Documents.SignerGroups.Commands.UpdateSignerGroup;
+using ODC.Modules.Documents.SignerGroups.Domain;
 using ODC.Modules.Documents.SignerGroups.Queries.ListSignerGroups;
 using ODC.Modules.Documents.SignerGroups.Queries.SearchRouteAddressees;
 using ODC.Modules.Documents.SignerGroups.Services;
@@ -115,6 +116,17 @@ public sealed class RouteAddressTests(PostgresDatabase database) : DocumentTestB
         Assert.Empty(await author.SendAsync(new SearchRouteAddresseesQuery("c")));
 
         Assert.Equal(ErrorType.Validation, (await TryAsync(Stage(ToGroup(Guid.NewGuid())))).Failure());
+    }
+
+    [Fact]
+    public async Task Groups_added_at_the_same_moment_never_pass_the_limit_together()
+    {
+        await FillAsync(Enumerable.Range(1, SignerGroup.MaxGroups - 1).Select(static i => new SignerGroup($"Група {i}")));
+
+        var results = await SendAtOnceAsync(World.RegistrarA, i => new CreateSignerGroupCommand($"Нова група {i}", [World.SignerA.Id]));
+
+        AssertOneFits(results, CreateSignerGroupHandler.LimitCode);
+        Assert.Equal(SignerGroup.MaxGroups, await World.Db.Set<SignerGroup>().CountAsync(TestContext.Current.CancellationToken));
     }
 
     private static RouteStage Stage(RouteAddress address) => new([new RouteParticipant(Guid.Empty, ParticipantRole.Approve, address)]);

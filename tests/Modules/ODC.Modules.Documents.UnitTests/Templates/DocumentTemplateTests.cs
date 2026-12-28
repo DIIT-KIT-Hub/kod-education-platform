@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Commands.CreateDocumentType;
@@ -119,6 +120,26 @@ public sealed class DocumentTemplateTests(PostgresDatabase database) : DocumentC
     }
 
     [Fact]
+    public async Task A_template_whose_text_declares_a_document_type_is_refused_like_any_unreadable_file()
+    {
+        // The package opens (its content types and relations are plain); the text is read only when its fields are looked
+        // for, and a DTD with an entity of a file of the server is what the reader refuses there.
+        const string Text = "<?xml version=\"1.0\"?><!DOCTYPE w [<!ENTITY x SYSTEM \"file:///etc/passwd\">]>"
+            + "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>&x;</w:t></w:r></w:p></w:body></w:document>";
+        var content = DocxFixture.Zip(
+            ("[Content_Types].xml", Encoding.UTF8.GetBytes("<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>")),
+            ("_rels/.rels", Encoding.UTF8.GetBytes("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>")),
+            (DocxFixture.Main, Encoding.UTF8.GetBytes(Text)));
+        var upload = new FileUpload(new MemoryStream(content), "template.docx", "application/octet-stream", content.Length);
+
+        Assert.Equal(ErrorType.Validation, (await Keeper().SendAsync(new CreateDocumentTemplateCommand(BuiltInDocumentTypes.Order, "Шаблон", upload))).Failure());
+
+        Assert.Empty(World.Files.Stored);
+        Assert.False(await World.Db.Set<DocumentTemplate>().AnyAsync(Token));
+        Assert.False(await World.Db.Set<StorageReservation>().AnyAsync(Token));
+    }
+
+    [Fact]
     public async Task A_template_with_malware_is_refused_and_leaves_nothing()
     {
         World.Scanner.IsConfigured = true;
@@ -169,6 +190,23 @@ public sealed class DocumentTemplateTests(PostgresDatabase database) : DocumentC
         Assert.False((await Keeper().SendAsync(new DeleteDocumentTypeCommand(type))).IsSuccess);
         Assert.True((await Keeper().SendAsync(new DeleteDocumentTemplateCommand(template))).IsSuccess);
         Assert.True((await Keeper().SendAsync(new DeleteDocumentTypeCommand(type))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Templates_added_at_the_same_moment_never_pass_the_limit_of_a_type_together()
+    {
+        for (var i = 1; i < DocumentTemplate.MaxPerType; i++)
+        {
+            (await AddAsync($"Шаблон {i}", "{{title}}")).Ok();
+        }
+
+        var results = await SendAtOnceAsync(World.RegistrarA, static i => new CreateDocumentTemplateCommand(BuiltInDocumentTypes.Order, $"Новий шаблон {i}", Docx("{{title}}")));
+
+        AssertOneFits(results, "document_template_limit");
+        Assert.Equal(DocumentTemplate.MaxPerType, await World.Db.Set<DocumentTemplate>().CountAsync(Token));
+
+        // The files of the refused ones are gone.
+        Assert.Equal(DocumentTemplate.MaxPerType, World.Files.In(DocumentTemplateService.Category).Count);
     }
 
     /// <summary>

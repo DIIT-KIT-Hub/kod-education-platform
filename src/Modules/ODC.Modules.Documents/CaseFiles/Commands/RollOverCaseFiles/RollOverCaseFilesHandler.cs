@@ -39,20 +39,27 @@ internal sealed class RollOverCaseFilesHandler(OrganizationDbContext db, CaseFil
             return Error.Validation(Texts.T("У номенклатурі {0} року немає відкритих справ, які можна скопіювати.", request.FromYear));
         }
 
-        var taken = await db.CaseFiles.AsNoTracking().Where(c => c.Year == next).Select(static c => c.Index).ToListAsync(cancellationToken);
-        var known = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var copied = open.Where(c => c.OrganizationUnit!.IsActive && !known.Contains(c.Index)).ToList();
-        if (known.Count + copied.Count > CaseFile.MaxPerYear)
-        {
-            return Error.Validation(Texts.T("У номенклатурі одного року може бути щонайбільше {0} справ.", CaseFile.MaxPerYear), CreateCaseFileHandler.LimitCode);
-        }
+        return await DomainErrors.RunGuardedAsync<RollOverResultDto>(() => ModelRules.InTransactionAsync<Result<RollOverResultDto>>(
+            db,
+            async ct =>
+            {
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                audit.Discard();
+                await desk.LockYearAsync(next, ct);
+                var taken = await db.CaseFiles.AsNoTracking().Where(c => c.Year == next).Select(static c => c.Index).ToListAsync(ct);
+                var known = taken.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var copied = open.Where(c => c.OrganizationUnit!.IsActive && !known.Contains(c.Index)).ToList();
+                if (known.Count + copied.Count > CaseFile.MaxPerYear)
+                {
+                    return Error.Validation(Texts.T("У номенклатурі одного року може бути щонайбільше {0} справ.", CaseFile.MaxPerYear), CreateCaseFileHandler.LimitCode);
+                }
 
-        return await DomainErrors.RunGuardedAsync<RollOverResultDto>(async () =>
-        {
-            db.CaseFiles.AddRange(copied.Select(c => c.CopyTo(next)));
-            audit.Add(AuditActions.CaseFilesRolledOver, nameof(CaseFile), details: string.Create(CultureInfo.InvariantCulture, $"{request.FromYear} → {next}: скопійовано справ {copied.Count}"));
-            var saved = await desk.SaveAsync(cancellationToken);
-            return saved.IsSuccess ? new RollOverResultDto(next, copied.Count, open.Count - copied.Count) : saved.Error;
-        });
+                db.CaseFiles.AddRange(copied.Select(c => c.CopyTo(next)));
+                audit.Add(AuditActions.CaseFilesRolledOver, nameof(CaseFile), details: string.Create(CultureInfo.InvariantCulture, $"{request.FromYear} → {next}: скопійовано справ {copied.Count}"));
+                var saved = await desk.SaveAsync(ct);
+                return saved.IsSuccess ? new RollOverResultDto(next, copied.Count, open.Count - copied.Count) : saved.Error;
+            },
+            cancellationToken));
     }
 }

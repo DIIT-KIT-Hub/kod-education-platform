@@ -4,6 +4,7 @@ using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.SharedKernel.Localization;
@@ -16,7 +17,8 @@ namespace ODC.Modules.Documents.CaseFiles.Commands.CreateCaseFile;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared rules of the cases.</param>
-internal sealed class CreateCaseFileHandler(OrganizationDbContext db, CaseFileDesk desk) : IRequestHandler<CreateCaseFileCommand, Result<Guid>>
+/// <param name="audit">The audit logger.</param>
+internal sealed class CreateCaseFileHandler(OrganizationDbContext db, CaseFileDesk desk, IAuditLogger audit) : IRequestHandler<CreateCaseFileCommand, Result<Guid>>
 {
     /// <summary>
     /// The error code of a case beyond the limit of a year.
@@ -32,18 +34,25 @@ internal sealed class CreateCaseFileHandler(OrganizationDbContext db, CaseFileDe
             return refusal;
         }
 
-        if (await db.CaseFiles.CountAsync(c => c.Year == request.Year, cancellationToken) >= CaseFile.MaxPerYear)
-        {
-            return Error.Validation(Texts.T("У номенклатурі одного року може бути щонайбільше {0} справ.", CaseFile.MaxPerYear), LimitCode);
-        }
+        return await DomainErrors.RunGuardedAsync<Guid>(() => ModelRules.InTransactionAsync<Result<Guid>>(
+            db,
+            async ct =>
+            {
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                audit.Discard();
+                await desk.LockYearAsync(request.Year, ct);
+                if (await db.CaseFiles.CountAsync(c => c.Year == request.Year, ct) >= CaseFile.MaxPerYear)
+                {
+                    return Error.Validation(Texts.T("У номенклатурі одного року може бути щонайбільше {0} справ.", CaseFile.MaxPerYear), LimitCode);
+                }
 
-        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
-        {
-            var caseFile = new CaseFile(request.Year, request.Details);
-            db.CaseFiles.Add(caseFile);
-            desk.Record(AuditActions.CaseFileCreated, caseFile);
-            var saved = await desk.SaveAsync(cancellationToken);
-            return saved.IsSuccess ? caseFile.Id : saved.Error;
-        });
+                var caseFile = new CaseFile(request.Year, request.Details);
+                db.CaseFiles.Add(caseFile);
+                desk.Record(AuditActions.CaseFileCreated, caseFile);
+                var saved = await desk.SaveAsync(ct);
+                return saved.IsSuccess ? caseFile.Id : saved.Error;
+            },
+            cancellationToken));
     }
 }

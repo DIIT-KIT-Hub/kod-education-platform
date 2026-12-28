@@ -104,6 +104,13 @@ internal sealed class ChatService(
     public static Error NotFound() => Error.NotFound(Texts.T("Чат не знайдено."));
 
     /// <summary>
+    /// The error of a person who cannot be written to. It is the same whether they do not exist, may not chat or are nobody
+    /// the current user may name, so the answer never tells which.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error NotToBeWritten() => Error.Validation(Texts.T("Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."));
+
+    /// <summary>
     /// Whether a save lost the number of its message to another one sent at the same moment: the chat's row changed
     /// meanwhile (<c>xmin</c>), or the other message's row took the number first (PostgreSQL may insert the message
     /// before it checks the chat's version). Numbering the message again resolves both.
@@ -156,10 +163,17 @@ internal sealed class ChatService(
             rest = [.. rest.Except(await participants.IsEligibleAsync([.. rest.Where(id => id != Me)], Permissions.Chats.Use, cancellationToken))];
         }
 
-        return rest.Count == 0
-            ? null
-            : Error.Validation(Texts.T("Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."));
+        return rest.Count == 0 ? null : NotToBeWritten();
     }
+
+    /// <summary>
+    /// Selects the people who share a chat with somebody in this organization (somebody who left a chat shares it no more).
+    /// They are all a guest finds here by a part of a name and all they may write to on their own.
+    /// </summary>
+    /// <param name="person">The person; they are among the result when they are in any chat.</param>
+    /// <returns>The query of their identifiers.</returns>
+    public IQueryable<Guid> GetCompanions(Guid person)
+        => db.ChatMembers.Where(other => db.Set<ChatMember>().Any(mine => mine.ChatId == other.ChatId && mine.UserId == person)).Select(static other => other.UserId);
 
     /// <summary>
     /// Admits the people of other organizations among the new members of a chat (their participation and profile copies),

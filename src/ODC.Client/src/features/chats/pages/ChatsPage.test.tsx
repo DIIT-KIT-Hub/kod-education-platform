@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { forgetDrafts, keepDraft } from "@/shared/lib/messageDrafts";
+import { startsChat } from "@/shared/lib/startChat";
 import { noteTyping } from "@/features/chats/lib/typing";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -31,11 +32,22 @@ function renderChats(url = "/chats") {
 }
 
 /**
- * Renders the chats page as a link of another page opens it: with the person to write to.
+ * Renders the chats page as «Написати» of another page of the cabinet opens it: with the person to write to and the mark
+ * of the press.
  * @param userId The person.
  * @returns The rendered page.
  */
 function renderChatWith(userId: string) {
+    return renderPage(<ChatsPage />, { path: "/chats", url: "/chats", state: { view: `with=${userId}`, ...startsChat }, user: me });
+}
+
+/**
+ * Renders the chats page as an address somebody was led to opens it (a link in an e-mail or on another site): the person
+ * to write to and no press.
+ * @param userId The person.
+ * @returns The rendered page.
+ */
+function renderChatAddress(userId: string) {
     return renderPage(<ChatsPage />, { path: "/chats", url: `/chats?with=${userId}`, user: me });
 }
 
@@ -222,6 +234,37 @@ describe("ChatsPage", () => {
         expect(page.router.state.historyAction).toBe("REPLACE");
         // The address moves into the history state meanwhile: still one request.
         expect(direct.map((call) => call.body)).toEqual([{ userId: maria.id }]);
+    });
+
+    it("begins no chat for an address alone: a new one waits for the press", async () => {
+        mockApi("get", "/api/v1/chats", [makeSummary({ id: "chat-2", members: [petro] })]);
+        const direct = mockApi("post", "/api/v1/chats/direct", { id: "chat-9" });
+        const page = renderChatAddress(maria.id);
+
+        expect(await screen.findByText("Почати новий чат?")).toBeInTheDocument();
+        expect(screen.getByText("За цим посиланням починається чат із людиною, з якою Ви ще не листувалися.")).toBeInTheDocument();
+        expect(direct).toHaveLength(0);
+        expect(page.router.state.location.pathname).toBe("/chats");
+
+        await page.user.click(screen.getByRole("button", { name: "Почати чат" }));
+
+        await waitFor(() => expect(page.router.state.location.pathname).toBe("/chats/chat-9"));
+        expect(direct.map((call) => call.body)).toEqual([{ userId: maria.id }]);
+        expect(direct[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+    });
+
+    it("opens the chat the user already has with the person of an address, creating nothing", async () => {
+        mockApi("get", "/api/v1/chats", [
+            makeSummary({ id: "chat-elsewhere", organizationCode: "FUND" }),
+            makeSummary({ id: "chat-group", kind: "Group", title: "Проєкт", members: [maria, petro], memberCount: 3 }),
+            makeSummary({ id: "chat-7" }),
+        ]);
+        const direct = mockApi("post", "/api/v1/chats/direct", { id: "chat-9" });
+        const page = renderChatAddress(maria.id);
+
+        await waitFor(() => expect(page.router.state.location.pathname).toBe("/chats/chat-7"));
+        expect(page.router.state.historyAction).toBe("REPLACE");
+        expect(direct).toHaveLength(0);
     });
 
     it("says why the chat with the named person cannot be opened and shows the list", async () => {

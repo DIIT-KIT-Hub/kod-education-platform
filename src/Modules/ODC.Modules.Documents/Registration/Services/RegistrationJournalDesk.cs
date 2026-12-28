@@ -53,12 +53,16 @@ internal sealed class RegistrationJournalDesk(OrganizationDbContext db, Catalog 
     /// units of the organization.
     /// </summary>
     /// <param name="journal">The journal as it is going to be saved.</param>
-    /// <param name="isNew">Whether it is a new one.</param>
+    /// <param name="isNew">Whether it is a new one: then the caller's transaction, which saves it, holds the limit.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error, or <see langword="null"/>.</returns>
     public async Task<Error?> CheckAsync(RegistrationJournal journal, bool isNew, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(journal);
+        if (isNew)
+        {
+            await CountLimits.LockAsync(db, "registration-journals", null, cancellationToken);
+        }
 
         // The journals of the appeals are on no list: a journal of documents may have the code or the name of one, but not
         // its indexes.

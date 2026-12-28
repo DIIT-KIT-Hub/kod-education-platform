@@ -26,6 +26,12 @@ public static class WorkbookReader
     private const int MaxCharacters = 20_000_000;
 
     /// <summary>
+    /// The most texts the table the cells share may hold: twice the cells the largest sheet anybody imports has, and far
+    /// fewer than the empty entries a table of the largest unpacked size could hold.
+    /// </summary>
+    private const int MaxSharedStrings = 2_000_000;
+
+    /// <summary>
     /// The longest number format (the limit of Excel).
     /// </summary>
     private const int MaxFormatLength = 255;
@@ -70,7 +76,7 @@ public static class WorkbookReader
         using var document = SpreadsheetDocument.Open(content, isEditable: false, new OpenSettings { AutoSave = false, MaxCharactersInPart = WorkbookGuard.MaxUnpackedSize });
         var workbook = document.WorkbookPart ?? throw Unreadable();
         var budget = new Budget();
-        var cells = FirstSheet(workbook) is { } sheet ? ReadCells(sheet, SharedStrings(workbook), maxRows, maxColumns, budget) : [];
+        var cells = FirstSheet(workbook) is { } sheet ? ReadCells(sheet, SharedStrings(workbook, budget), maxRows, maxColumns, budget) : [];
         if (cells.Count == 0)
         {
             return [];
@@ -115,8 +121,11 @@ public static class WorkbookReader
     /// The texts the cells of a workbook share.
     /// </summary>
     /// <param name="workbook">The workbook.</param>
+    /// <param name="budget">What the reading may take: the table is read whole before any cell names a text of it, so its
+    /// size and the time count from here.</param>
     /// <returns>The texts in their order.</returns>
-    private static List<string> SharedStrings(WorkbookPart workbook)
+    /// <exception cref="InvalidDataException">The table holds too much.</exception>
+    private static List<string> SharedStrings(WorkbookPart workbook, Budget budget)
     {
         var strings = new List<string>();
         if (workbook.SharedStringTablePart is not { } table)
@@ -129,7 +138,9 @@ public static class WorkbookReader
         {
             if (reader.IsStartElement && reader.ElementType == typeof(SharedStringItem) && reader.LoadCurrentElement() is SharedStringItem item)
             {
-                strings.Add(TextOf(item));
+                var text = TextOf(item);
+                budget.TakeShared(text.Length);
+                strings.Add(text);
             }
         }
 
@@ -397,6 +408,16 @@ public static class WorkbookReader
         private long _characters;
 
         /// <summary>
+        /// The characters of the texts the cells share.
+        /// </summary>
+        private long _shared;
+
+        /// <summary>
+        /// The texts the cells share.
+        /// </summary>
+        private int _sharedTexts;
+
+        /// <summary>
         /// Counts the characters of a cell.
         /// </summary>
         /// <param name="characters">The characters.</param>
@@ -405,6 +426,21 @@ public static class WorkbookReader
         {
             _characters += characters;
             if (_characters > MaxCharacters || _clock.Elapsed > Deadline)
+            {
+                throw WorkbookGuard.TooLarge();
+            }
+        }
+
+        /// <summary>
+        /// Counts a text of the table the cells share.
+        /// </summary>
+        /// <param name="characters">Its characters.</param>
+        /// <exception cref="InvalidDataException">The table holds too much, or the reading took too long.</exception>
+        public void TakeShared(int characters)
+        {
+            _shared += characters;
+            _sharedTexts++;
+            if (_shared > MaxCharacters || _sharedTexts > MaxSharedStrings || _clock.Elapsed > Deadline)
             {
                 throw WorkbookGuard.TooLarge();
             }

@@ -854,19 +854,28 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     }
 
     /// <summary>
-    /// Decodes a CMS container.
+    /// Decodes a CMS container that is the whole of the bytes. <see cref="SignedCms"/> reads the first object and ignores
+    /// what follows it, so the same signature with anything added behind it was another file to every digest of the
+    /// cabinet — imported a second time as a new document — and a place for bytes nobody signed (security test of
+    /// 2026-12-28, S9-01).
     /// </summary>
     /// <param name="bytes">The bytes.</param>
-    /// <returns>The container, or <see langword="null"/> when the bytes are not CMS.</returns>
+    /// <returns>The container, or <see langword="null"/> when the bytes are not CMS and nothing else.</returns>
     private static SignedCms? Decode(byte[] bytes)
     {
         try
         {
+            AsnDecoder.ReadEncodedValue(bytes, AsnEncodingRules.BER, out _, out _, out var consumed);
+            if (consumed != bytes.Length)
+            {
+                return null;
+            }
+
             var cms = new SignedCms();
             cms.Decode(bytes);
             return cms;
         }
-        catch (CryptographicException)
+        catch (Exception exception) when (exception is CryptographicException or AsnContentException)
         {
             return null;
         }

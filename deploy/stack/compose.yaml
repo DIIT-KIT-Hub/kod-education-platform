@@ -132,6 +132,11 @@ services:
       - --max_connections=400
       - --shared_buffers=640MB
       - --effective_cache_size=1536MB
+      # Who connected as whom, and when: the console of the container is the only record of a sign-in to the database
+      # (security review of 2026-12-28, R18). Never log_statement: a statement that sets a role's password would be kept.
+      - --log_connections=on
+      - --log_disconnections=on
+      - "--log_line_prefix=%m [%p] %q%u@%d %a "
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/db_superuser_password
       # Ukrainian letters sort and fold by ICU: the image has no Ukrainian locale of the system.

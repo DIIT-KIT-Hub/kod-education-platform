@@ -8,10 +8,10 @@ public enum WebhookFailure
     /// <summary>The server answered with a status other than 2xx.</summary>
     Status,
 
-    /// <summary>There was no whole answer in time.</summary>
+    /// <summary>The other system was reached and gave no whole answer in time.</summary>
     Timeout,
 
-    /// <summary>The connection failed: the name, the network or TLS.</summary>
+    /// <summary>The connection failed or was not ready in time: the name, the network or TLS.</summary>
     Connection,
 
     /// <summary>The address is not one the cabinet may connect to.</summary>

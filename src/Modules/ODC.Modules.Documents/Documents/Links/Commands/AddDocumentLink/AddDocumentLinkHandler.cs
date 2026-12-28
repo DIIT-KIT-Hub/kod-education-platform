@@ -61,37 +61,44 @@ internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentL
         }
 
         var document = found.Value;
-        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
-        {
-            var link = new DocumentLink(document.Id, request.ToId, request.Kind, timeProvider.GetUtcNow());
+        return await DomainErrors.RunGuardedAsync<Guid>(() => ModelRules.InTransactionAsync<Result<Guid>>(
+            db,
+            async ct =>
+            {
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                audit.Discard();
+                await CountLimits.LockAsync(db, DocumentLinkDesk.LimitLock, document.Id, ct);
+                var link = new DocumentLink(document.Id, request.ToId, request.Kind, timeProvider.GetUtcNow());
 
-            // The same link the other way round says the same of related documents and contradicts itself of the others.
-            // The refusal tells nothing new: the user sees both documents.
-            if (await db.DocumentLinks.AnyAsync(
-                l => l.Kind == link.Kind && ((l.FromId == link.FromId && l.ToId == link.ToId) || (l.FromId == link.ToId && l.ToId == link.FromId)),
-                cancellationToken))
-            {
-                return Exists();
-            }
+                // The same link the other way round says the same of related documents and contradicts itself of the others.
+                // The refusal tells nothing new: the user sees both documents.
+                if (await db.DocumentLinks.AnyAsync(
+                    l => l.Kind == link.Kind && ((l.FromId == link.FromId && l.ToId == link.ToId) || (l.FromId == link.ToId && l.ToId == link.FromId)),
+                    ct))
+                {
+                    return Exists();
+                }
 
-            if (await db.DocumentLinks.CountAsync(l => l.FromId == link.FromId, cancellationToken) >= DocumentLink.MaxPerDocument)
-            {
-                return Error.Validation(Texts.T("Документ може мати не більше {0} зв'язків.", DocumentLink.MaxPerDocument));
-            }
+                if (await db.DocumentLinks.CountAsync(l => l.FromId == link.FromId, ct) >= DocumentLink.MaxPerDocument)
+                {
+                    return Error.Validation(Texts.T("Документ може мати не більше {0} зв'язків.", DocumentLink.MaxPerDocument));
+                }
 
-            db.DocumentLinks.Add(link);
-            await LetterheadFiles.FollowLinkAsync(db, link, cancellationToken);
-            audit.Add(AuditActions.DocumentLinked, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail}: {link.Kind} → {target.RegistrationNumber ?? Document.NoNumber}");
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-                return link.Id;
-            }
-            catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, DocumentLinkConfiguration.UniqueIndex))
-            {
-                return Exists();
-            }
-        });
+                db.DocumentLinks.Add(link);
+                await LetterheadFiles.FollowLinkAsync(db, link, ct);
+                audit.Add(AuditActions.DocumentLinked, nameof(Document), document.Id.ToString(), $"{document.NumberInTrail}: {link.Kind} → {target.RegistrationNumber ?? Document.NoNumber}");
+                try
+                {
+                    await db.SaveChangesAsync(ct);
+                    return link.Id;
+                }
+                catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, DocumentLinkConfiguration.UniqueIndex))
+                {
+                    return Exists();
+                }
+            },
+            cancellationToken));
     }
 
     /// <summary>

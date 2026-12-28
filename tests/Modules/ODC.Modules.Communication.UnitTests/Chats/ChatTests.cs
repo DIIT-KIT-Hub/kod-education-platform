@@ -347,7 +347,7 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.StartsWith("Гість організації не може додавати людей", refused.Error?.Message, StringComparison.Ordinal);
         Assert.False(await _world.Db.ChatMembers.AnyAsync(m => m.ChatId == group && m.UserId == _world.HrA.Id, TestContext.Current.CancellationToken));
 
-        // Nor does a guest bring them together in a new group, while writing to one person stays open.
+        // Nor does a guest bring them together in a new group.
         var group2 = await guest.CreateGroupAsync("Група гостя", [_world.HrA.Id], CancellationToken.None);
         Assert.Equal(ErrorType.Validation, group2.Failure());
         Assert.StartsWith("Гість організації не може створювати групові чати", group2.Error?.Message, StringComparison.Ordinal);
@@ -358,6 +358,55 @@ public sealed class ChatTests : IClassFixture<PostgresDatabase>, IDisposable
 
         Assert.True((await member.AddMembersAsync(group, [_world.HrA.Id], CancellationToken.None)).IsSuccess);
         Assert.True(await _world.Db.ChatMembers.AnyAsync(m => m.ChatId == group && m.UserId == _world.HrA.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_guest_writes_only_to_a_person_they_share_a_chat_with_or_name_by_the_whole_address()
+    {
+        // Security test S7-01: a guest opened a chat with any employee whose identifier they had.
+        var member = _world.As(_world.EmployeeA).Chats;
+        (await member.CreateGroupAsync("Проєкт", [_world.Shared.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var world = _world;
+        var guest = _world.As(_world.Shared, services =>
+        {
+            var organization = new OrganizationContext();
+            organization.Enter(new Organization(world.A.Id, world.A.Code, world.A.Name, "odc_tests_org_a"), OrganizationAccess.Guest);
+            services.AddSingleton(organization);
+        }).Chats;
+
+        // An employee they share nothing with, one who does not use the chats and nobody at all: one answer.
+        var answers = new List<(ErrorType? Type, string? Message)>();
+        foreach (var person in new[] { _world.HrA.Id, _world.StewardA.Id, Guid.NewGuid() })
+        {
+            var refused = await guest.OpenDirectAsync(person, CancellationToken.None);
+            answers.Add((refused.Failure(), refused.Error?.Message));
+        }
+
+        // Nor does a part of the address, another person's address or the address of somebody without the chats name them.
+        foreach (var (person, address) in new[]
+        {
+            (_world.HrA.Id, _world.HrA.Email![..^1]),
+            (_world.HrA.Id, _world.EmployeeS.Email!),
+            (_world.StewardA.Id, _world.StewardA.Email!),
+            (Guid.NewGuid(), _world.HrA.Email),
+        })
+        {
+            var refused = await guest.OpenDirectAsync(person, CancellationToken.None, address);
+            answers.Add((refused.Failure(), refused.Error?.Message));
+        }
+
+        Assert.Equal(ErrorType.Validation, Assert.Single(answers.Distinct()).Type);
+        Assert.Single(await _world.Db.Chats.ToListAsync(TestContext.Current.CancellationToken));
+
+        // The whole address, in any spelling an account is found by, is what the picker asks of a guest too.
+        var named = (await guest.OpenDirectAsync(_world.Admin.Id, CancellationToken.None, $" {_world.Admin.Email!.ToUpperInvariant()} ")).Ok();
+        Assert.Equal(named, (await guest.OpenDirectAsync(_world.Admin.Id, CancellationToken.None)).Ok());
+
+        // The people of their group are met already, and a chat that exists opens again.
+        var chat = (await guest.OpenDirectAsync(_world.EmployeeS.Id, CancellationToken.None)).Ok();
+        Assert.Equal(chat, (await guest.OpenDirectAsync(_world.EmployeeS.Id, CancellationToken.None)).Ok());
+        var begun = (await _world.As(_world.HrA).Chats.OpenDirectAsync(_world.Shared.Id, CancellationToken.None)).Ok();
+        Assert.Equal(begun, (await guest.OpenDirectAsync(_world.HrA.Id, CancellationToken.None)).Ok());
     }
 
     [Fact]

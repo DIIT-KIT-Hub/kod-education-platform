@@ -330,7 +330,8 @@ describe("UnitPage", () => {
         await user.click(await screen.findByRole("link", { name: "Написати" }));
 
         expect(await navigatedTo()).toBe("/chats");
-        expect(router.state.location.state).toMatchObject({ view: "with=u-1" });
+        // The mark of the press goes with the person: the chats page begins a new chat by itself only with it.
+        expect(router.state.location.state).toMatchObject({ view: "with=u-1", startChat: true });
     });
 
     it("does not offer to write to someone without the chats", async () => {

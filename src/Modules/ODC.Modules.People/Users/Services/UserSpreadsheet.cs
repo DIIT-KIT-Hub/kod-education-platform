@@ -1,5 +1,4 @@
 using System.Collections.Frozen;
-using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using CsvHelper;
 using ODC.Modules.People.Users.Dtos;
@@ -11,7 +10,7 @@ namespace ODC.Modules.People.Users.Services;
 /// <summary>
 /// Reads and writes user spreadsheets in XLSX (<see cref="WorkbookReader"/>, ClosedXML) and CSV (CsvHelper) formats.
 /// </summary>
-internal sealed partial class UserSpreadsheet : IUserSpreadsheet
+internal sealed class UserSpreadsheet : IUserSpreadsheet
 {
     /// <summary>
     /// The maximum number of data rows accepted in one import.
@@ -98,15 +97,7 @@ internal sealed partial class UserSpreadsheet : IUserSpreadsheet
     /// <param name="value">The cell value.</param>
     /// <returns>The safe value.</returns>
     internal static string? Neutralize(string? value)
-    {
-        if (string.IsNullOrEmpty(value) || IsPhone(value))
-        {
-            return value;
-        }
-
-        var safe = FormulaStartPattern().Replace(value, "$0'");
-        return safe[0] is '\t' or '\r' or '\n' ? "'" + safe : safe;
-    }
+        => string.IsNullOrEmpty(value) || IsPhone(value) ? value : SpreadsheetText.Neutralize(value);
 
     /// <summary>
     /// Maps known columns to their index in the header row.
@@ -276,12 +267,4 @@ internal sealed partial class UserSpreadsheet : IUserSpreadsheet
         copy.Position = 0;
         return copy;
     }
-
-    /// <summary>
-    /// Matches the place right before a sign that begins a formula (= + - @ and their full-width forms) at the start of a
-    /// value or after a separator (comma, semicolon, vertical bar, tab, line break), white space and quotes in between.
-    /// </summary>
-    /// <returns>The regular expression.</returns>
-    [GeneratedRegex("(^|[,;|\\t\\r\\n])[\\s\"]*(?=[=+\\-@\\uFF1D\\uFF0B\\uFF0D\\uFF20])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex FormulaStartPattern();
 }

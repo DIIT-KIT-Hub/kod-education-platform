@@ -378,7 +378,8 @@ One process that does everything is the default and stays supported; everything 
   over in another network cannot send requests past the proxy and its limits. The processing service admits `odc-web` and
   `odc-worker`. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
   several networks, and Docker answers a name with an address of any of them (found live: the renewals were refused). A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
-  of the containers' ways out.
+  of the containers' ways out and closes the machine itself to every network of the project, the internal ones too (the
+  gateway of each is an address of the machine: security test S11-01).
 
 ### Maintenance mode
 
@@ -441,7 +442,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   anyone else is a **guest**: admitted there by a member (`Participation.Admitted`: a participant of a route, a chat member) at most
   `documents.view`, `documents.sign`, `chats.use` (data rules decide what they see: the documents whose
   route names them, the chats they are in; in the chat picker only the people of their chats, or one person by the whole e-mail
-  address: `SearchChatPeople`) plus the platform-wide ones, otherwise — someone who lost their positions there — only
+  address: `SearchChatPeople`; a one-to-one chat they begin only with such a person — a companion of a chat, or one the request
+  names by that whole address beside the identifier, never by an identifier alone: `OpenDirectChatHandler`, security test
+  S7-01) plus the platform-wide ones, otherwise — someone who lost their positions there — only
   the platform-wide ones. `OrganizationMiddleware.EnterAsync` decides it; `OrganizationScopes` uses it for
   work across organizations on behalf of a person, so the pipeline checks their permissions *there* (else `System`).
   Changing a role's permissions drops the cache (`AccessCache.Changed`); taking platform-wide ones away — by the role, a
@@ -464,7 +467,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   A departure delivered late (the outbox trying again, a start announcing it) undoes nothing that happened since
   (review R2-Q04): a person who holds a position there again by then has come back and loses no chat at all
   (`Member.LeftAt` is not cleared on a return), and otherwise only what they joined up to the departure goes
-  (`ChatMember.JoinedAt` ≤ `Member.LeftAt`), so the chats a member let them into since as a guest stay. Their documents stay. A profile copy without a
+  (`ChatMember.JoinedAt` ≤ `Member.LeftAt`), so the chats a member let them into since as a guest stay. What they were told
+  there as a member goes by the same rules (`NotificationOffboarding`: the notifications up to `LeftAt`, read ones too,
+  with the e-mails planned for them — a guest let in later would read the titles and quotations of that time; those about the
+  platform, requests to the support and replies under the news, stay: security test S7-02). Their documents stay. A profile copy without a
   position is no member for the pickers and the signers' check: such a person is found and admitted only as anyone of
   another organization. The departure is recorded (`Member.LeftAt`, written with the `LeftOrganization` event in one
   save of the organization's database) and the admissions of that organization end in the same save of the master's
@@ -1099,7 +1105,14 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   PostgreSQL on
   another machine needs `SSL Mode=VerifyFull` in every connection string (`DatabaseTransport`, audit DB-02) and a remote mail
   server TLS. Production needs a Data Protection
-  certificate on every OS. Under systemd the secrets are encrypted credentials (`ServiceCredentials`: a file per setting in
+  certificate on every OS. Two settings of a developer's machine left on a server are warnings of every start outside
+  Development, not refusals (a trial needs both; security test S11-04, S11-05): active accounts at `@odc.local` with a
+  password (`DatabaseInitializer.ReportDemoAccountsAsync`: demo accounts share one password) and `Email:PickupDirectory`
+  (`SmtpEmailSender`: the codes lie in a folder, which the sender creates for its account alone).
+  Three more warnings of such a start name what protects the cabinet and is missing (security review of 2026-12-28, R1, R8, R9;
+  `DatabaseInitializer.ReportMissingProtections`, `ReportClocksAsync`): no scheduled backups
+  (`Organizations:Backups:Schedule:Enabled`), no malware scan (`Storage:Antivirus:Host`), and clocks of the application and the
+  PostgreSQL server more than 5 s apart. Under systemd the secrets are encrypted credentials (`ServiceCredentials`: a file per setting in
   `$CREDENTIALS_DIRECTORY`, above every source but the command line; audit OPS-04). The first administrator is seeded only into a master without other accounts. Before the
   settings, `Hosting/RuntimeVersion` checks the runtime (review R7-V03): outside Development the start and every
   operator command exit 2 (logged as critical) on a `Microsoft.NETCore.App` or `Microsoft.AspNetCore.App` older than
@@ -1558,7 +1571,8 @@ when it was never activated, else the notice of the reset with its button; its w
   removes unattached images after a day, image files without a row ("Files nobody names") and stale `*.tmp` files of interrupted writes
   (both storages write through a temporary name).
 - **Uploads and input**: the first bytes of every document, chat and request file must match its extension
-  (`FileSignatures`, 400 `file_content_mismatch`); an XLSX import is checked before anything opens it
+  (`FileSignatures`, 400 `file_content_mismatch`); the name of a file is kept through `Guard.FileName` — no path, control
+  character or mark of the text's direction (U+202E made a .docx read as a .pdf: security test S10-04); an XLSX import is checked before anything opens it
   (`WorkbookGuard`: parts, unpacked size, compression ratio) and read as a stream by `WorkbookReader`, never by ClosedXML,
   which evaluates formulas and walks the whole range of a link or an array formula (audit WEB-01): a cell with a formula is
   refused by its address, at most 10 001 × 100 cells, a deadline, and `SpreadsheetLane` reads a few files of the server at
@@ -1606,7 +1620,9 @@ when it was never activated, else the notice of the reset with its button; its w
   `useLiveEvent` for user-addressed messages, no groups; every caller waits for the same start, and it reconnects
   forever and backs off when connections drop right after connecting). One person has at most `RateLimits:LiveConnections`
   (10) connections per server (`LiveConnections`; the negotiation of the next answers 429, so the client's pauses grow) and
-  signals typing once in 2 s per chat, five chats at once (`TypingSignals`; audit RATE-07). Every change goes through REST (antiforgery,
+  signals typing once in 2 s per chat, five chats at once (`TypingSignals`; audit RATE-07), and only into a chat they
+  still hear of (`GetChatMemberIds` answers nobody to a caller outside `ChatAudience`: a member whose `chats.use` was
+  taken away signals nothing, security test S7-03). Every change goes through REST (antiforgery,
   validation); the only client → hub call is `Typing`. SignalR is for chats and notifications only: the news
   discussion has none (above).
   Chats: `IChatEvents` → `LiveChatEvents` → `Clients.Users(members)` (`SubjectUserIdProvider` maps connections to the
@@ -1798,7 +1814,8 @@ when it was never activated, else the notice of the reset with its button; its w
   scope of what it reads. **The tools go through `IDocumentReader`** (contracts of Documents: queries of that module run as the
   key's owner): a new tool is a method there, never a query in Integrations. Descriptions, comments, reasons, taxpayer numbers,
   files and public codes are left out; adding one is a decision. `IsQuiet` keeps a program's reading from marking notifications
-  read. Limits: `RateLimits:Mcp` (120 a minute per key), 256 KB in, 200 KB out, 50 rows, 10 messages a batch. Errors `mcp_origin`,
+  read. Limits: `RateLimits:Mcp` (120 messages a minute per key: a batch counts every message it holds, `McpLimits`, and one
+  with no room left is refused whole with 429 — security test S5-02), 256 KB in, 200 KB out, 50 rows, 10 messages a batch. Errors `mcp_origin`,
   `mcp_protocol_version`, `mcp_too_large`; audited as `integrations.mcp-called` once a minute per key and tool.
 - **SCIM 2.0** (`ODC.Modules.Integrations/Scim`, `docs/INTEGRATIONS.md`): an organization's identity system creates, changes and blocks
   accounts at `/api/v1/scim/v2`, through `IAccountProvisioning` of People alone (rules: `ProvisioningRules`). A connection
@@ -2168,7 +2185,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (`CarriedCertificates`, `ListedCertificates.MayBeCarried`) before the IIT library gets anything, and an issuer is matched
   by its key where the signature is SHA-2 (SIG-04); CMS signed attributes exactly once, the signing certificate named
   (`CmsSignedAttributes`, SIG-06; one named by a national digest beside an ECDSA/RSA key is compared through the IIT
-  library, `INationalSignatures.HashAsync`, review R3-C03); ASiC entries only by the names the library writes
+  library, `INationalSignatures.HashAsync`, review R3-C03); a CMS file is its one object and no byte after it
+  (`DocumentSignatureVerifier.Decode`: `SignedCms` ignores what follows, so the same signature with a tail was another file
+  to every digest and was imported twice — security test S9-01; 400 `signature_unreadable`); ASiC entries only by the names the library writes
   (`AsicEntries`, SIG-07), and nothing unsigned in the container (`AsicMetadata`, `PackageManifest`): every signature
   file is read, holds signatures only and ends with them, every manifest belongs to a signature and names the data files
   exactly, `META-INF/manifest.xml` gives media types only, else 400 `signature_container` (an unreadable or incomplete
@@ -2697,7 +2716,10 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   RS0030 is an error, and a place allowed to break a rule says why in `#pragma warning disable RS0030 // reason`.
 - **PostgreSQL practices** (the audit of 2026-12-23): both contexts retry through `DatabaseExecutionStrategy` — a broken
   connection or a deadlock, never a timeout (of a command, the pool or a lock), which would multiply the load of a server
-  that cannot keep up —; what still fails for a passing reason answers 503 `database_busy` with `Retry-After`
+  that cannot keep up —; a limit of how many rows there may be (webhooks, API keys, saved routes, types, templates,
+  journals, links, resolutions: "at most N") is counted under its lock — `CountLimits.LockAsync(db, name, owner, ct)`
+  inside the transaction of the count and the save, with `db.DiscardChanges()` and `audit.Discard()` at the top of
+  the repeated body —, or parallel requests count the same rows and pass it together (security test S5-01); what still fails for a passing reason answers 503 `database_busy` with `Retry-After`
   (`ApiExceptionHandler.IsDatabaseBusy`), logged as an error. A `catch (DbUpdateException)` names what it expects
   (`DatabaseErrors.IsRace`, `IsUniqueViolation`, `IsForeignKeyViolation`): a bare one hides a real failure. What failed is logged by the cabinet, not by EF
   (`UseFailureLog`): a unique index that decided a race by its name at Information, every other failure as an error. A retention

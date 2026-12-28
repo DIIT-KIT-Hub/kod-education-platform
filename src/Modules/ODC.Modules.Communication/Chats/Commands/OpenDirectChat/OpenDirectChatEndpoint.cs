@@ -29,7 +29,7 @@ internal sealed class OpenDirectChatEndpoint : IEndpoint
         IRequestHandler<OpenDirectChatCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new OpenDirectChatCommand(person.UserId), cancellationToken);
+        var result = await handler.HandleAsync(new OpenDirectChatCommand(person.UserId, person.Email), cancellationToken);
         return result.IsSuccess ? TypedResults.Ok(new ChatIdResponseDto(result.Value)) : result.Error.ToProblem();
     }
 }

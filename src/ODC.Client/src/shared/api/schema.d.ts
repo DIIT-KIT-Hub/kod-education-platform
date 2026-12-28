@@ -23231,6 +23231,10 @@ export interface components {
              * @description The person to chat with.
              */
             userId: string;
+            /** @description The e-mail address of that person, as the people picker answered it. Only a guest of the organization needs it, and only
+             *     to begin a chat with somebody they share none with: the picker shows a guest such a person by the whole address alone,
+             *     so the address, not an identifier met elsewhere, is what lets them write. */
+            email?: null | string;
         };
         /**
          * @description Why the current user may act in the organization of the request.

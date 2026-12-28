@@ -1,10 +1,14 @@
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
+using ODC.Modules.Integrations.ApiKeys.Options;
 using ODC.Modules.Integrations.Mcp.Services;
+using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Access;
 
@@ -121,6 +125,64 @@ public sealed class McpServerTests : IClassFixture<PostgresDatabase>, IDisposabl
 
         var tooMany = await AskAsync($"[{string.Join(',', Enumerable.Repeat(Request("ping"), McpServer.MaxBatch + 1))}]");
         Assert.Equal(400, tooMany.Status);
+    }
+
+    [Fact]
+    public async Task A_batch_takes_as_many_messages_of_the_limit_as_it_has()
+    {
+        // Security test S5-02: a batch of ten counted as one request, so a key asked ten times its limit.
+        using var limits = Limits(10);
+        await using var address = Address(limits);
+        const string Silent = """{"jsonrpc":"2.0","method":"notifications/initialized"}""";
+
+        // Four messages, one of which needs no answer: the address takes the first, the batch the other three.
+        Assert.True(Enter(address));
+        Assert.Equal(200, (await AskAsync(limits, Batch(Request("ping"), Silent, Request("ping"), Request("ping")))).Status);
+
+        // Six are left of the ten.
+        Assert.True(Enter(address));
+        Assert.Equal(200, (await AskAsync(limits, Batch([.. Enumerable.Repeat(Request("ping"), 6)]))).Status);
+        Assert.False(Enter(address));
+
+        // Another key has a window of its own.
+        Assert.True(Enter(address, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task A_batch_without_room_is_refused_whole_and_takes_nothing_more()
+    {
+        using var limits = Limits(5);
+        await using var address = Address(limits);
+        var call = Call("list_documents", "{}");
+
+        Assert.True(Enter(address));
+        var refused = await AskAsync(limits, Batch([.. Enumerable.Repeat(call, 6)]));
+
+        Assert.Equal((429, true), (refused.Status, refused.Body is null));
+        Assert.InRange(refused.RetryAfter!.Value, TimeSpan.Zero, TimeSpan.FromMinutes(1));
+        Assert.Equal(0, _documents.Reads);
+        Assert.Empty(_audit.Entries);
+
+        // One larger than the whole window never fits; it is refused the same way.
+        Assert.Equal(TimeSpan.FromMinutes(1), (await AskAsync(limits, Batch([.. Enumerable.Repeat(call, 7)]))).RetryAfter);
+
+        // Only the message the address took is gone: the other four still fit.
+        Assert.Equal(200, (await AskAsync(limits, Batch([.. Enumerable.Repeat(Request("ping"), 5)]))).Status);
+        Assert.False(Enter(address));
+    }
+
+    [Fact]
+    public async Task A_single_message_takes_only_what_its_request_took()
+    {
+        using var limits = Limits(2);
+        await using var address = Address(limits);
+
+        Assert.True(Enter(address));
+        Assert.Equal(200, (await AskAsync(limits, Request("ping"))).Status);
+        Assert.Equal(200, (await AskAsync(limits, Batch(Request("ping")))).Status);
+
+        Assert.True(Enter(address));
+        Assert.False(Enter(address));
     }
 
     [Fact]
@@ -252,6 +314,40 @@ public sealed class McpServerTests : IClassFixture<PostgresDatabase>, IDisposabl
     }
 
     /// <summary>
+    /// A batch.
+    /// </summary>
+    /// <param name="messages">Its messages.</param>
+    /// <returns>The body.</returns>
+    private static string Batch(params string[] messages) => $"[{string.Join(',', messages)}]";
+
+    /// <summary>
+    /// The limit of a key.
+    /// </summary>
+    /// <param name="messages">The messages of a minute.</param>
+    /// <returns>The limit.</returns>
+    private static McpLimits Limits(int messages) => new(Options.Create(new IntegrationRateLimitOptions { Mcp = messages }), Options.Create(new OrganizationOptions()));
+
+    /// <summary>
+    /// The limit of the address as the host applies it before the endpoint runs.
+    /// </summary>
+    /// <param name="limits">The limit of a key.</param>
+    /// <returns>The limiter, by the key.</returns>
+    private static PartitionedRateLimiter<Guid> Address(McpLimits limits)
+        => PartitionedRateLimiter.Create<Guid, string>(key => limits.PartitionOf(key.ToString()));
+
+    /// <summary>
+    /// Sends a request past the limit of the address.
+    /// </summary>
+    /// <param name="address">The limiter.</param>
+    /// <param name="key">The API key; the one that asks when none is named.</param>
+    /// <returns>Whether it was let through.</returns>
+    private static bool Enter(PartitionedRateLimiter<Guid> address, Guid? key = null)
+    {
+        using var lease = address.AttemptAcquire(key ?? Key);
+        return lease.IsAcquired;
+    }
+
+    /// <summary>
     /// The body of an answer as it is sent.
     /// </summary>
     /// <param name="answer">The answer.</param>
@@ -280,6 +376,23 @@ public sealed class McpServerTests : IClassFixture<PostgresDatabase>, IDisposabl
         var held = permissions.Length > 0 ? permissions : [Permissions.Documents.View];
         var server = _cabinet.As(_cabinet.EmployeeA, held, Configure).Get<McpServer>();
         return server.AnswerAsync(Encoding.UTF8.GetBytes(body), Key, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Sends a body under a limit the test keeps from one request to the next.
+    /// </summary>
+    /// <param name="limits">The limit.</param>
+    /// <param name="body">The body.</param>
+    /// <returns>The answer.</returns>
+    private Task<McpAnswer> AskAsync(McpLimits limits, string body)
+    {
+        var services = _cabinet.As(_cabinet.EmployeeA, [Permissions.Documents.View], configured =>
+        {
+            Configure(configured);
+            configured.RemoveAll<McpLimits>();
+            configured.AddSingleton(limits);
+        });
+        return services.Get<McpServer>().AnswerAsync(Encoding.UTF8.GetBytes(body), Key, TestContext.Current.CancellationToken);
     }
 
     /// <summary>

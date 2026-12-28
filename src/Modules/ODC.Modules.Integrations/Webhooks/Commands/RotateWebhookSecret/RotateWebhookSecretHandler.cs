@@ -23,12 +23,18 @@ internal sealed class RotateWebhookSecretHandler(WebhookService webhooks, Webhoo
             return Error.NotFound();
         }
 
-        return await DomainErrors.RunGuardedAsync<WebhookSecretDto>(async () =>
+        var rotated = await DomainErrors.RunGuardedAsync<WebhookSecretDto>(async () =>
         {
             var secret = WebhookSecrets.Create();
             subscription.SetSecret(secrets.Protect(subscription.Id, secret));
             var saved = await webhooks.SaveAsync(subscription, AuditActions.WebhookSecretRotated, cancellationToken);
             return saved.IsSuccess ? new WebhookSecretDto(subscription.Id, secret) : saved.Error;
         });
+        if (rotated.IsSuccess)
+        {
+            webhooks.Wake();
+        }
+
+        return rotated;
     }
 }

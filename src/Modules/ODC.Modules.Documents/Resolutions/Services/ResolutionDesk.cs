@@ -176,7 +176,8 @@ internal sealed class ResolutionDesk(
     }
 
     /// <summary>
-    /// Adds a resolution to a document.
+    /// Adds a resolution to a document. The view may be older than what others added meanwhile, so they are counted again in
+    /// the transaction that saves it, one at a time.
     /// </summary>
     /// <param name="view">The resolutions of the document.</param>
     /// <param name="parent">The one it stands under, or <see langword="null"/>.</param>
@@ -190,7 +191,7 @@ internal sealed class ResolutionDesk(
         ArgumentNullException.ThrowIfNull(draft);
         if (view.Tree.Count >= Resolution.MaxPerDocument)
         {
-            return Error.Validation(Texts.T("Один документ може мати щонайбільше {0} доручень.", Resolution.MaxPerDocument), LimitErrorCode);
+            return TooMany();
         }
 
         if (await CheckPeopleAsync(draft.People.Select(static p => p.UserId), cancellationToken) is { } refusal)
@@ -205,14 +206,31 @@ internal sealed class ResolutionDesk(
         }
 
         var requiresSignature = await RequiresSignatureAsync(view.Document, cancellationToken);
-        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
-        {
-            var resolution = new Resolution(view.Document.Id, parent, view.UserId, draft.Text, day, draft.IsControlled, draft.People, view.Moment, requiresSignature);
-            db.Resolutions.Add(resolution);
-            Record(action, resolution, view.Document);
-            await db.SaveChangesAsync(cancellationToken);
-            return resolution.Id;
-        });
+        var documentId = view.Document.Id;
+        var began = false;
+        return await DomainErrors.RunGuardedAsync<Guid>(() => ModelRules.InTransactionAsync<Result<Guid>>(
+            db,
+            async ct =>
+            {
+                if (began)
+                {
+                    throw new DbUpdateConcurrencyException("The save was interrupted; the resolutions have to be read again.");
+                }
+
+                began = true;
+                await CountLimits.LockAsync(db, "resolutions", documentId, ct);
+                if (await db.Resolutions.CountAsync(r => r.DocumentId == documentId, ct) >= Resolution.MaxPerDocument)
+                {
+                    return TooMany();
+                }
+
+                var resolution = new Resolution(documentId, parent, view.UserId, draft.Text, day, draft.IsControlled, draft.People, view.Moment, requiresSignature);
+                db.Resolutions.Add(resolution);
+                Record(action, resolution, view.Document);
+                await db.SaveChangesAsync(ct);
+                return resolution.Id;
+            },
+            cancellationToken));
     }
 
     /// <summary>
@@ -381,6 +399,13 @@ internal sealed class ResolutionDesk(
             Texts.T("Спершу завершіть або скасуйте передані доручення ({0}). Відповідальні: {1}.", open.Count, string.Join(", ", names)),
             OpenBelowErrorCode);
     }
+
+    /// <summary>
+    /// The error of one resolution more than a document takes.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error TooMany()
+        => Error.Validation(Texts.T("Один документ може мати щонайбільше {0} доручень.", Resolution.MaxPerDocument), LimitErrorCode);
 
     /// <summary>
     /// Audits a change with the document it is about, so that its history tells of it; of a draft the history tells nothing,

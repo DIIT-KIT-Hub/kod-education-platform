@@ -7,6 +7,7 @@ using MailKit.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Shared.Email;
@@ -283,6 +284,11 @@ internal sealed partial class SmtpEmailSender(
         {
             LogNotConfigured(logger);
         }
+        else if (options.Value.UsesPickupDirectory && !environment.IsDevelopment())
+        {
+            // Security test of 2026-12-28, S11-05: the setting of a developer's machine left on a server people use.
+            LogPickupDirectory(logger);
+        }
 
         await SendAsync(stoppingToken);
     }
@@ -293,6 +299,13 @@ internal sealed partial class SmtpEmailSender(
     /// <param name="logger">The logger.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "E-mail is not configured (Email:Host, Email:FromAddress): no e-mails are sent")]
     private static partial void LogNotConfigured(ILogger logger);
+
+    /// <summary>
+    /// Logs that the e-mails are written into a folder on a server that is no developer's machine.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Email:PickupDirectory is set: no e-mail reaches anybody, each is written into that folder as a file, the activation and confirmation codes among them, for whoever reads the folder. It is for development and trials only: remove the setting and configure Email:Host on a server people use (docs/DEPLOYMENT.md)")]
+    private static partial void LogPickupDirectory(ILogger logger);
 
     /// <summary>
     /// Logs sent messages.
@@ -604,8 +617,10 @@ internal sealed partial class SmtpEmailSender(
 
         if (settings.UsesPickupDirectory)
         {
+            // The files hold codes: a folder the sender creates is the service account's alone (one that exists keeps
+            // the rights its operator gave it).
             var folder = Path.GetFullPath(settings.PickupDirectory!, environment.ContentRootPath);
-            Directory.CreateDirectory(folder);
+            DurableMoves.CreatePrivateFolder(folder);
             foreach (var (row, message) in messages)
             {
                 var path = Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $"{DateTime.UtcNow:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.eml"));

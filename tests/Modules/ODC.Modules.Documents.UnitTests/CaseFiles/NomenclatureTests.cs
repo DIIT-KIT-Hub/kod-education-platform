@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Commands.CloseCaseFile;
 using ODC.Modules.Documents.CaseFiles.Commands.CreateCaseFile;
 using ODC.Modules.Documents.CaseFiles.Commands.RollOverCaseFiles;
@@ -137,6 +138,35 @@ public sealed class NomenclatureTests(PostgresDatabase database) : CaseFileTestB
         Assert.Equal(seen.RegistrationNumber, hidden.RegistrationNumber);
 
         Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new GetCaseInventoryQuery(id, new PageRequest()))).Failure());
+    }
+
+    [Fact]
+    public async Task Cases_added_at_the_same_moment_never_pass_the_limit_of_a_year_together()
+    {
+        await FillAsync(Enumerable.Range(1, CaseFile.MaxPerYear - 1).Select(i => new CaseFile(Year, Details($"10-{i}"))));
+
+        var results = await SendAtOnceAsync(Keeper, i => new CreateCaseFileCommand(Year, Details($"20-{i}")));
+
+        AssertOneFits(results, CreateCaseFileHandler.LimitCode);
+        Assert.Equal(CaseFile.MaxPerYear, await World.Db.Set<CaseFile>().CountAsync(static c => c.Year == Year, Token));
+    }
+
+    [Fact]
+    public async Task A_new_year_and_a_new_case_at_the_same_moment_never_pass_the_limit_together()
+    {
+        await FillAsync([new CaseFile(Year, Details("01-01"))]);
+        await FillAsync(Enumerable.Range(1, CaseFile.MaxPerYear - 1).Select(i => new CaseFile(Year + 1, Details($"10-{i}"))));
+        await using var first = World.OpenContext();
+        await using var second = World.OpenContext();
+        var rolling = World.As(Keeper, first);
+        var adding = World.As(Keeper, second);
+
+        var rolled = rolling.SendAsync(new RollOverCaseFilesCommand(Year));
+        var added = adding.SendAsync(new CreateCaseFileCommand(Year + 1, Details("20-1")));
+        Error?[] errors = [(await rolled).Error, (await added).Error];
+
+        Assert.Equal(CreateCaseFileHandler.LimitCode, Assert.Single(errors, static e => e is not null)!.Code);
+        Assert.Equal(CaseFile.MaxPerYear, await World.Db.Set<CaseFile>().CountAsync(static c => c.Year == Year + 1, Token));
     }
 
     /// <summary>

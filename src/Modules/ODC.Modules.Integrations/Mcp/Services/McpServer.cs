@@ -10,8 +10,9 @@ namespace ODC.Modules.Integrations.Mcp.Services;
 /// </summary>
 /// <param name="tools">The tools.</param>
 /// <param name="activity">Records the calls in the audit trail.</param>
+/// <param name="limits">The messages of a key in a minute.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class McpServer(McpTools tools, McpActivity activity, ILogger<McpServer> logger)
+internal sealed partial class McpServer(McpTools tools, McpActivity activity, McpLimits limits, ILogger<McpServer> logger)
 {
     /// <summary>
     /// The most messages of a batch.
@@ -152,7 +153,8 @@ internal sealed partial class McpServer(McpTools tools, McpActivity activity, IL
     private static partial void LogRequest(ILogger logger, string method, string tool);
 
     /// <summary>
-    /// Answers a batch: the messages one after another, those that need no answer left out.
+    /// Answers a batch: the messages one after another, those that need no answer left out. The limit counts every one of them,
+    /// before the first is answered: the request took one already, and a batch without room for the rest is refused whole.
     /// </summary>
     /// <param name="batch">The batch.</param>
     /// <param name="key">The API key.</param>
@@ -163,6 +165,11 @@ internal sealed partial class McpServer(McpTools tools, McpActivity activity, IL
         if (batch.GetArrayLength() is 0 or > MaxBatch)
         {
             return new McpAnswer(StatusCodes.Status400BadRequest, McpJson.Error(null, McpJson.InvalidRequest, $"A batch has from 1 to {MaxBatch} messages."));
+        }
+
+        if (batch.GetArrayLength() > 1 && limits.TakeFurther(key, batch.GetArrayLength() - 1) is { } wait)
+        {
+            return new McpAnswer(StatusCodes.Status429TooManyRequests, null) { RetryAfter = wait };
         }
 
         var answers = new JsonArray();

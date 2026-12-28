@@ -9,7 +9,7 @@ export function Content() {
         <>
             <p>
                 A document can be signed by a person who has no account: a client, a partner or a representative of another organization.
-                All they need is an e-mail address and a qualified electronic signature key.
+                All they need is an e-mail address and an electronic signature key.
             </p>
 
             <h2>Invite a person</h2>

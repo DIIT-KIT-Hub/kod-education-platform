@@ -62,8 +62,10 @@ internal sealed class ChatClient(TwoOrganizations.Services services)
     /// <summary>Opens a one-to-one chat.</summary>
     /// <param name="userId">The person.</param>
     /// <param name="cancellationToken">Ignored.</param>
+    /// <param name="email">The address a guest names the person by, if any.</param>
     /// <returns>The chat.</returns>
-    public Task<Result<Guid>> OpenDirectAsync(Guid userId, CancellationToken cancellationToken) => services.SendAsync(new OpenDirectChatCommand(userId));
+    public Task<Result<Guid>> OpenDirectAsync(Guid userId, CancellationToken cancellationToken, string? email = null)
+        => services.SendAsync(new OpenDirectChatCommand(userId, email));
 
     /// <summary>Creates a group chat.</summary>
     /// <param name="title">The title.</param>

@@ -21,9 +21,13 @@ using ODC.Modules.Integrations.Webhooks.Queries.ListWebhookDeliveries;
 using ODC.Modules.Integrations.Webhooks.Queries.ListWebhooks;
 using ODC.Modules.Integrations.Webhooks.Services;
 using ODC.Platform.Infrastructure.Outbox;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
@@ -61,6 +65,11 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
     private readonly EphemeralDataProtectionProvider _protection = new();
 
     /// <summary>
+    /// The databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// The organizations and people.
     /// </summary>
     private readonly TwoOrganizations _cabinet;
@@ -78,6 +87,7 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _cabinet = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
         _keeper = _cabinet.As(_cabinet.HrA, [Permissions.Integrations.Manage], Configure);
     }
@@ -305,6 +315,34 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal([dead.Id, delivered.Id, waiting.Id], await LogAsync(created.Id, "code", descending: true));
     }
 
+    [Fact]
+    public async Task Webhooks_set_up_at_the_same_moment_never_pass_the_limit_together()
+    {
+        for (var i = 1; i < 10; i++)
+        {
+            await CreateAsync($"Облік {i}");
+        }
+
+        var contexts = new List<DbContext>();
+        try
+        {
+            var sessions = Requests(_cabinet.HrA, [Permissions.Integrations.Manage], contexts);
+            var results = await Task.WhenAll(sessions.Select((session, i) => session.SendAsync(Creation($"Новий {i}"))));
+
+            Assert.All(results.Where(static r => !r.IsSuccess), static r => Assert.Equal(CreateWebhookHandler.LimitCode, r.Error?.Code));
+            Assert.Single(results, static r => r.IsSuccess);
+        }
+        finally
+        {
+            foreach (var context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+        }
+
+        Assert.Equal(10, await _cabinet.Db.Set<WebhookSubscription>().CountAsync(Token));
+    }
+
     /// <summary>
     /// The command that sets up a webhook.
     /// </summary>
@@ -325,6 +363,35 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
     {
         var created = (await _keeper.SendAsync(Creation(name, type, isActive))).Ok();
         return (created.Id, created.Secret);
+    }
+
+    /// <summary>
+    /// Eight sessions of one person, each a request of its own with contexts and an e-mail queue of its own.
+    /// </summary>
+    /// <param name="user">The person.</param>
+    /// <param name="permissions">Their permissions.</param>
+    /// <param name="contexts">Takes the contexts, for the caller to close.</param>
+    /// <returns>The sessions.</returns>
+    private List<TwoOrganizations.Services> Requests(User user, string[] permissions, List<DbContext> contexts)
+        => [.. Enumerable.Range(0, 8).Select(_ => _cabinet.As(user, permissions, services => Separate(services, contexts)))];
+
+    /// <summary>
+    /// Gives a session contexts and an e-mail queue of its own, as a request of its own has them.
+    /// </summary>
+    /// <param name="services">The services of the session.</param>
+    /// <param name="contexts">Takes the contexts, for the caller to close.</param>
+    private void Separate(IServiceCollection services, List<DbContext> contexts)
+    {
+        Configure(services);
+        var master = new MasterDbContext(_database.MasterOptions);
+        var db = new OrganizationDbContext(_database.OrganizationOptions);
+        contexts.AddRange([master, db]);
+        services.RemoveAll<IDomainEventSource>();
+        services.AddSingleton(master);
+        services.AddSingleton(db);
+        services.AddSingleton<IDomainEventSource>(master);
+        services.AddSingleton<IDomainEventSource>(db);
+        services.AddSingleton<IEmailOutbox>(new TwoOrganizations.RecordedEmails());
     }
 
     /// <summary>

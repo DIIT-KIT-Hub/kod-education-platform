@@ -298,7 +298,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   anybody, signed in or not; the address bar shows `/verify` without the code. `LocalFileCheck` hashes a file in the browser
   and sends nothing. A PDF that carries signatures inside is another file than the registered one, and the text says so.
 - **Viewing a file** (`shared/preview`): `FilePreviewDialog` opens a PDF in `PdfDialog` and the rest in `FilePreview` by
-  `previewKind`: PNG and JPEG as an `<img>` of a `blob:` URL (never SVG), TXT, XML and JSON as text, CSV as a table — the first
+  `previewKind`: PNG and JPEG as an `<img>` of a `blob:` URL (never SVG; one whose header declares more than
+  `maxImagePixels`, 50 million, is not given to the browser's decoder: `imagePixels`, security test S10-03), TXT, XML and JSON as text, CSV as a table — the first
   200 KB, 200 rows and 50 columns, and it says when it shows a part. The encoding is that of the byte order mark, else UTF-8,
   else Windows-1251. The bytes pass the same SHA-256 check as a PDF, and a file is never inserted as HTML.
 - **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
@@ -322,7 +323,13 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Chats on touch screens** (`(hover: none)`): a tap on a message or its three dots opens its actions (one message at a
   time, the id in `MessageList`), Enter starts a new line. An unsent text is kept per person, organization and chat in the
   memory of the page only (`shared/lib/messageDrafts.ts`, forgotten by `forgetSignedOut`), never in the browser's storage.
-  `/chats?with=<userId>` opens the one-to-one chat with a person («Написати» in a unit's staff).
+  `/chats?with=<userId>` opens the one-to-one chat with a person («Написати» in a unit's staff). A guest of the organization
+  sends the picked person's address with the identifier (`chatApi.openDirect(id, email)` in `NewChatDialog` and
+  `ForwardDialog`): the server lets a guest begin a chat with a stranger only by the whole address. **An address alone begins
+  no chat** (security test of 2026-12-28, S10-01: a new chat lets the other person, of another organization too, write
+  here): the page creates one by itself only when the history entry carries the mark of a press in the cabinet
+  (`state={startsChat}` of `shared/lib/startChat.ts` on the `ButtonLink`), which a link from outside cannot carry;
+  otherwise it opens the chat that exists or asks with «Почати чат». A new link that begins a chat passes the mark.
 - **A refused code** (authenticator, activation) empties its field and gives it the focus (`features/auth/lib/refusedCode.ts`);
   nothing is sent again by itself.
 - **The discussion of a news** draws six levels in place, two on a phone; a deeper branch, or the one that holds the

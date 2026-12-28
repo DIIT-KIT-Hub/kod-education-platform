@@ -12,6 +12,12 @@ export const maxTableRows = 200;
 /** The most columns of a table that are shown: a file of separators alone would freeze the page. */
 export const maxTableColumns = 50;
 
+/**
+ * The most pixels of an image that is shown: 50 million, as many as the cabinet itself decodes of a photo. A file of a few
+ * kilobytes may declare tens of thousands of pixels a side, and a browser that decodes it takes gigabytes for the tab.
+ */
+export const maxImagePixels = 50_000_000;
+
 /** The images that are shown, by extension: the ones a document may be. SVG is never among them, since it is a document of its own. */
 const imageTypes: ReadonlyMap<string, string> = new Map([
     ["png", "image/png"],
@@ -62,6 +68,63 @@ export function previewKind(fileName: string, isPdf: boolean): PreviewKind | nul
  */
 export function imageType(fileName: string): string {
     return imageTypes.get(extensionOf(fileName)) ?? "application/octet-stream";
+}
+
+/** The first bytes of every PNG file. */
+const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a] as const;
+
+/**
+ * The pixels a PNG declares in its header, which is its first chunk.
+ * @param view The file.
+ * @returns Width times height, or null when the file does not begin as a PNG does.
+ */
+function pngPixels(view: DataView): number | null {
+    if (view.byteLength < 24 || pngSignature.some((byte, index) => view.getUint8(index) !== byte)) {
+        return null;
+    }
+
+    // The length of the first chunk (4 bytes), its name «IHDR», then the width and the height.
+    return view.getUint32(12) === 0x49484452 ? view.getUint32(16) * view.getUint32(20) : null;
+}
+
+/**
+ * The pixels a JPEG declares in its frame header, found by walking its segments.
+ * @param view The file.
+ * @returns Width times height, or null when no frame header is found before the picture's data.
+ */
+function jpegPixels(view: DataView): number | null {
+    if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) {
+        return null;
+    }
+
+    let offset = 2;
+    while (offset + 9 <= view.byteLength && view.getUint8(offset) === 0xff) {
+        const marker = view.getUint8(offset + 1);
+        if (marker === 0xff) {
+            // A fill byte before a marker.
+            offset += 1;
+        } else if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+            // A start of frame: the length, the precision, then the height and the width.
+            return view.getUint16(offset + 5) * view.getUint16(offset + 7);
+        } else if (marker === 0xda || marker === 0xd9) {
+            // The picture's data or the end of the file: no frame header came before it.
+            return null;
+        } else {
+            offset += 2 + view.getUint16(offset + 2);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The pixels an image declares, read from its header without decoding anything.
+ * @param bytes The file.
+ * @returns Width times height; null for a file whose header tells no size, which a browser will not draw either.
+ */
+export function imagePixels(bytes: ArrayBuffer): number | null {
+    const view = new DataView(bytes);
+    return pngPixels(view) ?? jpegPixels(view);
 }
 
 /**

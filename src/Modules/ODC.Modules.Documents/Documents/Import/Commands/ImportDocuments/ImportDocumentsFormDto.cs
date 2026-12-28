@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using ODC.Modules.Documents.Documents.Import.Dtos;
 
 namespace ODC.Modules.Documents.Documents.Import.Commands.ImportDocuments;
@@ -33,5 +34,6 @@ public sealed class ImportDocumentsFormDto
     /// </summary>
     [Display(Name = "Документи")]
     [MaxLength(ImportDocumentsCommand.MaxFiles)]
-    public List<ImportItemInputDto> Items { get; set; } = [];
+    [AllowNull]
+    public List<ImportItemInputDto> Items { get; set => field = value ?? []; } = [];
 }

@@ -170,6 +170,17 @@ public sealed class CrossOrganizationTests(OdcApplication app)
 
         var whole = await fundEmployee.GetAsync<List<UserLookupItemDto>>($"/o/ORG/api/v1/chats/people?term={Uri.EscapeDataString(Demo.HeadOfFinance)}");
         Assert.Equal([headOfFinance], whole.Select(static p => p.Id));
+
+        // The identifier alone of somebody they share no chat with is answered like nobody's, and so is an address that
+        // goes with nobody (S7-01): the whole address the picker asked for is what lets a guest write.
+        foreach (var body in new[] { new OpenDirectChatRequestDto(headOfFinance), new OpenDirectChatRequestDto(Guid.NewGuid(), Demo.HeadOfFinance) })
+        {
+            using var refused = await fundEmployee.PostAsync("/o/ORG/api/v1/chats/direct", body);
+            await ApiClient.ExpectAsync(refused, HttpStatusCode.BadRequest);
+        }
+
+        var begun = await fundEmployee.PostAsync<ChatIdResponseDto>("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(headOfFinance, Demo.HeadOfFinance));
+        Assert.NotEqual(Guid.Empty, begun.Id);
     }
 
     [Fact]

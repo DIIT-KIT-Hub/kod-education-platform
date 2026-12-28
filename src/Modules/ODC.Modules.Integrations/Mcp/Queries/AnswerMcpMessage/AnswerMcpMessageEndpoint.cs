@@ -42,6 +42,26 @@ internal sealed class AnswerMcpMessageEndpoint : IEndpoint
             && !(Uri.TryCreate(siteUrl, UriKind.Absolute, out var site) && string.Equals(origin, site.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
+    /// Writes an answer of the server. A batch beyond the limit of the key gets the very answer of the limit of the address: 429
+    /// <c>too_many_requests</c> with <c>Retry-After</c>.
+    /// </summary>
+    /// <param name="response">The response.</param>
+    /// <param name="answer">The answer.</param>
+    /// <returns>The result.</returns>
+    internal static IResult ToResult(HttpResponse response, McpAnswer answer)
+    {
+        if (answer.RetryAfter is { } wait)
+        {
+            RetryAfter.Write(response, wait);
+            return Problem(answer.Status, "too_many_requests", Texts.T("Забагато запитів. Спробуйте трохи пізніше."));
+        }
+
+        return answer.Body is null
+            ? TypedResults.StatusCode(answer.Status)
+            : TypedResults.Text(McpJson.ToBytes(answer.Body), MediaTypeNames.Application.Json, answer.Status);
+    }
+
+    /// <summary>
     /// Answers a message of the protocol, or a batch of them. It binds nothing of the body: the protocol has answers of its own
     /// for one that cannot be read.
     /// </summary>
@@ -78,10 +98,7 @@ internal sealed class AnswerMcpMessageEndpoint : IEndpoint
             return Problem(StatusCodes.Status413PayloadTooLarge, "mcp_too_large", Texts.T("Повідомлення MCP завелике."));
         }
 
-        var answer = await server.AnswerAsync(body, key, cancellationToken);
-        return answer.Body is null
-            ? TypedResults.StatusCode(answer.Status)
-            : TypedResults.Text(McpJson.ToBytes(answer.Body), MediaTypeNames.Application.Json, answer.Status);
+        return ToResult(context.Response, await server.AnswerAsync(body, key, cancellationToken));
     }
 
     /// <summary>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { UserLookupItemDto } from "@/shared/api/schema";
+import { useOrganization } from "@/shared/session/session";
 import { Button } from "@/shared/ui/Button";
 import { Dialog } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
@@ -35,6 +36,7 @@ export function NewChatDialog({ open, onClose, initial = [] }: NewChatDialogProp
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const navigate = useNavigate();
+    const isGuest = useOrganization()?.access === "Guest";
     const [people, setPeople] = useState<readonly UserLookupItemDto[]>(initial);
     const [title, setTitle] = useState("");
     const [busy, setBusy] = useState(false);
@@ -55,7 +57,11 @@ export function NewChatDialog({ open, onClose, initial = [] }: NewChatDialogProp
         setBusy(true);
         try {
             const ids = people.map((person) => person.id);
-            const { id } = ids.length === 1 && ids[0] ? await chatApi.openDirect(ids[0]) : await chatApi.createGroup(title, ids);
+            const only = people.length === 1 ? people[0] : undefined;
+            // A guest names the person by the address the picker found them by: an identifier alone begins no chat for them.
+            const { id } = only
+                ? await chatApi.openDirect(only.id, isGuest ? only.email : undefined)
+                : await chatApi.createGroup(title, ids);
             await queryClient.invalidateQueries({ queryKey: chatKeys.list });
             close();
             void navigate(`/chats/${id}`);

@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Integrations.ApiKeys.Commands.CreateApiKey;
 using ODC.Modules.Integrations.ApiKeys.Commands.RevokeApiKey;
@@ -9,8 +10,11 @@ using ODC.Modules.Integrations.ApiKeys.Domain;
 using ODC.Modules.Integrations.ApiKeys.Queries.ListAllApiKeys;
 using ODC.Modules.Integrations.ApiKeys.Queries.ListApiKeys;
 using ODC.Modules.Integrations.ApiKeys.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
@@ -37,6 +41,11 @@ public sealed class ApiKeySliceTests : IClassFixture<PostgresDatabase>, IDisposa
     private readonly RecordingAudit _audit = new();
 
     /// <summary>
+    /// The databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// The organizations and people.
     /// </summary>
     private readonly TwoOrganizations _cabinet;
@@ -49,6 +58,7 @@ public sealed class ApiKeySliceTests : IClassFixture<PostgresDatabase>, IDisposa
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _cabinet = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
@@ -157,6 +167,35 @@ public sealed class ApiKeySliceTests : IClassFixture<PostgresDatabase>, IDisposa
         Assert.Equal(ApiKeyEnd.Restored, (await _cabinet.Master.Set<ApiKey>().AsNoTracking().SingleAsync(Token)).EndReason);
     }
 
+    [Fact]
+    public async Task Keys_made_at_the_same_moment_never_pass_the_limit_together()
+    {
+        var me = User(_cabinet.EmployeeA, Permissions.Integrations.Use, Permissions.Documents.View);
+        for (var i = 1; i < 10; i++)
+        {
+            (await me.SendAsync(new CreateApiKeyCommand($"Ключ {i}", Reading, 1))).Ok();
+        }
+
+        var contexts = new List<DbContext>();
+        try
+        {
+            var sessions = Requests(_cabinet.EmployeeA, [Permissions.Integrations.Use, Permissions.Documents.View], contexts);
+            var results = await Task.WhenAll(sessions.Select((session, i) => session.SendAsync(new CreateApiKeyCommand($"Новий {i}", Reading, 1))));
+
+            Assert.All(results.Where(static r => !r.IsSuccess), static r => Assert.Equal(CreateApiKeyHandler.LimitCode, r.Error?.Code));
+            Assert.Single(results, static r => r.IsSuccess);
+        }
+        finally
+        {
+            foreach (var context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+        }
+
+        Assert.Equal(10, await _cabinet.Master.Set<ApiKey>().CountAsync(Token));
+    }
+
     /// <summary>
     /// The services of a person with exactly these permissions.
     /// </summary>
@@ -164,6 +203,35 @@ public sealed class ApiKeySliceTests : IClassFixture<PostgresDatabase>, IDisposa
     /// <param name="permissions">The permissions.</param>
     /// <returns>The services.</returns>
     private TwoOrganizations.Services User(User user, params string[] permissions) => _cabinet.As(user, permissions, Configure);
+
+    /// <summary>
+    /// Eight sessions of one person, each a request of its own with contexts and an e-mail queue of its own.
+    /// </summary>
+    /// <param name="user">The person.</param>
+    /// <param name="permissions">Their permissions.</param>
+    /// <param name="contexts">Takes the contexts, for the caller to close.</param>
+    /// <returns>The sessions.</returns>
+    private List<TwoOrganizations.Services> Requests(User user, string[] permissions, List<DbContext> contexts)
+        => [.. Enumerable.Range(0, 8).Select(_ => _cabinet.As(user, permissions, services => Separate(services, contexts)))];
+
+    /// <summary>
+    /// Gives a session contexts and an e-mail queue of its own, as a request of its own has them.
+    /// </summary>
+    /// <param name="services">The services of the session.</param>
+    /// <param name="contexts">Takes the contexts, for the caller to close.</param>
+    private void Separate(IServiceCollection services, List<DbContext> contexts)
+    {
+        Configure(services);
+        var master = new MasterDbContext(_database.MasterOptions);
+        var db = new OrganizationDbContext(_database.OrganizationOptions);
+        contexts.AddRange([master, db]);
+        services.RemoveAll<IDomainEventSource>();
+        services.AddSingleton(master);
+        services.AddSingleton(db);
+        services.AddSingleton<IDomainEventSource>(master);
+        services.AddSingleton<IDomainEventSource>(db);
+        services.AddSingleton<IEmailOutbox>(new TwoOrganizations.RecordedEmails());
+    }
 
     /// <summary>
     /// The clock, the audit trail and empty settings.

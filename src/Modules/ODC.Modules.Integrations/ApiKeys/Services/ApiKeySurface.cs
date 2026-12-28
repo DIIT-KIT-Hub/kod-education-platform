@@ -5,7 +5,8 @@ namespace ODC.Modules.Integrations.ApiKeys.Services;
 /// <summary>
 /// The addresses a request with an API key may call: this list and nothing else, whatever its scopes. A new endpoint is closed
 /// to the keys until somebody adds it here on purpose (<c>docs/INTEGRATIONS.md</c> names the same addresses). Signing, the
-/// profile, the sign-in, the live connection and the keys themselves stay with the person at the browser.
+/// profile, the sign-in, the live connection and the keys themselves stay with the person at the browser. So do the reads that
+/// need a permission no key is given (<see cref="ApiKeyScopes"/>), such as the lists of the pages that manage the structure.
 /// </summary>
 internal static class ApiKeySurface
 {
@@ -37,8 +38,6 @@ internal static class ApiKeySurface
         "PUT /api/v1/saved-routes/{id:guid}",
         "DELETE /api/v1/saved-routes/{id:guid}",
         "GET /api/v1/organization-units",
-        "GET /api/v1/organization-units/list",
-        "GET /api/v1/organization-units/options",
         "GET /api/v1/organization-units/{id:guid}",
         "GET /api/v1/organization-units/{id:guid}/staff",
         "GET /api/v1/mcp",

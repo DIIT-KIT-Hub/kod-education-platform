@@ -207,6 +207,17 @@ public sealed class DocumentTypeTests(PostgresDatabase database) : DocumentCardT
         Assert.Equal(ErrorType.Forbidden, (await Guest(World.SignerB).SendAsync(new CreateDocumentTypeCommand("guest", "Гостьовий", Plain))).Failure());
     }
 
+    [Fact]
+    public async Task Types_added_at_the_same_moment_never_pass_the_limit_together()
+    {
+        await FillAsync(Enumerable.Range(1, DocumentType.MaxTypes - 1 - BuiltInDocumentTypes.All.Count).Select(static i => new DocumentType($"T{i}", $"Вид {i}")));
+
+        var results = await SendAtOnceAsync(World.RegistrarA, static i => new CreateDocumentTypeCommand($"N{i}", $"Новий вид {i}", Plain));
+
+        AssertOneFits(results, "document_type_limit");
+        Assert.Equal(DocumentType.MaxTypes, await World.Db.Set<DocumentType>().CountAsync(Token));
+    }
+
     /// <summary>
     /// Whoever keeps the types.
     /// </summary>

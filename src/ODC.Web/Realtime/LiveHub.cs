@@ -67,6 +67,8 @@ public sealed class LiveHub(IServiceProvider services, LiveConnections connectio
 
     /// <summary>
     /// Tells the other members of a chat that the user is typing (<see cref="TypingSignals"/>: at most once in two seconds).
+    /// The permission of the connection is the one it was opened with, so it only saves a read; whether the user belongs to
+    /// those who hear of the chat now is the answer of <see cref="GetChatMemberIdsQuery"/>.
     /// </summary>
     /// <param name="chatId">The chat.</param>
     /// <returns>A task that completes when the signal is sent.</returns>

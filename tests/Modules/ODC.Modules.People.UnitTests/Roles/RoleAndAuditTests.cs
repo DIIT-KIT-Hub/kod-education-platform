@@ -305,6 +305,10 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
         var second = (await auditor.SendAsync(new ListAuditEntriesQuery { From = new DateOnly(2026, 10, 2), To = new DateOnly(2026, 10, 2) })).Ok();
         Assert.Equal(new[] { AuditActions.DocumentCreated, AuditActions.SignIn }.Order(StringComparer.Ordinal), second.Items.Select(static e => e.Action).Order(StringComparer.Ordinal));
 
+        // The whole calendar is a period like any other (security test of 2026-12-28, S3-01: it answered 500).
+        var whole = (await auditor.SendAsync(new ListAuditEntriesQuery { From = DateOnly.MinValue, To = DateOnly.MaxValue })).Ok();
+        Assert.Equal(all.TotalCount, whole.TotalCount);
+
         Assert.Single((await auditor.SendAsync(new ListAuditEntriesQuery { Search = "CAdES" })).Ok().Items);
         Assert.Single((await auditor.SendAsync(new ListAuditEntriesQuery { Search = "10.0.0.1" })).Ok().Items);
         Assert.Equal(2, (await auditor.SendAsync(new ListAuditEntriesQuery { Search = "Коваленко" })).Ok().TotalCount);

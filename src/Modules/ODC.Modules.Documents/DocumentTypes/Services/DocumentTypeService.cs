@@ -43,6 +43,11 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
     public const string InRouteErrorCode = "document_type_in_route";
 
     /// <summary>
+    /// The lock of the limit of the types (<see cref="CountLimits"/>), for everything that adds one.
+    /// </summary>
+    public const string LimitLock = "document-types";
+
+    /// <summary>
     /// The error of a type that does not exist in this organization's database.
     /// </summary>
     /// <returns>The error.</returns>
@@ -113,12 +118,17 @@ internal sealed class DocumentTypeService(OrganizationDbContext db, IAuditLogger
     /// of the organization.
     /// </summary>
     /// <param name="type">The type as it is going to be saved.</param>
-    /// <param name="isNew">Whether it is a new one.</param>
+    /// <param name="isNew">Whether it is a new one: then the caller's transaction, which saves it, holds the limit.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error, or <see langword="null"/>.</returns>
     public async Task<Error?> CheckAsync(DocumentType type, bool isNew, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(type);
+        if (isNew)
+        {
+            await CountLimits.LockAsync(db, LimitLock, null, cancellationToken);
+        }
+
         var others = await db.DocumentTypes.AsNoTracking()
             .Where(t => t.Id != type.Id)
             .Select(static t => new { t.Code, t.Name, t.NumberTemplate, t.HasOwnNumbers })

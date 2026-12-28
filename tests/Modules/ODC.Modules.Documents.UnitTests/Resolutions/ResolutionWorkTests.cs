@@ -225,6 +225,19 @@ public sealed class ResolutionWorkTests(PostgresDatabase database) : ResolutionT
         Assert.Null((await db.ResolutionAssignees.AsNoTracking().SingleAsync(Token)).ReturnReason);
     }
 
+    [Fact]
+    public async Task Resolutions_written_at_the_same_moment_never_pass_the_limit_of_a_document_together()
+    {
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        await FillAsync(Enumerable.Range(1, Resolution.MaxPerDocument - 1)
+            .Select(i => new Resolution(document, null, Head.Id, $"Доручення {i}", null, false, [Leads(World.ReaderA)], World.Clock.Now)));
+
+        var results = await SendAtOnceAsync(Head, i => new CreateResolutionCommand(document, new ResolutionDraft($"Нове доручення {i}", null, false, [Leads(World.ReaderA)])));
+
+        AssertOneFits(results, ResolutionDesk.LimitErrorCode);
+        Assert.Equal(Resolution.MaxPerDocument, await World.Db.Set<Resolution>().CountAsync(r => r.DocumentId == document, Token));
+    }
+
     private async Task<bool> SeesAsync(User reader, Guid document) => (await Member(reader).SendAsync(new GetDocumentQuery(document))).IsSuccess;
 
     private async Task<List<Guid>> WithMyResolutionsAsync(User reader)

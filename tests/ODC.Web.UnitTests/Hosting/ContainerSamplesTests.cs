@@ -142,9 +142,26 @@ public sealed class ContainerSamplesTests
 
         // The client waits for the moment a 429 names and reads its code: nginx's own page has neither.
         Assert.Contains("    error_page 429 @odc_too_many_requests;", sample);
-        Assert.Contains("        default_type application/problem+json;", sample);
+        var refusal = sample.IndexOf("    location @odc_too_many_requests {");
+
+        // The problem is a problem whatever was asked for: without the empty list of types a refused picture answered
+        // with the type of its extension (security test of 2026-12-28, S1-05).
+        Assert.Equal(["        types { }", "        default_type application/problem+json;"], sample.Skip(refusal + 1).Where(static line => !line.TrimStart().StartsWith('#')).Take(2));
         Assert.Contains("        add_header Retry-After 5 always;", sample);
+
+        // The application never sees this answer, so its header of the transport security is named here (RFC 6797 §7.1).
+        Assert.Equal(3, sample.Count(static line => line == "        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"));
         Assert.Contains(sample, static line => line.StartsWith("        return 429 '{", StringComparison.Ordinal) && line.Contains("\"code\":\"too_many_requests\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void No_server_of_the_proxy_names_its_version()
+    {
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+
+        // Said once, outside every server: the default server, which answers a request for another name than its TLS
+        // session asked for, has no place of its own to say it (security test of 2026-12-28, S1-01).
+        Assert.Equal(["server_tokens off;"], sample.Where(static line => line.Contains("server_tokens", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#')));
     }
 
     [Fact]
@@ -166,6 +183,7 @@ public sealed class ContainerSamplesTests
                 Assert.Contains("        add_header Retry-After 120 always;", answer);
                 Assert.Contains("        add_header Cache-Control no-store always;", answer);
                 Assert.Contains("        add_header X-Content-Type-Options nosniff always;", answer);
+                Assert.Contains("        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;", answer);
                 Assert.Contains(answer, static line => line.StartsWith("        add_header Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline';", StringComparison.Ordinal) && line.EndsWith(" always;", StringComparison.Ordinal));
             });
         Assert.Contains("        root /etc/nginx/odc;", LocationOf(sample, "@odc_maintenance_page"));

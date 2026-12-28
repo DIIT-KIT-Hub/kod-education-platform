@@ -1,6 +1,4 @@
-using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Services;
-using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -20,8 +18,7 @@ namespace ODC.Modules.Communication.Chats.Queries.SearchChatPeople;
 /// <param name="directory">The positions of people.</param>
 /// <param name="external">Finds people of other organizations.</param>
 /// <param name="organization">Why the user acts in the organization (a guest finds less).</param>
-/// <param name="db">The organization's database (the chats a guest shares).</param>
-internal sealed class SearchChatPeopleHandler(ChatService room, PositionDirectory directory, ExternalParticipants external, OrganizationContext organization, OrganizationDbContext db)
+internal sealed class SearchChatPeopleHandler(ChatService room, PositionDirectory directory, ExternalParticipants external, OrganizationContext organization)
     : IRequestHandler<SearchChatPeopleQuery, IReadOnlyList<UserLookupItemDto>>
 {
     /// <inheritdoc />
@@ -39,10 +36,8 @@ internal sealed class SearchChatPeopleHandler(ChatService room, PositionDirector
         if (organization.Access == OrganizationAccess.Guest)
         {
             var email = EmailAddress.Normalize(term?.Trim());
-            var chats = db.Set<ChatMember>();
-            people = people.Where(u =>
-                chats.Any(other => other.UserId == u.Id && chats.Any(mine => mine.ChatId == other.ChatId && mine.UserId == me))
-                || (email != null && u.Email == email));
+            var companions = room.GetCompanions(me);
+            people = people.Where(u => companions.Contains(u.Id) || (email != null && u.Email == email));
         }
 
         // Every word must match a part of the name or the e-mail ("Іван Петренко" finds "Петренко Іван").

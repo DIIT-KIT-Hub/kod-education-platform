@@ -1,8 +1,8 @@
 using System.IO.Compression;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Xml;
 using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Spreadsheets;
 
 namespace ODC.Modules.Documents.Documents.Register.Services;
 
@@ -10,7 +10,7 @@ namespace ODC.Modules.Documents.Documents.Register.Services;
 /// Writes a table of texts as a file a spreadsheet program opens: XLSX (Office Open XML with inline texts, so no cell is
 /// ever a formula or a number) or CSV (UTF-8 with a byte order mark, «;», every field in quotes, formulas neutralized).
 /// </summary>
-internal static partial class RegisterSheet
+internal static class RegisterSheet
 {
     /// <summary>
     /// The longest text of an XLSX cell (the limit of Excel).
@@ -66,15 +66,7 @@ internal static partial class RegisterSheet
     /// <param name="value">The value.</param>
     /// <returns>The safe value.</returns>
     internal static string Neutralize(string? value)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return string.Empty;
-        }
-
-        var safe = FormulaStartPattern().Replace(value, "$0'");
-        return safe[0] is '\t' or '\r' or '\n' ? "'" + safe : safe;
-    }
+        => string.IsNullOrEmpty(value) ? string.Empty : SpreadsheetText.Neutralize(value);
 
     /// <summary>
     /// Writes the CSV file.
@@ -263,12 +255,4 @@ internal static partial class RegisterSheet
 
         return text.ToString();
     }
-
-    /// <summary>
-    /// Matches the place right before a sign that begins a formula (= + - @ and their full-width forms) at the start of a
-    /// value or after a separator (comma, semicolon, vertical bar, tab, line break), white space and quotes in between.
-    /// </summary>
-    /// <returns>The regular expression.</returns>
-    [GeneratedRegex("(^|[,;|\\t\\r\\n])[\\s\"]*(?=[=+\\-@\\uFF1D\\uFF0B\\uFF0D\\uFF20])", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex FormulaStartPattern();
 }

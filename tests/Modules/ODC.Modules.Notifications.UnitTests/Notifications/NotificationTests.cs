@@ -11,6 +11,7 @@ using ODC.Modules.Communication.News.Discussion.Commands.EditNewsComment;
 using ODC.Modules.Communication.News.Discussion.Dtos;
 using ODC.Modules.Communication.News.Discussion.Queries.GetNewsDiscussion;
 using ODC.Modules.Notifications.Contracts.Events;
+using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteNotification;
 using ODC.Modules.Notifications.Notifications.Commands.DeleteReadNotifications;
 using ODC.Modules.Notifications.Notifications.Commands.MarkAllNotificationsRead;
@@ -27,7 +28,9 @@ using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Notifications.UnitTests.Notifications;
@@ -435,10 +438,125 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
         }
     }
 
+    [Fact]
+    public async Task A_departure_takes_what_the_person_was_told_until_then_and_nothing_else()
+    {
+        // Security test S7-02: a former member let in again as a guest read the titles and the quotations of their time as a
+        // member.
+        var departure = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+        var person = await FormerMemberAsync("former.member@example.com", departure);
+        var unread = Tell(person.Id, departure.AddDays(-3));
+        var read = Tell(person.Id, departure.AddDays(-2), isRead: true);
+        var last = Tell(person.Id, departure);
+        var since = Tell(person.Id, departure.AddMinutes(1));
+        var colleague = Tell(_world.EmployeeB.Id, departure.AddDays(-3));
+
+        // Their own request to the support is no work of the organization: what they were told about it stays.
+        var request = new Notification(person.Id, NotificationKind.TicketReply, _world.Admin.Id, Guid.NewGuid(), "Не відкривається сторінка", null, null, "/requests", departure.AddDays(-3));
+        request.MarkRead(departure.AddDays(-2));
+        _world.Db.Add(request);
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await DepartAsync(person.Id);
+
+        Assert.Equal(new[] { since, colleague, request.Id }.Order(), await KeptAsync());
+
+        // What was still to go outside the cabinet went with them, and the open pages were told the new count once.
+        await using (var db = new OrganizationDbContext(_database.OrganizationOptions))
+        {
+            var planned = await db.Set<NotificationDelivery>().Select(static d => d.NotificationId).ToListAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(new[] { since, colleague }.Order(), planned.Order());
+            Assert.DoesNotContain(planned, id => id == unread || id == read || id == last);
+        }
+
+        Assert.Equal((person.Id, 1), Assert.Single(_world.NotificationEvents.Changed));
+
+        // The outbox may deliver the departure again.
+        await DepartAsync(person.Id);
+        Assert.Equal(new[] { since, colleague, request.Id }.Order(), await KeptAsync());
+        Assert.Single(_world.NotificationEvents.Changed);
+    }
+
+    [Fact]
+    public async Task A_departure_delivered_after_the_person_came_back_takes_no_notification()
+    {
+        var departure = new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+        var person = await FormerMemberAsync("came.back@example.com", departure, isBack: true);
+        var before = Tell(person.Id, departure.AddDays(-1));
+        var after = Tell(person.Id, departure.AddDays(1));
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        await DepartAsync(person.Id);
+
+        Assert.Equal(new[] { before, after }.Order(), await KeptAsync());
+        Assert.Empty(_world.NotificationEvents.Changed);
+    }
+
     /// <summary>
     /// Builds a text message.
     /// </summary>
     /// <param name="body">The HTML.</param>
     /// <returns>The message.</returns>
     private static SendChatMessage Text(string body) => new(Guid.NewGuid(), body, []);
+
+    /// <summary>
+    /// Adds a person who worked in organization A and left it.
+    /// </summary>
+    /// <param name="email">Their address.</param>
+    /// <param name="departure">When they left.</param>
+    /// <param name="isBack">Whether they hold a position there again.</param>
+    /// <returns>The person.</returns>
+    private async Task<User> FormerMemberAsync(string email, DateTimeOffset departure, bool isBack = false)
+    {
+        var person = _world.AddPerson(email, (_world.AHr, _world.Employee, true));
+        (await _world.Db.Members.SingleAsync(m => m.Id == person.Id, TestContext.Current.CancellationToken)).Leave(departure);
+        if (!isBack)
+        {
+            _world.Db.StaffPositions.RemoveRange(_world.PositionsOf(person));
+        }
+
+        await _world.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return person;
+    }
+
+    /// <summary>
+    /// Adds a notification with an e-mail planned for it, unsaved.
+    /// </summary>
+    /// <param name="recipient">The recipient.</param>
+    /// <param name="created">When it was created.</param>
+    /// <param name="isRead">Whether it was read.</param>
+    /// <returns>Its identifier.</returns>
+    private Guid Tell(Guid recipient, DateTimeOffset created, bool isRead = false)
+    {
+        var notification = new Notification(recipient, NotificationKind.DocumentToSign, _world.EmployeeA.Id, Guid.NewGuid(), "Наказ про премію", null, null, "/documents", created);
+        if (isRead)
+        {
+            notification.MarkRead(created);
+        }
+
+        _world.Db.Add(notification);
+        _world.Db.Add(new NotificationDelivery(notification.Id, NotificationChannel.Email, created));
+        return notification.Id;
+    }
+
+    /// <summary>
+    /// Delivers the departure of a person to the reaction the module registers.
+    /// </summary>
+    /// <param name="person">The person.</param>
+    /// <returns>A task.</returns>
+    private Task DepartAsync(Guid person)
+    {
+        var reaction = _world.As(_world.Admin).Get<IEnumerable<IDomainEventHandler<LeftOrganization>>>().OfType<NotificationOffboarding>().Single();
+        return reaction.HandleAsync(new LeftOrganization(person), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the notifications the database keeps.
+    /// </summary>
+    /// <returns>Their identifiers, in order.</returns>
+    private async Task<IEnumerable<Guid>> KeptAsync()
+    {
+        await using var db = new OrganizationDbContext(_database.OrganizationOptions);
+        return (await db.Set<Notification>().Select(static n => n.Id).ToListAsync(TestContext.Current.CancellationToken)).Order();
+    }
 }

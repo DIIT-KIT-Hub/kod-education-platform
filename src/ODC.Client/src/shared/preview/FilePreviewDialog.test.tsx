@@ -161,6 +161,17 @@ describe("FilePreviewDialog", () => {
         expect(screen.getByText("100%")).toBeInTheDocument();
     });
 
+    it("hands no image of more pixels than a page should decode to the browser", async () => {
+        // Security test S10-03: a PNG of a few kilobytes that declares 30 000 × 30 000 pixels.
+        const header = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52];
+        const side = [0x00, 0x00, 0x75, 0x30];
+        await show("scan.png", [...header, ...side, ...side, 8, 2, 0, 0, 0, 0, 0, 0, 0]);
+
+        expect(await screen.findByText(/Зображення завелике, щоб показати його тут/)).toBeInTheDocument();
+        expect(screen.queryByRole("img", { name: "scan.png" })).not.toBeInTheDocument();
+        expect(blobs).toEqual([]);
+    });
+
     it("says that an image is damaged", async () => {
         await show("scan.png", [1, 2, 3]);
 

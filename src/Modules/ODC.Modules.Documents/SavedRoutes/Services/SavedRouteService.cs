@@ -22,6 +22,12 @@ namespace ODC.Modules.Documents.SavedRoutes.Services;
 internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IAuditLogger audit)
 {
     /// <summary>
+    /// The lock of the limits of the routes (<see cref="CountLimits"/>), for everything that adds one: the owner's for their
+    /// personal routes, nobody's for the shared ones.
+    /// </summary>
+    public const string LimitLock = "saved-routes";
+
+    /// <summary>
     /// Gets a value indicating whether the current user keeps the shared routes: the base ones the organization offers to
     /// everyone who creates documents (<see cref="Permissions.Documents.ManageRoutes"/>).
     /// </summary>
@@ -61,12 +67,18 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
     /// personal routes or the shared ones —, and participants who may do what it asks of them.
     /// </summary>
     /// <param name="route">The route as it is going to be saved.</param>
-    /// <param name="joins">Whether it is new in its list (a new route, or one just shared or taken back).</param>
+    /// <param name="joins">Whether it is new in its list (a new route, or one just shared or taken back): then the caller's
+    /// transaction, which saves it, holds the limit of the list.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>An error, or <see langword="null"/>.</returns>
     public async Task<Error?> CheckAsync(SavedRoute route, bool joins, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(route);
+        if (joins)
+        {
+            await CountLimits.LockAsync(db, LimitLock, route.IsShared ? null : route.OwnerId, cancellationToken);
+        }
+
         var others = db.SavedRoutes.AsNoTracking().Where(r => r.Id != route.Id && r.IsShared == route.IsShared && (r.IsShared || r.OwnerId == route.OwnerId));
         var limit = route.IsShared ? SavedRoute.MaxShared : SavedRoute.MaxPersonal;
         if (joins && await others.CountAsync(cancellationToken) >= limit)

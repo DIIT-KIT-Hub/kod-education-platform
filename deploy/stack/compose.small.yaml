@@ -13,6 +13,10 @@ services:
       - --shared_buffers=128MB
       - --effective_cache_size=256MB
       - --maintenance_work_mem=48MB
+      # As in compose.yaml: this list replaces that one.
+      - --log_connections=on
+      - --log_disconnections=on
+      - "--log_line_prefix=%m [%p] %q%u@%d %a "
     shm_size: 128m
     mem_limit: 512m
     cpus: 2

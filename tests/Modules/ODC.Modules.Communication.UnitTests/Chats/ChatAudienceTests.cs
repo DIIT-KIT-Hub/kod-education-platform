@@ -71,6 +71,24 @@ public sealed class ChatAudienceTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task A_member_without_the_right_to_chats_is_asked_for_no_signal_of_typing()
+    {
+        // Security test S7-03: the hub knew only that the person was a member, and their token still named the right.
+        var a = _world.As(_world.EmployeeA).Chats;
+        var group = (await a.CreateGroupAsync("Проєкт", [_world.EmployeeB.Id, _world.EmployeeS.Id], Token)).Ok();
+        var b = _world.As(_world.EmployeeB).Chats;
+        Assert.Equal(3, (await b.GetMemberIdsAsync(group, Token))!.Count);
+
+        await DenyChatsAsync(_world.EmployeeB.Id, denied: true);
+
+        Assert.Null(await b.GetMemberIdsAsync(group, Token));
+        Assert.Equal(new[] { _world.EmployeeA.Id, _world.EmployeeS.Id }.Order(), (await a.GetMemberIdsAsync(group, Token))!.Order());
+
+        await DenyChatsAsync(_world.EmployeeB.Id, denied: false);
+        Assert.Contains(_world.EmployeeB.Id, (await _world.As(_world.EmployeeB).Chats.GetMemberIdsAsync(group, Token))!);
+    }
+
+    [Fact]
     public async Task A_blocked_member_hears_nothing()
     {
         var a = _world.As(_world.EmployeeA).Chats;

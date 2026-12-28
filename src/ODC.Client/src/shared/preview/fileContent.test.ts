@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { imageType, maxTableColumns, maxTableRows, maxTextBytes, previewKind, readTable, readText } from "./fileContent";
+import {
+    imagePixels,
+    imageType,
+    maxImagePixels,
+    maxTableColumns,
+    maxTableRows,
+    maxTextBytes,
+    previewKind,
+    readTable,
+    readText,
+} from "./fileContent";
 
 /**
  * A file with the given bytes.
@@ -41,6 +51,56 @@ describe("previewKind", () => {
         expect(imageType("scan.png")).toBe("image/png");
         expect(imageType("scan.JPG")).toBe("image/jpeg");
         expect(imageType("drawing.svg")).toBe("application/octet-stream");
+    });
+});
+
+/**
+ * The beginning of a PNG of the given size: the signature and the header chunk.
+ * @param width The width in pixels.
+ * @param height The height in pixels.
+ * @returns The file.
+ */
+function png(width: number, height: number): ArrayBuffer {
+    const bytes = new Uint8Array(33);
+    bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+    const view = new DataView(bytes.buffer);
+    view.setUint32(16, width);
+    view.setUint32(20, height);
+    return bytes.buffer;
+}
+
+/**
+ * A JPEG of the given size up to its frame header, after an application segment and a fill byte.
+ * @param width The width in pixels.
+ * @param height The height in pixels.
+ * @param frame The marker of the frame header.
+ * @returns The file.
+ */
+function jpeg(width: number, height: number, frame = 0xc2): ArrayBuffer {
+    const start = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xff, frame, 0x00, 0x11, 0x08];
+    return bufferOf([...start, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x03, 0, 0, 0]);
+}
+
+describe("imagePixels", () => {
+    it("reads the size a PNG declares", () => {
+        expect(imagePixels(png(1200, 800))).toBe(960_000);
+        expect(imagePixels(png(30_000, 30_000))).toBe(900_000_000);
+        expect(900_000_000).toBeGreaterThan(maxImagePixels);
+    });
+
+    it("reads the size of a JPEG from its frame header, baseline or progressive", () => {
+        expect(imagePixels(jpeg(4000, 3000))).toBe(12_000_000);
+        expect(imagePixels(jpeg(65_535, 65_535, 0xc0))).toBe(65_535 * 65_535);
+    });
+
+    it("tells no size of a file whose header gives none", () => {
+        expect(imagePixels(bufferOf([137, 80, 78, 71]))).toBeNull();
+        expect(imagePixels(bufferOf([]))).toBeNull();
+        expect(imagePixels(utf8("not a picture at all, only a text of some length"))).toBeNull();
+        // A table of Huffman codes is no frame header, and the picture's data ends the search.
+        expect(imagePixels(bufferOf([0xff, 0xd8, 0xff, 0xc4, 0x00, 0x02, 0xff, 0xda, 0x00, 0x02, 0, 0, 0, 0]))).toBeNull();
+        // A segment that claims to be longer than the file.
+        expect(imagePixels(bufferOf([0xff, 0xd8, 0xff, 0xe0, 0xff, 0xff, 0, 0, 0, 0, 0, 0]))).toBeNull();
     });
 });
 

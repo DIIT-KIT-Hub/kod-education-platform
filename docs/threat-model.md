@@ -87,7 +87,8 @@ the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authe
 - **Member** — a person with positions in an organization; acts there with the permissions of their positions.
 - **Guest** — a person of another organization a member admitted as a participant of a route or a chat member; at most
   `documents.view`, `documents.sign`, `chats.use` there, and data rules narrow what they see. A guest
-  admits nobody and finds only the people of their chats (or one person by the whole e-mail address). A
+  admits nobody and finds only the people of their chats (or one person by the whole e-mail address), and begins a
+  one-to-one chat only with such a person, never by an identifier alone. A
   person who left (out of the organization's group and one-to-one chats, their admissions there ended) keeps no
   permission there. The cabinet's news belong to no organization: every signed-in person reads and discusses them, and
   only holders of the platform-wide `news.manage` write them.
@@ -400,9 +401,15 @@ stays the only place where an event is kept.
 | A title or a name holds an instruction for the assistant (prompt injection) | every tool only reads; the server tells the client that all texts are untrusted data; descriptions, comments and reasons are not returned. **Residual**: an assistant with other tools may be talked into sending what it read elsewhere; that is the client's to prevent | `McpServerTests` |
 | A page of another site calls the address | the cookies are never read there, a foreign `Origin` is refused | `McpTests`, `McpAddressTests` |
 | A key made for another purpose is given to an assistant | the scope `mcp.read`, chosen apart; without it 403 | `McpTests` |
-| An assistant walks the whole register | 50 rows, 200 KB, 120 requests a minute per key, the tools called are in the audit trail. **Residual**: within these limits it reads all its owner sees | `McpServerTests`, `McpTests` |
+| An assistant walks the whole register | 50 rows, 200 KB, 120 messages a minute per key (a batch counts every message it holds: security test S5-02), the tools called are in the audit trail. **Residual**: within these limits it reads all its owner sees | `McpServerTests`, `McpTests` |
 | Documents' facts reach the provider of the assistant | the owner chooses it knowingly: the scope and the manual say so. **Residual**: an organization forbids it by not giving `integrations.use` | — |
 ### Files, images and input
+
+Added by the security test of 2026-12-28: a file's name is kept without marks of the text's direction (`Guard.FileName`,
+`GuardTests`: U+202E made a .docx read as a .pdf); a picture is previewed only below 50 million declared pixels
+(`imagePixels`); a chat is never begun by an address alone, only by a press in the cabinet (`startsChat`), since a new chat
+lets a person of another organization write here; a former member's notifications of their time as a member are deleted
+at the departure (`NotificationOffboarding`); the limits "at most N" are counted under a lock (`CountLimits`).
 
 | Threat | Mitigation | Kept by |
 | --- | --- | --- |
@@ -457,6 +464,9 @@ stays the only place where an event is kept.
 | A refused upload breaks somebody else's request | after a 413 on HTTP/1.x the answer says `Connection: close`, so the proxy never reuses a connection with an unread body | `SecurityTests.A_body_refused_for_its_size_ends_the_connection_it_came_on` |
 | The container's secrets read from the host | compose keeps them as plain files, unlike systemd's encrypted credentials: the host's own protection only (docs/CONTAINERS.md) | — |
 | The proxy's answer during a maintenance leaks something or runs something | the switch is a file only root (in the stack: whoever owns `state/`) creates, which the proxy only reads; the page is static, with no script, form or outside address, under a policy of its own (`default-src 'none'`); it names no reason, version or address. **Residual**: the file leaves no entry in the audit trail | `ContainerSamplesTests`, `StackSamplesTests` |
+| A container of the stack reaches the machine that runs it (its SSH, a database listening on every address) | `stack-egress.sh` refuses every new connection from any network of the project to the machine, the internal ones and the proxy's too, beside the rules of the ways out (security test of 2026-12-28, S11-01). **Residual**: the rules live in the machine's kernel, outside the cabinet: `odc-stack-egress.service` applies them after Docker starts (containers Docker starts by itself run a moment before it), networks made anew need them again, and only the operator's monitor asking `stack-egress.sh check` tells that they are missing; IPv4 only, so no network of the stack may get IPv6 | `StackSamplesTests.The_machine_itself_is_closed_to_every_network_of_the_stack` |
+| A taken-over web process or authentication server deletes the backups or the anchors of the audit chains | **Residual, accepted for now** (security test S11-02): the stack mounts the backups' volume for writing into `auth`, `web`, `worker` and `migrate`, since each writes archives of a trail or anchors there. The copy off the machine, into storage that only adds, is therefore a required step of the guide (docs/STACK.md), and moving those writes to the worker alone is the next step | — |
+| A trial cabinet with demo accounts, or with its mail written to a folder, becomes the real one | every start outside Development warns of active accounts at the demo domain that have a password and of `Email:PickupDirectory`; the folder the sender creates is its account's alone (security test S11-04, S11-05). **Residual**: a warning, not a refusal: a trial needs both | — |
 | A backup that nobody noticed failing | scheduled backups are recorded and read back, a failed or old one degrades the readiness; only folders the schedule named itself are ever deleted. **Residual**: copying them off the machine is the operator's | `BackupServiceTests`, `BackupHealthCheckTests` |
 ### What was tried on the running stack (2026-12-26)
 
@@ -502,6 +512,20 @@ client's real address behind the proxy (every client of the test had one address
 - The stack's services share one machine and one kernel: a hole in the kernel or in Docker, or the account that runs Docker,
   passes every boundary between the containers.
 - **The stack scans nothing until its scan profile is started** (`compose.scan.yaml`).
+- **The three processes share one scope of the backplane** (accepted, security test S4-F4): `auth`, `web` and `worker` each have an
+  account of Valkey, but all three must publish and subscribe the same channels, so whoever takes one over can send a live
+  message as the cabinet to any connected browser. A live message changes nothing on the server and opens no data the page
+  could not ask for; every change still goes through REST.
+- **The images hold a shell and a package manager** (accepted, S4-F3): they stand on the full bases. A read-only root, no
+  capabilities, `no-new-privileges`, an account without rights and the firewall are what stands against their use; a base
+  without them is a hardening still to do.
+- **A file made to be slow to scan holds its request** (accepted, S9-02): the scan runs before anything is stored or read, so an
+  archive of a few hundred kilobytes kept a request some 18 seconds in clamd. Bounded by clamd's own `MaxScanTime` and sizes
+  (docs/DEPLOYMENT.md), the cabinet's deadline for the scanner, the limits of uploads per person and the requests under way at
+  once.
+- **An imported document is recognized as a duplicate by its file, not by its signature** (accepted): the same signature packed
+  anew (another archive of the same container, other unsigned parts) has another SHA-256 and enters again. Bytes after a CMS
+  signature are refused (S9-01); the possible-duplicate check of the card compares the values people entered.
 - While the worker is stopped nothing is e-mailed, reminded, backed up or verified, and the readiness of the web process does not
   say so: watch the worker's own.
 

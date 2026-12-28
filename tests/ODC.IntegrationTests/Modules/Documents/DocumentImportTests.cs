@@ -57,6 +57,32 @@ public sealed class DocumentImportTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_file_described_without_tags_fields_or_counterparties_is_checked()
+    {
+        // What the page sends for a document without a counterparty: a description of the file that names none of its lists
+        // (an empty list has no part in a form). The lists then arrive as nothing at all, and the trial once failed on them.
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        var now = DateTimeOffset.UtcNow;
+        using var key = app.Authority.Issue(TestAuthority.Person("Коваленко", "Марія Андріївна", "3000055555"), now.AddDays(-1), now.AddYears(1));
+        var signed = TestAuthority.SignEnveloped(key, Encoding.UTF8.GetBytes($"Акт {Guid.NewGuid()}"), now);
+        var unit = (await director.GetAsync<List<UnitOptionDto>>("/api/v1/documents/author-units"))[0].Id;
+
+        (string Name, string Value)[][] descriptions =
+        [
+            [("items[0].file", "0")],
+            [("items[0].file", "0"), ("items[0].title", "Акт звірки"), ("items[0].tags[0]", "звірка")],
+        ];
+        foreach (var description in descriptions)
+        {
+            using var answer = await director.SendFormAsync(HttpMethod.Post, Address, [.. Fields(unit, commit: false), .. description], File(signed));
+            var text = await answer.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.True(answer.IsSuccessStatusCode, text);
+            var report = JsonSerializer.Deserialize<ImportReportDto>(text, ApiClient.Json)!;
+            Assert.Equal((false, 1), (report.IsCommitted, report.Accepted));
+        }
+    }
+
+    [Fact]
     public async Task Importing_needs_its_permission()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);

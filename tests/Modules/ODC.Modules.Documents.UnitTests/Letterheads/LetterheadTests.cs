@@ -167,6 +167,17 @@ public sealed class LetterheadTests(PostgresDatabase database) : RegistrationTes
         Assert.NotEqual(key, (await FindAsync(id)).File.StorageKey);
     }
 
+    [Fact]
+    public async Task Letterheads_added_at_the_same_moment_never_pass_the_limit_together()
+    {
+        await FillAsync(Enumerable.Range(1, Letterhead.MaxLetterheads - 1).Select(static i => new Letterhead($"Бланк {i}", ForLetters)));
+
+        var results = await SendAtOnceAsync(World.RegistrarA, static i => new CreateLetterheadCommand($"Новий бланк {i}", ForLetters));
+
+        AssertOneFits(results, LetterheadService.LimitErrorCode);
+        Assert.Equal(Letterhead.MaxLetterheads, await World.Db.Set<Letterhead>().CountAsync(Token));
+    }
+
     /// <summary>
     /// Whoever keeps the types, who writes the letters here too.
     /// </summary>

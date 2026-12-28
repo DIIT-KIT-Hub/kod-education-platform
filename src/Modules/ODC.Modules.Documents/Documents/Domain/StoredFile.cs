@@ -33,7 +33,7 @@ public sealed record StoredFile
     /// <param name="storageKey">The key of the content in the file storage.</param>
     public StoredFile(string fileName, string contentType, long size, string sha256, string storageKey)
     {
-        FileName = Guard.Text(Path.GetFileName(fileName), FileNameMaxLength, "Назва файлу");
+        FileName = Guard.FileName(fileName, FileNameMaxLength);
         ContentType = Guard.Text(contentType, ContentTypeMaxLength, "Тип файлу");
         Size = size > 0 ? size : throw new DomainException(Texts.T("Файл порожній."));
         Sha256 = sha256.Length == 64 ? sha256.ToLowerInvariant() : throw new DomainException(Texts.T("Некоректний хеш файлу."));

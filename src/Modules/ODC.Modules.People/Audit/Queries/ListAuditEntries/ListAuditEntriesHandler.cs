@@ -304,7 +304,7 @@ internal sealed class ListAuditEntriesHandler(MasterDbContext db, IAcrossOrganiz
 
         if (request.To is { } to)
         {
-            var end = KyivTime.StartOfDay(to.AddDays(1));
+            var end = KyivTime.StartOfNextDay(to);
             entries = entries.Where(e => e.OccurredAt < end);
         }
 

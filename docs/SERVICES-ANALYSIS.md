@@ -184,7 +184,7 @@ PostgreSQL, підготовка організацій під `MasterLocks.Star
 | Documents | `external-deadline-due` | організації | сам модуль: `RemindersOfInvitedSigners` (лист у чергу) |
 | Communication і Documents (контракт належить Notifications) | `notifications.item-deleted`, `content-deleted`, `item-withheld` | організації (новини — головної) | Notifications (`DeletedItems`, `DeletedContent`) |
 | Платформа | `organizations.guests-admitted` (**єдина з `First = true`**) | організації | платформа: `GuestAdmission` пише `Participation` у **головну** |
-| Платформа, People | `people.left-organization` | організації | Communication (`ChatOffboarding`), Documents (`SignedFileOffboarding`) |
+| Платформа, People | `people.left-organization` | організації | Communication (`ChatOffboarding`), Documents (`SignedFileOffboarding`), Notifications (`NotificationOffboarding`) |
 
 Що важливо для вибору транспорту:
 

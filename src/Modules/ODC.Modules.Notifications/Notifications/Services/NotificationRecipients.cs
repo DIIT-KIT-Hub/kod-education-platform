@@ -20,13 +20,25 @@ namespace ODC.Modules.Notifications.Notifications.Services;
 internal sealed class NotificationRecipients(OrganizationDbContext db, MasterDbContext master, OrganizationContext organization)
 {
     /// <summary>
+    /// Gets the kinds of notification that are about the platform rather than the organization: a request to the support, a
+    /// reply under the news. A list, so a query can ask for it.
+    /// </summary>
+    public static IReadOnlyList<NotificationKind> PlatformKinds { get; } =
+    [
+        NotificationKind.TicketCreated,
+        NotificationKind.TicketReply,
+        NotificationKind.TicketStatusChanged,
+        NotificationKind.TicketAssigned,
+        NotificationKind.NewsReply,
+    ];
+
+    /// <summary>
     /// Whether a kind of notification is about the platform rather than the organization (a request to the
     /// support, a reply under the news).
     /// </summary>
     /// <param name="kind">The kind.</param>
     /// <returns>True for the requests to the support and the replies under the news.</returns>
-    public static bool IsAboutThePlatform(NotificationKind kind) => kind is NotificationKind.TicketCreated
-        or NotificationKind.TicketReply or NotificationKind.TicketStatusChanged or NotificationKind.TicketAssigned or NotificationKind.NewsReply;
+    public static bool IsAboutThePlatform(NotificationKind kind) => PlatformKinds.Contains(kind);
 
     /// <summary>
     /// The people among some who may be told about a kind of thing here (two reads at most).

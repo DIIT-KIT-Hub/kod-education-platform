@@ -36,7 +36,7 @@ public sealed class ChatAttachment : Entity
         }
 
         Kind = kind;
-        FileName = Guard.Text(Path.GetFileName(fileName), FileNameMaxLength, "Назва файлу");
+        FileName = Guard.FileName(fileName, FileNameMaxLength);
         ContentType = contentType;
         Size = size;
         StorageKey = storageKey;

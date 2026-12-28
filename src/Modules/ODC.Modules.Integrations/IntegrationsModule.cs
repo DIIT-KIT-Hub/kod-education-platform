@@ -1,5 +1,3 @@
-using System.Net;
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
@@ -59,14 +57,13 @@ public sealed class IntegrationsModule : IModule
             options.AddPolicy(IntegrationRateLimitPolicies.Changes, context => PersonRateLimits.Within(context, IntegrationRateLimitPolicies.Changes, limit, TimeSpan.FromHours(1)));
 
             // Per key, not per person: one assistant that runs wild leaves the owner's other programs their share.
-            var calls = settings.Value.Mcp;
-            options.AddPolicy(IntegrationRateLimitPolicies.Mcp, context => RateLimitPartition.GetFixedWindowLimiter(
-                $"{IntegrationRateLimitPolicies.Mcp}:{context.User.ApiKeyId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)}",
-                _ => new FixedWindowRateLimiterOptions { PermitLimit = RateLimitShare.Of(context, calls), Window = TimeSpan.FromMinutes(1) }));
+            options.AddPolicy(IntegrationRateLimitPolicies.Mcp, static context => context.RequestServices.GetRequiredService<McpLimits>()
+                .PartitionOf(context.User.ApiKeyId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)));
         });
         AddApiKeys(services);
         AddWebhooks(services);
         AddScim(services);
+        services.AddSingleton<McpLimits>();
         services.AddScoped<McpTools>();
         services.AddScoped<McpActivity>();
         services.AddScoped<McpServer>();
@@ -132,20 +129,10 @@ public sealed class IntegrationsModule : IModule
     {
         services.AddOptions<WebhookOptions>().BindConfiguration(WebhookOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
 
-        // The address is typed by a person, so the client goes nowhere a server must not go (SSRF): no proxy, no redirect
-        // to follow, public addresses alone, checked on the very address connected to.
+        // Public addresses alone, checked on the very address connected to.
         services.AddHttpClient(WebhookClient.ClientName, static client => client.Timeout = WebhookClient.Timeout)
             .RemoveAllLoggers()
-            .ConfigurePrimaryHttpMessageHandler(static () => new SocketsHttpHandler
-            {
-                AllowAutoRedirect = false,
-                AutomaticDecompression = DecompressionMethods.None,
-                ConnectCallback = PublicAddresses.ConnectAsync,
-                MaxResponseHeadersLength = 16,
-                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
-                UseCookies = false,
-                UseProxy = false,
-            });
+            .ConfigurePrimaryHttpMessageHandler(static () => WebhookConnection.CreateHandler(PublicAddresses.ConnectAsync));
         services.AddSingleton<WebhookClient>();
         services.AddSingleton<WebhookSecrets>();
         services.AddSingleton<WebhookSchedule>();

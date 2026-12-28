@@ -140,19 +140,29 @@ internal sealed class DocxPackage
             throw TooLarge();
         }
 
-        using (var scan = CreateReader(content))
+        try
         {
-            while (scan.Read())
+            using (var scan = CreateReader(content))
             {
-                if (scan.Depth > MaxDepth)
+                while (scan.Read())
                 {
-                    throw TooLarge();
+                    if (scan.Depth > MaxDepth)
+                    {
+                        throw TooLarge();
+                    }
                 }
             }
-        }
 
-        using var reader = CreateReader(content);
-        return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+            using var reader = CreateReader(content);
+            return XDocument.Load(reader, LoadOptions.PreserveWhitespace);
+        }
+        catch (XmlException)
+        {
+            // A part that is no XML the reader takes — a DTD, an entity, a broken tag — is found only when it is read,
+            // which happens after the package was opened: the same refusal, never a failure of the server (security
+            // test of 2026-12-28).
+            throw Unreadable();
+        }
     }
 
     /// <summary>

@@ -159,6 +159,7 @@ flowchart LR
     D --> Notifications
     D --> TM["Communication: TicketMail,<br/>ChatOffboarding"]
     D --> SF["Documents: SignedFileOffboarding"]
+    D --> NO["Notifications: NotificationOffboarding"]
     D --> WH["Integrations: DocumentWebhooks,<br/>AcquaintanceWebhooks"]
     D --> GA["платформа: GuestAdmission"]
 ```
@@ -172,8 +173,8 @@ flowchart LR
 `notifications.content-deleted` і `notifications.item-withheld` (цитата стирається); `TicketMail` — на
 `communication.ticket-submitted`; `RemindersOfInvitedSigners` (Documents: лист запрошеному без облікового запису) — на
 `documents.external-deadline-due`; `DocumentWebhooks` (Integrations: доставки вебхукам організації) — на
-`documents.signing-progressed` і `documents.registered`, `AcquaintanceWebhooks` — на `documents.acquaintance-completed`; `ChatOffboarding` і `SignedFileOffboarding` (строк копій підписів людини, що
-пішла) — на `people.left-organization`; `GuestAdmission` — на `organizations.guests-admitted`.
+`documents.signing-progressed` і `documents.registered`, `AcquaintanceWebhooks` — на `documents.acquaintance-completed`; `ChatOffboarding`, `SignedFileOffboarding` (строк копій підписів людини, що
+пішла) і `NotificationOffboarding` (сповіщення, які вона отримала до звільнення, видаляються) — на `people.left-organization`; `GuestAdmission` — на `organizations.guests-admitted`.
 
 - **Запис.** Подія, на яку реагує інший модуль, — інтеграційна (`IIntegrationEvent` +
   `[IntegrationEvent("module.event")]`). `OutboxInterceptor` пише її в `outbox_messages` тієї бази, яку зберігають

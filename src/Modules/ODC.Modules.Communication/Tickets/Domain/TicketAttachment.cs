@@ -32,7 +32,7 @@ public sealed class TicketAttachment : Entity
             throw new DomainException(Texts.T("Файл порожній."));
         }
 
-        FileName = Guard.Text(Path.GetFileName(fileName), FileNameMaxLength, "Назва файлу");
+        FileName = Guard.FileName(fileName, FileNameMaxLength);
         ContentType = contentType;
         Size = size;
         StorageKey = storageKey;

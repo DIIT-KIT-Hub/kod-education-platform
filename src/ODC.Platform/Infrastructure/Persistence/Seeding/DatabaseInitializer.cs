@@ -7,7 +7,9 @@ using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Backups;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -43,10 +45,14 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="options">The seed options.</param>
 /// <param name="organizationOptions">The settings of the organizations' databases.</param>
 /// <param name="databaseOptions">The pools of the master database and the log.</param>
+/// <param name="backupOptions">The settings of the backups (whether they are made by a schedule).</param>
+/// <param name="antivirusOptions">The settings of the malware scanner (whether there is one).</param>
 /// <param name="configuration">The configuration (whether the log has a database of its own).</param>
 /// <param name="emailOptions">The e-mail settings (the address of the activation page).</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="seeds">The demo data of the modules.</param>
+/// <param name="environment">The host environment (demo accounts, no scheduled backups and no scanner are expected only in
+/// Development).</param>
 /// <param name="logger">The logger.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
@@ -62,10 +68,13 @@ public sealed partial class DatabaseInitializer(
     IOptions<SeedOptions> options,
     IOptions<OrganizationOptions> organizationOptions,
     IOptions<DatabaseOptions> databaseOptions,
+    IOptions<BackupOptions> backupOptions,
+    IOptions<AntivirusOptions> antivirusOptions,
     IConfiguration configuration,
     IOptions<EmailOptions> emailOptions,
     TimeProvider timeProvider,
     IEnumerable<IModuleSeed> seeds,
+    IHostEnvironment environment,
     ILogger<DatabaseInitializer> logger)
 {
     /// <summary>
@@ -73,6 +82,11 @@ public sealed partial class DatabaseInitializer(
     /// only major release every test runs on (the owner's decision of 2026-12-23).
     /// </summary>
     public const int MinimumServerVersion = 190000;
+
+    /// <summary>
+    /// How far the clocks of the application and of the PostgreSQL server may differ before the start warns.
+    /// </summary>
+    private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// The default unit types created for an empty catalog: code, name, organization flag, icon, description.
@@ -148,6 +162,9 @@ public sealed partial class DatabaseInitializer(
         await ReportConnectionBudgetAsync(cancellationToken);
         await ReportLocaleAsync(cancellationToken);
         await ReportUnsafeSettingsAsync(cancellationToken);
+        await ReportDemoAccountsAsync(cancellationToken);
+        ReportMissingProtections();
+        await ReportClocksAsync(cancellationToken);
         ReportBackupRoot();
 
         // The key of the platform's files exists, or is created now (audited) before anything encrypts with it; a master
@@ -446,6 +463,45 @@ public sealed partial class DatabaseInitializer(
     private static partial void LogLocaleFoldsNothing(ILogger logger, string database);
 
     /// <summary>
+    /// Logs that a cabinet outside Development holds demo accounts people can sign in with.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many active demo accounts have a password.</param>
+    /// <param name="domain">The domain of the demo addresses.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Count} active account(s) at {Domain} have a password: they are demo accounts, which share one password that is no secret, so whoever knows it signs in as any of them that has no authenticator yet and guesses only the second factor of the others. A cabinet people really use must not have them: block them on their cards or erase the databases before the first real document (tools/DemoData/README.md)")]
+    private static partial void LogDemoAccounts(ILogger logger, int count, string domain);
+
+    /// <summary>
+    /// Logs that nothing makes backups by itself.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Scheduled backups are off (Organizations:Backups:Schedule:Enabled): no copy of the platform or of any organization is made unless an operator or a timer of the server runs the commands backup --all and backup platform. Turn the schedule on and keep Organizations:BackupRoot on another machine (docs/DEPLOYMENT.md)")]
+    private static partial void LogNoScheduledBackups(ILogger logger);
+
+    /// <summary>
+    /// Logs that uploads are not scanned for malware.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The malware scan is off (Storage:Antivirus:Host is empty): files people upload are stored and handed to others unscanned. Name the host of a ClamAV daemon there (docs/DEPLOYMENT.md)")]
+    private static partial void LogNoMalwareScan(ILogger logger);
+
+    /// <summary>
+    /// Logs that the clocks of the application and of the PostgreSQL server differ.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="seconds">By how many seconds.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The clocks of this server and of the PostgreSQL server differ by {Seconds} s: the times of signatures, the life of tokens, the deadlines and the audit trail depend on synchronized clocks. Synchronize both with NTP (chrony or systemd-timesyncd, docs/DEPLOYMENT.md)")]
+    private static partial void LogClocksDiffer(ILogger logger, long seconds);
+
+    /// <summary>
+    /// Logs that the clocks could not be compared (the start goes on).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The clocks of this server and of the PostgreSQL server could not be compared; the start goes on")]
+    private static partial void LogClocksNotCompared(ILogger logger, Exception exception);
+
+    /// <summary>
     /// Logs settings of the PostgreSQL server that endanger the data.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -731,6 +787,83 @@ public sealed partial class DatabaseInitializer(
         if (off is not null)
         {
             LogUnsafeSettings(logger, off);
+        }
+    }
+
+    /// <summary>
+    /// Warns, outside Development, of demo accounts people can sign in with (security test of 2026-12-28, S11-04): the
+    /// start refuses <c>Seed:DemoData</c> there, but a cabinet filled for a trial keeps its accounts, and nothing else
+    /// tells that a trial became the real cabinet.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportDemoAccountsAsync(CancellationToken cancellationToken)
+    {
+        if (environment.IsDevelopment())
+        {
+            return;
+        }
+
+        var pattern = "%" + DemoPopulation.Domain;
+        var count = await db.Users.CountAsync(u => u.IsActive && u.PasswordHash != null && EF.Functions.Like(u.Email!, pattern), cancellationToken);
+        if (count > 0)
+        {
+            LogDemoAccounts(logger, count, DemoPopulation.Domain);
+        }
+    }
+
+    /// <summary>
+    /// Warns, outside Development, that the cabinet makes no backups by itself or scans no uploads (security review of
+    /// 2026-12-28, R1, R9): both are off until the operator sets them, and a trial legitimately runs so, but nothing else
+    /// tells that a trial became the real cabinet.
+    /// </summary>
+    private void ReportMissingProtections()
+    {
+        if (environment.IsDevelopment())
+        {
+            return;
+        }
+
+        if (!backupOptions.Value.Schedule.Enabled)
+        {
+            LogNoScheduledBackups(logger);
+        }
+
+        if (!antivirusOptions.Value.IsConfigured)
+        {
+            LogNoMalwareScan(logger);
+        }
+    }
+
+    /// <summary>
+    /// Warns, outside Development, when the clocks of the application and of the PostgreSQL server differ by more than
+    /// <see cref="ClockTolerance"/> (security review of 2026-12-28, R8). The server's moment is compared with the middle of
+    /// the round trip that asked for it; a comparison that fails is logged and stops nothing.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when checked.</returns>
+    private async Task ReportClocksAsync(CancellationToken cancellationToken)
+    {
+        if (environment.IsDevelopment())
+        {
+            return;
+        }
+
+        try
+        {
+            var asked = timeProvider.GetUtcNow();
+            var there = await db.Database.SqlQueryRaw<DateTimeOffset>("SELECT now() AS \"Value\"").SingleAsync(cancellationToken);
+            var answered = timeProvider.GetUtcNow();
+            var difference = (there - (asked + ((answered - asked) / 2))).Duration();
+            if (difference > ClockTolerance)
+            {
+                var seconds = (long)Math.Round(difference.TotalSeconds);
+                LogClocksDiffer(logger, seconds);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogClocksNotCompared(logger, exception);
         }
     }
 

@@ -179,6 +179,23 @@ internal sealed partial class Notifier(
     }
 
     /// <inheritdoc />
+    public async Task ForgetForAsync(Guid person, DateTimeOffset until, CancellationToken cancellationToken)
+    {
+        // Possibly a year of them, so in batches; the planned deliveries go by their foreign key (ON DELETE CASCADE).
+        // What is about the platform (their requests to the support, replies under the news) is no work of the
+        // organization: it stays theirs wherever it is kept.
+        var platform = NotificationRecipients.PlatformKinds;
+        var deleted = await Db.Notifications
+            .Where(n => n.UserId == person && n.CreatedAt <= until && !platform.Contains(n.Kind))
+            .OrderBy(static n => n.CreatedAt)
+            .ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
+        if (deleted > 0)
+        {
+            await PublishUnreadAsync([person], cancellationToken);
+        }
+    }
+
+    /// <inheritdoc />
     public Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken)
         => RequoteAsync(sourceId, null, cancellationToken);
 

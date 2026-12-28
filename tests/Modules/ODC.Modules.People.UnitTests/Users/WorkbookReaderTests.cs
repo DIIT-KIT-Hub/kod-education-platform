@@ -106,6 +106,18 @@ public sealed class WorkbookReaderTests
     }
 
     [Fact]
+    public void A_table_of_shared_texts_is_bounded_before_any_cell_names_one()
+    {
+        // The table is read whole before the sheet: two million short texts and one more, which no cell names, are too
+        // many whatever the sheet holds (security test of 2026-12-28).
+        var exception = Assert.Throws<InvalidDataException>(() => _spreadsheet.Read(Workbook($"<sheetData>{Row(1, "a")}</sheetData>", sharedTexts: 2_000_001), SpreadsheetFormat.Xlsx));
+        Assert.Equal("У файлі Excel забагато даних. Розділіть його на кілька файлів.", exception.Message);
+
+        var read = WorkbookReader.Read(Workbook("<sheetData><row r=\"1\"><c t=\"s\"><v>999</v></c></row></sheetData>", sharedTexts: 1_000), 10, 10);
+        Assert.Equal("3e7", Assert.Single(Assert.Single(read)));
+    }
+
+    [Fact]
     public void A_file_whose_first_sheet_is_empty_has_no_rows()
     {
         Assert.Empty(_spreadsheet.Read(Workbook("<sheetData><row r=\"1\"><c r=\"A1\"/></row></sheetData>"), SpreadsheetFormat.Xlsx));
@@ -155,8 +167,9 @@ public sealed class WorkbookReaderTests
     /// </summary>
     /// <param name="content">The content of the sheet.</param>
     /// <param name="shared">The only shared text, if any.</param>
+    /// <param name="sharedTexts">How many shared texts to write instead: each its own number in hexadecimal.</param>
     /// <returns>The file.</returns>
-    private static MemoryStream Workbook(string content, string? shared = null)
+    private static MemoryStream Workbook(string content, string? shared = null, int sharedTexts = 0)
     {
         const string main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
         const string relations = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -170,7 +183,21 @@ public sealed class WorkbookReaderTests
             Part("xl/_rels/workbook.xml.rels", $"<Relationships xmlns=\"{package}/relationships\"><Relationship Id=\"r1\" Type=\"{relations}/worksheet\" Target=\"sheet1.xml\"/><Relationship Id=\"r2\" Type=\"{relations}/sharedStrings\" Target=\"strings.xml\"/></Relationships>");
             Part("xl/workbook.xml", $"<workbook xmlns=\"{main}\" xmlns:r=\"{relations}\"><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"r1\"/></sheets></workbook>");
             Part("xl/sheet1.xml", $"<worksheet xmlns=\"{main}\">{content}</worksheet>");
-            Part("xl/strings.xml", $"<sst xmlns=\"{main}\">{(shared is null ? string.Empty : $"<si><t xml:space=\"preserve\">{shared}</t></si>")}</sst>");
+            if (sharedTexts == 0)
+            {
+                Part("xl/strings.xml", $"<sst xmlns=\"{main}\">{(shared is null ? string.Empty : $"<si><t xml:space=\"preserve\">{shared}</t></si>")}</sst>");
+            }
+            else
+            {
+                using var table = zip.CreateEntry("xl/strings.xml").Open();
+                table.Write(Encoding.UTF8.GetBytes($"<sst xmlns=\"{main}\">"));
+                for (var number = 0; number < sharedTexts; number++)
+                {
+                    table.Write(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"<si><t>{number:x}</t></si>")));
+                }
+
+                table.Write("</sst>"u8);
+            }
 
             void Part(string name, string xml)
             {

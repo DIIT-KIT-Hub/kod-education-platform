@@ -12,6 +12,11 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 internal static class DemoPopulation
 {
     /// <summary>
+    /// The domain of every demo address, with its <c>@</c>: no real mailbox has it, so an account there is a demo one.
+    /// </summary>
+    public const string Domain = "@odc.local";
+
+    /// <summary>
     /// The address of the demo administrator of the full volume, whom <c>tools/DemoData</c> signs in as: the first
     /// administrator (<c>Seed:AdminEmail</c>) has no password until their owner activates the account.
     /// </summary>

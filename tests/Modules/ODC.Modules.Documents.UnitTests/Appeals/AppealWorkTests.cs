@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Appeals.Commands.CloseAppeal;
 using ODC.Modules.Documents.Appeals.Commands.CreateAppealTopic;
 using ODC.Modules.Documents.Appeals.Commands.CreateNonWorkingDay;
@@ -11,6 +12,7 @@ using ODC.Modules.Documents.Appeals.Commands.ShortenAppeal;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Queries.FindAppealDuplicates;
+using ODC.Modules.Documents.Appeals.Services;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Dtos;
@@ -280,6 +282,17 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.Equal("non_working_day_taken", (await Member(Manager).SendAsync(new CreateNonWorkingDayCommand(new DateOnly(2026, 10, 26), "Інший"))).Error?.Code);
         var request = await TakeAsync(Manager, Received(World.World.A, kind: AppealKind.InformationRequest));
         Assert.Equal(new DateOnly(2026, 10, 29), (await CardAsync(Manager, request)).DueOn);
+    }
+
+    [Fact]
+    public async Task Topics_added_at_the_same_moment_never_pass_the_limit_together()
+    {
+        await FillAsync(Enumerable.Range(1, AppealTopic.MaxTopics - 1).Select(static i => new AppealTopic($"Тема {i}", i)));
+
+        var results = await SendAtOnceAsync(Manager, static i => new CreateAppealTopicCommand($"Нова тема {i}", 500));
+
+        AssertOneFits(results, AppealCatalogDesk.TopicLimitErrorCode);
+        Assert.Equal(AppealTopic.MaxTopics, await World.Db.Set<AppealTopic>().CountAsync(Token));
     }
 
     private async Task<Result> ExtendAsync(Guid id, DateOnly dueOn, DateOnly informedOn, RequestExtensionGround? ground = null, string? decidedBy = Head)

@@ -1,0 +1,26 @@
+# Applies the firewall rules of the stack's containers (stack-egress.sh) after Docker has started, and again whenever
+# Docker is restarted: the rules live in the kernel and are gone after a reboot. Copy to /etc/systemd/system, set the two
+# paths to where the stack lies, then: systemctl daemon-reload && systemctl enable --now odc-stack-egress.service
+#
+# Containers that Docker starts by itself run for a moment before this unit: the rules need the bridges Docker makes.
+# After "docker compose down" and "up" the networks are new: run "systemctl restart odc-stack-egress.service".
+# A monitor asks "sh stack-egress.sh check" (exit 1 with the reason while the rules are not in force for every network).
+
+[Unit]
+Description=Firewall rules of the ODC stack's containers
+Documentation=file:///opt/odc/docs/STACK.md
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/odc/deploy/stack
+# COMPOSE_PROJECT_NAME and the ODC_EGRESS_* lists, when the stack's .env sets them.
+EnvironmentFile=-/opt/odc/deploy/stack/.env
+ExecStart=/bin/sh /opt/odc/deploy/stack/stack-egress.sh apply
+# The rules stay when the unit stops: taking them away would open the containers' ways out.
+
+[Install]
+WantedBy=multi-user.target

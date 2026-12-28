@@ -1,3 +1,5 @@
+using ODC.Modules.Integrations.Mcp.Services;
+
 namespace ODC.Modules.Integrations.ApiKeys.Services;
 
 /// <summary>
@@ -11,7 +13,7 @@ internal static class IntegrationRateLimitPolicies
     public const string Changes = "integration-changes";
 
     /// <summary>
-    /// The requests of the MCP address, per API key.
+    /// The messages of the MCP address, per API key: a request takes one, a batch the rest of its own (<see cref="McpLimits"/>).
     /// </summary>
     public const string Mcp = "mcp";
 }

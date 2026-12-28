@@ -2,11 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Persistence;
+using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Modules.Documents.Packs.Domain;
 using ODC.Modules.Documents.Packs.Persistence;
 using ODC.Modules.Documents.Packs.Services;
 using ODC.Modules.Documents.SavedRoutes.Domain;
 using ODC.Modules.Documents.SavedRoutes.Persistence;
+using ODC.Modules.Documents.SavedRoutes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -65,11 +67,12 @@ internal sealed class InstallDocumentPackHandler(
             return Error.Validation(Texts.T("Оберіть, що саме додати з набору."));
         }
 
-        return await DomainErrors.RunGuardedAsync<DocumentPackInstallationDto>(() => InstallAsync(pack, codes, request.IncludeRoute, me, cancellationToken));
+        return await DomainErrors.RunGuardedAsync<DocumentPackInstallationDto>(() => ModelRules.InTransactionAsync(db, ct => InstallAsync(pack, codes, request.IncludeRoute, me, ct), cancellationToken));
     }
 
     /// <summary>
-    /// Creates what may be created of the choice and records it.
+    /// Creates what may be created of the choice and records it, in the transaction that holds the limits of the types and of
+    /// the base routes.
     /// </summary>
     /// <param name="pack">The pack.</param>
     /// <param name="codes">The chosen types.</param>
@@ -79,6 +82,15 @@ internal sealed class InstallDocumentPackHandler(
     /// <returns>What was done, or the refusal.</returns>
     private async Task<Result<DocumentPackInstallationDto>> InstallAsync(DocumentPack pack, HashSet<string> codes, bool includeRoute, Guid me, CancellationToken cancellationToken)
     {
+        // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+        db.DiscardChanges();
+        audit.Discard();
+        await CountLimits.LockAsync(db, DocumentTypeService.LimitLock, null, cancellationToken);
+        if (includeRoute)
+        {
+            await CountLimits.LockAsync(db, SavedRouteService.LimitLock, null, cancellationToken);
+        }
+
         var plan = await planner.PlanAsync(pack, cancellationToken);
         var chosen = plan.Types.Where(t => codes.Contains(t.Definition.Code)).ToList();
         var toCreate = chosen.FindAll(static t => t.CanCreate);

@@ -3,7 +3,7 @@
 # is not "internal" reaches the internet, the local network and the machine itself. Run as root on the Docker host, after
 # "docker compose up" (the bridges must exist) and again whenever the networks were created anew:
 #
-#   sh stack-egress.sh apply      sh stack-egress.sh show      sh stack-egress.sh remove
+#   sh stack-egress.sh apply      sh stack-egress.sh show      sh stack-egress.sh check      sh stack-egress.sh remove
 #
 # What it lets through, per network of compose.yaml (docs/STACK.md):
 #
@@ -13,13 +13,20 @@
 #   egress-av       the mirrors of the malware definitions:                                        ODC_EGRESS_AV_PORTS
 #   egress-dashboards  nothing: the network exists only so that the port on the loopback is published
 #
-# and never a private, link-local or otherwise special address (the cloud's metadata at 169.254.169.254 among them), nor
-# the machine itself. One exception: ODC_EGRESS_PRIVATE lists "address:port" pairs (space separated) a container may
-# reach although private, such as a mail server or a directory of the organization's own network.
+# and never a private, link-local or otherwise special address (the cloud's metadata at 169.254.169.254 among them). The
+# machine itself is closed to every network of the stack, the internal ones and the proxy's too: the gateway of each is
+# an address of the machine, where its SSH, its databases and whatever else listens on every address would answer a
+# container (security test of 2026-12-28, S11-01). One exception: ODC_EGRESS_PRIVATE lists "address:port" pairs (space
+# separated) a container may reach although private, such as a mail server or a directory of the organization's own
+# network.
 #
 # The rules stand in chains of their own (ODC-EGRESS in DOCKER-USER, ODC-EGRESS-HOST in INPUT), so "remove" takes away
-# exactly what "apply" added. They do not survive a reboot: call "apply" from a unit ordered after docker.service.
-# IPv4 only: the networks of the stack have no IPv6.
+# exactly what "apply" added. "apply" builds the new rules beside the old ones and then puts them in their place, so a
+# second "apply" leaves no moment without rules. They do not survive a reboot, a restart of Docker that makes its chains
+# anew, or networks created anew (their bridges get new names): odc-stack-egress.service beside this file applies them
+# after docker.service, and "check" (exit 1 with the reason) tells a monitor that they are not in force for every
+# network the project has now. Between the start of Docker and the unit the containers that start by themselves run for
+# a moment without the rules. IPv4 only: the networks of the stack have no IPv6 (StackSamplesTests holds that).
 set -eu
 
 project="${COMPOSE_PROJECT_NAME:-odc-stack}"
@@ -30,14 +37,17 @@ av_ports="${ODC_EGRESS_AV_PORTS:-443}"
 private="${ODC_EGRESS_PRIVATE:-}"
 chain=ODC-EGRESS
 host_chain=ODC-EGRESS-HOST
+# The chains "apply" fills; it names the new ones here until they take the place of the old.
+into="$chain"
+into_host="$host_chain"
 
 # Addresses no container of the stack has any business with (RFC 6890).
 special="0.0.0.0/8 10.0.0.0/8 100.64.0.0/10 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.0.0.0/24 192.0.2.0/24 192.168.0.0/16 198.18.0.0/15 198.51.100.0/24 203.0.113.0/24 224.0.0.0/4 240.0.0.0/4"
 
-# The bridge of a network of the stack, or nothing when the network does not exist.
-bridge_of() {
-    id="$(docker network inspect --format '{{.Id}}' "${project}_$1" 2>/dev/null)" || return 0
-    name="$(docker network inspect --format '{{index .Options "com.docker.network.bridge.name"}}' "${project}_$1" 2>/dev/null || true)"
+# The bridge of a network by its full name, or nothing when the network does not exist.
+bridge_named() {
+    id="$(docker network inspect --format '{{.Id}}' "$1" 2>/dev/null)" || return 0
+    name="$(docker network inspect --format '{{index .Options "com.docker.network.bridge.name"}}' "$1" 2>/dev/null || true)"
     if [ -n "$name" ]; then
         echo "$name"
     else
@@ -45,14 +55,72 @@ bridge_of() {
     fi
 }
 
-# Takes the chains out of the tables, whether or not they are there.
-remove() {
-    iptables -w -D DOCKER-USER -j "$chain" 2>/dev/null || true
-    iptables -w -D INPUT -j "$host_chain" 2>/dev/null || true
-    for name in "$chain" "$host_chain"; do
+# The bridge of a network of the stack, or nothing when the network does not exist.
+bridge_of() {
+    bridge_named "${project}_$1"
+}
+
+# Closes the machine itself to every network of the stack: a new connection from a container to an address of the
+# machine is refused, whatever the network. Answers to what the machine began (a published port, a health check) pass.
+close_host() {
+    networks="$(docker network ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}')"
+    if [ -z "$networks" ]; then
+        echo "The project $project has no networks: is COMPOSE_PROJECT_NAME right, and is the stack up?" >&2
+        exit 1
+    fi
+
+    for network in $networks; do
+        bridge="$(bridge_named "$network")"
+        if [ -n "$bridge" ]; then
+            iptables -w -A "$into_host" -i "$bridge" -m conntrack --ctstate NEW -j REJECT --reject-with icmp-admin-prohibited
+        fi
+    done
+}
+
+# Takes a pair of chains out of the tables, whether or not they are there: the one of DOCKER-USER, then the one of INPUT.
+drop() {
+    iptables -w -D DOCKER-USER -j "$1" 2>/dev/null || true
+    iptables -w -D INPUT -j "$2" 2>/dev/null || true
+    for name in "$1" "$2"; do
         iptables -w -F "$name" 2>/dev/null || true
         iptables -w -X "$name" 2>/dev/null || true
     done
+}
+
+# Takes the rules of the stack away, and what an "apply" that was cut off left.
+remove() {
+    drop "$chain" "$host_chain"
+    drop "$chain-NEW" "$host_chain-NEW"
+}
+
+# Tells whether the rules are in force for every network the project has now: exit 1 with the reason otherwise.
+check() {
+    iptables -w -C DOCKER-USER -j "$chain" 2>/dev/null || { echo "The rules of the stack are not applied: DOCKER-USER does not lead to $chain." >&2; exit 1; }
+    iptables -w -C INPUT -j "$host_chain" 2>/dev/null || { echo "The rules of the stack are not applied: INPUT does not lead to $host_chain." >&2; exit 1; }
+    networks="$(docker network ls --filter "label=com.docker.compose.project=$project" --format '{{.Name}}')"
+    if [ -z "$networks" ]; then
+        echo "The project $project has no networks: is COMPOSE_PROJECT_NAME right, and is the stack up?" >&2
+        exit 1
+    fi
+
+    closed="$(iptables -w -S "$host_chain")"
+    for network in $networks; do
+        bridge="$(bridge_named "$network")"
+        if [ -n "$bridge" ] && ! echo "$closed" | grep -q -- "-i $bridge "; then
+            echo "The network $network ($bridge) was created after the rules: run \"stack-egress.sh apply\" again." >&2
+            exit 1
+        fi
+    done
+
+    for name in egress-auth egress-web egress-worker egress-av egress-dashboards; do
+        bridge="$(bridge_of "$name")"
+        if [ -n "$bridge" ] && ! iptables -w -S "$chain" | grep -q -- "-i $bridge -j REJECT"; then
+            echo "The network ${project}_$name ($bridge) has no rule of its way out: run \"stack-egress.sh apply\" again." >&2
+            exit 1
+        fi
+    done
+
+    echo "The rules of the stack are in force."
 }
 
 # The rules of one network: its bridge and the TCP ports it may call (empty: none).
@@ -64,38 +132,47 @@ allow() {
     fi
 
     for pair in $private; do
-        iptables -w -A "$chain" -i "$bridge" -p tcp -d "${pair%:*}" --dport "${pair##*:}" -j RETURN
+        iptables -w -A "$into" -i "$bridge" -p tcp -d "${pair%:*}" --dport "${pair##*:}" -j RETURN
     done
 
     for range in $special; do
-        iptables -w -A "$chain" -i "$bridge" -d "$range" -j REJECT --reject-with icmp-admin-prohibited
+        iptables -w -A "$into" -i "$bridge" -d "$range" -j REJECT --reject-with icmp-admin-prohibited
     done
 
     if [ -n "$2" ]; then
-        iptables -w -A "$chain" -i "$bridge" -p tcp -m multiport --dports "$2" -j RETURN
+        iptables -w -A "$into" -i "$bridge" -p tcp -m multiport --dports "$2" -j RETURN
     fi
 
-    iptables -w -A "$chain" -i "$bridge" -j REJECT --reject-with icmp-admin-prohibited
-    # The machine itself: its SSH, its databases, the Docker socket's neighbours.
-    iptables -w -A "$host_chain" -i "$bridge" -m conntrack --ctstate NEW -j REJECT --reject-with icmp-admin-prohibited
+    iptables -w -A "$into" -i "$bridge" -j REJECT --reject-with icmp-admin-prohibited
     echo "${project}_$1 ($bridge): ${2:-nothing}"
 }
 
 case "${1:-}" in
     apply)
         iptables -w -n -L DOCKER-USER >/dev/null 2>&1 || { echo "There is no DOCKER-USER chain: is Docker running with iptables?" >&2; exit 1; }
-        remove
-        iptables -w -N "$chain"
-        iptables -w -N "$host_chain"
+        # The new rules are built beside the ones in force and put before them; only then do the old ones go and the new
+        # take their names. A failure on the way leaves the old rules as they were.
+        into="$chain-NEW"
+        into_host="$host_chain-NEW"
+        drop "$into" "$into_host"
+        iptables -w -N "$into"
+        iptables -w -N "$into_host"
         # Answers to what came in through the published port, and to what was let out.
-        iptables -w -A "$chain" -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+        iptables -w -A "$into" -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
         allow egress-auth "$auth_ports"
         allow egress-web "$web_ports"
         allow egress-worker "$worker_ports"
         allow egress-av "$av_ports"
         allow egress-dashboards ""
-        iptables -w -I DOCKER-USER 1 -j "$chain"
-        iptables -w -I INPUT 1 -j "$host_chain"
+        close_host
+        iptables -w -I DOCKER-USER 1 -j "$into"
+        iptables -w -I INPUT 1 -j "$into_host"
+        drop "$chain" "$host_chain"
+        iptables -w -E "$into" "$chain"
+        iptables -w -E "$into_host" "$host_chain"
+        ;;
+    check)
+        check
         ;;
     remove)
         remove
@@ -106,7 +183,7 @@ case "${1:-}" in
         iptables -w -n -v -L "$host_chain" 2>/dev/null || true
         ;;
     *)
-        echo "Usage: stack-egress.sh apply|show|remove" >&2
+        echo "Usage: stack-egress.sh apply|show|check|remove" >&2
         exit 2
         ;;
 esac

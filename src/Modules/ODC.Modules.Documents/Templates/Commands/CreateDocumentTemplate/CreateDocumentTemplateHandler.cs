@@ -27,6 +27,7 @@ namespace ODC.Modules.Documents.Templates.Commands.CreateDocumentTemplate;
 /// <param name="files">The space of the files.</param>
 /// <param name="storage">The private file storage.</param>
 /// <param name="scan">Looks for malware in the file.</param>
+/// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class CreateDocumentTemplateHandler(
     OrganizationDbContext db,
@@ -35,6 +36,7 @@ internal sealed class CreateDocumentTemplateHandler(
     DocumentFiles files,
     IFileStorage storage,
     UploadScan scan,
+    IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<CreateDocumentTemplateCommand, Result<Guid>>
 {
     /// <inheritdoc />
@@ -51,9 +53,9 @@ internal sealed class CreateDocumentTemplateHandler(
             return Error.Validation(Texts.T("Оберіть вид документа зі списку."));
         }
 
-        if (await db.DocumentTemplates.CountAsync(t => t.DocumentTypeId == request.TypeId, cancellationToken) >= DocumentTemplate.MaxPerType)
+        if (await CheckRoomAsync(request.TypeId, cancellationToken) is { } full)
         {
-            return Error.Validation(Texts.T("Вид документа може мати не більше {0} шаблонів. Видаліть непотрібні, щоб додати новий.", DocumentTemplate.MaxPerType), "document_template_limit");
+            return full;
         }
 
         if (await templates.CheckNameAsync(request.Name, null, cancellationToken) is { } taken)
@@ -89,14 +91,28 @@ internal sealed class CreateDocumentTemplateHandler(
         var saved = false;
         try
         {
-            var result = await DomainErrors.RunGuardedAsync<Guid>(async () =>
-            {
-                var file = new StoredFile(request.File.FileName, DocumentFileRules.DocumentTypes[DocumentTemplateService.Extension], blob.Size, blob.Sha256, blob.StorageKey);
-                var template = new DocumentTemplate(request.TypeId, request.Name, file, inspected.Value, me, timeProvider.GetUtcNow());
-                db.DocumentTemplates.Add(template);
-                var stored = await templates.SaveAsync(template, AuditActions.DocumentTemplateCreated, cancellationToken);
-                return stored.IsSuccess ? template.Id : stored.Error;
-            });
+            var result = await DomainErrors.RunGuardedAsync<Guid>(() => ModelRules.InTransactionAsync<Result<Guid>>(
+                db,
+                async ct =>
+                {
+                    // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                    db.DiscardChanges();
+                    audit.Discard();
+
+                    // Others may have added theirs while the file was scanned and stored: counted again, now one at a time.
+                    await CountLimits.LockAsync(db, "document-templates", request.TypeId, ct);
+                    if (await CheckRoomAsync(request.TypeId, ct) is { } filled)
+                    {
+                        return filled;
+                    }
+
+                    var file = new StoredFile(request.File.FileName, DocumentFileRules.DocumentTypes[DocumentTemplateService.Extension], blob.Size, blob.Sha256, blob.StorageKey);
+                    var template = new DocumentTemplate(request.TypeId, request.Name, file, inspected.Value, me, timeProvider.GetUtcNow());
+                    db.DocumentTemplates.Add(template);
+                    var stored = await templates.SaveAsync(template, AuditActions.DocumentTemplateCreated, ct);
+                    return stored.IsSuccess ? template.Id : stored.Error;
+                },
+                cancellationToken));
             saved = result.IsSuccess;
             return result;
         }
@@ -108,4 +124,15 @@ internal sealed class CreateDocumentTemplateHandler(
             }
         }
     }
+
+    /// <summary>
+    /// Refuses one template more than a type takes.
+    /// </summary>
+    /// <param name="typeId">The type.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The error, or <see langword="null"/>.</returns>
+    private async Task<Error?> CheckRoomAsync(Guid typeId, CancellationToken cancellationToken)
+        => await db.DocumentTemplates.CountAsync(t => t.DocumentTypeId == typeId, cancellationToken) >= DocumentTemplate.MaxPerType
+            ? Error.Validation(Texts.T("Вид документа може мати не більше {0} шаблонів. Видаліть непотрібні, щоб додати новий.", DocumentTemplate.MaxPerType), "document_template_limit")
+            : null;
 }

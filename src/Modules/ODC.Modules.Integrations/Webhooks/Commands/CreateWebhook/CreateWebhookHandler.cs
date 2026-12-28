@@ -7,6 +7,7 @@ using ODC.Modules.Integrations.Webhooks.Persistence;
 using ODC.Modules.Integrations.Webhooks.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.Platform.Shared.Identity;
@@ -23,7 +24,14 @@ namespace ODC.Modules.Integrations.Webhooks.Commands.CreateWebhook;
 /// <param name="webhooks">What the slices of the webhooks share.</param>
 /// <param name="secrets">Protects the secret.</param>
 /// <param name="options">The limits.</param>
-internal sealed class CreateWebhookHandler(OrganizationDbContext db, ICurrentUser currentUser, WebhookService webhooks, WebhookSecrets secrets, IOptions<WebhookOptions> options) : IRequestHandler<CreateWebhookCommand, Result<WebhookSecretDto>>
+/// <param name="audit">The audit trail.</param>
+internal sealed class CreateWebhookHandler(
+    OrganizationDbContext db,
+    ICurrentUser currentUser,
+    WebhookService webhooks,
+    WebhookSecrets secrets,
+    IOptions<WebhookOptions> options,
+    IAuditLogger audit) : IRequestHandler<CreateWebhookCommand, Result<WebhookSecretDto>>
 {
     /// <summary>The code of the refusal of one webhook too many.</summary>
     public const string LimitCode = "webhook_limit";
@@ -37,21 +45,34 @@ internal sealed class CreateWebhookHandler(OrganizationDbContext db, ICurrentUse
             return Error.Unauthorized();
         }
 
-        var limit = options.Value.MaxPerOrganization;
-        if (await db.WebhookSubscriptions.CountAsync(cancellationToken) >= limit)
+        var created = await DomainErrors.RunGuardedAsync<WebhookSecretDto>(() => ModelRules.InTransactionAsync<Result<WebhookSecretDto>>(
+            db,
+            async ct =>
+            {
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                audit.Discard();
+                await CountLimits.LockAsync(db, "webhooks", null, ct);
+                var limit = options.Value.MaxPerOrganization;
+                if (await db.WebhookSubscriptions.CountAsync(ct) >= limit)
+                {
+                    return Error.Conflict(Texts.T("В організації вже {0} вебхуків — це найбільша кількість. Видаліть зайвий і створіть новий.", limit), LimitCode);
+                }
+
+                var subscription = new WebhookSubscription(me);
+                subscription.Set(request.Name, WebhookAddress.Normalize(request.Url, options.Value.ListPorts()), request.Events, request.IsActive);
+                var secret = WebhookSecrets.Create();
+                subscription.SetSecret(secrets.Protect(subscription.Id, secret));
+                db.WebhookSubscriptions.Add(subscription);
+                var saved = await webhooks.SaveAsync(subscription, AuditActions.WebhookCreated, ct);
+                return saved.IsSuccess ? new WebhookSecretDto(subscription.Id, secret) : saved.Error;
+            },
+            cancellationToken));
+        if (created.IsSuccess)
         {
-            return Error.Conflict(Texts.T("В організації вже {0} вебхуків — це найбільша кількість. Видаліть зайвий і створіть новий.", limit), LimitCode);
+            webhooks.Wake();
         }
 
-        return await DomainErrors.RunGuardedAsync<WebhookSecretDto>(async () =>
-        {
-            var subscription = new WebhookSubscription(me);
-            subscription.Set(request.Name, WebhookAddress.Normalize(request.Url, options.Value.ListPorts()), request.Events, request.IsActive);
-            var secret = WebhookSecrets.Create();
-            subscription.SetSecret(secrets.Protect(subscription.Id, secret));
-            db.WebhookSubscriptions.Add(subscription);
-            var saved = await webhooks.SaveAsync(subscription, AuditActions.WebhookCreated, cancellationToken);
-            return saved.IsSuccess ? new WebhookSecretDto(subscription.Id, secret) : saved.Error;
-        });
+        return created;
     }
 }

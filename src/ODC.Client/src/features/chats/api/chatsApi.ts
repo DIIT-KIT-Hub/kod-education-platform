@@ -389,9 +389,12 @@ export const chatApi = {
     /**
      * Opens the one-to-one chat with a person.
      * @param userId The person.
+     * @param email The address the people picker answered for the person, sent by a guest of the organization: the server
+     * lets a guest begin a chat with somebody they share none with only by the whole address, never by an identifier alone.
      * @returns The chat.
      */
-    openDirect: (userId: string) => unwrap(api.POST("/api/v1/chats/direct", { body: { userId } })),
+    openDirect: (userId: string, email?: string) =>
+        unwrap(api.POST("/api/v1/chats/direct", { body: email ? { userId, email } : { userId } })),
 
     /**
      * Creates a group chat.

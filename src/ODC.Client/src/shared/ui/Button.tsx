@@ -58,6 +58,11 @@ export type ButtonProps = CommonProps &
 export interface ButtonLinkProps extends CommonProps {
     /** An application route (client-side navigation). */
     readonly to?: string;
+    /**
+     * What the history entry of `to` carries beside its view: only a press of this link puts it there, so the opened
+     * page can tell the press from an address somebody was led to.
+     */
+    readonly state?: Readonly<Record<string, unknown>>;
     /** A URL outside the application (full page load), e.g. a page not yet moved to the application. */
     readonly href?: string;
     /** Downloads the `href` as a file with this name (an empty string keeps the server name). */
@@ -154,6 +159,7 @@ export function Button({
  */
 export function ButtonLink({
     to,
+    state,
     href,
     download,
     newTab,
@@ -167,6 +173,7 @@ export function ButtonLink({
     children,
     className,
 }: ButtonLinkProps) {
+    const target = to ? viewTarget(to) : undefined;
     const content = (
         <Content icon={icon} iconEnd={iconEnd} iconOnly={iconOnly}>
             {children}
@@ -178,8 +185,8 @@ export function ButtonLink({
         "data-ghost": variant === "ghost" || undefined,
         "data-primary": (variant ?? "primary") === "primary" || undefined,
     };
-    return to ? (
-        <Link {...viewTarget(to)} {...props}>
+    return target ? (
+        <Link {...target} state={state ? { ...target.state, ...state } : target.state} {...props}>
             {content}
         </Link>
     ) : (

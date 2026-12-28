@@ -60,6 +60,17 @@ internal interface INotifier
     Task ForgetAsync(Guid entityId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Deletes every notification about the organization's work a person got up to a moment, read ones too, in the
+    /// organization of the scope; what was still to go outside the cabinet about them goes with them. Those about the
+    /// platform (requests to the support, replies under the news) stay.
+    /// </summary>
+    /// <param name="person">The person.</param>
+    /// <param name="until">The last moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task that completes when deleted.</returns>
+    Task ForgetForAsync(Guid person, DateTimeOffset until, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Erases what notifications quote of a deleted chat message (the organization of the scope) or comment under the news
     /// (a scope of the master database: every active organization).
     /// </summary>

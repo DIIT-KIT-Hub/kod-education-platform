@@ -1,9 +1,11 @@
 using System.Text;
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
+using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.DeleteRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.RegisterDocument;
 using ODC.Modules.Documents.Registration.Commands.UpdateDocumentRegistration;
@@ -252,5 +254,19 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
         Assert.Contains("ВХ-2026/000001", text, StringComparison.Ordinal);
         Assert.DoesNotContain("55-А", text, StringComparison.Ordinal);
         Assert.Contains(AuditActions.RegistrationBookExported, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task Journals_added_at_the_same_moment_never_pass_the_limit_together()
+    {
+        var builtIn = await World.Db.Set<RegistrationJournal>().CountAsync(Token);
+        await FillAsync(Enumerable.Range(1, RegistrationJournal.MaxJournals - 1 - builtIn).Select(static i => new RegistrationJournal($"J{i}", $"Журнал {i}", DocumentFlow.Internal)));
+
+        var results = await SendAtOnceAsync(
+            World.RegistrarA,
+            static i => new CreateRegistrationJournalCommand($"N{i}", $"Новий журнал {i}", DocumentFlow.Internal, new RegistrationJournalSettingsDto(null, 100, true, [])));
+
+        AssertOneFits(results, "registration_journal_limit");
+        Assert.Equal(RegistrationJournal.MaxJournals, await World.Db.Set<RegistrationJournal>().CountAsync(Token));
     }
 }

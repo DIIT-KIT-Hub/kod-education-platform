@@ -85,8 +85,8 @@ internal sealed class CreateApiKeyHandler(
     }
 
     /// <summary>
-    /// Saves the key with its audit entry and its e-mail; the lock of the account keeps the count and the security stamp as
-    /// they were read until the commit.
+    /// Saves the key with its audit entry and its e-mail; the lock of the limit keeps the count, and that of the account the
+    /// security stamp, as they were read until the commit.
     /// </summary>
     /// <param name="me">The owner.</param>
     /// <param name="request">The request.</param>
@@ -99,6 +99,7 @@ internal sealed class CreateApiKeyHandler(
         audit.Discard();
         outbox.Discard();
         db.DiscardChanges();
+        await CountLimits.LockAsync(db, "api-keys", me, cancellationToken);
         await saves.EnsureSignInStandsAsync(me, SignInLock.FamilyAndAccount, cancellationToken);
 
         var now = time.GetUtcNow();

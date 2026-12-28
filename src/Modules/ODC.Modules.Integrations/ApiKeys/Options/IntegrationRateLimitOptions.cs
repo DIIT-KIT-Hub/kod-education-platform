@@ -15,7 +15,7 @@ public sealed class IntegrationRateLimitOptions
     public int IntegrationChanges { get; set; } = 60;
 
     /// <summary>
-    /// Gets or sets how many requests a minute one API key sends to the MCP address.
+    /// Gets or sets how many messages a minute one API key sends to the MCP address; a batch counts by its messages.
     /// </summary>
     [Range(1, 10_000)]
     public int Mcp { get; set; } = 120;

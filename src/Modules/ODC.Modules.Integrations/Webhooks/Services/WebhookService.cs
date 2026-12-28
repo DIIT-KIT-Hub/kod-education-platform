@@ -55,7 +55,8 @@ internal sealed class WebhookService(OrganizationDbContext db, IAuditLogger audi
         => db.WebhookSubscriptions.FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
 
     /// <summary>
-    /// Saves a changed webhook with its audit entry.
+    /// Saves a changed webhook with its audit entry. The caller wakes the sender (<see cref="Wake"/>) once the change is
+    /// committed.
     /// </summary>
     /// <param name="subscription">The webhook.</param>
     /// <param name="action">The audit action.</param>
@@ -68,14 +69,12 @@ internal sealed class WebhookService(OrganizationDbContext db, IAuditLogger audi
         try
         {
             await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
         }
         catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, WebhookConfiguration.NameIndex))
         {
             return Error.Conflict(Texts.T("Вебхук із такою назвою вже є. Оберіть іншу назву."), NameTakenCode);
         }
-
-        Wake();
-        return Result.Success();
     }
 
     /// <summary>

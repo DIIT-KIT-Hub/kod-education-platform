@@ -312,8 +312,8 @@ msgid "{name}: місце {place} з {count}"
 msgstr "{name}: місце {place} з {count}"
 
 #: src/features/external/components/Identification.tsx
-msgid "{organization} запрошує Вас підписати документ. Щоб відкрити його, зчитайте свій ключ кваліфікованого електронного підпису."
-msgstr "{organization} запрошує Вас підписати документ. Щоб відкрити його, зчитайте свій ключ кваліфікованого електронного підпису."
+msgid "{organization} запрошує Вас підписати документ. Щоб відкрити його, зчитайте свій ключ електронного підпису."
+msgstr "{organization} запрошує Вас підписати документ. Щоб відкрити його, зчитайте свій ключ електронного підпису."
 
 #: src/features/documents/components/ResolutionItem.tsx
 msgid "{reported}, звіт за відсутню людину: {substitute}"
@@ -1969,8 +1969,8 @@ msgid "Введіть код із листа."
 msgstr "Введіть код із листа."
 
 #: src/features/external/pages/SignPage.tsx
-msgid "Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ кваліфікованого електронного підпису."
-msgstr "Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ кваліфікованого електронного підпису."
+msgid "Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ електронного підпису."
+msgstr "Введіть код із листа. Обліковий запис не потрібен: знадобиться лише Ваш ключ електронного підпису."
 
 #. placeholder {0}: organization?.code ?? ""
 #: src/features/admin/components/OrganizationActions.tsx
@@ -7678,6 +7678,10 @@ msgstr "За центром"
 msgid "За цим актом документи знищать назавжди"
 msgstr "За цим актом документи знищать назавжди"
 
+#: src/features/chats/pages/ChatsPage.tsx
+msgid "За цим посиланням починається чат із людиною, з якою Ви ще не листувалися."
+msgstr "За цим посиланням починається чат із людиною, з якою Ви ще не листувалися."
+
 #: src/features/documents/pages/SealUsesPage.tsx
 msgid "За цими умовами печатку не накладали"
 msgstr "За цими умовами печатку не накладали"
@@ -9820,6 +9824,10 @@ msgctxt "audit-entity"
 msgid "Зображення"
 msgstr "Зображення"
 
+#: src/shared/preview/FilePreview.tsx
+msgid "Зображення завелике, щоб показати його тут. Завантажте його й відкрийте у своїй програмі."
+msgstr "Зображення завелике, щоб показати його тут. Завантажте його й відкрийте у своїй програмі."
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зображення не може бути більшим за 15 МБ."
 msgstr "Зображення не може бути більшим за 15 МБ."
@@ -11291,8 +11299,8 @@ msgid "Кожен підписант має підписати ключем ECDS
 msgstr "Кожен підписант має підписати ключем ECDSA або RSA. Ключ ДСТУ 4145 не підійде."
 
 #: src/features/documents/components/StartAcquaintanceDialog.tsx
-msgid "Кожен підпише заяву про ознайомлення своїм кваліфікованим підписом. Сам документ при цьому не підписують."
-msgstr "Кожен підпише заяву про ознайомлення своїм кваліфікованим підписом. Сам документ при цьому не підписують."
+msgid "Кожен підпише заяву про ознайомлення своїм електронним підписом. Сам документ при цьому не підписують."
+msgstr "Кожен підпише заяву про ознайомлення своїм електронним підписом. Сам документ при цьому не підписують."
 
 #: src/features/documents/components/AnnexesEditor.tsx
 #: src/features/documents/components/StagedAnnexes.tsx
@@ -20082,6 +20090,10 @@ msgstr "Почати зараз"
 msgid "Почати новий чат"
 msgstr "Почати новий чат"
 
+#: src/features/chats/pages/ChatsPage.tsx
+msgid "Почати новий чат?"
+msgstr "Почати новий чат?"
+
 #: src/features/admin/components/MaintenanceForm.tsx
 msgid "Почати обслуговування"
 msgstr "Почати обслуговування"
@@ -20091,6 +20103,7 @@ msgid "Почати обслуговування зараз?"
 msgstr "Почати обслуговування зараз?"
 
 #: src/features/chats/components/NewChatDialog.tsx
+#: src/features/chats/pages/ChatsPage.tsx
 msgid "Почати чат"
 msgstr "Почати чат"
 

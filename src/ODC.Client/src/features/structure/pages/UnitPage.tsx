@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import type { UnitDetailsDto, UnitStaffItemDto } from "@/shared/api/schema";
 import { readGridView } from "@/shared/lib/gridView";
+import { startsChat } from "@/shared/lib/startChat";
 import { unitTypeIcon } from "@/shared/lib/unitTypeIcons";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -211,7 +212,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
             actions: true,
             render: (item) =>
                 item.userId === user.id ? null : (
-                    <ButtonLink to={`/chats?with=${item.userId}`} variant="ghost" size="sm" icon={MessageCircle}>
+                    <ButtonLink to={`/chats?with=${item.userId}`} state={startsChat} variant="ghost" size="sm" icon={MessageCircle}>
                         {t`Написати`}
                     </ButtonLink>
                 ),

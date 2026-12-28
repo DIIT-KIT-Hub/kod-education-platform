@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Persistence;
@@ -153,6 +154,16 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
             .Select(static d => d.RegistrationNumber ?? d.Title)
             .FirstOrDefaultAsync(cancellationToken);
     }
+
+    /// <summary>
+    /// Takes the lock of the limit of the cases of a year (<see cref="CaseFile.MaxPerYear"/>) before they are counted, until the
+    /// caller's transaction ends.
+    /// </summary>
+    /// <param name="year">The year.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public Task LockYearAsync(int year, CancellationToken cancellationToken)
+        => CountLimits.LockAsync(db, string.Create(CultureInfo.InvariantCulture, $"case-files:{year}"), null, cancellationToken);
 
     /// <summary>
     /// Records an action on a case.

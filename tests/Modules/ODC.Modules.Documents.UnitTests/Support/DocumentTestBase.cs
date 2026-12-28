@@ -10,6 +10,8 @@ using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
+using ODC.SharedKernel.Messaging;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Support;
 
@@ -113,7 +115,7 @@ public abstract class DocumentTestBase : IDisposable
     /// <param name="serials">The serial numbers in the signature file (the signer's own last); the signer's e-mail when empty.</param>
     /// <param name="baseSignatureId">The signature the new one is added to (the newest one when null and cumulative).</param>
     /// <returns>The result.</returns>
-    internal async Task<ODC.SharedKernel.Results.Result<Guid>> SignAsync(
+    internal async Task<Result<Guid>> SignAsync(
         User signer,
         Guid documentId,
         SignatureFormat format = SignatureFormat.CAdES,
@@ -165,5 +167,56 @@ public abstract class DocumentTestBase : IDisposable
             .Select(static d => new { d.Id, d.Revision })
             .ToListAsync(TestContext.Current.CancellationToken);
         return new(documentId, DocumentStatus.InSigning, await RevisionAsync(documentId), annexes.ConvertAll(static a => new AnnexRevision(a.Id, a.Revision)));
+    }
+
+    /// <summary>
+    /// Asserts that of commands sent at the same moment, with room for one, exactly one succeeded and every other met the
+    /// limit.
+    /// </summary>
+    /// <typeparam name="T">What a command answers.</typeparam>
+    /// <param name="results">The answers.</param>
+    /// <param name="code">The error code of the limit.</param>
+    private protected static void AssertOneFits<T>(IReadOnlyCollection<Result<T>> results, string code)
+    {
+        Assert.All(results.Where(static r => !r.IsSuccess), r => Assert.Equal((ErrorType.Validation, code), (r.Error!.Type, r.Error.Code)));
+        Assert.Single(results, static r => r.IsSuccess);
+    }
+
+    /// <summary>
+    /// Sends eight commands of a person at the same moment, each a request of its own with contexts of its own.
+    /// </summary>
+    /// <typeparam name="T">What a command answers.</typeparam>
+    /// <param name="user">The person.</param>
+    /// <param name="command">Makes the command of a number from zero.</param>
+    /// <returns>The answers.</returns>
+    private protected async Task<IReadOnlyList<Result<T>>> SendAtOnceAsync<T>(User user, Func<int, IRequest<Result<T>>> command)
+    {
+        var contexts = Enumerable.Range(0, 8).Select(_ => World.OpenContext()).ToList();
+        try
+        {
+            var sessions = contexts.ConvertAll(context => World.As(user, context));
+            return await Task.WhenAll(sessions.Select((session, i) => session.SendAsync(command(i))));
+        }
+        finally
+        {
+            foreach (var context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds rows of the organization past the slices, to fill a list up to its limit.
+    /// </summary>
+    /// <typeparam name="T">The entity.</typeparam>
+    /// <param name="rows">The rows.</param>
+    /// <returns>A task.</returns>
+    private protected async Task FillAsync<T>(IEnumerable<T> rows)
+        where T : class
+    {
+        await using var db = World.OpenContext();
+        db.AddRange(rows);
+        await db.SaveChangesAsync(TestContext.Current.CancellationToken);
     }
 }

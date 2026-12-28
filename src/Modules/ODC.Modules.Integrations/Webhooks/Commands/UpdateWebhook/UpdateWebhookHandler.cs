@@ -25,10 +25,16 @@ internal sealed class UpdateWebhookHandler(WebhookService webhooks, IOptions<Web
             return Error.NotFound();
         }
 
-        return await DomainErrors.RunGuardedAsync(async () =>
+        var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
             subscription.Set(request.Name, WebhookAddress.Normalize(request.Url, options.Value.ListPorts()), request.Events, request.IsActive);
             return await webhooks.SaveAsync(subscription, AuditActions.WebhookUpdated, cancellationToken);
         });
+        if (saved.IsSuccess)
+        {
+            webhooks.Wake();
+        }
+
+        return saved;
     }
 }

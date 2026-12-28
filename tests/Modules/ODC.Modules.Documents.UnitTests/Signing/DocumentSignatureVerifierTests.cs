@@ -160,6 +160,19 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_signature_file_is_the_signature_and_nothing_after_it()
+    {
+        // Security test S9-01: the decoder read the first object and ignored the rest, so the same signature with bytes
+        // behind it was another file to every digest, and a place for bytes nobody signed.
+        var signature = Cades(Document, _signer);
+        Assert.True(Verifier().Verify(Evidence(SignatureFormat.CAdES, signature)).IsSuccess);
+
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, [.. signature, 0x00]))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, [.. signature, .. "\r\nдодано"u8]))));
+        Assert.Equal("signature_unreadable", Code(Verifier().Verify(Evidence(SignatureFormat.CAdES, [.. signature, .. signature]))));
+    }
+
+    [Fact]
     public void The_certificate_must_be_the_signers_qualified_signing_certificate_in_force()
     {
         using var other = _authority.Issue(TestAuthority.Person("Франко", "Іван Якович", "3000011113"), Now.AddYears(-1), Now.AddYears(1));

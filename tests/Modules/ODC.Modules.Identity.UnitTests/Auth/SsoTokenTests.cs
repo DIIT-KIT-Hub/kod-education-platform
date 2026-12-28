@@ -68,7 +68,8 @@ public sealed class SsoTokenTests : IDisposable
     {
         { "iss", "iss", "\"https://login.idp.example/\"" },
         { "aud", "aud", "\"another-client\"" },
-        { "aud", "azp", "[\"odc-cabinet\",\"another-client\"]" },
+        { "aud", "aud", "[\"odc-cabinet\",\"another-client\"]" },
+        { "aud", "aud", "[]" },
         { "azp", "azp", "\"another-client\"" },
         { "exp", "signature", null },
         { "iat", "iat", null },
@@ -114,6 +115,43 @@ public sealed class SsoTokenTests : IDisposable
 
         // The library refuses an issuer, an audience or an end of its own before the cabinet names the claim.
         Assert.True(check.Problem == problem || check.Problem == "signature", check.Problem);
+    }
+
+    [Fact]
+    public async Task A_token_for_another_audience_too_is_refused_though_the_cabinet_is_its_authorized_party()
+    {
+        var claims = _server.Claims(Nonce, "subject-1", Email);
+        claims["aud"] = new JsonArray(FakeIdentityProvider.ClientId, "another-client");
+        claims["azp"] = FakeIdentityProvider.ClientId;
+
+        var check = await CheckAsync(_server.Sign(claims));
+
+        Assert.Null(check.Identity);
+        Assert.Equal("aud", check.Problem);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_token_for_the_cabinet_alone_is_accepted_as_a_text_and_as_a_list(bool list, bool party)
+    {
+        var claims = _server.Claims(Nonce, "subject-1", Email);
+        if (list)
+        {
+            claims["aud"] = new JsonArray(FakeIdentityProvider.ClientId);
+        }
+
+        if (party)
+        {
+            claims["azp"] = FakeIdentityProvider.ClientId;
+        }
+
+        var check = await CheckAsync(_server.Sign(claims));
+
+        Assert.Null(check.Problem);
+        Assert.NotNull(check.Identity);
     }
 
     [Fact]

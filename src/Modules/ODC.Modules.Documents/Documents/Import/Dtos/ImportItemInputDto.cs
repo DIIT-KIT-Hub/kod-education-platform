@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
@@ -49,19 +50,22 @@ public sealed class ImportItemInputDto
     /// </summary>
     [Display(Name = "Власні поля")]
     [MaxLength(DocumentFields.MaxFields)]
-    public List<DocumentFieldInputDto> Fields { get; set; } = [];
+    [AllowNull]
+    public List<DocumentFieldInputDto> Fields { get; set => field = value ?? []; } = [];
 
     /// <summary>
     /// Gets or sets the tags.
     /// </summary>
     [Display(Name = "Теги")]
     [MaxLength(DocumentTag.MaxPerDocument)]
-    public List<string> Tags { get; set; } = [];
+    [AllowNull]
+    public List<string> Tags { get; set => field = value ?? []; } = [];
 
     /// <summary>
     /// Gets or sets the counterparties.
     /// </summary>
     [Display(Name = "Контрагенти")]
     [MaxLength(DocumentCounterparty.MaxPerDocument)]
-    public List<Guid> CounterpartyIds { get; set; } = [];
+    [AllowNull]
+    public List<Guid> CounterpartyIds { get; set => field = value ?? []; } = [];
 }

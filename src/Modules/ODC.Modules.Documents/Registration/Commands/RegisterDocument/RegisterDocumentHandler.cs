@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Persistence;
+using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Domain;
@@ -80,15 +81,11 @@ internal sealed class RegisterDocumentHandler(
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            if (request.AnswersDocumentId is { } answered && await LinkAnswerAsync(document, journal, answered, cancellationToken) is { } refused)
-            {
-                return refused;
-            }
-
             try
             {
-                await SaveAsync(package, journal, facts, me, cancellationToken);
-                return Result.Success();
+                return await SaveAsync(package, journal, facts, request.AnswersDocumentId, me, cancellationToken) is { } refused
+                    ? refused
+                    : Result.Success();
             }
             catch (DbUpdateException exception) when (RegistrationDesk.IsDuplicate(exception))
             {
@@ -102,21 +99,22 @@ internal sealed class RegisterDocumentHandler(
     }
 
     /// <summary>
-    /// Registers and saves; one interrupted, or one whose index another document took meanwhile, answers 409
+    /// Links the answer, registers and saves; one interrupted, or one whose index another document took meanwhile, answers 409
     /// <c>concurrency</c>: the counter went back with the transaction.
     /// </summary>
     /// <param name="package">The document with its annexes.</param>
     /// <param name="journal">The journal.</param>
     /// <param name="facts">What the registrar wrote.</param>
+    /// <param name="answeredId">The document it answers, if any.</param>
     /// <param name="registrarId">The registrar.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private async Task SaveAsync(DocumentPackage package, RegistrationJournal journal, RegistrationFacts facts, Guid registrarId, CancellationToken cancellationToken)
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private async Task<Error?> SaveAsync(DocumentPackage package, RegistrationJournal journal, RegistrationFacts facts, Guid? answeredId, Guid registrarId, CancellationToken cancellationToken)
     {
         var began = false;
         try
         {
-            _ = await ModelRules.InTransactionAsync(
+            return await ModelRules.InTransactionAsync<Error?>(
                 db,
                 async ct =>
                 {
@@ -126,9 +124,14 @@ internal sealed class RegisterDocumentHandler(
                     }
 
                     began = true;
+                    if (answeredId is { } answered && await LinkAnswerAsync(package.Main, journal, answered, ct) is { } refused)
+                    {
+                        return refused;
+                    }
+
                     _ = await registrar.RegisterAsync(package, journal, facts, registrarId, ct);
                     await db.SaveChangesAsync(ct);
-                    return true;
+                    return null;
                 },
                 cancellationToken);
         }
@@ -139,7 +142,8 @@ internal sealed class RegisterDocumentHandler(
     }
 
     /// <summary>
-    /// Links an outgoing document with the incoming one it answers, which the registrar has to see.
+    /// Links an outgoing document with the incoming one it answers, which the registrar has to see, in the transaction that
+    /// saves the link.
     /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="journal">The journal it is registered in.</param>
@@ -161,6 +165,7 @@ internal sealed class RegisterDocumentHandler(
             return Error.Validation(Texts.T("Відповіддю на вхідний документ може бути лише вихідний."));
         }
 
+        await CountLimits.LockAsync(db, DocumentLinkDesk.LimitLock, document.Id, cancellationToken);
         var links = await db.DocumentLinks.AsNoTracking().Where(l => l.FromId == document.Id).Select(static l => new { l.ToId, l.Kind }).ToListAsync(cancellationToken);
         if (links.Exists(l => l.ToId == answeredId && l.Kind == DocumentLinkKind.AnswerTo))
         {

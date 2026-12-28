@@ -11,7 +11,16 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
 import { Progress } from "@/shared/ui/Progress";
 import { toast } from "@/shared/ui/Toast";
-import { imageType, readTable, readText, type PreviewKind, type TableContent, type TextContent } from "./fileContent";
+import {
+    imagePixels,
+    imageType,
+    maxImagePixels,
+    readTable,
+    readText,
+    type PreviewKind,
+    type TableContent,
+    type TextContent,
+} from "./fileContent";
 import styles from "./FilePreview.module.css";
 
 /**
@@ -45,6 +54,9 @@ const changed = msg`Контрольна сума файлу не збігаєт
 /** What to say about an image the browser cannot draw. */
 const broken = msg`Не вдалося показати зображення: можливо, файл пошкоджено. Завантажте його й спробуйте відкрити у своїй програмі.`;
 
+/** What to say about an image of more pixels than a page should decode. */
+const huge = msg`Зображення завелике, щоб показати його тут. Завантажте його й відкрийте у своїй програмі.`;
+
 /** The zoom levels of an image: 1 fits it into the width of the window. */
 const zooms = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4] as const;
 
@@ -74,6 +86,12 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
     const readBytes = useEffectEvent((signal: AbortSignal) => load(signal));
     const show = useEffectEvent((bytes: ArrayBuffer): string | null => {
         if (kind === "image") {
+            // A small file may declare a picture of gigabytes: it is not handed to the browser's decoder (security test S10-03).
+            if ((imagePixels(bytes) ?? 0) > maxImagePixels) {
+                setState({ kind: "refused", reason: huge });
+                return null;
+            }
+
             const url = URL.createObjectURL(new Blob([bytes], { type: imageType(fileName) }));
             setState({ kind: "image", url });
             return url;

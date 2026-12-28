@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Integrations.Scim.Connections.Commands.CreateScimConnection;
 using ODC.Modules.Integrations.Scim.Connections.Commands.RenewScimToken;
@@ -10,7 +11,10 @@ using ODC.Modules.Integrations.Scim.Connections.Queries.GetScimOptions;
 using ODC.Modules.Integrations.Scim.Connections.Queries.ListScimConnections;
 using ODC.Modules.Integrations.Scim.Connections.Services;
 using ODC.Modules.People.Contracts.Dtos;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -38,6 +42,11 @@ public sealed class ScimConnectionSliceTests : IClassFixture<PostgresDatabase>, 
     private readonly RecordingAudit _audit = new();
 
     /// <summary>
+    /// The databases of the class.
+    /// </summary>
+    private readonly PostgresDatabase _database;
+
+    /// <summary>
     /// The organizations and people.
     /// </summary>
     private readonly TwoOrganizations _cabinet;
@@ -50,6 +59,7 @@ public sealed class ScimConnectionSliceTests : IClassFixture<PostgresDatabase>, 
     {
         ArgumentNullException.ThrowIfNull(database);
         database.Reset();
+        _database = database;
         _cabinet = new TwoOrganizations(database.MasterOptions, database.OrganizationOptions);
     }
 
@@ -134,6 +144,35 @@ public sealed class ScimConnectionSliceTests : IClassFixture<PostgresDatabase>, 
     }
 
     [Fact]
+    public async Task Connections_two_managers_make_at_the_same_moment_never_pass_the_limit_together()
+    {
+        var hr = Hr();
+        for (var i = 1; i < 5; i++)
+        {
+            (await hr.SendAsync(Create($"Каталог {i}"))).Ok();
+        }
+
+        var contexts = new List<DbContext>();
+        try
+        {
+            var sessions = Requests(contexts);
+            var results = await Task.WhenAll(sessions.Select((session, i) => session.SendAsync(Create($"Новий {i}"))));
+
+            Assert.All(results.Where(static r => !r.IsSuccess), static r => Assert.Equal(CreateScimConnectionHandler.LimitCode, r.Error?.Code));
+            Assert.Single(results, static r => r.IsSuccess);
+        }
+        finally
+        {
+            foreach (var context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+        }
+
+        Assert.Equal(5, await _cabinet.Master.Set<ScimConnection>().CountAsync(Token));
+    }
+
+    [Fact]
     public async Task A_renewal_replaces_the_token_and_an_ended_connection_is_not_renewed()
     {
         var hr = Hr();
@@ -188,6 +227,31 @@ public sealed class ScimConnectionSliceTests : IClassFixture<PostgresDatabase>, 
     /// <param name="confirmed">Whether they confirmed a moment ago that it is they.</param>
     /// <returns>Their services.</returns>
     private TwoOrganizations.Services Hr(bool confirmed = true) => _cabinet.As(_cabinet.HrA, Managing, services => Configure(services, confirmed));
+
+    /// <summary>
+    /// Eight requests at once, of the administrator of people and of the platform's in turn, each with contexts and an e-mail
+    /// queue of its own: the lock of one person's account would not make them wait for each other.
+    /// </summary>
+    /// <param name="contexts">Takes the contexts, for the caller to close.</param>
+    /// <returns>The services of the requests.</returns>
+    private List<TwoOrganizations.Services> Requests(List<DbContext> contexts)
+    {
+        return [.. Enumerable.Range(0, 8).Select(i => i % 2 == 0 ? _cabinet.As(_cabinet.HrA, Managing, Separate) : _cabinet.As(_cabinet.Admin, Separate))];
+
+        void Separate(IServiceCollection services)
+        {
+            Configure(services, confirmed: true);
+            var master = new MasterDbContext(_database.MasterOptions);
+            var db = new OrganizationDbContext(_database.OrganizationOptions);
+            contexts.AddRange([master, db]);
+            services.RemoveAll<IDomainEventSource>();
+            services.AddSingleton(master);
+            services.AddSingleton(db);
+            services.AddSingleton<IDomainEventSource>(master);
+            services.AddSingleton<IDomainEventSource>(db);
+            services.AddSingleton<IEmailOutbox>(new TwoOrganizations.RecordedEmails());
+        }
+    }
 
     /// <summary>
     /// Adds what the slices need beside the cabinet.

@@ -15,8 +15,8 @@ namespace ODC.Modules.Identity.Auth.Sso.Services;
 /// <list type="number">
 /// <item><description>encryption: none is agreed on, so a token of other than three parts is refused;</description></item>
 /// <item><description><c>iss</c> is the provider's issuer, character by character;</description></item>
-/// <item><description><c>aud</c> holds the cabinet's client identifier;</description></item>
-/// <item><description>with several audiences <c>azp</c> is there;</description></item>
+/// <item><description><c>aud</c> holds the cabinet's client identifier and no other audience: the cabinet trusts none;</description></item>
+/// <item><description>so a token of several audiences is refused, whatever its <c>azp</c> says;</description></item>
 /// <item><description><c>azp</c>, when it is there, is the cabinet's client identifier;</description></item>
 /// <item><description>the signature is checked though the token came over TLS, with a key of the provider's own set;</description></item>
 /// <item><description><c>alg</c> is RS256, PS256 or ES256, one the key makes: never <c>none</c>, never an HMAC, for which a public
@@ -238,13 +238,12 @@ internal sealed class SsoTokens(SsoDirectory directory, TimeProvider time)
         }
 
         var audiences = AudiencesOf(claims);
-        if (!audiences.Contains(provider.ClientIdentifier, StringComparer.Ordinal))
+        if (audiences.Count == 0 || audiences.Exists(a => a != provider.ClientIdentifier))
         {
             return "aud";
         }
 
-        var party = claims.TryGetProperty("azp", out _);
-        if ((party || audiences.Count > 1) && SsoDocuments.TextOf(claims, "azp") != provider.ClientIdentifier)
+        if (claims.TryGetProperty("azp", out _) && SsoDocuments.TextOf(claims, "azp") != provider.ClientIdentifier)
         {
             return "azp";
         }

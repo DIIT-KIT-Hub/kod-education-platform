@@ -12,7 +12,8 @@ namespace ODC.Modules.Communication.Chats.Commands.CreateGroupChat;
 
 /// <summary>
 /// Handles the request. Only a member of the organization begins a group: a guest, who adds nobody to a group they were
-/// let into, brings nobody together in a new one either (review TEN-N3); they still write to a person one to one.
+/// let into, brings nobody together in a new one either (review TEN-N3); they write one to one to the
+/// people they already share a chat with.
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="events">Delivers changes to the members' pages.</param>

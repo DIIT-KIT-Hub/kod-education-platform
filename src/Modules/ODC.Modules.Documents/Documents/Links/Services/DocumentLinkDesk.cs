@@ -23,6 +23,12 @@ namespace ODC.Modules.Documents.Documents.Links.Services;
 internal sealed class DocumentLinkDesk(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentVisibility visibility)
 {
     /// <summary>
+    /// The lock of the limit of the links made from a document (<see cref="CountLimits"/>, whose owner is the document), for
+    /// everything that adds one for a person.
+    /// </summary>
+    public const string LimitLock = "document-links";
+
+    /// <summary>
     /// Whether the current user may change the links of a document they see.
     /// </summary>
     /// <param name="document">The document.</param>

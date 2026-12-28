@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Routing;
 using ODC.Modules.Integrations.ApiKeys.Services;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Integrations.UnitTests.ApiKeys;
 
@@ -26,6 +27,23 @@ public sealed class ApiKeySurfaceTests : IAsyncDisposable
             .ToList();
 
         Assert.Equal(ApiKeySurface.Addresses.Order(StringComparer.Ordinal), open);
+    }
+
+    [Fact]
+    public void Every_open_address_is_within_the_reach_of_some_scope()
+    {
+        // The documentation promised two lists of the pages that manage the structure: their permission is no scope, so every
+        // key was refused there.
+        var unreachable = Requests()
+            .Where(static r => ApiKeySurface.Allows(r.Method, r.Endpoint))
+            .Where(static r => r.Endpoint.Metadata.OfType<RequirePermissionAttribute>().Any(static a => !a.Permissions.Any(static p => ApiKeyScopes.All.Contains(p, StringComparer.Ordinal))))
+            .Select(static r => $"{r.Method} /{r.Endpoint.RoutePattern.RawText!.Trim('/')}")
+            .ToList();
+
+        Assert.Empty(unreachable);
+        Assert.Contains("GET /api/v1/organization-units", (IReadOnlySet<string>)ApiKeySurface.Addresses);
+        Assert.DoesNotContain("GET /api/v1/organization-units/list", (IReadOnlySet<string>)ApiKeySurface.Addresses);
+        Assert.DoesNotContain("GET /api/v1/organization-units/options", (IReadOnlySet<string>)ApiKeySurface.Addresses);
     }
 
     [Theory]

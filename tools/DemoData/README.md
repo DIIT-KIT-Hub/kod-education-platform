@@ -15,7 +15,10 @@ Node 24 or newer, no dependencies.
    (`ORG`, `FUND`, `NORD`) and some 135 accounts `…@odc.local` of every predefined role, among them the demo system
    administrator `sysadmin@odc.local`, whom the tool works as where an administrator is needed. Outside Development
    the start refuses `Seed:DemoData`: there the people are created by a one-off run of the operator's command
-   `migrate` in the Development environment before the cabinet is started as usual.
+   `migrate` in the Development environment before the cabinet is started as usual. **Such a cabinet is for looking
+   at, never for real work**: the demo accounts share one password that is no secret, and the first sign-in of an
+   account enrols an authenticator with that password alone. Every start outside Development says so in a warning that
+   counts them; a cabinet that is to be used for real starts from empty databases.
 2. **Mail into a folder.** The demo addresses lead nowhere, and the cabinet writes a great deal of mail while it is
    filled: the notices of the first sign-ins, a letter to every holder of `tickets.manage` for each new request, the
    letters about API keys. Run the cabinet with `Email:PickupDirectory` (or without `Email:Host`) while the tool

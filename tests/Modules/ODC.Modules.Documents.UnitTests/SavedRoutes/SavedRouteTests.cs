@@ -350,6 +350,25 @@ public sealed class SavedRouteTests(PostgresDatabase database) : DocumentTestBas
     }
 
     /// <summary>
+    /// Routes saved at the same moment never pass the limit of their list together.
+    /// </summary>
+    /// <param name="isShared">Whether the list is the organization's.</param>
+    /// <returns>A task.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RoutesSavedAtTheSameMomentNeverPassTheLimitTogether(bool isShared)
+    {
+        var limit = isShared ? SavedRoute.MaxShared : SavedRoute.MaxPersonal;
+        Fill(limit - 1, isShared);
+
+        var results = await SendAtOnceAsync(World.RegistrarA, i => Create($"Новий {i}", World.SignerA) with { IsShared = isShared });
+
+        AssertOneFits(results, "saved_route_limit");
+        Assert.Equal(limit, await World.Db.Set<SavedRoute>().CountAsync(r => r.IsShared == isShared, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
     /// Asserts the refusal of a name taken.
     /// </summary>
     /// <param name="error">The error.</param>

@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Letterheads.Persistence;
 using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
 using ODC.SharedKernel.Localization;
@@ -16,28 +17,36 @@ namespace ODC.Modules.Documents.Letterheads.Commands.CreateLetterhead;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="letterheads">The shared rules of the letterheads.</param>
-internal sealed class CreateLetterheadHandler(OrganizationDbContext db, LetterheadService letterheads) : IRequestHandler<CreateLetterheadCommand, Result<Guid>>
+/// <param name="audit">The audit logger.</param>
+internal sealed class CreateLetterheadHandler(OrganizationDbContext db, LetterheadService letterheads, IAuditLogger audit) : IRequestHandler<CreateLetterheadCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(CreateLetterheadCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return await DomainErrors.RunGuardedAsync<Guid>(async () =>
-        {
-            var letterhead = new Letterhead(request.Name, request.Content);
-            if (await db.Letterheads.CountAsync(cancellationToken) >= Letterhead.MaxLetterheads)
+        return await DomainErrors.RunGuardedAsync<Guid>(() => ModelRules.InTransactionAsync<Result<Guid>>(
+            db,
+            async ct =>
             {
-                return Error.Validation(Texts.T("В організації вже {0} бланків. Видаліть непотрібні, щоб додати новий.", Letterhead.MaxLetterheads), LetterheadService.LimitErrorCode);
-            }
+                // The strategy may run the body again after a failure of the connection: nothing of the time before counts.
+                db.DiscardChanges();
+                audit.Discard();
+                var letterhead = new Letterhead(request.Name, request.Content);
+                await CountLimits.LockAsync(db, "letterheads", null, ct);
+                if (await db.Letterheads.CountAsync(ct) >= Letterhead.MaxLetterheads)
+                {
+                    return Error.Validation(Texts.T("В організації вже {0} бланків. Видаліть непотрібні, щоб додати новий.", Letterhead.MaxLetterheads), LetterheadService.LimitErrorCode);
+                }
 
-            if (await letterheads.CheckNameAsync(request.Name, null, cancellationToken) is { } taken)
-            {
-                return taken;
-            }
+                if (await letterheads.CheckNameAsync(request.Name, null, ct) is { } taken)
+                {
+                    return taken;
+                }
 
-            db.Letterheads.Add(letterhead);
-            var saved = await letterheads.SaveAsync(letterhead, AuditActions.LetterheadCreated, cancellationToken);
-            return saved.IsSuccess ? letterhead.Id : saved.Error;
-        });
+                db.Letterheads.Add(letterhead);
+                var saved = await letterheads.SaveAsync(letterhead, AuditActions.LetterheadCreated, ct);
+                return saved.IsSuccess ? letterhead.Id : saved.Error;
+            },
+            cancellationToken));
     }
 }

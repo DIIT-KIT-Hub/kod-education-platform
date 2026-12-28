@@ -3,20 +3,28 @@ using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Communication.Chats.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Communication.Chats.Commands.OpenDirectChat;
 
 /// <summary>
-/// Handles the request.
+/// Handles the request. A guest of the organization begins a chat only with whom the people picker shows them
+/// (<c>SearchChatPeople</c>): a person they already share a chat with here, or one they name by the whole e-mail address,
+/// which the request then carries. An identifier alone — met in a document's route or a link — is refused like one that
+/// names nobody, so identifiers gathered elsewhere neither open the organization's people to a guest nor tell who they
+/// are (security test of 2026-12-28, S7-01).
 /// </summary>
 /// <param name="db">The database context.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="organization">Why the user acts in the organization.</param>
 /// <param name="room">The shared chat rules.</param>
 /// <param name="events">Tells the open pages of a conversation opened again.</param>
-internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvider timeProvider, ChatService room, IChatEvents events) : IRequestHandler<OpenDirectChatCommand, Result<Guid>>
+internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvider timeProvider, OrganizationContext organization, ChatService room, IChatEvents events)
+    : IRequestHandler<OpenDirectChatCommand, Result<Guid>>
 {
     /// <inheritdoc />
     public async Task<Result<Guid>> HandleAsync(OpenDirectChatCommand request, CancellationToken cancellationToken)
@@ -40,6 +48,13 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
             return await ReturnAsync(id, cancellationToken);
         }
 
+        if (organization.Access == OrganizationAccess.Guest
+            && !await room.GetCompanions(me).ContainsAsync(userId, cancellationToken)
+            && !await IsNamedByAddressAsync(userId, request.Email, cancellationToken))
+        {
+            return ChatService.NotToBeWritten();
+        }
+
         if (await room.CheckPeopleAsync([userId], cancellationToken) is { } invalid)
         {
             return invalid;
@@ -61,6 +76,18 @@ internal sealed class OpenDirectChatHandler(OrganizationDbContext db, TimeProvid
 
         return chat.Id;
     }
+
+    /// <summary>
+    /// Whether an address is the whole e-mail address of a person who uses the chats of this organization: what the
+    /// people picker asks of a guest before it shows them somebody they share no chat with.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="email">The address the request carries, if any.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the address names that person.</returns>
+    private async Task<bool> IsNamedByAddressAsync(Guid userId, string? email, CancellationToken cancellationToken)
+        => EmailAddress.Normalize(email?.Trim()) is { } address
+            && await (await room.GetChatUsersAsync(cancellationToken)).AnyAsync(u => u.Id == userId && u.Email == address, cancellationToken);
 
     /// <summary>
     /// Opens a one-to-one chat that exists. When one of its people left the organization, the conversation opens again

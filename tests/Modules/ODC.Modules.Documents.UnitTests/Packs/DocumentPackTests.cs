@@ -190,6 +190,18 @@ public sealed class DocumentPackTests(PostgresDatabase database) : DocumentCardT
         Assert.Equal(ErrorType.Validation, (await InstallAsync("hr", [])).Failure());
     }
 
+    [Fact]
+    public async Task Installations_at_the_same_moment_never_pass_the_limit_of_the_types_together()
+    {
+        string[] codes = ["hr-hire", "hr-dismissal", "hr-transfer", "hr-leave", "hr-trip", "hr-incentive", "hr-job-description", "hr-overtime"];
+        await FillAsync(Enumerable.Range(1, DocumentType.MaxTypes - 1 - BuiltInDocumentTypes.All.Count).Select(static i => new DocumentType($"T{i}", $"Вид {i}")));
+
+        var results = await SendAtOnceAsync(World.RegistrarA, i => new InstallDocumentPackCommand("hr", [codes[i]], false));
+
+        AssertOneFits(results, "document_type_limit");
+        Assert.Equal(DocumentType.MaxTypes, await World.Db.Set<DocumentType>().CountAsync(Token));
+    }
+
     /// <summary>
     /// The codes of every type of a preview.
     /// </summary>

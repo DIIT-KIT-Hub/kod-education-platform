@@ -46,7 +46,9 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
     const queryClient = useQueryClient();
     const navigate = useNavigate();
     const me = useCurrentUser().id;
-    const organization = useOrganization()?.code;
+    const workplace = useOrganization();
+    const organization = workplace?.code;
+    const isGuest = workplace?.access === "Guest";
     const [filter, setFilter] = useState("");
     const [page, setPage] = useState(1);
     const [busy, setBusy] = useState(false);
@@ -85,10 +87,11 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
      * Forwards the messages to a chat and opens it.
      * @param target The chat, or a person whose one-to-one chat is opened first.
      */
-    async function forward(target: { readonly chatId: string } | { readonly userId: string }): Promise<void> {
+    async function forward(target: { readonly chatId: string } | { readonly userId: string; readonly email: string }): Promise<void> {
         setBusy(true);
         try {
-            const to = "chatId" in target ? target.chatId : (await chatApi.openDirect(target.userId)).id;
+            const to =
+                "chatId" in target ? target.chatId : (await chatApi.openDirect(target.userId, isGuest ? target.email : undefined)).id;
             await chatApi.forward(to, chatId, messageIds);
             await queryClient.invalidateQueries({ queryKey: chatKeys.list });
             onClose();
@@ -136,7 +139,7 @@ export function ForwardDialog({ open, onClose, chatId, messageIds }: ForwardDial
                                         type="button"
                                         className={styles.person}
                                         disabled={busy}
-                                        onClick={() => void forward({ userId: target.person.id })}
+                                        onClick={() => void forward({ userId: target.person.id, email: target.person.email })}
                                     >
                                         <Avatar name={target.person.fullName} photoId={target.person.photoId} size="sm" decorative />
                                         <span className={styles.personText}>
