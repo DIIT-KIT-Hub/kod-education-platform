@@ -31,7 +31,7 @@ verdict is for the Level 2 part and the text says what Level 3 lacks.
 
 | Level | Requirements | Met | Partly | Not met | Not applicable |
 | --- | --- | --- | --- | --- | --- |
-| Level 1 | 70 | 55 | 9 | 0 | 6 |
+| Level 1 | 70 | 56 | 8 | 0 | 6 |
 | Level 2 | 183 | 123 | 26 | 4 | 30 |
 | Level 3 | 92 | 47 | 21 | 12 | 12 |
 
@@ -43,7 +43,7 @@ verdict is for the Level 2 part and the text says what Level 3 lacks.
 | V4 API and web service | 16 | 9 | 3 | 0 | 4 |
 | V5 File handling | 13 | 10 | 2 | 1 | 0 |
 | V6 Authentication | 47 | 35 | 8 | 0 | 4 |
-| V7 Session management | 19 | 16 | 2 | 1 | 0 |
+| V7 Session management | 19 | 17 | 1 | 1 | 0 |
 | V8 Authorization | 13 | 6 | 7 | 0 | 0 |
 | V9 Self-contained tokens | 7 | 7 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 36 | 13 | 1 | 0 | 22 |
@@ -519,7 +519,7 @@ owasp.org/API-Security/editions/2023.
 | API1 | Broken object level authorization | Met | live S5, S7 | Identifiers of other organizations answer 404 to people, keys, MCP and SCIM |
 | API2 | Broken authentication | Met | live S2/S2b, S5 | One 401 for every bad key; keys end with revocation, block and ended sessions |
 | API3 | Broken object property level authorization | Met | live S6, S5 | Hidden fields without effect; masked fields; SCIM attributes gave no right |
-| API4 | Unrestricted resource consumption | Partly | live S1, S3/S3b, S5 | Limits, quotas, lanes. S5-01 and S5-02 fixed; open: S9-02 (18 s for a 300 KB archive) (S5-S1 withdrawn) **Remedy:** small: read the archive's directory before the scan; lock the SCIM count. |
+| API4 | Unrestricted resource consumption | Partly | live S1, S3/S3b, S5 | Limits, quotas, lanes. S5-01 and S5-02 fixed; open: S9-02 (18 s for a 300 KB archive) (S5-S1 withdrawn) **Remedy:** small: read the archive's directory before the scan. |
 | API5 | Broken function level authorization | Met | live S5, S6 | 443 addresses closed to keys; the matrix of S6 |
 | API6 | Unrestricted access to sensitive business flows | Met | live S8, S5 | A key cannot sign, approve or export; limits on sending and invitations |
 | API7 | Server side request forgery | Met | live S3/S3b, S5 | Hostile addresses refused when typed; the check at the connection read only |
@@ -1031,7 +1031,7 @@ OWASP Logging cheat sheet and Logging Vocabulary cheat sheet, as published on th
 
 | Standard | Rows | Met | Partly | Not met | Not applicable |
 | --- | --- | --- | --- | --- | --- |
-| OWASP ASVS 5.0.0 | 345 | 225 | 56 | 16 | 48 |
+| OWASP ASVS 5.0.0 | 345 | 226 | 55 | 16 | 48 |
 | OWASP Top 10, edition 2025 | 10 | 5 | 5 | 0 | 0 |
 | OWASP API Security Top 10, edition 2023 | 10 | 8 | 2 | 0 | 0 |
 | NIST SP 800-63B-4, authentication and session management | 37 | 30 | 3 | 3 | 1 |
@@ -1048,14 +1048,14 @@ OWASP Logging cheat sheet and Logging Vocabulary cheat sheet, as published on th
 | 7. Input and files | 20 | 15 | 4 | 0 | 1 |
 | 8. Cryptography | 22 | 14 | 6 | 2 | 0 |
 | 9. Logging and audit | 16 | 10 | 6 | 0 | 0 |
-| **All rows** | 576 | 400 | 91 | 28 | 57 |
+| **All rows** | 576 | 401 | 90 | 28 | 57 |
 
 The rows of different standards overlap: one opening can appear under several. The testing guide is a map of coverage and is not
 counted here.
 
 ## Openings in order of importance
 
-119 rows are *Partly* or *Not met*. They are gathered below, the most important first. The order weighs what an attacker would
+118 rows are *Partly* or *Not met*. They are gathered below, the most important first. The order weighs what an attacker would
 gain, how likely it is, and the effort; it is a judgement and not a score.
 
 | # | Opening | Rows | Size | Remedy |
@@ -1064,7 +1064,7 @@ gain, how likely it is, and the effort; it is a judgement and not a score.
 | 2 | The way out of the containers is closed by a script run by hand, missing on the tested host | 13.2.4, 13.2.5, F15, A02, API8 | small | A systemd unit for `stack-egress.sh`, and a warning of the readiness when the rules are missing |
 | 3 | A stolen copy of the master is open to offline guessing of passwords: no pepper, PBKDF2 at the recommended figure without a margin | N12, Y15, Y16, A04 | medium | A keyed hash over the password hash with a key outside the database, versioned. Raise the rounds with the cheat sheet each year; decide on Argon2id |
 | 4 | The framework wraps the Data Protection keys with RSA PKCS#1 v1.5 and AES-CBC, disallowed by SP 800-131A | 11.3.1, Y4 | medium | An XML encryptor of the cabinet's own: RSA-OAEP-SHA256 with AES-256-GCM, reading the old form too. The wrapped keys lie only in the database, so the practical risk is low |
-| 5 | No malware scan by default, a scan before the archive's size is known, readers that may differ | 5.4.3, F7, 1.5.3, API4 | small | Refuse a production start without a scanner unless a setting says so; read a ZIP's directory before the scan (S9-02); note the scanner's limits; lock the SCIM count (S5-S1) |
+| 5 | No malware scan by default, a scan before the archive's size is known, readers that may differ | 5.4.3, F7, 1.5.3, API4 | small | Refuse a production start without a scanner unless a setting says so; read a ZIP's directory before the scan (S9-02); note the scanner's limits |
 | 6 | No key policy, no cryptographic inventory, no plan for new algorithms, no term for most secrets | 11.1.1, 11.1.2, 11.1.3, 11.1.4, 13.1.4, 13.3.4, Y8, Y10 | medium | One document after SP 800-57 with a table held by a test; warn of the age of each secret |
 | 7 | A link from another site could start a chat and let a guest in (S3C-01) | R23 | small | Fixed in the working tree: deploy it and repeat the four ways of S3c |
 | 8 | Traffic behind the proxy and to the scanner is in clear, and the broker, the cache and the database are entered by passwords that do not end | 12.3.1, 12.3.3, 12.3.5, O17, 13.2.1 | medium | TLS from the proxy to the web and `auth` processes; client certificates for the broker, cache and database; clamd over a Unix socket |

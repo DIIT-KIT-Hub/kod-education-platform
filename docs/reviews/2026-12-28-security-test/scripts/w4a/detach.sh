@@ -1,0 +1,3 @@
+#!/bin/bash
+# Runs chain.sh detached, so that the end of a terminal cuts nothing off. usage: detach.sh LOG SCRIPT...
+setsid nohup bash "$(dirname "$0")/chain.sh" "$@" > /dev/null 2>&1 < /dev/null & sleep 1; echo "started $!"
