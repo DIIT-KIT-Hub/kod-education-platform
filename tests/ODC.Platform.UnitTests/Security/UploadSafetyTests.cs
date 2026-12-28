@@ -9,6 +9,7 @@ using ODC.Platform.Infrastructure.Text;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Media;
+using ODC.Processing.Core.Images;
 
 namespace ODC.Platform.UnitTests.Security;
 
@@ -58,6 +59,29 @@ public sealed class UploadSafetyTests
 
         // Too large is another answer than "no photo" (review R3-C05): the person can shrink it.
         Assert.Equal("image_too_complex", refused.ToError().Code);
+    }
+
+    [Fact]
+    public void The_whole_frame_of_a_phone_camera_is_taken_and_a_larger_photo_is_not()
+    {
+        // Review R4-D04: 8192 × 6144, the frame of a 50-megapixel sensor, is 50 331 648 pixels, over the former 50 million.
+        using var frame = Image.Black(8192, 6144);
+        using var larger = Image.Black(8192, 8192);
+
+        Assert.Null(ImageEncoder.RefusalOf(frame.JpegsaveBuffer()));
+        Assert.Equal(ImageVerdict.TooManyPixels, ImageEncoder.RefusalOf(larger.JpegsaveBuffer()));
+    }
+
+    [Fact]
+    public void A_refused_image_of_several_is_named()
+    {
+        // Review R3-D04: a message takes ten files, and the refusal did not say which of them to shrink.
+        var refused = new ImageProcessingException("The image has too many pixels.");
+
+        Assert.Contains("«відпустка.jpg»", refused.ToError("відпустка.jpg").Message, StringComparison.Ordinal);
+        Assert.Equal("image_too_complex", refused.ToError("відпустка.jpg").Code);
+        Assert.DoesNotContain("«", refused.ToError().Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("відпустка", new ImageProcessingException("The image queue is full.") { Busy = true }.ToError("відпустка.jpg").Message, StringComparison.Ordinal);
     }
 
     [Fact]

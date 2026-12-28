@@ -155,8 +155,12 @@ internal sealed class CreateDocumentHandler(
             return uninvited;
         }
 
-        // A new document sent at once asks its participants like one sent again (review R4-C04).
-        if (command.Submit && route.Count > 0 && submissions.Count(me, document: null, prepared.Value.Decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        // A new document sent at once asks its participants like one sent again (review R4-C04). Whoever used up a budget
+        // is told before the file takes room or is scanned; the sending itself is counted only once nothing of the file
+        // refuses the save any more (review R2-D04: a save refused for its file is no sending).
+        var sends = command.Submit && route.Count > 0;
+        List<Guid> asked = sends ? [.. prepared.Value.Decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId)] : [];
+        if (sends && submissions.Check(me, document: null, asked) is { IsSuccess: false } tooOften)
         {
             return tooOften.Error;
         }
@@ -172,6 +176,13 @@ internal sealed class CreateDocumentHandler(
         if (await scan.RefuseAsync(upload, "document", AuditTrail.Organization, cancellationToken) is { } refused)
         {
             return refused;
+        }
+
+        // Counted before the file is stored: a sending refused after all (another request of the person took the last place
+        // meanwhile) leaves no file behind.
+        if (sends && submissions.Count(me, document: null, asked) is { IsSuccess: false } tooMany)
+        {
+            return tooMany.Error;
         }
 
         var blob = await fileStorage.SaveAsync(upload.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);

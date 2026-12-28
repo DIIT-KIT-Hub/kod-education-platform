@@ -127,6 +127,45 @@ public sealed class CertificateStatusTests : IDisposable
         Assert.Equal(CertificateTrustResult.RevocationUnknown, await CheckAsync(silent));
     }
 
+    [Fact]
+    public async Task The_good_state_of_a_listed_certificate_is_remembered_for_an_hour_r3_c06()
+    {
+        // A time-stamping service stands in the trust list itself: while the server of its authority is silent, people go on
+        // signing with its stamps. The certificate names a list too, which decides nothing while there is an OCSP server.
+        using var service = Certificate(Ocsp, Crl);
+        var clock = new DocumentWorld.ManualClock(Now);
+        var status = new CertificateStatus(_servers, clock, new RecordingLogger<CertificateStatus>());
+        var listed = new ListedCertificates([_authority.Root, service]);
+        void Answer(X509Certificate2 certificate, bool revoked) => _servers.Answers[Ocsp]
+            = request => StatusFixture.Response(StatusFixture.Basic(_authority, _authority.Root, certificate, clock.Now, revoked, StatusFixture.NonceOf(request)));
+        Task<CertificateTrustResult> Check(X509Certificate2 certificate) => status.CheckAsync([certificate, _authority.Root], listed, TestContext.Current.CancellationToken);
+
+        _servers.Answers[Crl] = _ => StatusFixture.List(_authority, Now.AddHours(-1), Now.AddDays(5));
+        Answer(service, revoked: false);
+        Assert.Equal(CertificateTrustResult.Trusted, await Check(service));
+        _servers.Answers.Remove(Ocsp);
+        clock.Now = Now + CertificateStatus.ListedKept - TimeSpan.FromMinutes(1);
+        Assert.Equal(CertificateTrustResult.Trusted, await Check(service));
+        Assert.Equal([Ocsp], _servers.Asked);
+
+        // After the hour it is asked about again; silence is not remembered, nor is a revocation.
+        clock.Now = Now + CertificateStatus.ListedKept;
+        Assert.Equal(CertificateTrustResult.RevocationUnknown, await Check(service));
+        Answer(service, revoked: true);
+        Assert.Equal(CertificateTrustResult.Revoked, await Check(service));
+        Answer(service, revoked: false);
+        Assert.Equal(CertificateTrustResult.Trusted, await Check(service));
+        Assert.Equal([Ocsp, Ocsp, Ocsp, Ocsp], _servers.Asked);
+
+        // A person's certificate, which the list does not hold, is asked about every time.
+        using var person = Certificate(Ocsp, Crl);
+        Answer(person, revoked: false);
+        Assert.Equal(CertificateTrustResult.Trusted, await Check(person));
+        Answer(person, revoked: true);
+        Assert.Equal(CertificateTrustResult.Revoked, await Check(person));
+        Assert.DoesNotContain(Crl, _servers.Asked);
+    }
+
     /// <summary>
     /// A certificate of a person that names the servers of its state.
     /// </summary>

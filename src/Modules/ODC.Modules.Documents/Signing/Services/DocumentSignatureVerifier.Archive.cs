@@ -306,9 +306,10 @@ internal sealed partial class DocumentSignatureVerifier : ICadesCopyVerifier
             return (default, null, Unverified());
         }
 
-        if (TimeStampTokens.VerifyImprint(token, algorithm, imprint) is not { } stamp || !TimeStampTokens.IsTimeStamping(stamp.Authority))
+        var listed = trust.AllListed();
+        if (TimeStampTokens.VerifyImprint(token, algorithm, imprint, listed) is not { } stamp || !TimeStampTokens.IsTimeStamping(stamp.Authority))
         {
-            return (default, null, BrokenArchiveStamp());
+            return (default, null, TimeStampTokens.IsBare(token) && !TimeStampTokens.IsOfListedService(token, listed) ? UntrustedArchiveStamp() : BrokenArchiveStamp());
         }
 
         return await TrustOfAsync(stamp, cancellationToken) switch

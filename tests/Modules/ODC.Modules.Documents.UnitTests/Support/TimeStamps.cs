@@ -69,6 +69,24 @@ internal static class TimeStamps
     }
 
     /// <summary>
+    /// A token as a service answers a request that does not ask for its certificate (RFC 3161 §2.4.1, review R3-D02): the
+    /// same token without any certificate.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>The token without certificates.</returns>
+    public static byte[] WithoutCertificates(byte[] token)
+    {
+        var cms = new SignedCms();
+        cms.Decode(token);
+        foreach (var certificate in cms.Certificates.Cast<X509Certificate2>().ToList())
+        {
+            cms.RemoveCertificate(certificate);
+        }
+
+        return cms.Encode();
+    }
+
+    /// <summary>
     /// The ESS signing-certificate-v2 attribute naming a certificate by its SHA-256 (RFC 5035).
     /// </summary>
     /// <param name="certificate">The certificate.</param>

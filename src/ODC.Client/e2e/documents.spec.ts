@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { accounts, callApi } from "./support/accounts";
 import { choose, createDocument, fullNameOf } from "./support/documents";
 import { expect, signInPage, test } from "./support/fixtures";
-import { damagedPdf, readingField, readingPages, readingPdf, twoSumsPdf } from "./support/pdf";
+import { cutOffPdf, damagedPdf, readingField, readingPages, readingPdf, twoSumsPdf, unseenPdf } from "./support/pdf";
 import { expectPlace, placeOf } from "./support/places";
 
 /**
@@ -241,6 +241,44 @@ test.describe.serial("documents", () => {
         await viewer.getByRole("button", { name: "Наступна сторінка" }).click();
         await expect(viewer.getByText("Last page")).toBeVisible();
         await expect(viewer.getByRole("alert")).toContainText("Сторінки: 2.");
+    });
+
+    test("the viewer names the pages an error cuts off, and an enormous image closes nothing", async ({ page, problems }) => {
+        void problems;
+        const cut = `E2E Обірваний ${suffix}`;
+        await signInPage(page, accounts.clerk);
+        await createDocument(page, { title: cut, signers: [accounts.director], submit: false, parallel: false, content: cutOffPdf() });
+        await page.getByRole("button", { name: "Переглянути" }).click();
+        const viewer = page.getByRole("dialog", { name: `${cut}.pdf` });
+        await expect(viewer.getByText("Whole page")).toBeVisible();
+
+        // What stands after the error is shown too, by the tolerant reading.
+        const next = viewer.getByRole("button", { name: "Наступна сторінка" });
+        await next.click();
+        await expect(viewer.getByText("Penalty 900")).toBeVisible();
+        await next.click();
+        await next.click();
+        await expect(viewer.getByText("Beside the image")).toBeVisible();
+        // The first page is whole, so it is not among them.
+        await expect(viewer.getByRole("alert")).toContainText("Сторінки: 2–4.");
+    });
+
+    test("the viewer tells of what a file holds and the screen does not show", async ({ page, problems }) => {
+        void problems;
+        const unseen = `E2E Приховане ${suffix}`;
+        await signInPage(page, accounts.clerk);
+        await createDocument(page, { title: unseen, signers: [accounts.director], submit: false, parallel: false, content: unseenPdf() });
+        await page.getByRole("button", { name: "Переглянути" }).click();
+        const viewer = page.getByRole("dialog", { name: `${unseen}.pdf` });
+        await expect(viewer.getByText("Signed in Kyiv")).toBeVisible();
+        await expect(viewer.getByText("Pay 100 UAH")).toBeVisible();
+
+        await expect(viewer.getByText("У файлі є вимкнені шари.", { exact: false })).toBeVisible();
+        await expect(viewer.getByText("Частину вмісту файлу видно лише на папері", { exact: false })).toBeVisible();
+        await expect(viewer.getByText("У цей файл вкладено інші файли.", { exact: false })).toBeVisible();
+        // A screen reader is not given the line nobody sees, and the page is whole as it is.
+        await expect(viewer.getByText("Penalty 900")).toHaveCount(0);
+        await expect(viewer.getByRole("alert")).toBeHidden();
     });
 
     test("the viewer warns of a file that other programs show with another sum, and not of its control", async ({ page, problems }) => {

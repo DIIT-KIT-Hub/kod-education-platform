@@ -240,10 +240,12 @@ public sealed class PlatformBackups(
         await using var scope = scopes.CreateAsyncScope();
         var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
         await using var start = await initializer.HoldStartLockAsync(cancellationToken);
-        var holdsTables = await HoldsTablesAsync(cancellationToken);
+        var holdsTables = await completion.HoldsTablesAsync(cancellationToken);
         if (holdsTables && await completion.ReadAsync(cancellationToken) is { } unfinished)
         {
-            // Cut off after the dump got in: the files took their place before it.
+            // Cut off after the dump got in: the files took their place before it. The operator who runs the command
+            // again with that very backup says that a restore was under way, also when the process ended before it
+            // recorded that the dump went in (review R5-D06).
             if (unfinished.BackupId != manifest.BackupId)
             {
                 throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"A restore of another backup ({unfinished.BackupId:N} of {unfinished.BackupCreatedAt:u}) is not finished here: run the command with that backup's folder, or start the cabinet, which finishes it."));
@@ -254,6 +256,10 @@ public sealed class PlatformBackups(
             {
                 return finished;
             }
+
+            // Tables without an account beside the marker: an earlier version's migrate or start ran on the empty master
+            // the dump never got into (review R5-D01). The backup is intact, and nothing of a cabinet is in the tables.
+            throw new InvalidOperationException($"The database {master.DatabaseName} holds tables but no account: a migration ran on the empty database before the dump of this restore went in. Nothing of a cabinet is in it; drop it (docs/ORGANIZATION-DATABASES.md) and run the restore again with the same folder.");
         }
 
         if (holdsTables)
@@ -305,6 +311,11 @@ public sealed class PlatformBackups(
         {
             await tools.RestoreAsync(master.OwnerConnectionString, "the master database", ["--single-transaction"], dump, cancellationToken);
         }
+
+        // The dump is in, whole: the marker says so from here on (review R5-D06). A start that finds the marker without
+        // this record never takes the master for a restored one; the command run again does, since it names the backup.
+        marker = marker with { LoadedAt = timeProvider.GetUtcNow() };
+        await completion.WriteAsync(marker, cancellationToken);
 
         // This process looked into the master while it was empty, and Npgsql remembers the types of a database: the
         // extension types the dump brought (citext) are unknown to it until they are read again, for the owner's
@@ -430,19 +441,4 @@ public sealed class PlatformBackups(
     /// </summary>
     /// <returns>Its name.</returns>
     private string LogTable() => configuration["Logs:DatabaseTable"] is { Length: > 0 } table ? table : "logs";
-
-    /// <summary>
-    /// Whether the master holds anything but the log's table.
-    /// </summary>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The result.</returns>
-    private async Task<bool> HoldsTablesAsync(CancellationToken cancellationToken)
-    {
-        // The connection string of the owner's contexts (MasterDatabase.OwnerContext), reloaded after the dump got in.
-        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
-        await connection.OpenAsync(cancellationToken);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> @log", connection);
-        command.Parameters.AddWithValue("log", LogTable());
-        return await command.ExecuteScalarAsync(cancellationToken) is not 0L;
-    }
 }

@@ -1,6 +1,8 @@
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Identity.Authentication;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Security;
 using ODC.SharedKernel.Media;
 using ODC.Web.Realtime;
@@ -45,6 +47,11 @@ internal static class GeneralRateLimits
     /// The step that renews a sign-in bound to its device.
     /// </summary>
     private const string Renewal = "renewal";
+
+    /// <summary>
+    /// The key under which a request remembers whose refresh cookie it carries (<see cref="RenewedSignInOf"/>).
+    /// </summary>
+    private static readonly object RenewedSignIn = new();
 
     /// <summary>
     /// The addresses that check passwords and codes.
@@ -140,9 +147,21 @@ internal static class GeneralRateLimits
             return RateLimitPartition.GetNoLimiter(Uncounted);
         }
 
-        return context.User.UserId is { } person
-            ? AMinute(person.ToString(), limits.Account)
-            : AMinute($"{step}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}", LimitOf(step, limits));
+        if (context.User.UserId is { } person)
+        {
+            return AMinute(person.ToString(), limits.Account);
+        }
+
+        // A renewal that carries a refresh cookie of the cabinet is counted for that cookie at that address, not for the
+        // address alone: the colleagues behind it keep renewing whatever a neighbour sends from it (reviews R1-D04, R4-D03).
+        // Nor for the sign-in alone: whoever holds a copy of its cookie, replaced long ago or not, would use up what the
+        // person's own browser needs (review R1-D03).
+        if (step == Renewal && RenewedSignInOf(context) is { } signIn)
+        {
+            return AMinute($"{Renewal}:{signIn}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}", limits.Account);
+        }
+
+        return AMinute($"{step}:{ClientAddress.Key(context.Connection.RemoteIpAddress)}", LimitOf(step, limits));
     }
 
     /// <summary>
@@ -154,7 +173,7 @@ internal static class GeneralRateLimits
     /// <returns>The partition.</returns>
     private static RateLimitPartition<string> WiderAccountOf(HttpContext context, RateLimitOptions limits, (int Prefix, int Factor) network)
     {
-        if (context.User.UserId is not null || StepOf(context) is not { } step)
+        if (context.User.UserId is not null || StepOf(context) is not { } step || (step == Renewal && RenewedSignInOf(context) is not null))
         {
             return RateLimitPartition.GetNoLimiter(Uncounted);
         }
@@ -216,14 +235,41 @@ internal static class GeneralRateLimits
     }
 
     /// <summary>
-    /// The requests of one step an address that is not signed in may send in a minute. The renewal of a sign-in bound to its
-    /// device checks no password and no code, and the browser of everybody signed in sends one every few minutes: an office
-    /// behind one address gets as many as of any other request, and each sign-in renews within a limit of its own.
+    /// The requests of one step an address that is not signed in may send in a minute. The renewals counted here are only
+    /// those without a refresh cookie of the cabinet (<see cref="RenewedSignInOf"/>: the others are their cookies'), which
+    /// a browser sends at most once after its sign-in ended; they have a limit of their own
+    /// (<see cref="RateLimitOptions.AnonymousRenewals"/>), so a flood of them takes nothing from the sign-in of the office.
     /// </summary>
     /// <param name="step">The step.</param>
     /// <param name="limits">The limits.</param>
     /// <returns>The limit.</returns>
-    private static int LimitOf(string step, RateLimitOptions limits) => step == Renewal ? limits.Api : limits.AnonymousAccount;
+    private static int LimitOf(string step, RateLimitOptions limits) => step == Renewal ? limits.AnonymousRenewals : limits.AnonymousAccount;
+
+    /// <summary>
+    /// The sign-in and the generation of the refresh cookie a request carries, read once per request. Only a value the
+    /// cabinet itself encrypted for that cookie counts (<see cref="TokenCookies.Unprotect"/>), so nobody makes up a sign-in
+    /// to be counted for; whether it still stands is the renewal's to say. No database is asked.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <returns>Both as a key, or <see langword="null"/> without such a cookie.</returns>
+    private static string? RenewedSignInOf(HttpContext context)
+    {
+        if (context.Items.TryGetValue(RenewedSignIn, out var known))
+        {
+            return known as string;
+        }
+
+        string? signIn = null;
+        if (context.Request.Cookies[JwtDefaults.RefreshTokenCookie] is { Length: > 0 } value
+            && context.RequestServices?.GetService<TokenCookies>() is { } cookies
+            && RefreshToken.TryParse(cookies.Unprotect(JwtDefaults.RefreshTokenCookie, value), out var id, out var generation))
+        {
+            signIn = $"{id}:{generation}";
+        }
+
+        context.Items[RenewedSignIn] = signIn;
+        return signIn;
+    }
 
     /// <summary>
     /// Which step of the sign-in a request belongs to: each has a limit of its own, so a flood of one keeps nobody from the

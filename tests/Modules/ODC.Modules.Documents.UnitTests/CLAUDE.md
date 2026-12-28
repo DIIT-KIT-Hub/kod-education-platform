@@ -40,7 +40,8 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   of the documents they see; `DocumentAccessTests` and `DraftAndNestedAccessTests`: a draft opens to its signers only when
   it is sent, a permission counts where a position grants it — OBJ-09, TEN-07; `CorrectedDocumentAccessTests`: a signer
   sees the version they were sent until a corrected document is sent again, R2-C02; `SubmissionLimitsTests`: the budgets
-  of sending, set through `DocumentWorld.RateLimits`, R4-C04);
+  of sending, set through `DocumentWorld.RateLimits`, R4-C04, and that a save refused for its file — its type, its
+  content, malware — is no sending, while a used-up budget has no file scanned or stored, R2-D04);
 - routes with stages and roles (`DocumentRouteTests`, `RouteDecisionTests`: a route of approvals alone ends approved, a
   refusal returns the document, nobody decides out of turn, in another role, on another sending or on what they do not see);
 - what stands around a document (`DocumentRegisterTests`: the filters, the people and units offered, the export and its
@@ -90,12 +91,15 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   PAdES B-LTA with document time-stamps for one and two signers and the time-stamps refused — no token, a changed
   signature, other bytes, no time-stamping key usage, an unknown authority, a change hidden in their update —, an ASiC
   container carrying anything its signatures do not cover refused, its package manifest giving media types only (review
-  R3-C02), a PDF too
+  R3-C02), a container that is more than the entries its directory lists — a hidden entry, another local name, a comment, a
+  folder — (R3-D03), names percent-encoded in a manifest (R3-D01), a time-stamp without its service's certificate (R3-D02),
+  a PDF too
   complex or broken to read, a busy server);
 - time-stamp tokens (`TimeStampTokensTests`: a token verified whatever the form of its authority's usage, never without
-  the time-stamping usage, nor of other bytes, changed or naming another certificate — review R3-C01);
+  the time-stamping usage, nor of other bytes, changed or naming another certificate — review R3-C01 —, one
+  without its service's certificate verified with the listed one by the same rules, R3-D02);
 - XML signatures (`XadesSignatureTests` with real ECDSA/RSA signatures written by `Support/XadesFixture`: detached,
-  enveloping objects canonicalized or base64, escaped names, several files by name, ASiC-S/E with XAdES inside and
+  enveloping objects canonicalized or base64, an object no reference covers refused in a container (review R3-D03), escaped names, several files by name, ASiC-S/E with XAdES inside and
   appended containers that keep every earlier signature whole, a changed value or signed property, properties not
   covered or naming another certificate, signature wrapping among twenty thousand identifiers, a signature time-stamp —
   `Support/TimeStamps` —, an unknown method, XML beyond its limits — size, nodes, depth, references, objects, the
@@ -136,13 +140,15 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   depth — a changing property only where properties stand —, the busy gate; `PdfParityTests`: every file of
   `tests/fixtures/pdf-parity`, written by the client's `src/test/pdfParity.ts`, decided by `PdfInspection` with the
   error its `manifest.json` names — the client's `pdfParity.test.ts` reads the same files, review R6-Y01; every rule
-  against a file pdf.js would rebuild has a file there, review R6-B01);
+  against a file pdf.js would rebuild has a file there, review R6-B01, and so has every form of common writers the readers
+  take, with the forms beside it they refuse, review R6-D02);
 - the IIT library itself (`IitSignatureVerifierTests`: the shipped modules start with the trust list in a store of their
   own, a certificate of another CA or naming other servers never reaches the library, one imitating a listed CA is
   refused by it, the meaning of its errors, a time-stamp of an authority the list does not name never reaching it, a
   token given to it as a detached signature of its content; only plain access points given to it — every one of the
   shipped list is —, the servers a status check would ask, and online only when each resolves to public addresses only,
-  with a fake resolver; `IitSignInfoLayoutTests`: the packed `EU_SIGN_INFO`; `IitManifestTests`: every shipped file
+  with a fake resolver, an XML signature only when no server it may ask leads inside, an error of the status while a value
+  is checked verifying nothing; `IitSignInfoLayoutTests`: the packed `EU_SIGN_INFO`; `IitManifestTests`: every shipped file
   matches `Native/iit/manifest.json` — `ODC_UPDATE_IIT_MANIFEST=1` rewrites it for a new release —, `provenance.json`
   names a source of every browser script and an archive of every group of native modules — R7-Z02 —, the embedded copy
   is the file, a changed or missing module is named, no settings file of the library is shipped but the empty
@@ -187,6 +193,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 - the signing findings of the audit of 2026-12-22: the level read from the signature, forged authorities carried in one
   (`TestAuthority.Impostor`: the same name and key identifier, another key), signed attributes, container names and weak
   keys (`DocumentSignatureVerifierTests`, `XadesSignatureTests`), `QualifiedStatementsTests`, `CertificateStatusTests`
-  (OCSP answers and revocation lists written by `StatusFixture`, stub servers), a file replaced during the check
+  (OCSP answers and revocation lists written by `StatusFixture`, stub servers; the good state of a listed certificate
+  remembered for an hour, a person's never: review R3-C06), a file replaced during the check
   (`ScriptedSignatureVerifier.Meanwhile`), the turn and the lane (`DocumentSigningTests`). `SignatureSampleTests` compares
   the level found with the one in every real sample's name.

@@ -19,7 +19,8 @@ namespace ODC.Web.Hosting;
 /// <c>email dead</c> lists them, <c>email retry</c> or <c>email discard</c> clears them, else they go after
 /// <see cref="ODC.Platform.Shared.Email.EmailOptions.DeadRetentionDays"/>; review R4-Y05: a single mistyped address formerly kept the cabinet degraded for
 /// those 30 days, which taught the operators to ignore the check), or while the newest verification of an audit trail's
-/// chain found it broken (<see cref="AuditTrails"/>: until a verification finds it whole or the operator accepts it), or while the PostgreSQL server lacks the known security
+/// chain found it broken (<see cref="AuditTrails"/>: until a verification finds it whole or the operator accepts it), while no whole verification of a trail came to its end for two
+/// intervals (review R5-C07; told by the process that verifies: <see cref="AuditTrails.CountOverdue"/>), or while the PostgreSQL server lacks the known security
 /// fixes (<see cref="PostgresReleases"/>). The answer is the status word only; which
 /// organization, message or e-mail failed is in the log.
 /// </summary>
@@ -63,6 +64,13 @@ internal sealed class DatabaseHealthCheck(IServiceScopeFactory scopeFactory, Org
         if (brokenTrails > 0)
         {
             return HealthCheckResult.Degraded($"{brokenTrails} audit trails have a broken chain.");
+        }
+
+        // Never verified whole in time: nothing says that the older entries are as they were written.
+        var overdueTrails = trails.CountOverdue();
+        if (overdueTrails > 0)
+        {
+            return HealthCheckResult.Degraded($"{overdueTrails} audit trails were not verified whole in time.");
         }
 
         var deadEmails = await EmailAdministration.CountRecentlyDeadAsync(master, time.GetUtcNow(), cancellationToken);

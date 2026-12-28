@@ -11,8 +11,9 @@ public enum RenewalStatus
     Renewed,
 
     /// <summary>
-    /// The refresh token was rotated, but the signing key made no signature: the browser needs the new refresh token all the
-    /// same.
+    /// The signing key made no signature, and nothing was rotated for this request (review R1-D01): the sign-in stands and
+    /// the browser tries again. A refresh token comes with it only when another request had rotated it a moment before: the
+    /// browser needs that one all the same.
     /// </summary>
     KeyUnavailable,
 

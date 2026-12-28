@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "@/shared/api/client";
+import { stepUpAsked, subscribeStepUp } from "@/shared/api/stepUp";
 import { lastPage, rememberPage } from "@/shared/lib/lastPage";
 import { makeAuthContext, makeUser } from "@/test/factories";
 import { createTestQueryClient } from "@/test/render";
-import { mockApi } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { authContextQuery, Duties, forgetSignedOut, hasDuty, refreshDuties, reloadAuthContext } from "./session";
 
 describe("authContextQuery", () => {
@@ -63,5 +65,23 @@ describe("forgetSignedOut", () => {
                 .map((query) => query.queryKey),
         ).toEqual([authContextQuery.queryKey]);
         expect(lastPage().path).toBe("/");
+    });
+
+    it("answers an open question for the second factor with a refusal, so the next person finds none (review R6-C06)", async () => {
+        const queryClient = createTestQueryClient();
+        queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(makeUser()));
+        // A question opens only while something on the page can show it.
+        const unsubscribe = subscribeStepUp(() => undefined);
+        const changes = mockApi("put", "/api/v1/users/{id}/status", () => problem(403, "step_up_required", "Підтвердьте, що це Ви."));
+        const refused = api.PUT("/api/v1/users/{id}/status", { params: { path: { id: "u-1" } }, body: { isActive: false } });
+        await vi.waitFor(() => expect(stepUpAsked()).toBe(true));
+
+        forgetSignedOut(queryClient);
+        unsubscribe();
+
+        expect(stepUpAsked()).toBe(false);
+        // The refused change keeps its refusal: nobody confirmed it, so it is not sent again.
+        expect((await refused).response.status).toBe(403);
+        expect(changes).toHaveLength(1);
     });
 });

@@ -653,7 +653,9 @@ public sealed partial class Document : AuditableEntity
     /// Takes (or renews) the turn to add the next signature. Signatures are added one after another, each to the file the
     /// previous signer produced; in a parallel route the turn keeps two signers from building on the same version. While it
     /// lasts the author neither withdraws the document nor replaces its file, so renewing it has a limit
-    /// (<see cref="SignatureChain.LongestTurn"/>): nobody keeps the author from their document by an open window.
+    /// (<see cref="SignatureChain.LongestTurn"/>): a turn ends whatever its holder does. The limit is of one turn, not of a
+    /// person (review R3-C06): once it ended, the same signer may take a new one at once while the document still waits for
+    /// their signature, so it does not stop somebody who keeps taking turns on purpose.
     /// </summary>
     /// <param name="userId">The signer.</param>
     /// <param name="moment">The current moment.</param>

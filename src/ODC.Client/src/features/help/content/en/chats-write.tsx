@@ -53,7 +53,15 @@ export function Content() {
                     <th scope="row">Photos, audio and video</th>
                     <td>JPEG, PNG, WebP, AVIF, GIF, HEIC, MP3, M4A, WAV, MP4, MOV, WebM</td>
                 </tr>
+                <tr>
+                    <th scope="row">Photo size in pixels</th>
+                    <td>JPEG and WebP up to 64 million pixels, PNG and AVIF up to 25 million</td>
+                </tr>
             </Table>
+            <p>
+                The cabinet does not take a photo with more pixels and names it in the message “The image … is too large or too complex to
+                process”. Make that photo smaller and add it again.
+            </p>
             <p>Click a photo to enlarge it. Other files are downloaded to the reader's device.</p>
             <Note title="Where a photo was taken">
                 The cabinet removes the location from JPEG, PNG, WebP and AVIF photos. HEIC photos and videos are sent unchanged, so they

@@ -283,6 +283,29 @@ public sealed class ProfileTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task Review13_R1_a_sign_in_that_was_ended_compares_and_counts_no_code()
+    {
+        // Review R1-B02: the code was counted and compared before the question, so a sign-in that had just been ended used up
+        // the owner's attempts and learned from the answer whether its code was right.
+        var person = Unproven(_world.EmployeeA, "ended-guess@example.com");
+        person.SecurityStamp = "STAMP";
+        var family = new RefreshTokenFamily(person.Id, [1], "STAMP", "mfa", false, _clock.GetUtcNow(), _clock.GetUtcNow().AddHours(1), null, null);
+        _world.Master.RefreshTokenFamilies.Add(family);
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var services = AsConfirming(person);
+        services.Get<AccountSaves>().Authenticated(person.Id, family.Id);
+        var sent = (await services.SendAsync(new SendEmailConfirmationCommand())).Ok();
+        var code = CodeIn(Assert.Single(_world.Emails.Sent).Text);
+        await ChangeElsewhereAsync(person.Id, static account => account.SecurityStamp = "ADMINISTRATOR");
+
+        await Assert.ThrowsAsync<SignInEndedException>(() => services.SendAsync(new ConfirmEmailCommand(sent.Token, code == "000000" ? "111111" : "000000")));
+
+        Assert.Empty(await _world.Master.Set<SignInGuard>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(AuditActions.SignInFailed, _audit.Actions());
+        Assert.False(Fresh(person).EmailConfirmed);
+    }
+
+    [Fact]
     public async Task A_code_confirms_only_its_account_the_address_it_went_to_and_for_ten_minutes()
     {
         var person = Unproven(_world.EmployeeA, "mine@example.com");

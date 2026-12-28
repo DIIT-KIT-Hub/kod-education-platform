@@ -11,14 +11,17 @@ internal sealed record AsicManifest(byte[] Bytes, string Signature, IReadOnlyLis
 {
     /// <summary>
     /// Reads a manifest. One that names no signature or several, or a file without its digest, is no readable manifest: what it
-    /// leaves out must not pass unnoticed (review R3-C02).
+    /// leaves out must not pass unnoticed (review R3-C02). Every file it names is resolved to the entry of the container it
+    /// stands for (<see cref="AsicReference.EntryOf"/>, review R3-D01: the library writes the name percent-encoded).
     /// </summary>
     /// <param name="xml">The manifest.</param>
+    /// <param name="entries">The entries of the container the manifest lies in.</param>
     /// <param name="budget">The budget of the check: the manifest is read within it.</param>
     /// <returns>The manifest, or <see langword="null"/> when it cannot be read.</returns>
     /// <exception cref="XadesLimitException">The manifest goes beyond a limit.</exception>
-    public static AsicManifest? Read(byte[] xml, XadesBudget budget)
+    public static AsicManifest? Read(byte[] xml, IReadOnlyDictionary<string, byte[]> entries, XadesBudget budget)
     {
+        ArgumentNullException.ThrowIfNull(entries);
         ArgumentNullException.ThrowIfNull(budget);
         if (XadesDocument.LoadPlain(xml, budget) is not { } root
             || root.Descendants().Where(static e => e.Name.LocalName == "SigReference").ToList() is not [var named]
@@ -38,7 +41,7 @@ internal sealed record AsicManifest(byte[] Bytes, string Signature, IReadOnlyLis
                 return null;
             }
 
-            references.Add(new AsicReference(uri, algorithm, digest));
+            references.Add(new AsicReference(uri, AsicReference.EntryOf(uri, entries), algorithm, digest));
         }
 
         return new AsicManifest(xml, signature, references);

@@ -18,9 +18,10 @@ public sealed class ImageEncoder : IDisposable
 {
     /// <summary>
     /// The largest JPEG or WebP (pixels): both are decoded with shrink-on-load, so a large photo costs little more than
-    /// the rendition it becomes.
+    /// the rendition it becomes. 64 million takes the whole frame of a phone's 50-megapixel sensor (8192 × 6144 is
+    /// 50 331 648 pixels, which a limit of 50 million refused: review R4-D04) and of a 61-megapixel camera.
     /// </summary>
-    private const long MaxShrinkablePixels = 50_000_000;
+    private const long MaxShrinkablePixels = 64_000_000;
 
     /// <summary>
     /// The largest image of the other formats (PNG, GIF, HEIF/AVIF, pixels): they are decoded in full before resizing,

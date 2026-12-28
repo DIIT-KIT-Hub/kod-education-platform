@@ -134,7 +134,7 @@ internal sealed class UpdateUserHandler(
         var foreignPrimary = foreign.Exists(static p => p.IsPrimary);
         var positions = foreign
             .Select(static p => (p.OrganizationUnitId, p.RoleId, p.Title, p.IsPrimary))
-            .Concat(managed.Select(p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary && !foreignPrimary)))
+            .Concat(managed.Select(p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary!.Value && !foreignPrimary)))
             .ToList();
 
         var checkedProfile = ProfileOf(entity);

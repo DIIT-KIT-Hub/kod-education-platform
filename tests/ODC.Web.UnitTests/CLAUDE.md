@@ -28,12 +28,14 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   —, `Organizations:SeparateRoles=false` with the master's application role or an administration account refused in
   every environment, the connection budget term by term, rate limit ranges — the platform's and every module's options share the section `RateLimits` — and the limits `e2e-server.mjs` sets — R7-A02
   —, SCRAM verifiers of role passwords);
-- the rate limits (`GeneralRateLimitsTests`: who a request is counted for, the line of the requests under way, signing out,
-  the wider IPv6 networks; `AddressRateLimitTests`: every path, before the sign-in), the kept readiness
+- the rate limits (`GeneralRateLimitsTests`: who a request is counted for, a renewal for its cookie and address — R1-D04 —, the line of the requests under way, signing out,
+  the wider IPv6 networks; `AddressRateLimitTests`: every path, before the sign-in), whose `X-Forwarded-For` is believed
+  (`TrustedProxyTests`: the proxies of the settings and the loopback, a stranger's ignored with a warning, R4-C06), the kept readiness
   (`ReadinessReportTests`), the sizes of requests (`RequestSizeTests`: 1 MB, and every endpoint that takes a file or a signature names its own),
   a person's live connections and typing (`LiveLimitsTests`), the connections closed with their sign-in
   (`LiveSignInsTests`: PIPE-04), the CSP reports (`CspReportsTests`), the text log
-  (`TextLogTests`: an event stays on its line, a full file is followed by another one) and the log table's step of the start
+  (`TextLogTests`: an event stays on its line, a full file is followed by another one), the level of a request's line
+  (`RequestLineLevelTests`: a deliberate 503 is one warning a minute for each code, never an error, R4-C06) and the log table's step of the start
   (`LogTableTests` on **PostgreSQL**: it touches the table only while the application role holds something of it, R4-X03);
 - the gate of the maintenance in the real pipeline (`MaintenanceHostTests`: the marks of what the host maps itself — the health, the
   client's page, the reports of the policy, the live connection —, and the health of every role answering during one); the
@@ -61,4 +63,5 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   keeps the readiness healthy and counts nothing; a failure degrades it for 15 minutes, counts in `odc.log.failures` and
   goes to the error stream; anything but that very account — another sentence, several lines — is a failure);
 - the spans of the telemetry (`SpanRedactionTests`: no password hash, address, secret statement or code of a printed copy in
-  a span, R4-C05) and the logged addresses (`SecretPathsTests`: that code hidden, behind an organization's prefix too).
+  a span, R4-C05; `TelemetryRegistrationTests`: a host with the real registration, so a redactor, the sampler or the closed
+  propagation that is no longer registered fails, R4-D04) and the logged addresses (`SecretPathsTests`: that code hidden, behind an organization's prefix too).

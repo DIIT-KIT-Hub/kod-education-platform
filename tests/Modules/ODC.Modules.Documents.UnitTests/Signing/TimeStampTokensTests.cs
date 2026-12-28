@@ -99,6 +99,71 @@ public sealed class TimeStampTokensTests : IDisposable
         Assert.Null(TimeStampTokens.Verify(TimeStamps.Token(Data, service, Now, Naming(TimeStamps.SigningCertificate(service.GetCertHash(), "1.3.14.3.2.26"))), Data));
     }
 
+    [Fact]
+    public void A_token_without_the_certificate_of_its_service_is_verified_with_the_listed_one_r3_d02()
+    {
+        // Review R3-D02: the provider's library does not ask the service for its certificate, so the token carries none.
+        using var service = TimeStamps.Service(_authority, Now, critical: false);
+        using var another = TimeStamps.Service(_authority, Now, critical: false);
+        var whole = TimeStamps.Token(Data, service, Now);
+        var bare = TimeStamps.WithoutCertificates(whole);
+        X509Certificate2Collection listed = [_authority.Root, another, service];
+
+        Assert.False(TimeStampTokens.IsBare(whole));
+        Assert.True(TimeStampTokens.IsBare(bare));
+        Assert.False(TimeStampTokens.IsBare([1, 2, 3]));
+
+        // Without the trust list nobody knows who signed it; with it, the listed certificate the token names did.
+        Assert.Null(TimeStampTokens.Verify(bare, Data));
+        var stamp = TimeStampTokens.Verify(bare, Data, listed);
+        Assert.NotNull(stamp);
+        Assert.Equal(Now.ToUnixTimeSeconds(), stamp.At.ToUnixTimeSeconds());
+        Assert.Equal(service.Thumbprint, stamp.Authority.Thumbprint);
+        Assert.NotNull(TimeStampTokens.Verify(bare, null, listed));
+        Assert.NotNull(TimeStampTokens.VerifyImprint(bare, "2.16.840.1.101.3.4.2.1", SHA256.HashData(Data), listed));
+        Assert.True(TimeStampTokens.IsOfListedService(bare, listed));
+
+        // A list without that very certificate has no service of the token, whatever else it holds.
+        Assert.Null(TimeStampTokens.Verify(bare, Data, [_authority.Root, another]));
+        Assert.False(TimeStampTokens.IsOfListedService(bare, [_authority.Root, another]));
+        Assert.Null(TimeStampTokens.Verify(bare, Data, []));
+    }
+
+    [Fact]
+    public void A_token_without_a_certificate_is_held_to_every_rule_of_one_that_carries_it_r3_d02()
+    {
+        using var service = TimeStamps.Service(_authority, Now, critical: false);
+        using var another = TimeStamps.Service(_authority, Now, critical: false);
+        X509Certificate2Collection listed = [_authority.Root, another, service];
+        var bare = TimeStamps.WithoutCertificates(TimeStamps.Token(Data, service, Now));
+        var changed = (byte[])bare.Clone();
+        changed[^1] ^= 1;
+
+        // Other bytes, another digest, a changed signature.
+        Assert.Null(TimeStampTokens.Verify(bare, [1, 2, 3], listed));
+        Assert.Null(TimeStampTokens.VerifyImprint(bare, "2.16.840.1.101.3.4.2.1", SHA256.HashData([1, 2, 3]), listed));
+        Assert.Null(TimeStampTokens.Verify(changed, Data, listed));
+        Assert.Null(TimeStampTokens.Verify(changed, null, listed));
+
+        // The signed attributes name another listed certificate than the signer identifier, or none: the key of neither
+        // is tried.
+        var misnamed = TimeStamps.WithoutCertificates(TimeStamps.Token(Data, service, Now, Naming(TimeStamps.SigningCertificate(another))));
+        var unnamed = TimeStamps.WithoutCertificates(TimeStamps.Token(Data, service, Now, new AsnEncodedData("1.2.840.113549.1.9.16.2.99", [0x05, 0x00])));
+        Assert.Null(TimeStampTokens.Verify(misnamed, Data, listed));
+        Assert.False(TimeStampTokens.IsOfListedService(misnamed, listed));
+        Assert.Null(TimeStampTokens.Verify(unnamed, Data, listed));
+
+        // The listed certificate was not in force at the time the token states.
+        Assert.Null(TimeStampTokens.Verify(TimeStamps.WithoutCertificates(TimeStamps.Token(Data, service, Now.AddYears(2))), Data, listed));
+
+        // A certificate the token carries is the one judged, never a listed one in its place.
+        using var stranger = new TestAuthority("Чужий ЦСК");
+        using var foreign = TimeStamps.Service(stranger, Now);
+        var carried = TimeStampTokens.Verify(TimeStamps.Token(Data, foreign, Now), Data, listed);
+        Assert.NotNull(carried);
+        Assert.Equal(foreign.Thumbprint, carried.Authority.Thumbprint);
+    }
+
     /// <summary>
     /// A signing-certificate-v2 attribute.
     /// </summary>

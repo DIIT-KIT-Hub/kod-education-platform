@@ -67,7 +67,7 @@ A change of the protocol is deployed on both sides together: there is one versio
 | --- | --- | --- |
 | an image, a document, a PDF | 25 MB each | `ProcessingLimits` |
 | renditions | twice the hard limit of the kind (`ImagePreset.HardLimit`), and the header | `ProcessingLimits.MaxRenditionBytes` |
-| pixels, by the header alone | 50 million for JPEG and WebP, 25 million for the others | `ImageEncoder` |
+| pixels, by the header alone | 64 million for JPEG and WebP (the whole frame of a 50-megapixel phone camera, 8192 × 6144), 25 million for the others | `ImageEncoder` |
 | time | 20 s an image, 40 s a conversion; 30 s and 15 s of waiting for a turn | `ImageEncoder`, `Conversion:TimeoutSeconds`, `DocumentConverter` |
 | at once | 2 images and 1 profile photo, 16 waiting in each lane; 1 conversion, 2 waiting | `WorkLane`, the settings below |
 | connections | 64, 32 requests each; headers of 8 KB; 10 s for the handshake and for the headers | `ProcessingApplication` |

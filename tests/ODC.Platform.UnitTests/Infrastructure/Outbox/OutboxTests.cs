@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -9,6 +10,7 @@ using ODC.Modules.Communication.Contracts.Events;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -23,6 +25,8 @@ using ODC.SharedKernel.Events;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
 using ODC.SharedKernel.Security;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Outbox;
 
@@ -258,6 +262,40 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         _time.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal(1, (await RoundAsync()).Processed);
         Assert.Equal([$"recorded {person}", $"flaky {person}"], Log.Entries);
+    }
+
+    [Fact]
+    public async Task A_late_delivery_of_a_change_whose_trace_was_not_sampled_still_names_that_trace()
+    {
+        // Review R4-C06: the stored trace context was read as a local parent, and the tracer gives a child of a local
+        // parent that was not sampled no span at all, so the log lines and audit entries of the dispatcher's delivery named
+        // no trace. The real tracer with nothing sampled, as a host with Telemetry:TraceSamplingRatio = 0 has it.
+        database.Reset();
+        using var tracer = Sdk.CreateTracerProviderBuilder()
+            .AddSource(OdcTelemetry.Name)
+            .SetSampler(new ParentBasedSampler(new TraceIdRatioBasedSampler(0)))
+            .Build();
+        Assert.NotNull(tracer);
+        var person = Guid.NewGuid();
+        string trace;
+        using (var request = OdcTelemetry.Source.StartActivity("a request of the test", ActivityKind.Server))
+        {
+            Assert.NotNull(request);
+            Assert.False(request.Recorded);
+            trace = request.TraceId.ToHexString();
+            Assert.False((await SendAsync(new Leave(person, FailAfterSave: true))).IsSuccess);
+        }
+
+        var written = Assert.Single(await MessagesAsync());
+        Assert.Null(written.ProcessedAt);
+        Assert.Contains(trace, written.TraceParent, StringComparison.Ordinal);
+        Assert.Null(OdcTelemetry.CurrentTraceId());
+
+        _time.Advance(OutboxMessage.Grace);
+        Log.WatchDelivery = true;
+        Assert.Equal(1, (await RoundAsync()).Processed);
+
+        Assert.Equal(trace, Assert.Single(Log.Traces));
     }
 
     [Fact]
@@ -1006,6 +1044,12 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
         public List<Guid> Delivered { get; } = [];
 
         /// <summary>
+        /// Gets the trace identifiers of the work <see cref="Watcher"/> ran in, one per delivery it saw (null outside a
+        /// trace).
+        /// </summary>
+        public List<string?> Traces { get; } = [];
+
+        /// <summary>
         /// Gets or sets how many more times <see cref="Flaky"/> fails.
         /// </summary>
         public int FlakyFailures { get; set; }
@@ -1193,6 +1237,7 @@ public sealed class OutboxTests(PostgresDatabase database) : IClassFixture<Postg
             if (journal.WatchDelivery && delivered.Id is { } id)
             {
                 journal.Delivered.Add(id);
+                journal.Traces.Add(OdcTelemetry.CurrentTraceId());
             }
 
             return Task.CompletedTask;

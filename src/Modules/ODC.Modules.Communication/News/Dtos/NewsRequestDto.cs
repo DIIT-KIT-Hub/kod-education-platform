@@ -13,20 +13,20 @@ namespace ODC.Modules.Communication.News.Dtos;
 /// <param name="IsPinned">Whether the article is pinned.</param>
 /// <param name="Publish">Whether the article is published.</param>
 /// <param name="RemoveCover">Whether to remove the cover image.</param>
-/// <param name="AllowComments">Whether readers may comment (default: yes).</param>
+/// <param name="AllowComments">Whether readers may comment.</param>
 public sealed record NewsRequestDto(
     [Display(Name = "Заголовок")][Required][MaxLength(NewsArticle.TitleMaxLength)] string Title,
     [Display(Name = "Анонс")][Required][MaxLength(NewsArticle.SummaryMaxLength)] string Summary,
     [Display(Name = "Текст")][Required][MaxLength(NewsArticle.BodyMaxLength)] string Body,
     [Display(Name = "Категорія")][Required][MaxLength(NewsCategory.CodeMaxLength)] string Category,
-    bool IsPinned,
-    bool Publish,
+    [Display(Name = "Закріпити новину")][Required] bool? IsPinned,
+    [Display(Name = "Опублікувати")][Required] bool? Publish,
     bool RemoveCover,
-    bool AllowComments = true)
+    [Display(Name = "Дозволити коментарі")][Required] bool? AllowComments)
 {
     /// <summary>
     /// Converts the request to an application command.
     /// </summary>
     /// <returns>The command.</returns>
-    public SaveNewsCommand ToCommand() => new(Title, Summary, Body, Category, IsPinned, Publish, null, RemoveCover, AllowComments);
+    public SaveNewsCommand ToCommand() => new(Title, Summary, Body, Category, IsPinned!.Value, Publish!.Value, null, RemoveCover, AllowComments!.Value);
 }

@@ -41,6 +41,12 @@ public sealed class AdministratorGrants(
     internal const string Operator = "grant-administrator";
 
     /// <summary>
+    /// How often the account is saved before the command gives up: every attempt after the first follows a change of the
+    /// account another server saved in between.
+    /// </summary>
+    private const int SaveAttempts = 5;
+
+    /// <summary>
     /// How long the command waits for a change of the administrators under way.
     /// </summary>
     private static readonly TimeSpan Wait = TimeSpan.FromMinutes(1);
@@ -68,6 +74,12 @@ public sealed class AdministratorGrants(
             return Refuse("No account has this address: only an existing account is made an administrator.");
         }
 
+        if (user.IsAnonymized)
+        {
+            // Review R5-D03: a restore of the platform from a backup of before the erasure would erase it once more.
+            return Refuse("This account was erased (anonymize-account) and is never put to use again: make another account an administrator.");
+        }
+
         var registered = await master.Organizations.AsNoTracking().OrderBy(static o => o.CreatedAt).ThenBy(static o => o.Id).ToListAsync(cancellationToken);
         var ready = registered.Where(schema.IsReady).ToList();
         if (ready.Count == 0)
@@ -88,14 +100,19 @@ public sealed class AdministratorGrants(
             steps.Add($"The account gets a position with the administrator's role at the root unit of {organization.Code} (its other positions stay).");
         }
 
-        if (!user.IsActive)
+        var blocked = !user.IsActive;
+        if (blocked)
         {
             steps.Add("The account is blocked: it is unblocked.");
         }
 
         if (confirmed && steps.Count > 0)
         {
-            await SaveAsync(scope.ServiceProvider, user, placed ? null : (organization, role), cancellationToken);
+            var unblocked = await SaveAsync(scope.ServiceProvider, user, placed ? null : (organization, role), cancellationToken);
+            if (unblocked && !blocked)
+            {
+                steps.Add("Another change blocked the account while the role was being given: it is unblocked.");
+            }
         }
 
         return new AdministratorGrant(
@@ -133,14 +150,18 @@ public sealed class AdministratorGrants(
     /// <summary>
     /// Saves the position (the organization's database first, as an edit of the card does), the membership and the account
     /// with the platform's audit entry. A command cut off in between is run again: what is there already is left alone.
+    /// <para>The account always gets a new concurrency stamp (review R2-D05): a change that read it before the grant — an
+    /// import that began without the rule's lock, since nobody in its file administered the platform yet — loses its save
+    /// instead of blocking the administrator just made. A change of the account that was saved first makes this save lose
+    /// instead: the account is read again and decided on as it is now, so one blocked meanwhile is unblocked.</para>
     /// </summary>
     /// <param name="services">The services of the master's scope.</param>
     /// <param name="user">The account (tracked).</param>
     /// <param name="position">The organization and the role of the new position, or <see langword="null"/> when the account
     /// has it already.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task.</returns>
-    private async Task SaveAsync(IServiceProvider services, User user, (Organization Organization, Guid Role)? position, CancellationToken cancellationToken)
+    /// <returns>Whether the account was unblocked.</returns>
+    private async Task<bool> SaveAsync(IServiceProvider services, User user, (Organization Organization, Guid Role)? position, CancellationToken cancellationToken)
     {
         var master = services.GetRequiredService<MasterDbContext>();
         if (position is var (organization, role))
@@ -161,17 +182,40 @@ public sealed class AdministratorGrants(
             master.AuditEntries.Add(entry.CopyFor(organization.Code));
         }
 
-        if (!user.IsActive)
+        var unblocked = false;
+        for (var attempt = 1; ; attempt++)
         {
-            user.SetActive(true);
+            if (!user.IsActive)
+            {
+                user.SetActive(true);
+                if (!unblocked)
+                {
+                    master.AuditEntries.Add(EntryOf(user, $"Оператор сервера розблокував {user.Email}, щоб платформу було кому адмініструвати"));
+                    unblocked = true;
+                }
+            }
 
-            // A running server that read the account before must lose its save, not block it again.
+            // A running server that read the account before must lose its save, not block the administrator or write the
+            // former account back: also when only the position was given (review R2-D05).
             user.ConcurrencyStamp = Guid.NewGuid().ToString();
-            master.AuditEntries.Add(EntryOf(user, $"Оператор сервера розблокував {user.Email}, щоб платформу було кому адмініструвати"));
+            try
+            {
+                await master.SaveChangesAsync(cancellationToken);
+                break;
+            }
+            catch (DbUpdateConcurrencyException exception) when (attempt < SaveAttempts)
+            {
+                // Another change of the account was saved first: the entries stay added, the account is read again.
+                await master.Entry(user).ReloadAsync(cancellationToken);
+                if (master.Entry(user).State == EntityState.Detached)
+                {
+                    throw new InvalidOperationException("The account was removed while the role was being given: run the command again.", exception);
+                }
+            }
         }
 
-        await master.SaveChangesAsync(cancellationToken);
         cache.Changed();
+        return unblocked;
     }
 
     /// <summary>

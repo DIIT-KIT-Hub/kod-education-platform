@@ -71,19 +71,25 @@ public sealed class DeviceKey(DeviceKeyAlgorithm algorithm, byte[] subjectPublic
     /// <returns>The key, or <see langword="null"/> when it is no such key.</returns>
     public static DeviceKey? FromJwk(JsonElement jwk, DeviceKeyAlgorithm algorithm)
     {
-        // A private member has no business here: whoever sends one has no key bound to a device.
-        if (jwk.ValueKind != JsonValueKind.Object || jwk.TryGetProperty("d", out _))
+        if (jwk.ValueKind != JsonValueKind.Object)
         {
             return null;
         }
 
         try
         {
+            // A private member has no business here: whoever sends one has no key bound to a device.
+            if (jwk.TryGetProperty("d", out _))
+            {
+                return null;
+            }
+
             return algorithm == DeviceKeyAlgorithm.Es256 ? ReadEc(jwk) : ReadRsa(jwk);
         }
-        catch (Exception exception) when (exception is CryptographicException or PlatformNotSupportedException or ArgumentException)
+        catch (Exception exception) when (exception is CryptographicException or PlatformNotSupportedException or ArgumentException or InvalidOperationException)
         {
-            // A key the platform refuses to import; each one says so in its own way.
+            // A key the platform refuses to import; each one says so in its own way. And a member whose text or name holds an
+            // escape that stands for no Unicode text (a lone surrogate) cannot be read at all (review R1-D05).
             return null;
         }
     }

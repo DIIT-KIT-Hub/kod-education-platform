@@ -1,7 +1,7 @@
 namespace ODC.Modules.Documents.Signing.Queries.ListTaxNumberEvidence;
 
 /// <summary>
-/// One confirmation of a taxpayer number by a signature of the cabinet's statement (review R2-V03).
+/// One confirmation of a taxpayer number by a signature of the cabinet's statement.
 /// </summary>
 /// <param name="Id">The evidence (its signature file: <c>GET /api/v1/signing/tax-number-evidence/{userId}/{id}/signature</c>).</param>
 /// <param name="ConfirmedAt">When the signature confirmed the number.</param>

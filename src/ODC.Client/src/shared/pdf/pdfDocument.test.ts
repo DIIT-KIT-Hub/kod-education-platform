@@ -17,6 +17,8 @@ const pdf = vi.hoisted(() => {
         destroy: vi.fn(() => Promise.resolve()),
         text: [] as string[],
         layerCancelled: vi.fn(),
+        /** The text given to the layer over every page drawn. */
+        sources: [] as unknown[],
     };
 });
 
@@ -25,12 +27,24 @@ vi.mock("pdfjs-dist", () => ({
     PasswordException: pdf.PasswordException,
     VerbosityLevel: { ERRORS: 0 },
     AnnotationMode: { ENABLE_STORAGE: 3 },
-    AnnotationType: { TEXT: 1, LINK: 2, POPUP: 16, WIDGET: 20 },
-    OPS: { beginAnnotation: 1, endAnnotation: 2, showText: 3, paintImageXObject: 4, paintInlineImageXObject: 5 },
+    AnnotationType: { TEXT: 1, LINK: 2, POPUP: 16, FILEATTACHMENT: 17, WIDGET: 20 },
+    OPS: {
+        beginAnnotation: 1,
+        endAnnotation: 2,
+        showText: 3,
+        paintImageXObject: 4,
+        paintInlineImageXObject: 5,
+        beginMarkedContent: 10,
+        beginMarkedContentProps: 11,
+        endMarkedContent: 12,
+    },
     PDFWorker: class {
         constructor(readonly options: unknown) {}
     },
     TextLayer: class {
+        constructor({ textContentSource }: { textContentSource: unknown }) {
+            pdf.sources.push(textContentSource);
+        }
         textContentItemsStr: string[] = pdf.text;
         cancel = pdf.layerCancelled;
         render = () => Promise.resolve();
@@ -79,6 +93,26 @@ interface Content {
     readonly commonObjs?: readonly (readonly [string, unknown])[];
     /** The commands that draw it, with their arguments. */
     readonly commands?: readonly (readonly [number, unknown])[];
+    /** Whether an error ends the commands: the last part of them never comes, and pdf.js says nothing. */
+    readonly cut?: boolean;
+    /** The pieces of its text, as pdf.js gives them. */
+    readonly text?: readonly string[];
+}
+
+/**
+ * The layers of a file.
+ * @param visible Whether each of them is shown, by its identifier.
+ * @returns What pdf.js answers.
+ */
+function layersOf(visible: Readonly<Record<string, boolean>> = {}) {
+    return {
+        [Symbol.iterator]: () =>
+            Object.entries(visible)
+                .map(([id, shown]) => [id, { visible: shown }] as const)
+                .values(),
+        // A rule names its answer itself.
+        isVisible: (group: { readonly id: string; readonly shown?: boolean }) => group.shown ?? visible[group.id] ?? true,
+    };
 }
 
 /**
@@ -88,17 +122,24 @@ interface Content {
  * @returns The document.
  */
 function makeDocument(overrides: Record<string, unknown> = {}, content: Content = {}) {
-    const { fields = [], objs = [], commonObjs = [], commands = [] } = content;
-    const page = {
+    const { fields = [], objs = [], commonObjs = [], commands = [], cut = false, text = [] } = content;
+    // The method pdf.js calls with every part of the commands stands in the prototype of its pages.
+    const page = Object.assign(Object.create({ _renderPageChunk: () => undefined }) as { _renderPageChunk: (...part: unknown[]) => void }, {
         objs,
         commonObjs,
         getOperatorList: () => Promise.resolve({ fnArray: commands.map(([name]) => name), argsArray: commands.map(([, args]) => args) }),
         getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
         getAnnotations: () => Promise.resolve(fields),
-        streamTextContent: () => ({}),
+        streamTextContent: () => "every piece",
+        getTextContent: () => Promise.resolve({ items: text.map((str) => ({ str })), styles: {}, lang: "uk" }),
         cleanup: vi.fn(),
         getJSActions: (): Promise<unknown> => Promise.resolve(null),
-        render: (options: Picture["options"]) => {
+        render: (options: Picture["options"]): { promise: Promise<void>; cancel: () => void } => {
+            page._renderPageChunk({ lastChunk: false }, {});
+            if (!cut) {
+                page._renderPageChunk({ lastChunk: true }, {});
+            }
+
             let finish: () => void = () => undefined;
             let cancel: () => void = () => undefined;
             const promise = new Promise<void>((resolve, reject) => {
@@ -108,7 +149,7 @@ function makeDocument(overrides: Record<string, unknown> = {}, content: Content 
             pictures.push({ options, finish, cancel });
             return { promise, cancel };
         },
-    };
+    });
     return {
         numPages: 2,
         getPage: () => Promise.resolve(page),
@@ -117,6 +158,8 @@ function makeDocument(overrides: Record<string, unknown> = {}, content: Content 
         getJSActions: () => Promise.resolve(null),
         getFieldObjects: () => Promise.resolve(null),
         getMetadata: () => Promise.resolve({ info: { IsXFAPresent: false } }),
+        getOptionalContentConfig: () => Promise.resolve(layersOf()),
+        getAttachments: (): Promise<unknown> => Promise.resolve(null),
         annotationStorage: {
             setValue: (id: string, value: unknown) => {
                 stored[id] = value;
@@ -138,6 +181,7 @@ beforeEach(() => {
     stored = {};
     pdf.text = ["Наказ"];
     pdf.readings = [];
+    pdf.sources = [];
     pdf.destroy.mockReset().mockResolvedValue(undefined);
     pdf.layerCancelled.mockReset();
     pdf.opened = () => Promise.resolve(makeDocument());
@@ -165,6 +209,8 @@ describe("openPdf", () => {
         expect(pdf.readings).toHaveLength(1);
         expect(pdf.readings[0]).toMatchObject({
             stopAtErrors: true,
+            // An image of 35 000 by 35 000 pixels closed the tab (review R6-D04).
+            maxImageSize: 100_000_000,
             useWorkerFetch: false,
             enableXfa: false,
             cMapUrl: "/assets/pdf/1.2.3/cmaps/",
@@ -225,6 +271,51 @@ describe("openPdf", () => {
         pdf.opened = () => Promise.resolve(makeDocument(overrides));
 
         expect((await openPdf(new ArrayBuffer(1), new AbortController().signal)).scripted).toBe(scripted);
+    });
+
+    /** A stamp that comes out on paper alone. */
+    const stamp = { annotationType: 13, annotationFlags: 36, rect: [10, 10, 200, 40] };
+
+    it.each<[string, Record<string, boolean>, Record<string, unknown>, Field[]]>([
+        ["nothing", {}, {}, []],
+        [
+            "a layer that is off",
+            { layered: true },
+            { getOptionalContentConfig: () => Promise.resolve(layersOf({ a: true, b: false })) },
+            [],
+        ],
+        ["layers that are all shown", {}, { getOptionalContentConfig: () => Promise.resolve(layersOf({ a: true })) }, []],
+        ["a stamp that is only printed", { printOnly: true }, {}, [stamp]],
+        ["a stamp nobody sees at all", {}, {}, [{ ...stamp, annotationFlags: 38 }]],
+        ["a stamp that is neither shown nor printed", {}, {}, [{ ...stamp, annotationFlags: 32 }]],
+        ["a stamp shown and printed", {}, {}, [{ ...stamp, annotationFlags: 4 }]],
+        [
+            "a link and a stamp without a size",
+            {},
+            {},
+            [
+                { ...stamp, annotationType: 2 },
+                { ...stamp, rect: [0, 0, 0, 0] },
+            ],
+        ],
+        ["a file in the document", { attached: true }, { getAttachments: () => Promise.resolve(new Map([["a.xml", {}]])) }, []],
+        ["no file in an empty list", {}, { getAttachments: () => Promise.resolve(new Map()) }, []],
+        ["a file pinned to a page", { attached: true }, {}, [{ annotationType: 17, annotationFlags: 4, rect: [0, 0, 9, 9] }]],
+        [
+            "layers and files that cannot be read",
+            {},
+            {
+                getOptionalContentConfig: () => Promise.reject(new Error("broken")),
+                getAttachments: () => Promise.reject(new Error("broken")),
+            },
+            [],
+        ],
+    ])("tells what a file holds beside what the screen shows: %s (R3-C06)", async (_, told, overrides, fields) => {
+        pdf.opened = () => Promise.resolve(makeDocument(overrides, { fields }));
+
+        const file = await openPdf(new ArrayBuffer(1), new AbortController().signal);
+
+        expect(file).toMatchObject({ layered: false, printOnly: false, attached: false, ...told });
     });
 
     it("says that other programs may show a file differently when the cabinet's own reader refuses its structure", async () => {
@@ -339,10 +430,11 @@ describe("drawing a page", () => {
      * Opens a document and starts drawing its first page.
      * @param width The width on the screen.
      * @param content What the page holds.
+     * @param overrides What differs in the document.
      * @returns The file, the drawing and what stops it.
      */
-    async function draw(width: number, content: Content = {}) {
-        pdf.opened = () => Promise.resolve(makeDocument({}, content));
+    async function draw(width: number, content: Content = {}, overrides: Record<string, unknown> = {}) {
+        pdf.opened = () => Promise.resolve(makeDocument(overrides, content));
         const file = await openPdf(new ArrayBuffer(1), new AbortController().signal);
         const drawing = new AbortController();
         const drawn = file.draw(1, width, drawing.signal);
@@ -518,6 +610,7 @@ describe("drawing a page", () => {
     });
 
     it.each<[string, Content]>([
+        ["commands an error cut off (R6-D01)", { cut: true }],
         ["an image that could not be decoded", { objs: [["img_1", null]] }],
         ["a font that could not be read", { commonObjs: [["f1", "broken"]], commands: [[6, ["f1", 12]]] }],
         ["a value that is not drawn", { fields: [filled] }],
@@ -563,6 +656,69 @@ describe("drawing a page", () => {
         expect((await again).complete).toBe(false);
         expect(pictures).toHaveLength(3);
         expect(pdf.readings).toHaveLength(2);
+    });
+
+    /**
+     * The command that writes a text, as pdf.js gives it: its glyphs with the moves between them.
+     * @param text The text.
+     * @returns The command.
+     */
+    const show = (text: string) => [3, [[...text].flatMap((unicode) => [{ unicode }, -20])]] as const;
+
+    it("keeps the text of a layer that is not shown out of the text over the page (R3-C06)", async () => {
+        const { drawn } = await draw(
+            300,
+            {
+                commands: [
+                    show("Сума 100"),
+                    [11, ["OC", { id: "off" }]],
+                    [10, ["Span"]],
+                    show("Сума 900"),
+                    [12, null],
+                    show("приховано"),
+                    [12, null],
+                    [11, ["OC", { id: "on" }]],
+                    show("Підпис"),
+                    [12, null],
+                    [11, ["Span", { id: "off" }]],
+                    show("Дата"),
+                    [12, null],
+                ],
+                text: ["Сума", " ", "100", "Сума 900", "приховано", "Під пис", "", "Дата", "нізвідки"],
+            },
+            { getOptionalContentConfig: () => Promise.resolve(layersOf({ off: false, on: true })) },
+        );
+        pictures[0]?.finish();
+
+        expect((await drawn).complete).toBe(true);
+        expect(pdf.sources).toEqual([
+            { items: ["Сума", " ", "100", "Під пис", "", "Дата"].map((str) => ({ str })), styles: {}, lang: "uk" },
+        ]);
+    });
+
+    it("gives the whole text of a page whose layers are all shown", async () => {
+        const { drawn } = await draw(
+            300,
+            { commands: [[11, ["OC", { id: "on" }]], show("Підпис"), [12, null]] },
+            { getOptionalContentConfig: () => Promise.resolve(layersOf({ on: true, off: false })) },
+        );
+        pictures[0]?.finish();
+
+        expect((await drawn).complete).toBe(true);
+        expect(pdf.sources).toEqual(["every piece"]);
+    });
+
+    it("says that a page is not whole when a rule hides a part of it though every layer is on (R3-C06)", async () => {
+        const { drawn } = await draw(
+            300,
+            { commands: [[11, ["OC", { id: "rule", shown: false }]], show("Пеня 900"), [12, null]], text: ["Пеня 900"] },
+            { getOptionalContentConfig: () => Promise.resolve(layersOf({ on: true })) },
+        );
+        pictures[0]?.finish();
+        await settle();
+        pictures[1]?.finish();
+
+        expect((await drawn).complete).toBe(false);
     });
 
     it("fails when the tolerant reading draws nothing either", async () => {

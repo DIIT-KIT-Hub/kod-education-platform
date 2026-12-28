@@ -208,6 +208,39 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
     }
 
     [Fact]
+    public async Task An_account_made_an_administrator_during_an_import_is_not_blocked_by_it()
+    {
+        // Review R2-D05: the import asked again only about the people whose positions it replaces, and only after the
+        // accounts were committed, so whoever a row merely blocks stayed blocked, the platform's only administrator too.
+        var waiting = _world.AddPerson("waiting@example.com", (_world.AHr, _world.Employee, true));
+        waiting.SetActive(false);
+        await _world.Master.SaveChangesAsync(Token);
+        var outbox = new WatchedOutbox
+        {
+            Enqueued = () =>
+            {
+                // The call to the unblocked account is queued inside the transaction of the accounts.
+                var member = _world.Db.Members.Include(static m => m.Positions).Single(m => m.Id == _world.EmployeeA.Id);
+                member.SetPositions([(_world.AHr.Id, _role.Id, null, true)]);
+                _world.Db.SaveChanges();
+            },
+        };
+        _world.SheetRows =
+        [
+            Row(waiting.Email!, _world.Employee.Code, null),
+            Row(_world.EmployeeA.Email!, _world.Employee.Code, "Заблокований") with { UnitCode = null, RoleCode = null },
+        ];
+
+        var result = await _world.As(_world.Admin, services => services.AddSingleton<IEmailOutbox>(outbox)).SendAsync(new ImportUsersCommand(File(), DryRun: false));
+
+        Assert.Equal((ErrorType.Validation, "Облікові записи щойно змінилися: імпортуйте файл ще раз."), (result.Failure(), result.Error?.Message));
+
+        // Rolled back whole: neither the block nor the unblocking of the other row stands.
+        Assert.True((await _world.Master.Users.AsNoTracking().SingleAsync(u => u.Id == _world.EmployeeA.Id, Token)).IsActive);
+        Assert.False((await _world.Master.Users.AsNoTracking().SingleAsync(u => u.Id == waiting.Id, Token)).IsActive);
+    }
+
+    [Fact]
     public async Task A_role_keeps_the_permission_the_last_administrator_holds_by_it()
     {
         // Audit finding TEN-03: the editor of roles never asked.

@@ -264,6 +264,20 @@ public sealed class IitSignatureVerifierTests : IDisposable
         => Assert.Equal(meaning, IitSignatureVerifier.Outcome(error).ToString());
 
     [Theory]
+    [InlineData(0x0037)]
+    [InlineData(0x0051)]
+    [InlineData(0x0054)]
+    [InlineData(0x0005)]
+    [InlineData(0x000D)]
+    public void An_error_about_the_status_while_the_value_is_checked_verifies_nothing(int error)
+    {
+        // The value was not compared then: an import that read "status unknown" took other bytes for the signed ones.
+        Assert.Equal(NationalSignatureResult.Unavailable, IitSignatureVerifier.ValueOutcome(error));
+        Assert.Equal(NationalSignatureResult.Invalid, IitSignatureVerifier.ValueOutcome(IitLibrary.ErrorBadSignature));
+        Assert.Equal(NationalSignatureResult.Revoked, IitSignatureVerifier.ValueOutcome(IitLibrary.ErrorCertificateInCrl));
+    }
+
+    [Theory]
     [InlineData("00 1A 2B", "1a2b", true)]
     [InlineData("1A2B", "001A2B", true)]
     [InlineData("1A2B", "1A2C", false)]
@@ -373,6 +387,14 @@ public sealed class IitSignatureVerifierTests : IDisposable
         foreach (var host in new[] { "mixed.example.ua", "loopback.example.ua", "mapped.example.ua", "none.example.ua", "missing.example.ua", "slow.example.ua" })
         {
             Assert.False(await IitSignatureVerifier.ResolvesToPublicAsync(["ca.example.ua", host], Resolve), host);
+        }
+
+        // An XML signature makes the library ask by itself, offline or not: it is given none that would lead it inside, and a
+        // name nobody has leads nowhere (a provider that is gone, whose signatures bring their own validation data).
+        Assert.True(await IitSignatureVerifier.LeadsNowhereInsideAsync(["ca.example.ua", "none.example.ua", "missing.example.ua"], Resolve));
+        foreach (var host in new[] { "mixed.example.ua", "loopback.example.ua", "mapped.example.ua", "slow.example.ua" })
+        {
+            Assert.False(await IitSignatureVerifier.LeadsNowhereInsideAsync(["ca.example.ua", host], Resolve), host);
         }
     }
 

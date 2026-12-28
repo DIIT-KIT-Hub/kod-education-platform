@@ -94,6 +94,24 @@ describe("finishSignOut", () => {
         expect(window.localStorage.getItem("odc-theme")).toBe("dark");
     });
 
+    it("ends a sign-in of the same account made meanwhile: the account alone is compared, on the safe side (review R6-C05)", async () => {
+        const queryClient = createTestQueryClient();
+        const user = makeUser();
+        // The page of the unfinished sign-out forgot the person; the same person signed in again in another tab.
+        queryClient.setQueryData(authContextQuery.queryKey, makeAuthContext(null));
+        let signedIn = true;
+        mockApi("get", "/api/v1/auth/context", () => Response.json(makeAuthContext(signedIn ? user : null)));
+        const logout = mockApi("post", "/api/v1/auth/logout", () => {
+            signedIn = false;
+            return new Response(null, { status: 204 });
+        });
+
+        expect(await finishSignOut(queryClient, user.id)).toBe(true);
+
+        expect(logout).toHaveLength(1);
+        expect(queryClient.getQueryData(authContextQuery.queryKey)?.user).toBeNull();
+    });
+
     it("is not finished while the server refuses, and keeps nothing it loaded on the way", async () => {
         const queryClient = createTestQueryClient();
         const user = makeUser();

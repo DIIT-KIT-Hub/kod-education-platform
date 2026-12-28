@@ -51,6 +51,9 @@ function makeFile(count: number, overrides: Partial<PdfDocument> = {}): PdfDocum
         pages: Array.from({ length: count }, () => ({ width: 600, height: 800 })),
         scripted: false,
         dynamicForm: false,
+        layered: false,
+        printOnly: false,
+        attached: false,
         doubtful: false,
         draw: (number, width, signal) => {
             drawings.push([number, width, signal]);
@@ -294,6 +297,17 @@ describe("PdfDialog", () => {
         expect(screen.getByText(/динамічну форму \(XFA\)/)).toBeInTheDocument();
     });
 
+    it.each<[string, Partial<PdfDocument>, RegExp]>([
+        ["layers that are off", { layered: true }, /У файлі є вимкнені шари. Кабінет їх не показує/],
+        ["what is only printed", { printOnly: true }, /Частину вмісту файлу видно лише на папері/],
+        ["embedded files", { attached: true }, /У цей файл вкладено інші файли. Кабінет їх не показує, а підпис охоплює і їх/],
+    ])("tells of %s (R3-C06)", async (_, found, text) => {
+        show(makeFile(1, found));
+
+        expect(await screen.findByText(text)).toBeInTheDocument();
+        expect(screen.queryByText(/сценарії/)).not.toBeInTheDocument();
+    });
+
     it("warns before signing of a file other programs may show differently, and still shows its pages", async () => {
         show(makeFile(1, { doubtful: true }));
 
@@ -308,7 +322,7 @@ describe("PdfDialog", () => {
 
         expect(await screen.findByText("Текст сторінки 1")).toBeInTheDocument();
         expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-        expect(screen.queryByText(/сценарії/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/сценарії|шари|на папері|вкладено/)).not.toBeInTheDocument();
     });
 
     it.each<[PdfProblem, RegExp]>([

@@ -1,7 +1,7 @@
 namespace ODC.Platform.Shared.Domain.Maintenance;
 
 /// <summary>
-/// What a maintenance window closes once it began (ADR 0011).
+/// What a maintenance window closes once it began.
 /// </summary>
 public enum MaintenanceMode
 {

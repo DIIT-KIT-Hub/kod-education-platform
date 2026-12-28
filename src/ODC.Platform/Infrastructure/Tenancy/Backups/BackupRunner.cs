@@ -202,7 +202,7 @@ public sealed partial class BackupRunner(
         var size = SizeOf(made.Folder);
         var unreadable = made.UnreadableFiles.Count == 0
             ? null
-            : string.Create(CultureInfo.InvariantCulture, $"No key in the backup opens {made.UnreadableFiles.Count} of its files; the log or the command backup platform names them.");
+            : string.Create(CultureInfo.InvariantCulture, $"{made.UnreadableFiles.Count} of its files do not read with the keys in the backup; the log or the command backup platform names them.");
         LogMade(logger, target.Code, trigger, folder, size, verifiedAt is not null);
         var read = verifiedAt is null ? "не перевірено читанням" : "перевірено читанням";
         await FinishAsync(

@@ -100,7 +100,7 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   Every annotated field has a Ukrainian `[Display(Name = "…")]` (translated in the message: add it to a catalog), only
   annotations the filter knows (`IsSupported`) and no `ErrorMessage`; a `[Required]` value type is nullable (an
   identifier may stay `Guid`: an empty one counts as missing), so is every enum (left out, it would arrive as its first
-  value), and a length stands only on a text or a list with a count (`Applies`; review R4-A02) — `ApiContractTests`. A limit of a contract must fit what
+  value) and every flag (left out, it would switch something off; review R4-B03, the exceptions in `FlagsLeftOut`), and a length stands only on a text or a list with a count (`Applies`; review R4-A02) — `ApiContractTests`. A limit of a contract must fit what
   the server itself issues (a token's length). Optional query values
   are nullable (one that was not sent can be told from a zero) — `PageRequest` normalizes them in
   `CurrentPage`/`CurrentPageSize` (page at most `MaxPage`). Every paged order ends with the identifier

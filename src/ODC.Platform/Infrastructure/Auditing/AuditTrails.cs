@@ -20,7 +20,8 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// the database (<see cref="AuditAnchors"/>). A break is audited as <see cref="AuditActions.AuditChainBroken"/> in the
 /// trail and in the platform's trail and logged as critical; <c>/health/ready</c> is degraded while the newest outcome of
 /// a trail is a break (<see cref="CountBrokenAsync"/>: the newest by its number in the platform's chain, and only one whose
-/// link carries the chain's key — a row somebody inserted, whatever its date, decides nothing: audit finding DB-09). The operator verifies (<c>audit-verify</c>) and accepts a trail as
+/// link carries the chain's key — a row somebody inserted, whatever its date, decides nothing: audit finding DB-09) or a
+/// trail had no whole verification that came to its end for two intervals (<see cref="CountOverdue"/>). The operator verifies (<c>audit-verify</c>) and accepts a trail as
 /// it is after a break (<c>audit-verify accept</c>).
 /// </summary>
 /// <param name="scopes">Creates the scopes of the audit entries.</param>
@@ -49,6 +50,11 @@ public sealed partial class AuditTrails(
     public const string EntityType = "AuditTrail";
 
     /// <summary>
+    /// After how long a whole verification that did not come to its end is tried again (at the next round after it).
+    /// </summary>
+    internal static readonly TimeSpan WholeRetryPause = TimeSpan.FromHours(1);
+
+    /// <summary>
     /// The actions that tell a trail's state, newest first decides.
     /// </summary>
     private static readonly string[] Outcomes = [AuditActions.AuditChainBroken, AuditActions.AuditChainVerified, AuditActions.AuditChainAccepted];
@@ -58,6 +64,12 @@ public sealed partial class AuditTrails(
     /// none): the break counts until a later outcome says otherwise, even when its own entry is gone from the trail.
     /// </summary>
     private readonly ConcurrentDictionary<string, long> _broken = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The trails the background work of this process verifies, each with the moment of its next whole verification and the
+    /// one after which the lack of a finished one is told (review R5-C07). A restart of the process begins anew.
+    /// </summary>
+    private readonly ConcurrentDictionary<string, (DateTimeOffset NextAt, DateTimeOffset OverdueAt)> _whole = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Counts the trails whose newest outcome is a break (the readiness check).
@@ -75,38 +87,45 @@ public sealed partial class AuditTrails(
     }
 
     /// <summary>
-    /// Verifies every trail (the platform's and that of every ready organization) and seals the head of every whole one.
+    /// Counts the trails whose whole verification has not come to its end for two intervals (the readiness check, review
+    /// R5-C07): each attempt failed or ran past its limit, so a change of an old entry would go unseen. Only the process
+    /// whose background work verifies (<see cref="VerifyDueAsync"/>) knows of any; the others count none.
     /// </summary>
-    /// <param name="full">Whether to verify whole.</param>
-    /// <param name="byOperator">Whether the operator asked (a whole chain is then audited too).</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The reports, the platform's first; a trail that could not be verified has none.</returns>
-    public async Task<IReadOnlyList<(string Name, AuditChainReport? Report)>> VerifyAllAsync(bool full, bool byOperator, CancellationToken cancellationToken)
+    /// <returns>The number of trails.</returns>
+    public int CountOverdue()
     {
-        List<(string, AuditChainReport?)> reports = [];
-        await VerifyOneAsync(AuditChain.PlatformTrail, null);
+        var now = timeProvider.GetUtcNow();
+        return _whole.Count(w => now > w.Value.OverdueAt);
+    }
+
+    /// <summary>
+    /// A round of the background work: every trail (the platform's and that of every ready organization) is verified from its
+    /// newest checkpoint, and whole when its own whole verification is due — the first time, and an interval after the last
+    /// one that came to its end (review R5-C07: one that was cut off moved the moment for every trail as if it had been
+    /// made). One that did not come to its end is tried again after <see cref="WholeRetryPause"/>, and the trail is verified from
+    /// its newest checkpoint meanwhile, so what was written since is still sealed.
+    /// </summary>
+    /// <param name="interval">How often a trail is verified whole (<see cref="AuditChainOptions.VerificationInterval"/>).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task VerifyDueAsync(TimeSpan interval, CancellationToken cancellationToken)
+    {
+        HashSet<string> visited = new(StringComparer.Ordinal) { AuditChain.PlatformTrail };
+        await VerifyOneDueAsync(null, interval, cancellationToken);
         foreach (var organization in await registry.GetAllAsync(cancellationToken))
         {
             if (organization.IsActive && schema.IsReady(organization))
             {
-                await VerifyOneAsync(organization.Code, organization);
+                visited.Add(AuditChain.TrailOf(organization.Id));
+                await VerifyOneDueAsync(organization, interval, cancellationToken);
             }
         }
 
-        return reports;
-
-        // One trail that cannot be read — the platform's too — never keeps the others from being verified.
-        async Task VerifyOneAsync(string name, Organization? organization)
+        // A suspended, deleted or unprepared organization is not verified: nothing of it is overdue, and it begins with a
+        // whole verification when it comes back.
+        foreach (var gone in _whole.Keys.Where(trail => !visited.Contains(trail)).ToList())
         {
-            try
-            {
-                reports.Add((name, await VerifyAsync(organization, full, byOperator, cancellationToken)));
-            }
-            catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
-            {
-                LogUnverified(logger, name, exception);
-                reports.Add((name, null));
-            }
+            _whole.TryRemove(gone, out _);
         }
     }
 
@@ -119,23 +138,34 @@ public sealed partial class AuditTrails(
     /// <returns>A task.</returns>
     public async Task BeginAllAsync(CancellationToken cancellationToken)
     {
-        var key = await keys.GetAsync(cancellationToken);
-        await BeginInAsync(null, key, cancellationToken);
+        await BeginInAsync(null, cancellationToken);
         foreach (var organization in await registry.GetAllAsync(cancellationToken))
         {
-            if (!organization.IsActive || !schema.IsReady(organization))
+            if (organization.IsActive && schema.IsReady(organization))
             {
-                continue;
+                await TryBeginAsync(organization, cancellationToken);
             }
+        }
+    }
 
-            try
-            {
-                await BeginInAsync(organization, key, cancellationToken);
-            }
-            catch (Exception exception) when (exception is NpgsqlException or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException)
-            {
-                LogUnverified(logger, organization.Code, exception);
-            }
+    /// <summary>
+    /// Begins the chain of an organization's trail when it has none: at a start, and as an organization is created, before
+    /// anything is written there (review R5-C07: until the first round of the verification its entries had no links). One
+    /// that cannot begin now is logged and begins with its first verification, so it fails neither.
+    /// </summary>
+    /// <param name="organization">The organization (its database is migrated).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    public async Task TryBeginAsync(Organization organization, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(organization);
+        try
+        {
+            await BeginInAsync(organization, cancellationToken);
+        }
+        catch (Exception exception) when (IsPassing(exception))
+        {
+            LogUnverified(logger, organization.Code, exception);
         }
     }
 
@@ -277,6 +307,14 @@ public sealed partial class AuditTrails(
     private static string NameOf(Organization? organization) => organization?.Code ?? AuditChain.PlatformTrail;
 
     /// <summary>
+    /// Whether a failure is of one trail's database or files: it is logged, and the other trails go on.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns>The result.</returns>
+    private static bool IsPassing(Exception exception)
+        => exception is NpgsqlException or InvalidOperationException or IOException or UnauthorizedAccessException or TimeoutException;
+
+    /// <summary>
     /// Logs a trail whose chain began.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -342,14 +380,62 @@ public sealed partial class AuditTrails(
         => organization is null ? master.ApplicationConnectionString : databases.ConnectionStringOf(organization);
 
     /// <summary>
+    /// Verifies one trail; one that cannot be read — the platform's too — never keeps the others from being verified.
+    /// </summary>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <param name="full">Whether to verify whole.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether the verification came to its end, whatever it found; one that did not is logged.</returns>
+    private async Task<bool> TryVerifyAsync(Organization? organization, bool full, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await VerifyAsync(organization, full, byOperator: false, cancellationToken);
+            return true;
+        }
+        catch (Exception exception) when (IsPassing(exception))
+        {
+            LogUnverified(logger, NameOf(organization), exception);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Verifies one trail in a round of the background work: whole when that is due, else from its newest checkpoint.
+    /// </summary>
+    /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <param name="interval">How often a trail is verified whole.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task VerifyOneDueAsync(Organization? organization, TimeSpan interval, CancellationToken cancellationToken)
+    {
+        var trail = AuditChain.TrailOf(organization?.Id);
+        var now = timeProvider.GetUtcNow();
+        var (nextAt, overdueAt) = _whole.GetOrAdd(trail, (now, now + interval + interval));
+        if (now >= nextAt)
+        {
+            if (await TryVerifyAsync(organization, full: true, cancellationToken))
+            {
+                // Whole or broken: the chain was read to its end, and a break has an alert of its own.
+                _whole[trail] = (now + interval, now + interval + interval);
+                return;
+            }
+
+            _whole[trail] = (now + WholeRetryPause, overdueAt);
+        }
+
+        await TryVerifyAsync(organization, full: false, cancellationToken);
+    }
+
+    /// <summary>
     /// Begins one trail's chain when it has none.
     /// </summary>
     /// <param name="organization">The organization, or <see langword="null"/> for the platform's trail.</param>
-    /// <param name="key">The key.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task BeginInAsync(Organization? organization, AuditChainKey key, CancellationToken cancellationToken)
+    private async Task BeginInAsync(Organization? organization, CancellationToken cancellationToken)
     {
+        var key = await keys.GetAsync(cancellationToken);
         await using var connection = new NpgsqlConnection(ConnectionStringOf(organization));
         await connection.OpenAsync(cancellationToken);
         await BeginIfNewAsync(connection, key, AuditChain.TrailOf(organization?.Id), NameOf(organization), cancellationToken);

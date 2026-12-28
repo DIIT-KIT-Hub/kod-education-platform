@@ -103,7 +103,9 @@ public sealed partial class SignatureSampleTests : IDisposable
         var verifier = new DocumentSignatureVerifier(new BundledTrust(store.Current), library, new PdfInspection(PdfLimits.Default), new XadesInspection(XadesLimits.Default));
 
         // The certificate's status is not asked for (CheckRevocation is off in Library()): a sample is checked at the
-        // moment it was signed, and no test depends on a provider's OCSP server.
+        // moment it was signed. The library itself still asks the provider's OCSP server about a XAdES signature without
+        // validation data (levels B-B and B-T), offline or not: while that server is silent these samples fail as
+        // signature_unverifiable, and the message ends with the library's error 0x0051.
         var verified = verifier.Verify(sample.Evidence(signed, taxNumber));
         Assert.True(verified.IsSuccess, $"{name}: {verified.Error?.Code}: {verified.Error?.Message} {string.Join("; ", _libraryLog.Messages)}");
         Assert.Equal(SignatureCheck.Server, verified.Value.Check);
@@ -432,6 +434,9 @@ public sealed partial class SignatureSampleTests : IDisposable
 
         /// <inheritdoc />
         public bool IsListed(X509Certificate2 certificate) => ListedCertificates.Of(list).Contains(certificate);
+
+        /// <inheritdoc />
+        public X509Certificate2Collection AllListed() => ListedCertificates.Of(list).All;
     }
 
     /// <summary>

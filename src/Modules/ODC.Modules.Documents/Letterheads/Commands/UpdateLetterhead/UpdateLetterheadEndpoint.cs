@@ -30,5 +30,5 @@ internal sealed class UpdateLetterheadEndpoint : IEndpoint
         LetterheadRequestDto body,
         IRequestHandler<UpdateLetterheadCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateLetterheadCommand(id, body.Name, body.IsActive, body.ToContent()), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateLetterheadCommand(id, body.Name, body.IsActive!.Value, body.ToContent()), cancellationToken)).ToNoContent();
 }

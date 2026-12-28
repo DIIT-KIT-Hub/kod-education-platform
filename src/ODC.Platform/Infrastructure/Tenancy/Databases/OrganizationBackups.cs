@@ -587,7 +587,8 @@ public sealed partial class OrganizationBackups(
     }
 
     /// <summary>
-    /// Erases in the restored database whoever was erased since the backup.
+    /// Erases in the restored database whoever was erased since the backup: the accounts erased in the master and those
+    /// only the record outside it names (review R5-D05: a person the master does not hold any more, or holds again).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="database">The restored database.</param>
@@ -596,7 +597,7 @@ public sealed partial class OrganizationBackups(
     private async Task<int> EraseAgainAsync(Organization organization, string database, CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var erased = await ErasedAccounts.ReadAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), cancellationToken);
+        var erased = await ErasedAccounts.ReadAsync(scope.ServiceProvider.GetRequiredService<MasterDbContext>(), scope.ServiceProvider.GetService<ErasureLedger>(), cancellationToken);
         await using var restored = admin.OwnerContext(organization, database);
         return await ErasedAccounts.ApplyAsync(restored, erased, scope.ServiceProvider.GetServices<IMemberTraces>(), cancellationToken);
     }

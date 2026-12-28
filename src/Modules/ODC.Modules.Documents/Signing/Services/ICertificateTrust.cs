@@ -34,4 +34,12 @@ internal interface ICertificateTrust
     /// <param name="certificate">The certificate.</param>
     /// <returns>Whether it does.</returns>
     bool IsListed(X509Certificate2 certificate);
+
+    /// <summary>
+    /// Every certificate the trust list holds: where the certificate of a time-stamping service is looked for when its
+    /// token carries none (<see cref="TimeStampTokens.Verify"/>, review R3-D02). What is found there is judged like a
+    /// carried one, by <see cref="IsListed"/> and <see cref="CheckAsync"/>.
+    /// </summary>
+    /// <returns>The certificates.</returns>
+    X509Certificate2Collection AllListed();
 }

@@ -10,9 +10,26 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// entry before one in use (review R6-Z01): pdf.js gives up a table with the first and counts the entries of the second
 /// from 0 (a mistake of old writers it corrects), and either way rebuilds the cross-reference from the text of the file.
 /// </para>
+/// <para>
+/// Two forms of a table that common writers produce and every viewer reads alike are taken as the viewers take them
+/// (review R6-D02). A row <c>0000000000 00000 n</c> is a number its writer reserved and never wrote (Quartz of macOS and
+/// iOS, Skia of Google Docs): pdf.js, PDFium, MuPDF and qpdf read no object at offset 0, so the number is free, and the
+/// row is handed on as a free entry — free, then, wherever the readers ask (<see cref="PdfFile.EverUsed"/>,
+/// <see cref="PdfFile.LastDefinition"/>, the rules of an update). Only that very row: generation 0 (PDFium remembers
+/// the generation of such a row and would pass over a later definition under a lower one), never object 0, never a
+/// subsection pdf.js counts from 0, and only where the caller takes such rows (<see cref="PdfFile"/> for the version
+/// that is signed; never an update, whose row would end an object PDFium still shows). <see cref="Reserves"/> tells
+/// that the table held one. And the head of the free list, object 0, may carry generation 65536 (MuPDF writes it):
+/// nothing refers to object 0, so no viewer reads that generation; every other row keeps the limit of 65535.
+/// </para>
 /// </summary>
 internal sealed class PdfXrefSection
 {
+    /// <summary>
+    /// The generation MuPDF writes for object 0, the head of the free list: one above the highest a row may carry.
+    /// </summary>
+    private const int HeadGeneration = ushort.MaxValue + 1;
+
     /// <summary>
     /// Gets the offset of the section: its <c>xref</c> keyword, or the header of its cross-reference stream.
     /// </summary>
@@ -34,6 +51,12 @@ internal sealed class PdfXrefSection
     public int TrailerOffset { get; init; } = -1;
 
     /// <summary>
+    /// Gets a value indicating whether the table held a row of a number its writer reserved and never wrote
+    /// (<c>0000000000 00000 n</c>), which was handed on as a free entry (review R6-D02).
+    /// </summary>
+    public bool Reserves { get; init; }
+
+    /// <summary>
     /// Gets the offset of the previous section (<c>/Prev</c>), or <see langword="null"/>.
     /// </summary>
     public long? Previous => Trailer["Prev"] is { } previous
@@ -47,13 +70,19 @@ internal sealed class PdfXrefSection
     /// <param name="offset">The offset of the keyword.</param>
     /// <param name="budget">The budget of the check.</param>
     /// <param name="sink">Receives every entry with its number, in the order of the section.</param>
+    /// <param name="reserves">
+    /// Tells whether a row "in use at offset 0, generation 0" of a number is taken as free, a number its writer reserved
+    /// and never wrote (review R6-D02); <see langword="null"/> where no such row is taken (an update), so the row stays
+    /// an entry in use that names no object.
+    /// </param>
     /// <returns>The section.</returns>
-    public static PdfXrefSection ReadTable(PdfParser parser, int offset, PdfBudget budget, Action<int, PdfXrefEntry> sink)
+    public static PdfXrefSection ReadTable(PdfParser parser, int offset, PdfBudget budget, Action<int, PdfXrefEntry> sink, Func<int, bool>? reserves = null)
     {
         ArgumentNullException.ThrowIfNull(parser);
         ArgumentNullException.ThrowIfNull(budget);
         ArgumentNullException.ThrowIfNull(sink);
         var ranges = new Subsections(budget);
+        var reserved = false;
         while (!parser.TryReadKeyword("trailer"u8))
         {
             budget.Step();
@@ -69,23 +98,47 @@ internal sealed class PdfXrefSection
             for (var k = 0; k < count; k++)
             {
                 budget.XrefEntry();
+                var number = (int)(first + k);
                 var position = parser.ReadInteger();
                 var generation = parser.ReadInteger();
-                if (position is < 0 or > int.MaxValue || generation is < 0 or > ushort.MaxValue)
+                var inUse = parser.TryReadKeyword("n"u8);
+                if (!inUse && !parser.TryReadKeyword("f"u8))
+                {
+                    throw PdfStructureException.Malformed("A cross-reference entry is neither n nor f.");
+                }
+
+                // Only the free row of object 0 may carry the generation MuPDF gives it (review R6-D02).
+                var highest = number == 0 && !inUse ? HeadGeneration : ushort.MaxValue;
+                if (position is < 0 or > int.MaxValue || generation < 0 || generation > highest)
                 {
                     throw PdfStructureException.Malformed("A cross-reference entry is out of range.");
                 }
 
-                var entry = parser.TryReadKeyword("n"u8)
-                    ? PdfXrefEntry.InFile((int)position, (int)generation)
-                    : parser.TryReadKeyword("f"u8) ? PdfXrefEntry.Free((int)position, (int)generation) : throw PdfStructureException.Malformed("A cross-reference entry is neither n nor f.");
-                shifted |= first == 1 && k == 0 && !entry.InUse;
-                if (entry.InUse && (shifted || first + k == 0))
+                // By the row's keyword, not by what the row is taken for: pdf.js counts a subsection from 0 only when
+                // its first row says f, and gives the table up when the row of object 0 says n.
+                shifted |= first == 1 && k == 0 && !inUse;
+                if (inUse && (shifted || number == 0))
                 {
                     throw PdfStructureException.Malformed("A cross-reference table lists object 0 in use, or begins at 1 with a free entry: viewers count its entries differently.");
                 }
 
-                sink((int)(first + k), entry);
+                PdfXrefEntry entry;
+                if (!inUse)
+                {
+                    entry = PdfXrefEntry.Free((int)position, (int)generation);
+                }
+                else if (position == 0 && generation == 0 && reserves is not null && reserves(number))
+                {
+                    // A number reserved and never written: no viewer reads an object at offset 0, so it is free.
+                    entry = PdfXrefEntry.Free(0, 0);
+                    reserved = true;
+                }
+                else
+                {
+                    entry = PdfXrefEntry.InFile((int)position, (int)generation);
+                }
+
+                sink(number, entry);
             }
         }
 
@@ -99,7 +152,7 @@ internal sealed class PdfXrefSection
 
         // pdf.js reads two tokens after the dictionary with it (review R6-A01).
         parser.CheckReadAhead(2);
-        return new PdfXrefSection { Offset = offset, Trailer = trailer, TrailerOffset = keyword };
+        return new PdfXrefSection { Offset = offset, Trailer = trailer, TrailerOffset = keyword, Reserves = reserved };
     }
 
     /// <summary>

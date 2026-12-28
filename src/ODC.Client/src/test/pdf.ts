@@ -471,7 +471,8 @@ export class PdfBuilder {
  * without compression, more objects of the object stream that no entry names, the entries of the page that name its
  * resources and content (a font and the content 4 by default), and, for the structures pdf.js reads otherwise (review
  * R6-B01), the number of the object stream (6 by default; the content 4 stands at the offset 9), entries of more numbers
- * and the lines after the object stream's `endobj`.
+ * and the lines after the object stream's `endobj`; more entries of the object stream's dictionary (review R6-D02: its
+ * /Extends).
  * @returns The builder, ready for the signers.
  */
 export function compressedDocument(
@@ -486,6 +487,7 @@ export function compressedDocument(
         container?: number;
         placed?: ReadonlyMap<number, StreamEntry>;
         after?: string;
+        objectStream?: string;
     } = {},
 ): PdfBuilder {
     const page = options.page ?? helvetica;
@@ -509,7 +511,7 @@ export function compressedDocument(
     const content = "BT /F1 24 Tf 72 700 Td (order) Tj ET";
     const objects =
         `4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n` +
-        `${container} 0 obj\n<< /Type /ObjStm /N ${held.length} /First ${header.length}${filter} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n${options.after ?? ""}`;
+        `${container} 0 obj\n<< /Type /ObjStm /N ${held.length} /First ${header.length}${options.objectStream ?? ""}${filter} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n${options.after ?? ""}`;
     const start = pdf.text.length;
     const inFile = offsetsOf(objects, start);
     const compressed = new Map<number, StreamEntry>([

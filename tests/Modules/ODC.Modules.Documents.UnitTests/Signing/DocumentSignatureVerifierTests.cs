@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Formats.Asn1;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -486,6 +487,62 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public void A_manifest_names_its_files_as_the_library_escapes_them_r3_d01()
+    {
+        // Review R3-D01: the provider's library writes a name percent-encoded in the manifest (a Cyrillic letter, a space,
+        // a plus sign) and as it is in the container; the names were compared letter for letter and the container refused.
+        const string Name = "Наказ №5 про відпустку.txt";
+        var manifest = Manifest(Uri.EscapeDataString(Name), Sha256, SHA256.HashData(Document));
+        var one = Asic((Name, Document), ("META-INF/ASiCManifest001.xml", manifest), ("META-INF/signature001.p7s", Cades(manifest, _signer)));
+
+        Assert.Null(Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, one))));
+
+        var other = Encoding.UTF8.GetBytes("Додаток");
+        var both = ManifestOf((Uri.EscapeDataString(Name), Document), (Uri.EscapeDataString("додаток 1+2.txt"), other));
+        var two = Asic((Name, Document), ("додаток 1+2.txt", other), ("META-INF/ASiCManifest001.xml", both), ("META-INF/signature001.p7s", Cades(both, _signer)));
+
+        Assert.Null(Code(Verifier().Verify(Several(SignatureFormat.AsicE, two, Document, other))));
+
+        // A name with a percent sign of its own, written as it is or escaped.
+        foreach (var uri in new[] { "100%.txt", "100%25.txt" })
+        {
+            var percent = Manifest(uri, Sha256, SHA256.HashData(Document));
+            var container = Asic(("100%.txt", Document), ("META-INF/ASiCManifest001.xml", percent), ("META-INF/signature001.p7s", Cades(percent, _signer)));
+            Assert.Null(Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, container))));
+        }
+    }
+
+    [Fact]
+    public void An_escaped_name_of_a_manifest_stands_for_one_entry_and_signs_nothing_else_r3_d01()
+    {
+        const string Name = "Наказ №5 про відпустку.txt";
+        var escaped = Uri.EscapeDataString(Name);
+        var other = Encoding.UTF8.GetBytes("Додаток");
+        byte[] Holding(byte[] manifest, params (string, byte[])[] data)
+            => Asic([.. data, ("META-INF/ASiCManifest001.xml", manifest), ("META-INF/signature001.p7s", Cades(manifest, _signer))]);
+        string? Refusal(byte[] manifest) => Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, Holding(manifest, (Name, Document)))));
+
+        // The digest of other bytes under the escaped name, an escaped name of no entry, one entry named twice: as it is
+        // and escaped.
+        Assert.Equal("signature_document_mismatch", Refusal(Manifest(escaped, Sha256, SHA256.HashData(other))));
+        Assert.Equal("signature_container", Refusal(Manifest(Uri.EscapeDataString("Інше.txt"), Sha256, SHA256.HashData(Document))));
+        Assert.Equal("signature_container", Refusal(ManifestOf((Name, Document), (escaped, Document))));
+        Assert.Equal("signature_container", Refusal(ManifestOf((escaped, Document), (escaped, Document))));
+
+        // An entry whose own name is the escaped form, beside the entry that form stands for, is named by nothing: nobody
+        // signed it.
+        var beside = Holding(Manifest(escaped, Sha256, SHA256.HashData(Document)), (Name, Document), (escaped, other));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, beside, Document, other))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, beside))));
+
+        // Where a container holds both, each has one name in the manifest, and its digest is that entry's.
+        (string, byte[])[] pair = [("a b.txt", Document), ("a%20b.txt", other)];
+        Assert.Null(Code(Verifier().Verify(Several(SignatureFormat.AsicE, Holding(ManifestOf(("a%20b.txt", Document), ("a%2520b.txt", other)), pair), Document, other))));
+        Assert.Equal("signature_document_mismatch", Code(Verifier().Verify(Several(SignatureFormat.AsicE, Holding(ManifestOf(("a%20b.txt", other), ("a%2520b.txt", Document)), pair), Document, other))));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Several(SignatureFormat.AsicE, Holding(ManifestOf(("a b.txt", Document), ("a%20b.txt", Document)), pair), Document, other))));
+    }
+
+    [Fact]
     public void A_container_of_several_files_with_a_national_digest_is_refused()
     {
         var annex = Encoding.UTF8.GetBytes("Додаток до наказу");
@@ -613,6 +670,71 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         var archived = LongTerm(Pdf(pdf, _signer), 4, service);
         Assert.Null(Code(listing.Verify(Evidence(SignatureFormat.PAdES, archived, document: pdf))));
         Assert.Equal("signature_timestamp_untrusted", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, archived, document: pdf))));
+    }
+
+    [Fact]
+    public void A_time_stamp_without_the_certificate_of_its_service_is_found_in_the_trust_list_r3_d02()
+    {
+        // Review R3-D02: the provider's library does not ask the service for its certificate, so by RFC 3161 the token
+        // carries none; the trust list holds it.
+        using var service = TimeStamps.Service(_authority, Now);
+        var listing = new DocumentSignatureVerifier(_authority.TrustListing(service), new NoNationalLibrary(), _pdf, _xml);
+        var signed = new SignedCms(new ContentInfo(Document), detached: true);
+        signed.Decode(Cades(Document, _signer));
+        var signer = signed.SignerInfos[0];
+        var token = new SignedCms();
+        token.Decode(Token(signer.GetSignature(), service, Now.AddMinutes(-5)));
+        token.RemoveCertificate(token.Certificates[0]);
+        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", token.Encode()));
+
+        var verified = listing.Verify(Evidence(SignatureFormat.CAdES, signed.Encode()) with { Level = "T" });
+
+        Assert.True(verified.IsSuccess, verified.Error?.Message);
+        Assert.Equal("T", verified.Value.Level);
+        Assert.Equal(Now.AddMinutes(-5).ToUnixTimeSeconds(), verified.Value.SignedAt.ToUnixTimeSeconds());
+    }
+
+    [Fact]
+    public void A_time_stamp_without_a_certificate_is_judged_like_one_that_carries_it_r3_d02()
+    {
+        using var service = TimeStamps.Service(_authority, Now, critical: false);
+        using var none = TimeStamps.Service(_authority, Now, critical: true, TimeStamps.OcspSigning);
+        var listing = new DocumentSignatureVerifier(_authority.TrustListing(service, none), new NoNationalLibrary(), _pdf, _xml);
+        SignatureEvidence Stamped(X509Certificate2 by, byte[]? imprint = null) => Evidence(
+            SignatureFormat.CAdES,
+            Changed(Cades(Document, _signer), cms =>
+            {
+                var signer = cms.SignerInfos[0];
+                signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", TimeStamps.WithoutCertificates(Token(imprint ?? signer.GetSignature(), by, Now.AddMinutes(-5)))));
+            })) with { Level = "T" };
+
+        Assert.True(listing.Verify(Stamped(service)).IsSuccess);
+
+        // A service the list does not hold, or a listed certificate that is not for time-stamps: nobody's stamp, and
+        // signing again changes nothing.
+        foreach (var refused in new[] { Verifier().Verify(Stamped(service)), listing.Verify(Stamped(none)) })
+        {
+            Assert.Equal("signature_level", Code(refused));
+            Assert.Contains("службу позначок часу надавача не визнано", refused.Error!.Message, StringComparison.Ordinal);
+        }
+
+        // Without a level asked, such a stamp is left out and the time is the one the signature names.
+        var leftOut = Verifier().Verify(Stamped(service) with { Level = null });
+        Assert.True(leftOut.IsSuccess, leftOut.Error?.Message);
+        Assert.Equal(Now.AddMinutes(-1).ToUnixTimeSeconds(), leftOut.Value.SignedAt.ToUnixTimeSeconds());
+
+        // A stamp of other bytes is broken, whoever signed it.
+        var broken = listing.Verify(Stamped(service, Garbage));
+        Assert.Equal("signature_level", Code(broken));
+        Assert.Contains("Підпишіть ще раз", broken.Error!.Message, StringComparison.Ordinal);
+
+        // A document time-stamp of a PDF is found in the list the same way.
+        var pdf = Encoding.Latin1.GetBytes(PdfBasis);
+        var archived = LongTerm(Pdf(pdf, _signer), 4, service, token: covered => TimeStamps.WithoutCertificates(Token(covered, service, Now.AddMinutes(-1))));
+        Assert.Null(Code(listing.Verify(Evidence(SignatureFormat.PAdES, archived, document: pdf))));
+        Assert.Equal("signature_timestamp_untrusted", Code(Verifier().Verify(Evidence(SignatureFormat.PAdES, archived, document: pdf))));
+        var elsewhere = LongTerm(Pdf(pdf, _signer), 4, service, token: _ => TimeStamps.WithoutCertificates(Token(Garbage, service, Now.AddMinutes(-1))));
+        Assert.Equal("signature_timestamp", Code(listing.Verify(Evidence(SignatureFormat.PAdES, elsewhere, document: pdf))));
     }
 
     [Fact]
@@ -812,6 +934,57 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         var manifest = Manifest("наказ.txt", Sha256, SHA256.HashData(Document));
         var twice = Asic(("наказ.txt", Document), ("META-INF/ASiCManifest001.xml", manifest), ("META-INF/ASiCManifest002.xml", manifest), ("META-INF/signature001.p7s", Cades(manifest, _signer)));
         Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(SignatureFormat.AsicE, twice))));
+    }
+
+    [Fact]
+    public void A_container_is_the_entries_its_directory_lists_and_nothing_else_r3_d03()
+    {
+        // Review R3-D03: the entries are read from the directory at the end of the file, so what stands elsewhere in it was seen
+        // by no check, while a program that reads the file from its beginning shows it.
+        (string, byte[])[] entries = [("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), ("наказ.txt", Document), ("META-INF/signature.p7s", Cades(Document, _signer))];
+        var sound = Asic(entries);
+        string? Refusal(byte[] container) => Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, container)));
+        Assert.Null(Refusal(sound));
+
+        // A whole entry the directory does not list.
+        var other = Asic(("звільнення.txt", Garbage));
+        Assert.Equal("signature_container", Refusal(BeforeDirectory(sound, other[..DirectoryOf(other)])));
+
+        // Another name of the same length before the data than in the directory (the first one in the file is the header's).
+        byte[] renamed = [.. sound];
+        Encoding.UTF8.GetBytes("показ.txt").CopyTo(renamed, renamed.AsSpan().IndexOf(Encoding.UTF8.GetBytes("наказ.txt")));
+        Assert.Equal("signature_container", Refusal(renamed));
+
+        // A comment of the archive, bytes after its end, an empty folder.
+        Assert.Equal("signature_container", Refusal([.. sound[..^2], 3, 0, .. Garbage]));
+        Assert.Equal("signature_container", Refusal([.. sound, .. Garbage]));
+        Assert.Equal("signature_container", Refusal(Asic([.. entries, ("Звільнити/", [])])));
+    }
+
+    [Fact]
+    public void A_container_written_with_data_descriptors_is_nothing_but_its_entries_too_r3_d03()
+    {
+        // A program that writes the archive as a stream puts the checksum and the sizes after the data.
+        var plain = Asic(("наказ.txt", Document));
+        Assert.True(SafeZip.HoldsNothingElse(plain));
+        foreach (var marked in new[] { true, false })
+        {
+            byte[] mark = marked ? [0x50, 0x4B, 0x07, 0x08] : [];
+            var streamed = BeforeDirectory(plain, [.. mark, .. plain[14..26]]);
+            streamed.AsSpan(14, 12).Clear();
+            streamed[6] |= 0x08;
+            streamed[DirectoryOf(streamed) + 8] |= 0x08;
+            Assert.True(SafeZip.HoldsNothingElse(streamed));
+
+            // Other values than the directory's, and bytes after them.
+            byte[] changed = [.. streamed];
+            changed[DirectoryOf(changed) - 1] ^= 0x01;
+            Assert.False(SafeZip.HoldsNothingElse(changed));
+            Assert.False(SafeZip.HoldsNothingElse(BeforeDirectory(streamed, Garbage)));
+        }
+
+        Assert.False(SafeZip.HoldsNothingElse(Garbage));
+        Assert.False(SafeZip.HoldsNothingElse(BeforeDirectory(plain, Garbage)));
     }
 
     [Fact]
@@ -1080,6 +1253,27 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         }
 
         return buffer.ToArray();
+    }
+
+    /// <summary>
+    /// Where the central directory of a ZIP file without a comment begins, as its last record tells.
+    /// </summary>
+    /// <param name="zip">The file.</param>
+    /// <returns>The offset.</returns>
+    private static int DirectoryOf(byte[] zip) => BinaryPrimitives.ReadInt32LittleEndian(zip.AsSpan(zip.Length - 6));
+
+    /// <summary>
+    /// Puts bytes between the entries of a ZIP file and its directory, which goes on being found.
+    /// </summary>
+    /// <param name="zip">The file.</param>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The new file.</returns>
+    private static byte[] BeforeDirectory(byte[] zip, byte[] bytes)
+    {
+        var start = DirectoryOf(zip);
+        byte[] changed = [.. zip[..start], .. bytes, .. zip[start..]];
+        BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(changed.Length - 6), start + bytes.Length);
+        return changed;
     }
 
     /// <summary>

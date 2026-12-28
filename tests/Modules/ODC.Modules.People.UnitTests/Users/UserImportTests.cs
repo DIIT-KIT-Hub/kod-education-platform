@@ -4,6 +4,7 @@ using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Realtime;
 using ODC.SharedKernel.Results;
@@ -200,7 +201,10 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
         var report = (await Import()).Ok();
 
         Assert.True(report.Applied);
-        Assert.Equal(2, report.InvitationsSent);
+
+        // Review R1-B03: the invitation of the account it created and the call to the one it unblocked are counted apart;
+        // the unblocked account that has a password is called to nothing.
+        Assert.Equal((1, 1, true), (report.InvitationsSent, report.ActivationCalls, report.EmailConfigured));
         Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.IsActive)) && save.Notices == 1);
         Assert.Equal(["created@example.com", "waiting@example.com"], outbox.Stored().Select(static m => m.To).Order(StringComparer.Ordinal));
         Assert.All(_world.Master.Users.AsNoTracking().Where(u => u.Id == waiting.Id || u.Id == owner.Id), static u => Assert.True(u.IsActive));
@@ -210,6 +214,51 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
             identity.Register(services);
             outbox.Register(services);
         }).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false));
+    }
+
+    [Fact]
+    public async Task An_import_that_only_unblocks_people_reports_them_apart_from_new_accounts_with_and_without_email()
+    {
+        // Review R1-B03: such an import said "new accounts: 0, invitations sent: 2", and nothing at all without e-mail.
+        var first = _world.AddPerson("first.waiting@example.com", (_world.AHr, _world.Employee, true));
+        var second = _world.AddPerson("second.waiting@example.com", (_world.AHr, _world.Employee, true));
+        var owner = _world.AddPerson("has.password@example.com", (_world.AHr, _world.Employee, true));
+        owner.PasswordHash = "hash";
+        foreach (var user in new[] { first, second, owner })
+        {
+            user.SetActive(false);
+        }
+
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _world.SheetRows = [Row(2, first.Email!, "A-HR"), Row(3, second.Email!, "A-HR"), Row(4, owner.Email!, "A-HR")];
+
+        // A trial run unblocks nobody and says whether the cabinet sends e-mail.
+        var silent = new SilentOutbox();
+        var trial = (await Import(silent, dryRun: true)).Ok();
+        Assert.Equal((false, 0, 0, false), (trial.Applied, trial.InvitationsSent, trial.ActivationCalls, trial.EmailConfigured));
+
+        // Without e-mail: nobody is written to, and the report still counts whom the administrator has to tell.
+        var quiet = (await Import(silent, dryRun: false)).Ok();
+        Assert.Equal((true, 0, 0, 2, false), (quiet.Applied, quiet.UsersToCreate, quiet.InvitationsSent, quiet.ActivationCalls, quiet.EmailConfigured));
+        Assert.Empty(silent.Messages);
+        Assert.All(_world.Master.Users.AsNoTracking().Where(u => u.Id == first.Id || u.Id == second.Id || u.Id == owner.Id), static u => Assert.True(u.IsActive));
+
+        // With e-mail: the same people blocked and imported again are called, and none of them is an invitation of a new
+        // account.
+        _world.Master.ChangeTracker.Clear();
+        foreach (var user in await _world.Master.Users.Where(u => u.Id == first.Id || u.Id == second.Id || u.Id == owner.Id).ToListAsync(TestContext.Current.CancellationToken))
+        {
+            user.SetActive(false);
+        }
+
+        await _world.Master.SaveChangesAsync(TestContext.Current.CancellationToken);
+        _world.Master.ChangeTracker.Clear();
+        var told = (await _world.As(_world.HrA).SendAsync(new ImportUsersCommand(File("users.csv"), DryRun: false))).Ok();
+        Assert.Equal((true, 0, 0, 2, true), (told.Applied, told.UsersToCreate, told.InvitationsSent, told.ActivationCalls, told.EmailConfigured));
+        Assert.Equal([first.Email!, second.Email!], _world.Emails.Sent.Select(static m => m.To).Order(StringComparer.Ordinal));
+
+        Task<Result<UserImportReportDto>> Import(SilentOutbox outbox, bool dryRun)
+            => _world.As(_world.HrA, services => services.AddSingleton<IEmailOutbox>(outbox)).SendAsync(new ImportUsersCommand(File("users.csv"), dryRun));
     }
 
     [Fact]
@@ -352,5 +401,35 @@ public sealed class UserImportTests : IClassFixture<PostgresDatabase>, IDisposab
 
         /// <inheritdoc />
         public void CloseAll(Guid userId, Guid? exceptSignInId) => Closed.Add((userId, committed()));
+    }
+
+    /// <summary>
+    /// The outbox of a cabinet without configured e-mail; keeps what it is given all the same, so a test sees that nothing was.
+    /// </summary>
+    private sealed class SilentOutbox : IEmailOutbox
+    {
+        /// <summary>
+        /// Gets the e-mails somebody tried to send.
+        /// </summary>
+        public List<EmailMessage> Messages { get; } = [];
+
+        /// <inheritdoc />
+        public bool IsEnabled => false;
+
+        /// <inheritdoc />
+        public void Enqueue(EmailMessage message) => Messages.Add(message);
+
+        /// <inheritdoc />
+        public void Discard()
+        {
+            // What was tried stays recorded.
+        }
+
+        /// <inheritdoc />
+        public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken)
+        {
+            Messages.AddRange(messages);
+            return Task.CompletedTask;
+        }
     }
 }

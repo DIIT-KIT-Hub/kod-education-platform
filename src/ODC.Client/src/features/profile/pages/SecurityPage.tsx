@@ -2,15 +2,14 @@ import { Plural, useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LogOut, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
-import { useReveal } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { confirm } from "@/shared/ui/ConfirmHost";
-import { CopyButton } from "@/shared/ui/CopyButton";
 import { Field } from "@/shared/ui/Field";
 import { OtpInput } from "@/shared/ui/OtpInput";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -23,6 +22,7 @@ import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
 import { PasswordCard } from "@/features/profile/components/PasswordCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import { SignInLinksCard } from "@/features/profile/components/SignInLinksCard";
+import { keepNewRecoveryCodes, newRecoveryCodesPath } from "@/features/profile/lib/newRecoveryCodes";
 import styles from "./profile.module.css";
 
 /**
@@ -32,9 +32,18 @@ import styles from "./profile.module.css";
  */
 export function SecurityPage() {
     const { t } = useLingui();
+    const navigate = useNavigate();
     const profile = useQuery(profileQuery);
-    // The recovery codes made last, by either card: a set of codes shown on the page is always the one in force.
-    const [codes, setCodes] = useState<readonly string[] | null>(null);
+
+    /**
+     * Shows recovery codes made by either card on a page of their own. Here a sign-out or another person's sign-in in
+     * another tab would load the application anew and take away codes the server answers only once (review R6-C05).
+     * @param codes The new codes.
+     */
+    function showCodes(codes: readonly string[]): void {
+        keepNewRecoveryCodes(codes);
+        void navigate(newRecoveryCodesPath);
+    }
 
     return (
         <>
@@ -45,10 +54,10 @@ export function SecurityPage() {
                 <div className={[styles.security, layout.stagger].join(" ")}>
                     <PasswordCard />
 
-                    <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={setCodes} />
+                    <AuthenticatorCard twoFactorEnabled={profile.data.twoFactorEnabled} onReplaced={showCodes} />
                     <PasskeysCard twoFactorEnabled={profile.data.twoFactorEnabled} />
                     <SignInLinksCard />
-                    <RecoveryCodes profile={profile.data} codes={codes} onCreated={setCodes} />
+                    <RecoveryCodes profile={profile.data} onCreated={showCodes} />
                     <OtherDevices />
                     <ActiveSessionsCard />
                 </div>
@@ -63,9 +72,7 @@ export function SecurityPage() {
 interface RecoveryCodesProps {
     /** The profile. */
     readonly profile: ProfileDto;
-    /** The codes made last on this page (null: none). */
-    readonly codes: readonly string[] | null;
-    /** Called with a new set. */
+    /** Called with a new set, which is shown once on a page of its own. */
     readonly onCreated: (codes: readonly string[]) => void;
 }
 
@@ -75,13 +82,11 @@ interface RecoveryCodesProps {
  * @param props The props.
  * @returns The card.
  */
-function RecoveryCodes({ profile, codes, onCreated }: RecoveryCodesProps) {
+function RecoveryCodes({ profile, onCreated }: RecoveryCodesProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [code, setCode] = useState("");
-    // The new codes are shown once, above the button that asks for the next ones.
-    const secret = useReveal(codes);
-    // "cancelled": the button that opened the form takes the focus back (after a success the new codes come into view).
+    // "cancelled": the button that opened the form takes the focus back (after a success the page of the new codes opens).
     const [form, setForm] = useState<"closed" | "open" | "cancelled">("closed");
     const [error, setError] = useState<string>();
     const [busy, setBusy] = useState(false);
@@ -130,21 +135,6 @@ function RecoveryCodes({ profile, codes, onCreated }: RecoveryCodesProps) {
                     />
                 </span>
             </p>
-            {codes && (
-                <div ref={secret} className={styles.secret}>
-                    <span className={layout.strong}>{t`Збережіть нові коди зараз: вдруге їх не буде показано.`}</span>
-                    <ul className={styles.codes}>
-                        {codes.map((item) => (
-                            <li key={item}>{item}</li>
-                        ))}
-                    </ul>
-                    <div>
-                        <CopyButton value={codes.join("\n")} size="sm">
-                            {t`Скопіювати`}
-                        </CopyButton>
-                    </div>
-                </div>
-            )}
             {profile.twoFactorEnabled && form !== "open" && (
                 <div>
                     <Button variant="secondary" icon={RefreshCw} autoFocus={form === "cancelled"} onClick={() => setForm("open")}>

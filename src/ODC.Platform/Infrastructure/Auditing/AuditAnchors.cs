@@ -13,12 +13,19 @@ namespace ODC.Platform.Infrastructure.Auditing;
 /// (another server, write-once storage, the backups): docs/DEPLOYMENT.md. Every checkpoint is also logged.
 /// </summary>
 /// <param name="folder">The folder of the files.</param>
-public sealed class AuditAnchors(string folder)
+/// <param name="logger">The logger (null: nothing is logged).</param>
+public sealed partial class AuditAnchors(string folder, ILogger<AuditAnchors>? logger = null)
 {
     /// <summary>
     /// The end of the name of a file of anchors.
     /// </summary>
     private const string Extension = ".jsonl";
+
+    /// <summary>
+    /// How much of the end of a file is compared before new checkpoints are appended (review R5-C07): some two hundred
+    /// lines, far more than several servers write there between a reading and the writing that follows it.
+    /// </summary>
+    private const int ComparedBytes = 64 * 1024;
 
     /// <summary>
     /// Gets the folder of the files.
@@ -121,11 +128,13 @@ public sealed class AuditAnchors(string folder)
     /// Appends checkpoints to the trail's file and writes them to the disk. What a crash cut short at the end of the file is
     /// cut off first (review R5-C01: given a line end of its own, the fragment became a damaged line in the middle, which no
     /// verification ever got past): <see cref="Read"/> never counted it, and its checkpoint, which the database holds, is
-    /// written again. A checkpoint the file holds already is not written twice, so the file grows only by new ones.
+    /// written again. A checkpoint among the last ones the file holds is not written twice (<see cref="ComparedBytes"/>: a
+    /// round reads the whole file once, and appends only what that reading lacked), so the file grows only by new ones; a
+    /// line that did stand twice would name the same checkpoint and break nothing.
     /// </summary>
     /// <param name="trail">The trail.</param>
     /// <param name="checkpoints">The checkpoints (committed in the database).</param>
-    /// <returns>How many of them the file did not hold yet.</returns>
+    /// <returns>How many of them were written.</returns>
     public int Append(string trail, IReadOnlyCollection<AuditCheckpoint> checkpoints)
     {
         ArgumentNullException.ThrowIfNull(checkpoints);
@@ -137,14 +146,17 @@ public sealed class AuditAnchors(string folder)
         var written = 0;
         foreach (var group in checkpoints.GroupBy(static c => c.KeyId, StringComparer.Ordinal))
         {
+            var file = FileOf(trail, group.Key);
             written += DurableLines.Append(
-                FileOf(trail, group.Key),
+                file,
                 static line => Parse(line) is not null,
                 lines =>
                 {
                     var held = lines.Select(Parse).OfType<AuditCheckpoint>().Select(static c => c.Id).ToHashSet();
                     return [.. group.Where(c => held.Add(c.Id)).Select(Format)];
-                });
+                },
+                bytes => ReportCutOff(file, bytes),
+                ComparedBytes);
         }
 
         return written;
@@ -177,6 +189,15 @@ public sealed class AuditAnchors(string folder)
     /// <param name="keyId">The key's fingerprint.</param>
     /// <returns>The path.</returns>
     public string FileOf(string trail, string keyId) => Path.Combine(Folder, $"{trail}-{keyId}{Extension}");
+
+    /// <summary>
+    /// Logs the end of a file that was cut off before new checkpoints were appended.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="file">The file's name.</param>
+    /// <param name="bytes">How many bytes went.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The copies of the audit chain's checkpoints in {File} ended with {Bytes} bytes that are no whole line (a write a crash cut short, or a line somebody changed): they were cut off and the checkpoints the database holds are written again. If no server crashed while it wrote there, look at who can write into the folder")]
+    private static partial void LogCutOff(ILogger logger, string file, int bytes);
 
     /// <summary>
     /// Reads the line of a checkpoint.
@@ -213,4 +234,17 @@ public sealed class AuditAnchors(string folder)
     /// <exception cref="FormatException">When it is no text.</exception>
     private static string Text(JsonElement root, string name)
         => root.GetProperty(name).GetString() ?? throw new FormatException($"The anchor has no {name}.");
+
+    /// <summary>
+    /// Tells of an unfinished line cut off the end of a file (review R5-D04): it went without a word before.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="bytes">How many bytes went.</param>
+    private void ReportCutOff(string file, int bytes)
+    {
+        if (logger is not null)
+        {
+            LogCutOff(logger, Path.GetFileName(file), bytes);
+        }
+    }
 }

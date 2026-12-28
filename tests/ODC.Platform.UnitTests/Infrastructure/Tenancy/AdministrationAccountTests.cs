@@ -271,12 +271,22 @@ public sealed class AdministrationAccountTests
             await admin.RepairAsync(organization, cancellationToken);
             await admin.MigrateAsync(organization, cancellationToken);
 
-            // What needs no CREATE at all is found too; a default privilege goes once it is the built-in one again.
+            // What needs no right at all and nothing runs — a large object, a default privilege — refuses nothing (review
+            // R2-D02: any session of the role stopped the organization with either): a warning names them with the
+            // statements; a default privilege goes once it is the built-in one again.
             await ExecuteAsync(asApp, "SELECT lo_create(0); ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO PUBLIC", cancellationToken);
-            refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
-            Assert.Contains("(2 in all", refusal.Message, StringComparison.Ordinal);
-            await ExecuteAsync(asAdministrator, StatementsOf(refusal.Message), cancellationToken);
+            var logged = setup.Log.Messages.Count;
             await admin.RepairAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+            var warnings = InertWarnings(setup.Log.Messages.Skip(logged));
+            Assert.NotEmpty(warnings);
+            Assert.All(warnings, warning => Assert.Contains($"{app} owns large objects or default privileges in the database {database} (2 in all", warning, StringComparison.Ordinal));
+            Assert.Contains("default acl", warnings[0], StringComparison.Ordinal);
+            Assert.Contains("large object", warnings[0], StringComparison.Ordinal);
+            await ExecuteAsync(asAdministrator, WarnedStatementsOf(warnings[0]), cancellationToken);
+            logged = setup.Log.Messages.Count;
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.Empty(InertWarnings(setup.Log.Messages.Skip(logged)));
 
             // Another schema where the role may create, through PUBLIC: refused with the statement of its grantor.
             await ExecuteAsync(asOwner, "CREATE SCHEMA odc_extra; GRANT CREATE ON SCHEMA odc_extra TO PUBLIC", cancellationToken);
@@ -286,6 +296,139 @@ public sealed class AdministrationAccountTests
             await ExecuteAsync(asAdministrator, remedy, cancellationToken);
             await admin.RepairAsync(organization, cancellationToken);
             await admin.MigrateAsync(organization, cancellationToken);
+        }
+        finally
+        {
+            await admin.DropAsync(organization, CancellationToken.None);
+            await setup.DropAccountAsync(account);
+        }
+    }
+
+    [Fact]
+    public async Task The_statements_of_a_refusal_run_nothing_the_application_role_left_behind()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Review R2-D01: the advised lo_unlink(16400) took an integer, so a planted public.lo_unlink(integer) fitted the
+        // call better than the system's own, which takes an oid, and ran as whoever followed the advice.
+        // Connections of its own beside the slots' pools (see above).
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var setup = new Setup(PostgresServer.Configured!);
+        await setup.OpenAsync(cancellationToken);
+        var account = await setup.CreateAccountAsync(cancellationToken);
+        var (organization, admin, databases) = setup.Organization(account);
+        var database = organization.DatabaseName;
+        var app = OrganizationDatabases.AppRole(database);
+
+        try
+        {
+            await admin.CreateAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+
+            await using var asOwner = new NpgsqlConnection(databases.OwnerConnectionStringOf(organization));
+            await asOwner.OpenAsync(cancellationToken);
+            await using var asApp = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(databases.ConnectionStringOf(organization)) { Pooling = false }.ConnectionString);
+            await asApp.OpenAsync(cancellationToken);
+
+            // The administration account stands for the superuser who follows the advice: its session has public on its
+            // search path, as a superuser's has.
+            await using var asAdministrator = new NpgsqlConnection(setup.ConnectionStringOf(account, database));
+            await asAdministrator.OpenAsync(cancellationToken);
+            Assert.Contains("public", await ScalarAsync<string>(asAdministrator, "SHOW search_path", cancellationToken), StringComparison.Ordinal);
+
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON SCHEMA public TO \"{app}\"", cancellationToken);
+            await ExecuteAsync(asApp, "CREATE FUNCTION public.lo_unlink(value integer) RETURNS integer LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'planted function ran'; END $$", cancellationToken);
+            await ExecuteAsync(asApp, "SELECT lo_create(0)", cancellationToken);
+            await ExecuteAsync(asOwner, $"REVOKE CREATE ON SCHEMA public FROM \"{app}\"", cancellationToken);
+
+            // The function refuses the organization; the large object is only warned of (review R2-D02).
+            var logged = setup.Log.Messages.Count;
+            var refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            Assert.Contains("(1 in all", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("function public.lo_unlink(integer)", refusal.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("large object", refusal.Message, StringComparison.Ordinal);
+            var warning = InertWarnings(setup.Log.Messages.Skip(logged))[0];
+
+            // Both lists begin with the system's schema alone, name its function by its schema and give the path back.
+            foreach (var statements in new[] { WarnedStatementsOf(warning), StatementsOf(refusal.Message) })
+            {
+                Assert.StartsWith("SET search_path = pg_catalog; ", statements, StringComparison.Ordinal);
+                Assert.EndsWith(" RESET search_path;", statements, StringComparison.Ordinal);
+            }
+
+            Assert.Contains("SELECT pg_catalog.lo_unlink(", WarnedStatementsOf(warning), StringComparison.Ordinal);
+
+            // The large object is removed while the planted function still stands: it does not run.
+            await ExecuteAsync(asAdministrator, WarnedStatementsOf(warning), cancellationToken);
+            Assert.Equal(0L, await ScalarAsync<long>(asAdministrator, "SELECT count(*) FROM pg_catalog.pg_largeobject_metadata", cancellationToken));
+            Assert.Contains("public", await ScalarAsync<string>(asAdministrator, "SHOW search_path", cancellationToken), StringComparison.Ordinal);
+
+            await ExecuteAsync(asAdministrator, StatementsOf(refusal.Message), cancellationToken);
+            logged = setup.Log.Messages.Count;
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.Empty(InertWarnings(setup.Log.Messages.Skip(logged)));
+
+            // Many harmless objects hide no function from whoever reads the refusal: they are not on its list at all,
+            // and their own names at most ten of them.
+            await ExecuteAsync(asOwner, $"GRANT CREATE ON SCHEMA public TO \"{app}\"", cancellationToken);
+            await ExecuteAsync(asApp, "CREATE FUNCTION public.odc_probe() RETURNS integer LANGUAGE sql AS 'SELECT 1'", cancellationToken);
+            await ExecuteAsync(asApp, "SELECT lo_create(0) FROM generate_series(1, 11)", cancellationToken);
+            await ExecuteAsync(asOwner, $"REVOKE CREATE ON SCHEMA public FROM \"{app}\"", cancellationToken);
+            logged = setup.Log.Messages.Count;
+            refusal = await Assert.ThrowsAsync<InvalidOperationException>(() => admin.RepairAsync(organization, cancellationToken));
+            Assert.Contains("(1 in all", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("function public.odc_probe()", refusal.Message, StringComparison.Ordinal);
+            Assert.Contains("(11 in all, at most 10 named)", InertWarnings(setup.Log.Messages.Skip(logged))[0], StringComparison.Ordinal);
+        }
+        finally
+        {
+            await admin.DropAsync(organization, CancellationToken.None);
+            await setup.DropAccountAsync(account);
+        }
+    }
+
+    [Fact]
+    public async Task What_another_account_left_within_the_reach_of_a_bare_name_is_named_and_refuses_nothing()
+    {
+        Required.SkipWhen(PostgresServer.Configured is null, "No PostgreSQL server: set ODC_TEST_DATABASE or the user secrets of ODC.Web.");
+
+        // Review R2-D03: only the application role's objects refuse a database. A function of another account in the
+        // schema public — here the administration account's, which may create there as a member of the owner's role — is
+        // named in a warning.
+        // Connections of its own beside the slots' pools (see above).
+        NpgsqlConnection.ClearAllPools();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var setup = new Setup(PostgresServer.Configured!);
+        await setup.OpenAsync(cancellationToken);
+        var account = await setup.CreateAccountAsync(cancellationToken);
+        var (organization, admin, _) = setup.Organization(account);
+        var database = organization.DatabaseName;
+        const string Warned = "holds functions, operators or types of other accounts";
+
+        try
+        {
+            await admin.CreateAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+            await using var asAdministrator = new NpgsqlConnection(setup.ConnectionStringOf(account, database));
+            await asAdministrator.OpenAsync(cancellationToken);
+
+            var logged = setup.Log.Messages.Count;
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.DoesNotContain(setup.Log.Messages.Skip(logged), message => message.Contains(Warned, StringComparison.Ordinal));
+
+            await ExecuteAsync(asAdministrator, "CREATE FUNCTION public.odc_theirs_probe() RETURNS integer LANGUAGE sql AS 'SELECT 1'", cancellationToken);
+            logged = setup.Log.Messages.Count;
+            await admin.RepairAsync(organization, cancellationToken);
+            await admin.MigrateAsync(organization, cancellationToken);
+            var warnings = setup.Log.Messages.Skip(logged).Where(message => message.Contains(Warned, StringComparison.Ordinal)).ToList();
+            Assert.NotEmpty(warnings);
+            Assert.All(warnings, warning => Assert.Contains($"The schema public of the database {database} holds functions, operators or types of other accounts (1 in all, at most 10 named): function public.odc_theirs_probe() of {account}.", warning, StringComparison.Ordinal));
+
+            await ExecuteAsync(asAdministrator, "DROP FUNCTION public.odc_theirs_probe()", cancellationToken);
+            logged = setup.Log.Messages.Count;
+            await admin.RepairAsync(organization, cancellationToken);
+            Assert.DoesNotContain(setup.Log.Messages.Skip(logged), message => message.Contains(Warned, StringComparison.Ordinal));
         }
         finally
         {
@@ -422,6 +565,25 @@ public sealed class AdministrationAccountTests
     }
 
     /// <summary>
+    /// The warnings of what an application role owns and nothing runs (review R2-D02).
+    /// </summary>
+    /// <param name="messages">What was logged.</param>
+    /// <returns>The warnings.</returns>
+    private static List<string> InertWarnings(IEnumerable<string> messages)
+        => [.. messages.Where(message => message.Contains("owns large objects or default privileges", StringComparison.Ordinal))];
+
+    /// <summary>
+    /// The statements such a warning names.
+    /// </summary>
+    /// <param name="warning">The warning.</param>
+    /// <returns>The statements.</returns>
+    private static string WarnedStatementsOf(string warning)
+    {
+        const string Before = "let a superuser run in that database: ";
+        return warning[(warning.IndexOf(Before, StringComparison.Ordinal) + Before.Length)..];
+    }
+
+    /// <summary>
     /// Runs a statement.
     /// </summary>
     /// <param name="connection">The connection.</param>
@@ -473,6 +635,11 @@ public sealed class AdministrationAccountTests
         /// The secrets of the organizations the tests create.
         /// </summary>
         private readonly OrganizationSecrets _secrets = new(new EphemeralDataProtectionProvider());
+
+        /// <summary>
+        /// Gets what the database administrations of this setup logged.
+        /// </summary>
+        public RecordingLogger<OrganizationDatabaseAdmin> Log { get; } = new();
 
         /// <summary>
         /// Opens the connection.
@@ -538,7 +705,7 @@ public sealed class AdministrationAccountTests
 
             var master = new NpgsqlConnectionStringBuilder(configured) { Database = "odc_t_master", Timeout = 60 }.ConnectionString;
             var databases = new OrganizationDatabases(master, _secrets, Options.Create(new OrganizationOptions()), administration.ConnectionString);
-            return (organization, new OrganizationDatabaseAdmin(databases, _secrets), databases);
+            return (organization, new OrganizationDatabaseAdmin(databases, _secrets, Log), databases);
         }
 
         /// <summary>

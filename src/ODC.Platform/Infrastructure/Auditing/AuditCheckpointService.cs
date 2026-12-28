@@ -3,8 +3,8 @@ using Microsoft.Extensions.Options;
 namespace ODC.Platform.Infrastructure.Auditing;
 
 /// <summary>
-/// Verifies the chains of every trail in the background (<see cref="AuditTrails"/>): whole at the first round and every
-/// <see cref="AuditChainOptions.VerificationInterval"/>, from the newest checkpoint every
+/// Verifies the chains of every trail in the background (<see cref="AuditTrails.VerifyDueAsync"/>): whole at the first round and
+/// <see cref="AuditChainOptions.VerificationInterval"/> after the last whole verification that came to its end, from the newest checkpoint every
 /// <see cref="AuditChainOptions.CheckpointInterval"/>, each round sealing the head of every whole chain. Several servers
 /// may do the same work: a checkpoint more costs nothing.
 /// </summary>
@@ -27,21 +27,14 @@ internal sealed partial class AuditCheckpointService(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var settings = options.Value;
-        DateTimeOffset? lastFull = null;
         try
         {
             await Task.Delay(FirstDelay, timeProvider, stoppingToken);
             while (!stoppingToken.IsCancellationRequested)
             {
-                var now = timeProvider.GetUtcNow();
-                var full = lastFull is null || now - lastFull >= settings.VerificationInterval;
                 try
                 {
-                    await trails.VerifyAllAsync(full, byOperator: false, stoppingToken);
-                    if (full)
-                    {
-                        lastFull = now;
-                    }
+                    await trails.VerifyDueAsync(settings.VerificationInterval, stoppingToken);
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
                 {

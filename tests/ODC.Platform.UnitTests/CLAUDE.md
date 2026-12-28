@@ -15,7 +15,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   events, nested requests, delivery not cancelled with the request);
 - the transactional outbox on **PostgreSQL** (`OutboxTests`: written with the change, delivered once by the request, a
   failed handler retried alone after its pause, a request that failed after its save delivered after the grace, dead
-  after ten failures, a handler that always fails and clears its change tracker counted, paused and dead while newer
+  after ten failures, a late delivery naming the trace of its change, sampled or not (R4-D04), a handler that always fails and clears its change tracker counted, paused and dead while newer
   messages still go, a cancellation no failed attempt, the dispatcher's plan and its sweep, an organization whose visit
   failed visited again after a period (review R4-Q07), the messages waiting for an admission postponed in one save
   (R4-V07), a discarded message's error kept out of the organization's trail but for the exception's name (R4-W05), the
@@ -28,9 +28,9 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
 - JWT tokens (the listed claims only, the change of the signing key; `JwtForgeryTests`: every token the standards refuse,
   written by hand, RS256 beside ES256, what a start tells of the key: docs/JWT-CONFORMANCE.md;
   `JwtHardwareKeyTests`: the code of a key in hardware on the system's software store — `SoftwareKeyStore` —, never on a
-  real HSM or TPM) and refresh rotation on **PostgreSQL**
+  real HSM or TPM, and a silent one asked by one request at a time, R1-D07) and refresh rotation on **PostgreSQL**
   (`RefreshTokenRotationTests`: a family rotated while it ends, idle time moved only by activity, a copied token reported
-  once, what a read remembers of a sign-in, a sign-in bound to its device renewed by its key alone; `DeviceProofTests`: the proofs, challenges and headers of that binding; a family begun and bound again only
+  once, what a read remembers of a sign-in, a sign-in bound to its device renewed by its key alone and its cookie coming alone from elsewhere reported once, R1-D06; `DeviceProofTests`: the proofs, challenges and headers of that binding, a text that is no Unicode, R1-D05; a family begun and bound again only
   under the stamp the account has and the request knew — review R1-Z01 —, or when it is bound to it already — R1-A03; too
   many renewals put off, forged tokens uncounted, a reuse still revoking — PIPE-03) and the encrypted cookies
   (`TokenCookiesTests`: the largest one within 4096 bytes, each read in its own cookie alone);
@@ -48,6 +48,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   missing one or a file an error — and nothing on Windows, review R5-V06; new private folders with their parents, a
   whole tree, only a file system that cannot do it forgiven — R5-Y07; the `O_DIRECTORY` flags of this system and
   processor, reviews R5-Y07, R7-Y06);
+- the files that are only added to (`DurableLinesTests`: a cut-off end removed and told, only the last lines of a long file
+  compared, only a file in use tried again: reviews R5-D04, R5-D07, R5-C07);
 - file and image storage on a temporary folder (a folder per organization, the encrypted format bound to the storage
   key and naming its key, `ODC1` refused, `ODC2` read, another organization's key, ranges, a cut file), the room for files
   (`StorageQuotaTests`: parallel uploads never pass a quota; `StorageSpaceTests`: the reserve of the disk — RATE-01),
@@ -79,7 +81,11 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   message kept dead, a refusal for good with which the server closed a session that had delivered nothing tried again
   (after a delivery the recipient's: review R4-A02), failures of single messages sharing one session (R4-Z04), a round
   claiming no more than a batch whatever the plan (R4-A03), a pause ended by its time or the operator's sign alone, on
-  every server and whatever the clocks say (R4-A01), dead ones cleared after 30 days, the operator's list, retry and
+  every server and whatever the clocks say (R4-A01), after a refusal for good that closed a session the rest waiting
+  for the refused message's next attempt and that message going after the others, a sign given while the batch is
+  claimed (`ClaimHook`) ending the pause, a `NOOP` answered with an error delaying nothing (`FakeSmtpServer.ProbeAnswer`;
+  review R4-B03), a batch cut short for a code queued in its middle (`FakeSmtpServer.WhenRecipientAsync`), the second cut
+  in a row sending the oldest of its rest first, no cut for what the claim had no room for (R4-C06), dead ones cleared after 30 days, the operator's list, retry and
   discard of dead e-mails (audited, the domain only); `SmtpRefusalTests`: the command first — only before the sender was
   accepted the cabinet's side (a 4xx there too: review R4-Y03), never `RCPT TO`, `DATA` or the message —, then the reply
   and enhanced status codes classified, a command MailKit did not name taken from its error code, a demand for a
@@ -102,14 +108,16 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   named, `CREATE` in the schema `public` taken from everyone or refused with the SQL (R2-X04), an operator's repair
   granting what its model needs and taking nothing away, a newer version's table and a higher connection limit included
   (R2-Y04, R5-Y02, R5-Z05), an existing master found without the database `postgres` (R5-Z03), what the application role
-  created while it held `CREATE` (a function, a schema named like the owner, a large object, a default privilege)
-  refusing the master until removed, and `CREATE` on another schema refused with its SQL (review R2-B01), a missing
+  created while it held `CREATE` (a function, a schema named like the owner)
+  refusing the master until removed, and `CREATE` on another schema refused with its SQL (review R2-B01), a large object
+  and a default privilege of the role only warned of, stopping neither the start nor an operator's repair (R2-D02), a missing
   master created
   by the administration account and owned by the owner — with no membership left behind, or refused naming the statement
   for a superuser (R5-N07); it shares the collection `DatabaseAccountsCollection` with `AdministrationAccountTests`,
   which empty every pool of the process);
 - `Tenancy/PlatformAdministratorsTests` (audit findings TEN-03, TEN-04: who administers the platform, what a change takes
-  away, a silent organization, two changes at once, the operator's `grant-administrator`; TEN-06: a suspended
+  away, a silent organization, two changes at once, the operator's `grant-administrator`, which no change that read the account before
+  blocks again and which unblocks one blocked meanwhile (review R2-D05); TEN-06: a suspended
   organization read as its owner for a decision on what all share, or the decision fails; DB-13: the erasure of an account
   nobody uses);
 - `ResilienceTests` (e-mail retries, member copies, the registry read that raced an invalidation, work across
@@ -135,7 +143,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   their copies outside —, a forged checkpoint; the archive keeping its boundary while links and checkpoints refuse every
   other change; the readiness counting the trails whose newest outcome is a break — by its verified link, not by a date anyone may
   insert: audit DB-09 —; only the next number linked, an archive's or an acceptance's checkpoint only the owner's, and an
-  impossible link set aside by the operator's acceptance: audit DB-08);
+  impossible link set aside by the operator's acceptance: audit DB-08; a whole verification cut off tried again after an
+  hour and told when overdue, the entry that holds an archive named, a cut-off copy told: reviews R5-C07, R5-D04);
 - what the cabinet asks of PostgreSQL (`PostgresServerTests`: the releases with the known fixes, the versions of the
   tools and their TLS settings: audit DB-03, DB-07; `DatabaseExecutionStrategyTests`: what is tried again, never a
   timeout; `FailureLoggingTests`: which failures of the database are errors of the log) and which databases and roles the end of a test run may drop
@@ -173,7 +182,10 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   refused password counts as a wrong one (`SignInWithAsync`, review R4-X07), and that the application role creates
   nothing in a database whose schema `public` belongs to another account — what `pg_upgrade` from PostgreSQL 14 leaves,
   with an ordinary account in the superuser's place (reviews R2-A01, R2-A02), and that what an application role created
-  while it held `CREATE` (a function, a schema named like the owner, a large object, a default privilege) refuses its
-  database until removed, like `CREATE` on another schema, refused with its SQL (review R2-B01). A server older than
+  while it held `CREATE` (a function, a schema named like the owner) refuses its
+  database until removed, like `CREATE` on another schema, refused with its SQL (review R2-B01), while a large object
+  and a default privilege, which nothing runs, are warned of (R2-D02), the advised statements run nothing the role
+  planted — `SET search_path = pg_catalog;`, `pg_catalog.lo_unlink` — (R2-D01), and a function another account left in
+  `public` is named in a warning (R2-D03). A server older than
   PostgreSQL 19 is
   played by `Support/OldPostgresServer` (its greeting only: review R5-A01).

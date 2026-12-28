@@ -149,8 +149,9 @@ internal sealed partial class DocumentSignatureVerifier
             return NoSignatures();
         }
 
+        // The file is those entries and nothing else, as for a signature made here (review R3-D03).
         var format = FormatOf(entries);
-        if (!AsicEntries.AreSound(entries, format) || data.Count == 0 || (format == SignatureFormat.AsicS && data.Count != 1))
+        if (!SafeZip.HoldsNothingElse(container.Content) || !AsicEntries.AreSound(entries, format) || data.Count == 0 || (format == SignatureFormat.AsicS && data.Count != 1))
         {
             return ForeignContainer();
         }

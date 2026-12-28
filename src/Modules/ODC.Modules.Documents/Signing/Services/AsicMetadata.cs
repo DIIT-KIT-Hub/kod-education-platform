@@ -65,7 +65,7 @@ internal static class AsicMetadata
         var manifests = new List<AsicManifest>();
         foreach (var (_, bytes) in entries.Where(static e => AsicEntries.IsManifest(e.Key)))
         {
-            if (AsicManifest.Read(bytes, budget) is not { } manifest)
+            if (AsicManifest.Read(bytes, entries, budget) is not { } manifest)
             {
                 return (AsicFault.Unreadable, []);
             }
@@ -101,7 +101,10 @@ internal static class AsicMetadata
     /// <summary>
     /// Whether a manifest names entries of the container, each once, by the digests they have. A national digest is left to the
     /// check of its signature, which the server or the provider's library made when it was added; and the digests the new
-    /// signature's manifest gives of the signed files are told by that signature's own check, whose refusal says so.
+    /// signature's manifest gives of the signed files are told by that signature's own check, whose refusal says so. A file
+    /// is the entry its URI stands for (<see cref="AsicReference.Entry"/>, review R3-D01: the library writes a name
+    /// percent-encoded in the manifest and as it is in the container), and "once" is counted by that entry: two URIs that
+    /// stand for one entry — its name as it is and percent-encoded — name it twice.
     /// </summary>
     /// <param name="manifest">The manifest.</param>
     /// <param name="entries">The entries.</param>
@@ -115,12 +118,12 @@ internal static class AsicMetadata
         foreach (var reference in manifest.References)
         {
             budget.Step();
-            if (!seen.Add(reference.Uri) || !entries.TryGetValue(reference.Uri, out var content))
+            if (reference.Entry is not { } entry || !seen.Add(entry) || !entries.TryGetValue(entry, out var content))
             {
                 return false;
             }
 
-            if ((isNew && !AsicEntries.IsMeta(reference.Uri)) || DigestOf(reference.Algorithm) is not { } digest)
+            if ((isNew && !AsicEntries.IsMeta(entry)) || DigestOf(reference.Algorithm) is not { } digest)
             {
                 continue;
             }

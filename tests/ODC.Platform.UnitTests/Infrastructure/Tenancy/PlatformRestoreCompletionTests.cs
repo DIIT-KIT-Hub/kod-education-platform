@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -102,6 +103,11 @@ public sealed class PlatformRestoreCompletionTests(PostgresDatabase database) : 
         var entry = await master.AuditEntries.SingleAsync(static e => e.Action == AuditActions.PlatformRestored, Token);
         Assert.Contains(marker.BackupId.ToString("N"), entry.Details, StringComparison.Ordinal);
         Assert.Contains("GOING", entry.Details, StringComparison.Ordinal);
+
+        // The erasure made again is the restore's, not the command's that nobody ran now (review R5-D07).
+        var again = await master.AuditEntries.SingleAsync(static e => e.Action == AuditActions.AccountAnonymized, Token);
+        Assert.Equal((AccountAnonymization.Restore, person.ToString()), (again.UserName, again.EntityId));
+        Assert.Contains("повторно", again.Details, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -127,16 +133,68 @@ public sealed class PlatformRestoreCompletionTests(PostgresDatabase database) : 
     }
 
     [Fact]
-    public async Task A_marker_beside_a_master_the_dump_never_reached_only_goes()
+    public async Task A_marker_that_does_not_record_the_dump_finishes_nothing_and_stays()
     {
+        // Review R5-D06: a marker written before the dump, beside a master that works. Nothing says a copy is in it.
+        await AddPersonAsync("stays@odc.test");
+        var organization = await AddDeletingOrganizationAsync();
+        await Completion.WriteAsync(NewMarker() with { LoadedAt = null }, Token);
+        await using var start = await HoldStartAsync();
+
+        var before = await Assert.ThrowsAsync<InvalidOperationException>(() => Completion.EnsureDumpWentInAsync(Token));
+        var after = await Assert.ThrowsAsync<InvalidOperationException>(() => Completion.SettleAsync(start, Token));
+
+        Assert.Contains("restore platform FOLDER", before.Message, StringComparison.Ordinal);
+        Assert.Equal(before.Message, after.Message);
+        Assert.True(Completion.IsPending());
+        await using var master = new MasterDbContext(database.MasterOptions);
+        Assert.False(await master.AuditEntries.AnyAsync(Token));
+        Assert.True(await master.RefreshTokenFamilies.AnyAsync(Token));
+        Assert.Equal(OrganizationState.Deleting, (await master.Organizations.SingleAsync(o => o.Id == organization, Token)).State);
+    }
+
+    [Fact]
+    public async Task A_marker_is_never_removed_beside_a_master_without_an_account()
+    {
+        // Review R5-D01: the marker went with a start that found no account, and the restore run again was refused.
         await Completion.WriteAsync(NewMarker(), Token);
         await using var start = await HoldStartAsync();
 
-        Assert.Null(await Completion.SettleAsync(start, Token));
+        // The master of the test holds tables, so the check before the migration lets a recorded dump pass.
+        Assert.True(await Completion.HoldsTablesAsync(Token));
+        await Completion.EnsureDumpWentInAsync(Token);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Completion.SettleAsync(start, Token));
 
-        Assert.False(Completion.IsPending());
+        Assert.True(Completion.IsPending());
         await using var master = new MasterDbContext(database.MasterOptions);
         Assert.False(await master.AuditEntries.AnyAsync(Token));
+    }
+
+    [Fact]
+    public async Task Without_a_marker_the_check_before_the_migration_does_nothing()
+    {
+        await Completion.EnsureDumpWentInAsync(Token);
+        await using var start = await HoldStartAsync();
+
+        Assert.Null(await Completion.SettleAsync(start, Token));
+    }
+
+    [Fact]
+    public async Task A_marker_of_an_earlier_version_reads_as_one_whose_dump_is_not_recorded()
+    {
+        var marker = NewMarker();
+        var (restore, backup, created) = (marker.Restore.ToString("D"), marker.BackupId.ToString("D"), marker.BackupCreatedAt.ToString("O", CultureInfo.InvariantCulture));
+        Directory.CreateDirectory(Path.GetDirectoryName(Completion.MarkerFile)!);
+        await File.WriteAllTextAsync(
+            Completion.MarkerFile,
+            $$"""{"restore":"{{restore}}","backupId":"{{backup}}","backupCreatedAt":"{{created}}","dumpSha256":"00","aside":null}""",
+            Token);
+
+        var read = await Completion.ReadAsync(Token);
+
+        Assert.Equal(marker with { LoadedAt = null }, read);
+        await Completion.WriteAsync(marker, Token);
+        Assert.Equal(marker, await Completion.ReadAsync(Token));
     }
 
     [Fact]
@@ -210,11 +268,53 @@ public sealed class PlatformRestoreCompletionTests(PostgresDatabase database) : 
         Assert.True(await after.Members.AnyAsync(static m => m.Email == "stays@odc.test", Token));
     }
 
+    [Fact]
+    public async Task An_account_the_record_names_whose_data_is_back_is_found()
+    {
+        // Review R5-D02: a master put back to a moment before the erasure without the cabinet's own restore.
+        var returned = await AddPersonAsync("back@odc.test");
+        await AddPersonAsync("stays@odc.test");
+        var erased = await AddPersonAsync("gone@odc.test", static u => u.Anonymize());
+        Assert.Empty(await Ledger.FindReturnedAsync(Token));
+
+        await Ledger.RecordAsync([returned, erased, Guid.CreateVersion7()], Token);
+
+        Assert.Equal([returned], await Ledger.FindReturnedAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_restored_organization_forgets_whoever_only_the_record_names()
+    {
+        // Review R5-D05: an account created and erased after the backup the master was restored from is not in the master.
+        var account = Guid.CreateVersion7();
+        await Ledger.RecordAsync([account], Token);
+        await using (var restored = new OrganizationDbContext(database.OrganizationOptions))
+        {
+            restored.Members.Add(new Member(new MemberProfile(account, "gone@odc.test", "Тест", "Тест", null, "+380501112233", null, true, false, null)));
+            await restored.SaveChangesAsync(Token);
+        }
+
+        await using var master = new MasterDbContext(database.MasterOptions);
+        Assert.Empty(await ErasedAccounts.ReadAsync(master, null, Token));
+        var profiles = await ErasedAccounts.ReadAsync(master, Ledger, Token);
+        await using (var organization = new OrganizationDbContext(database.OrganizationOptions))
+        {
+            Assert.Equal(1, await ErasedAccounts.ApplyAsync(organization, profiles, [], Token));
+        }
+
+        await using var after = new OrganizationDbContext(database.OrganizationOptions);
+        Assert.Equal(0, await ErasedAccounts.ApplyAsync(after, profiles, [], Token));
+        var copy = await after.Members.SingleAsync(m => m.Id == account, Token);
+        Assert.Equal(
+            ($"{account:N}{User.AnonymizedDomain}", User.AnonymizedLastName, (string?)null, false),
+            (copy.Email, copy.LastName, copy.PhoneNumber, copy.IsActive));
+    }
+
     /// <summary>
-    /// A marker of a restore.
+    /// A marker of a restore whose dump went in.
     /// </summary>
     /// <returns>The marker.</returns>
-    private static PlatformRestoreMarker NewMarker() => new(Guid.CreateVersion7(), Guid.NewGuid(), Now.AddDays(-3), "00", null);
+    private static PlatformRestoreMarker NewMarker() => new(Guid.CreateVersion7(), Guid.NewGuid(), Now.AddDays(-3), "00", null, Now.AddMinutes(-1));
 
     /// <summary>
     /// Takes the start's lock.

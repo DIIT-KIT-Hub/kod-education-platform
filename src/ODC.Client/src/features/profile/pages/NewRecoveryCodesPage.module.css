@@ -1,0 +1,62 @@
+/* The page stands outside the shell: it centres itself on the screen. */
+.page {
+    display: grid;
+    align-content: center;
+    gap: var(--ds-space-4);
+    width: min(100%, 36rem);
+    min-height: 100vh;
+    min-height: 100svh;
+    margin-inline: auto;
+    padding: var(--ds-space-8) var(--ds-space-5);
+    animation: var(--ds-anim-fade-in);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--ds-fs-2xl);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+.text {
+    margin: 0;
+    color: var(--ds-color-text-muted);
+    text-wrap: pretty;
+}
+
+.secret {
+    padding: var(--ds-space-4);
+    border: 1.5px dashed var(--ds-color-border-strong);
+    border-radius: var(--ds-radius-md);
+}
+
+.codes {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.codes li {
+    padding: var(--ds-space-3);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-color-surface-3);
+    font-family: var(--ds-font-mono);
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.08em;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    align-items: center;
+}
+
+@media (max-width: 479.98px) {
+    .page {
+        padding-inline: var(--ds-space-3);
+    }
+}

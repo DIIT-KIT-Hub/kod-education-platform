@@ -10,10 +10,10 @@ namespace ODC.Modules.Documents.Letterheads.Dtos;
 /// <param name="Kind">What it is for.</param>
 /// <param name="Layout">Where the names stand.</param>
 /// <param name="IsActive">Whether a type may choose it (a new one always may).</param>
+/// <param name="UsesDocumentUnit">Whether the unit of the document is printed.</param>
 /// <param name="HigherBody">The higher body.</param>
 /// <param name="FullName">The full name of the organization (blank: the name in the structure).</param>
 /// <param name="ShortName">The short name.</param>
-/// <param name="UsesDocumentUnit">Whether the unit of the document is printed.</param>
 /// <param name="Unit">A fixed structural unit.</param>
 /// <param name="KindName">The name of the kind of document, for a letterhead of one kind.</param>
 /// <param name="Address">The postal address, for a letter.</param>
@@ -24,11 +24,11 @@ public sealed record LetterheadRequestDto(
     [Display(Name = "Назва бланка")][Required][MaxLength(Letterhead.NameMaxLength)] string Name,
     [Display(Name = "Призначення бланка")][Required] LetterheadKind? Kind,
     [Display(Name = "Розміщення реквізитів")][Required] LetterheadLayout? Layout,
-    bool IsActive = true,
+    [Display(Name = "Статус")][Required] bool? IsActive,
+    [Display(Name = "Підрозділ документа")][Required] bool? UsesDocumentUnit,
     [Display(Name = "Установа вищого рівня")][MaxLength(Letterhead.LongMaxLength)] string? HigherBody = null,
     [Display(Name = "Повна назва організації")][MaxLength(Letterhead.LongMaxLength)] string? FullName = null,
     [Display(Name = "Скорочена назва організації")][MaxLength(Letterhead.ShortMaxLength)] string? ShortName = null,
-    bool UsesDocumentUnit = false,
     [Display(Name = "Структурний підрозділ")][MaxLength(Letterhead.UnitMaxLength)] string? Unit = null,
     [Display(Name = "Назва виду на бланку")][MaxLength(Letterhead.KindNameMaxLength)] string? KindName = null,
     [Display(Name = "Поштова адреса")][MaxLength(Letterhead.LongMaxLength)] string? Address = null,
@@ -46,7 +46,7 @@ public sealed record LetterheadRequestDto(
         HigherBody,
         FullName,
         ShortName,
-        UsesDocumentUnit,
+        UsesDocumentUnit!.Value,
         Unit,
         KindName,
         Address,

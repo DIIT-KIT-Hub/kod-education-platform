@@ -154,8 +154,19 @@ jobs:
           sbom-path: release/odc-${{ env.TAG }}.cdx.json
       # The draft's archive is downloaded and verified the way a server does it (docs/DEPLOYMENT.md) before anybody sees it.
       - name: Draft, verified as a server verifies it, then published
+        env:
+          COMMIT: ${{ needs.gate.outputs.commit }}
         run: |
           set -euo pipefail
+          # The tag must still name the commit the gate judged and the build packed (review R7-C07): moved since — while
+          # the build ran or the release waited for its approval —, it would give the release another source than its
+          # files have. A tag moved after this line is not seen: that no release tag is moved at all is the repository's
+          # own rule (CONTRIBUTING.md, "Repository settings", 5).
+          tagged="$(gh api "repos/$GH_REPO/commits/tags/$TAG" --jq .sha)"
+          if [ "$tagged" != "$COMMIT" ]; then
+            echo "::error title=Release::$TAG names $tagged now, not $COMMIT, the commit the gate judged and the build packed."
+            exit 1
+          fi
           gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes release/*
           mkdir downloaded
           gh release download "$TAG" --dir downloaded

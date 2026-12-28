@@ -43,6 +43,9 @@ public sealed class AttachmentStoreTests
         var result = await StoreAsync(new RecordingImageProcessor(static () => throw new ImageProcessingException("The image has too many pixels.")), Photo());
 
         Assert.Equal(("image_too_complex", ErrorType.Validation), (result.Error?.Code, result.Failure()));
+
+        // A message takes ten files: the refusal names the one to shrink (review R3-D04).
+        Assert.Contains("«фото.png»", result.Error!.Message, StringComparison.Ordinal);
         Assert.Empty(_files.Stored);
     }
 

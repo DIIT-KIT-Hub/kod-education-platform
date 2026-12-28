@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace ODC.Modules.People.Structure.UnitTypes.Dtos;
 
 /// <summary>
@@ -14,5 +16,5 @@ public sealed record UnitTypeFormDto(
     string Name,
     string? Description,
     string? Icon,
-    bool IsOrganization,
+    [Display(Name = "Організація")][Required] bool? IsOrganization,
     int SortOrder);

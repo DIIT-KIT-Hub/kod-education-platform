@@ -115,6 +115,9 @@ internal sealed class PdfUpdate
                     throw PdfStructureException.Malformed("A revision of the update has two cross-reference sections.");
                 }
 
+                // A row "in use at offset 0" is not taken for a reserved number here, unlike in the version that is
+                // signed (review R6-D02): no writer of an update reserves numbers, and over a number the signed version
+                // freed such a row would end the object PDFium still shows. It stays an entry that names no object.
                 var table = PdfXrefSection.ReadTable(parser, at, budget, revision.Listed);
                 if (table.Trailer["XRefStm"] is not null)
                 {

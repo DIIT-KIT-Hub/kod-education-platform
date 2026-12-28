@@ -2,14 +2,17 @@ import {
     checkFileEndsAsViewersRead,
     collectReferences,
     entryOf,
+    integerOf,
     latin1,
     malformed,
+    nameAt,
     nullValue,
     PdfBudget,
     PdfFile,
     pdfLimits,
     PdfParser,
     pdfTailLength,
+    same,
     type PdfLimits,
     type PdfValue,
 } from "@/shared/signing/pdfStructure";
@@ -28,10 +31,12 @@ const linearizationHead = 1024;
  * cross-reference of a file is damaged: it rebuilds it from whatever the raw bytes hold, so a crafted file shows one
  * sum here and another one in PDFium or poppler. The strict reader of the signed files (`shared/signing/pdfStructure.ts`)
  * refuses every structure known to do that; what it refuses, and what it cannot read (an encrypted file, one beyond the
- * limits), is not known to be read alike.
+ * limits), is not known to be read alike. The checks of this module add what programs are known to read in two ways in a
+ * whole cross-reference: the page tree and the filters of a stream (review R6-D03). They are a list of known
+ * disagreements, not a proof that there are no others (`docs/threat-model.md`).
  * @param pdf The file.
  * @param limits The limits of the reading.
- * @returns Whether nothing in the structure of the file is read in two ways.
+ * @returns Whether the structure of the file holds nothing known to be read in two ways.
  */
 export async function readsAlike(pdf: Uint8Array, limits: PdfLimits = agreementLimits): Promise<boolean> {
     try {
@@ -47,6 +52,8 @@ export async function readsAlike(pdf: Uint8Array, limits: PdfLimits = agreementL
         await file.openLastDefinitions();
         file.checkObjects();
         checkFreedObjects(file, budget);
+        checkPageTree(file, budget);
+        checkStreams(pdf, file, budget);
         return true;
     } catch {
         // Refused by the reader, or a failure of the reader itself: either way nothing vouches for the file.
@@ -150,6 +157,168 @@ function checkFreedObjects(file: PdfFile, budget: PdfBudget): void {
             } else if (file.everUsed(number)) {
                 throw malformed("The pages refer to an object a newer section freed.");
             }
+        }
+    }
+}
+
+/**
+ * A node of the page tree whose kids are being gone through.
+ */
+interface PageNode {
+    /** Its dictionary. */
+    readonly value: PdfValue;
+    /** Whether it is the root of the tree. */
+    readonly isRoot: boolean;
+    /** The numbers its kids may name as their parent: its own, and those of exact copies of the root met so far. */
+    readonly names: Set<number>;
+    /** How many pages it says stand under it. */
+    readonly count: number;
+    /** Its kids. */
+    readonly kids: readonly PdfValue[];
+    /** The place of the kid to read next. */
+    next: number;
+    /** How many pages were found under it so far. */
+    pages: number;
+}
+
+/**
+ * Refuses a page tree programs walk in different ways (review R6-D03). Some pass over a node by its /Count, others open
+ * its /Kids; some know a page by its /Type, others by the lack of /Kids: a node with `/Count 0`, or a `/Page` with kids,
+ * showed one sum here and another in PDFium. So a node with kids is a `/Pages` whose /Count is the number of pages under
+ * it, any other a `/Page`; each names the node that holds it as its /Parent, from which it inherits its size and its
+ * resources; and none stands in the tree twice. One other parent is taken: an exact copy of the root, from which a page
+ * inherits the same. The library that signs PDF files here (IIT) writes the root again under a new number and names that
+ * one in the catalog, while the pages keep naming the former.
+ * @param file The file.
+ * @param budget The budget of the reading.
+ */
+function checkPageTree(file: PdfFile, budget: PdfBudget): void {
+    const seen = new Set<number>();
+    const open: PageNode[] = [];
+    const enter = (value: PdfValue | undefined, above: PageNode | null) => {
+        const node = readPageNode(file, value, above, seen, budget);
+        if (node !== null) {
+            open.push(node);
+        }
+
+        return node === null;
+    };
+    if (enter(entryOf(file.resolve(entryOf(file.trailer, "Root")), "Pages"), null)) {
+        throw malformed("The root of the page tree is a page.");
+    }
+
+    for (let node = open.at(-1); node !== undefined; node = open.at(-1)) {
+        budget.step();
+        if (node.next < node.kids.length) {
+            node.pages += enter(node.kids[node.next++], node) ? 1 : 0;
+            continue;
+        }
+
+        if (node.pages !== node.count) {
+            throw malformed("A node of the page tree counts other pages than stand under it.");
+        }
+
+        open.pop();
+        const above = open.at(-1);
+        if (above !== undefined) {
+            above.pages += node.pages;
+        }
+    }
+}
+
+/**
+ * Reads a node of the page tree and checks what it says of itself ({@link checkPageTree}).
+ * @param file The file.
+ * @param value What names it.
+ * @param above The node that holds it; null for the root.
+ * @param seen The numbers of the nodes read so far; its own is added.
+ * @param budget The budget of the reading.
+ * @returns The node, or null for a page.
+ */
+function readPageNode(
+    file: PdfFile,
+    value: PdfValue | undefined,
+    above: PageNode | null,
+    seen: Set<number>,
+    budget: PdfBudget,
+): PageNode | null {
+    if (value?.kind !== "reference" || seen.has(value.number)) {
+        throw malformed("The page tree names a node otherwise than by a reference, or names one twice.");
+    }
+
+    seen.add(value.number);
+    const node = file.resolve(value);
+    if (node?.kind !== "dictionary" || file.get(value.number)?.isStream === true) {
+        throw malformed("A node of the page tree is no dictionary.");
+    }
+
+    const parent = node.entries.get("Parent");
+    if (above === null ? parent !== undefined && parent.kind !== "null" : !namesParent(file, parent, above, budget)) {
+        throw malformed("A node of the page tree names another parent than the node that holds it.");
+    }
+
+    const type = nameAt(node, "Type");
+    if (!node.entries.has("Kids") && type === "Page") {
+        return null;
+    }
+
+    const kids = file.resolve(node.entries.get("Kids"));
+    const count = integerOf(file.resolve(node.entries.get("Count")));
+    if (type !== "Pages" || kids?.kind !== "array" || count === null) {
+        throw malformed("A node of the page tree is neither a page nor a node with kids and their count.");
+    }
+
+    return { value: node, isRoot: above === null, names: new Set([value.number]), count, kids: kids.items, next: 0, pages: 0 };
+}
+
+/**
+ * Tells whether a node names the one that holds it as its parent: that very node or, for the root, an exact copy of it.
+ * @param file The file.
+ * @param parent What it names.
+ * @param above The node that holds it.
+ * @param budget The budget of the reading.
+ * @returns Whether it does.
+ */
+function namesParent(file: PdfFile, parent: PdfValue | undefined, above: PageNode, budget: PdfBudget): boolean {
+    if (parent?.kind !== "reference") {
+        return false;
+    }
+
+    if (!above.names.has(parent.number)) {
+        if (!above.isRoot || !same(file.resolve(parent), above.value, budget)) {
+            return false;
+        }
+
+        // Compared once, however many pages name it.
+        above.names.add(parent.number);
+    }
+
+    return true;
+}
+
+/**
+ * Refuses a stream with /F or /DP in its dictionary (review R6-D03): pdf.js takes them for the short names of /Filter and
+ * /DecodeParms, which only an inline image has, while in a stream /F names a file outside and other programs pass both
+ * over, so each decodes another content. Only the dictionaries of streams are built, for the limits of the reading.
+ * @param pdf The file.
+ * @param file Its cross-reference.
+ * @param budget The budget of the reading.
+ */
+function checkStreams(pdf: Uint8Array, file: PdfFile, budget: PdfBudget): void {
+    for (const number of file.numbers()) {
+        budget.step();
+        const entry = file.entry(number);
+        // An object stream holds no streams.
+        if (entry?.type !== 1) {
+            continue;
+        }
+
+        const parser = new PdfParser(pdf, entry.value, pdf.length, budget);
+        parser.tryReadObjectHeader();
+        parser.readValue(false);
+        const dictionary = parser.tryReadKeyword("stream") ? file.get(number)?.value : undefined;
+        if (entryOf(dictionary, "F") !== undefined || entryOf(dictionary, "DP") !== undefined) {
+            throw malformed("A stream has /F or /DP, which programs read in two ways.");
         }
     }
 }

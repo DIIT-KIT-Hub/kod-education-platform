@@ -33,7 +33,10 @@ export function Content() {
                 <li>
                     Enter the <Ui>Code from the new app</Ui> and click <Ui>Link the new authenticator</Ui>.
                 </li>
-                <li>Save the 10 new recovery codes: they won't be shown again.</li>
+                <li>
+                    Save the 10 new recovery codes from the page “New recovery codes” and click <Ui>Back to the profile</Ui>. They won't be
+                    shown again.
+                </li>
             </Steps>
             <p>
                 You have 15 minutes, and the previous app works all that time. After the replacement, its codes and the old recovery codes
@@ -55,7 +58,10 @@ export function Content() {
                     Confirm with <Ui>Create codes</Ui>. The previous codes stop working.
                 </li>
                 <li>
-                    Click <Ui>Copy</Ui> and keep the new codes in a safe place.
+                    On the page “New recovery codes”, click <Ui>Copy codes</Ui> and keep them in a safe place.
+                </li>
+                <li>
+                    Click <Ui>Back to the profile</Ui>. After that the codes won't be shown again.
                 </li>
             </Steps>
             <h2>Passkeys</h2>

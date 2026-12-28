@@ -16,6 +16,23 @@ namespace ODC.ArchitectureTests.Api;
 public sealed class ApiContractTests
 {
     /// <summary>
+    /// The flags a request may leave out, with what a missing one means. Leaving one out only ever asks for less: an extra
+    /// step that is not taken, a check without a change, a shorter sign-in.
+    /// </summary>
+    private static readonly Dictionary<string, string> FlagsLeftOut = new(StringComparer.Ordinal)
+    {
+        ["CodeRequestDto.RememberMe"] = "the sign-in ends with the browser",
+        ["CreateDocumentFormDto.Submit"] = "the document stays a draft",
+        ["CreateRegistrationJournalRequestDto.IsActive"] = "a new journal takes documents; no journal that exists changes",
+        ["ImportDocumentsFormDto.Commit"] = "the files are only checked",
+        ["InstallDocumentPackRequestDto.IncludeRoute"] = "the pack's route is not created",
+        ["LoginRequestDto.RememberMe"] = "the sign-in ends with the browser",
+        ["NewsRequestDto.RemoveCover"] = "the cover stays",
+        ["PasskeySignInRequestDto.RememberMe"] = "the sign-in ends with the browser",
+        ["UpdateDocumentFormDto.Submit"] = "the document is saved and not sent",
+    };
+
+    /// <summary>
     /// Validation attributes of records belong on the primary constructor parameters (<c>[Required]</c>), never on
     /// their properties (<c>[property: Required]</c>): the request validation reads both, and one place keeps
     /// a rule from being written twice.
@@ -88,6 +105,27 @@ public sealed class ApiContractTests
             .SelectMany(static type => BoundArguments.Readable(type))
             .Where(static property => property.PropertyType.IsEnum)
             .Select(static property => $"{property.DeclaringType!.Name}.{property.Name}"));
+    }
+
+    /// <summary>
+    /// A flag a request leaves out would arrive as <see langword="false"/>, or as the default its contract gave it (review
+    /// R4-B03): a change without it unpublished an article, reopened a discussion or put a letterhead aside, and nobody asked
+    /// for that. Every flag of a contract an endpoint binds is nullable with <c>[Required]</c>, but those of
+    /// <see cref="FlagsLeftOut"/>; a flag that is worked out from other fields is no part of the request.
+    /// </summary>
+    /// <returns>The task.</returns>
+    [Fact]
+    public async Task A_flag_of_a_contract_can_be_seen_to_be_missing()
+    {
+        await using var pipeline = new RealPipeline();
+        var flags = BoundContracts(pipeline, pipeline.Endpoints())
+            .SelectMany(static type => BoundArguments.Readable(type))
+            .Where(static property => property.PropertyType == typeof(bool) && property.CanWrite)
+            .Select(static property => $"{property.DeclaringType!.Name}.{property.Name}")
+            .Distinct()
+            .Order(StringComparer.Ordinal);
+
+        Assert.Equal(FlagsLeftOut.Keys.Order(StringComparer.Ordinal), flags);
     }
 
     /// <summary>

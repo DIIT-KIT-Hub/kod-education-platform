@@ -2,6 +2,7 @@ import { createBrowserRouter, type RouteObject } from "react-router";
 import { organizationBase } from "@/shared/api/organization";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
+import { NewRecoveryCodesPage } from "@/features/profile/pages/NewRecoveryCodesPage";
 import { requireAnonymous, requireActivation, requirePermission, requireReadyUser, requireUser } from "./guards";
 import { AppShell } from "@/app/layout/AppShell";
 import { SignedInOutlet } from "@/app/layout/SignedInOutlet";
@@ -29,6 +30,10 @@ const routes: RouteObject[] = [
         children: [
             // Not lazy and outside the lazy layout of the account pages: it is shown when the server cannot be reached.
             { path: "account/sign-out", Component: SignOutPage },
+            // Recovery codes made in the profile, shown once (review R6-C05). Not lazy, without a loader and outside the
+            // shell: nothing may load the page anew or lead away from it while the codes are in sight, and it shows
+            // nothing of the cabinet, so it holds the tab. Without codes it leads to the security settings and their guard.
+            { path: "profile/recovery-codes", Component: NewRecoveryCodesPage },
             {
                 // The link of an e-mail: open to everybody, signed in or not.
                 path: "unsubscribe",

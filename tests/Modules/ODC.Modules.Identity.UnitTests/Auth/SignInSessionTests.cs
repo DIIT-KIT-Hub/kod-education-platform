@@ -1138,16 +1138,7 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         // Else a stolen access cookie would renew itself by a change of the language every few minutes.
         using var device = new SoftwareDevice();
         var id = await SignedInAsync();
-        var now = _clock.GetUtcNow();
-        await using (var scope = _services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.ExecuteUpdateAsync(
-                s => s.SetProperty(static f => f.BoundKey, device.PublicKey)
-                    .SetProperty(static f => f.BoundAlgorithm, DeviceKeyAlgorithm.Es256)
-                    .SetProperty(static f => f.BoundAt, now)
-                    .SetProperty(static f => f.BindingConfirmedAt, now),
-                Token);
-        }
+        await BindAsync(device);
 
         var ends = AccessTokenEnd();
         _clock.Advance(TimeSpan.FromMinutes(4));
@@ -1274,6 +1265,210 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         }
     }
 
+    [Fact]
+    public async Task Review13_R1_a_stolen_cookie_of_a_bound_sign_in_is_audited_and_told_to_the_owner_once()
+    {
+        // R1-D06: it opened nothing, and nobody learned that somebody has it.
+        using var device = new SoftwareDevice();
+        await SignedInAsync();
+        await BindAsync(device);
+        _clock.Advance(TimeSpan.FromMinutes(6));
+        var kept = new Dictionary<string, string>(_cookies);
+
+        // The browser itself without its key yet: refused as before, and no alarm.
+        Assert.False(await IsSignedInAsync("GET"));
+        Assert.DoesNotContain(AuditActions.SessionAnomaly, _audit.Actions());
+        Assert.Equal(0, await EmailsAsync());
+
+        Assert.False(await IsSignedInAsync("GET", "thief"));
+        Assert.False(await IsSignedInAsync("POST", "thief"));
+
+        Assert.Single(_audit.Actions(), static action => action == AuditActions.SessionAnomaly);
+        Assert.DoesNotContain(AuditActions.SessionRevoked, _audit.Actions());
+        Assert.Equal("Підозріле використання Вашого сеансу в КОД", Assert.Single(await MailsAsync()).Subject);
+        Assert.Equal(kept, _cookies);
+        Assert.Single(await FamiliesAsync());
+    }
+
+    [Fact]
+    public async Task Review13_R1_hardware_that_signs_late_ends_no_sign_in()
+    {
+        // R1-D01: the token was rotated before the hardware signed, and the reuse interval ran out while it did not answer.
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var store = new SoftwareKeyStore();
+        UseHardwareKey(store);
+        await SignedInAsync();
+        _clock.Advance(TimeSpan.FromMinutes(6));
+
+        using var taken = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var held = Task.Run(
+            () => JwtHardwareLane.Run(() =>
+            {
+                taken.Set();
+                release.Wait(Token);
+                return 0;
+            }),
+            Token);
+        taken.Wait(Token);
+        Task<bool>? first = null;
+        try
+        {
+            first = Task.Run(() => TryAsync(), Token);
+
+            // As long as a rotation saved before the signature would need to show (it is not saved any more).
+            for (var i = 0; i < 40 && Assert.Single(await FamiliesAsync()).Generation == 0; i++)
+            {
+                await Task.Delay(50, Token);
+            }
+
+            // The page is loaded again before the first answer came: the browser still has the former token.
+            _clock.Advance(TimeSpan.FromSeconds(11));
+            Assert.False(await TryAsync());
+        }
+        finally
+        {
+            release.Set();
+            await held;
+            if (first is not null)
+            {
+                Assert.False(await first);
+            }
+        }
+
+        // Nothing was rotated without a signature, so the token of the browser is still the current one.
+        Assert.Equal(0, Assert.Single(await FamiliesAsync()).Generation);
+        Assert.True(await IsSignedInAsync("GET"));
+        Assert.Equal(1, Assert.Single(await FamiliesAsync()).Generation);
+        Assert.DoesNotContain(AuditActions.SessionRevoked, _audit.Actions());
+
+        async Task<bool> TryAsync()
+        {
+            try
+            {
+                return await IsSignedInAsync("GET");
+            }
+            catch (SigningKeyUnavailableException)
+            {
+                return false;
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Review13_R1_a_right_password_whose_token_was_not_signed_is_no_failure()
+    {
+        // R1-D02: the reservation of the right password was never taken back.
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var store = new SoftwareKeyStore();
+        UseHardwareKey(store);
+        var (id, _, _) = await EnrolledAsync();
+        var stored = await StoredAsync(id);
+        Assert.True(_services.GetRequiredService<JwtSigningKey>().CanSign());
+
+        await WhileTheKeyIsSilentAsync(async () => await Assert.ThrowsAsync<SigningKeyUnavailableException>(() => SignInAsync(stored.Email, Password)));
+
+        var key = SignInGuardStore.AddressKey(stored.NormalizedEmail);
+        await using var scope = _services.CreateAsyncScope();
+        Assert.Equal(0, await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Set<SignInGuard>()
+            .Where(g => g.Key == key).Select(static g => g.Failures).FirstOrDefaultAsync(Token));
+    }
+
+    [Fact]
+    public async Task Review13_R1_a_wrong_password_stays_counted_while_the_key_is_silent()
+    {
+        // The other side of R1-D02: only a right password comes as far as the key, so a guess is counted as ever.
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var store = new SoftwareKeyStore();
+        UseHardwareKey(store);
+        var (id, _, _) = await EnrolledAsync();
+        var stored = await StoredAsync(id);
+        Assert.True(_services.GetRequiredService<JwtSigningKey>().CanSign());
+
+        await WhileTheKeyIsSilentAsync(async () => Assert.False((await SignInAsync(stored.Email, "A-Wrong-Password-11")).IsSuccess));
+
+        var key = SignInGuardStore.AddressKey(stored.NormalizedEmail);
+        await using var scope = _services.CreateAsyncScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Set<SignInGuard>()
+            .Where(g => g.Key == key).Select(static g => g.Failures).FirstOrDefaultAsync(Token));
+    }
+
+    [Fact]
+    public async Task Review13_R1_a_change_whose_tokens_were_not_signed_is_answered_and_keeps_the_browser_signed_in()
+    {
+        // R1-D02: the new password was saved and the request answered 503, as if it were not.
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var store = new SoftwareKeyStore();
+        UseHardwareKey(store);
+        var id = await SignedInAsync();
+        var before = (await StoredAsync(id)).PasswordHash;
+
+        await WhileTheKeyIsSilentAsync(() => ContinueAsync(id, static (identity, user) => identity.ChangePasswordAsync(user, Password, "Another-Strong-Pass-77")));
+
+        // The change is saved and the sign-in bound to it; only the access token that does not know of it is gone.
+        var stored = await StoredAsync(id);
+        Assert.NotEqual(before, stored.PasswordHash);
+        Assert.DoesNotContain(JwtDefaults.AccessTokenCookie, _cookies.Keys);
+        Assert.Contains(JwtDefaults.RefreshTokenCookie, _cookies.Keys);
+        Assert.Equal(stored.SecurityStamp, Assert.Single(await FamiliesAsync()).SecurityStamp);
+
+        // The next request has a token issued.
+        Assert.True(await IsSignedInAsync());
+        Assert.Contains(JwtDefaults.AccessTokenCookie, _cookies.Keys);
+    }
+
+    [Fact]
+    public async Task Review13_R1_an_enrolment_whose_session_was_not_signed_still_hands_out_the_recovery_codes()
+    {
+        // R1-D02: the authenticator was connected and its codes saved, and the 503 lost the only answer that shows them.
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var store = new SoftwareKeyStore();
+        UseHardwareKey(store);
+        var id = await CreateAsync();
+        await EnterPasswordAsync(id);
+        var draft = await DraftAsync();
+        Result<ODC.Modules.Identity.Auth.Dtos.RecoveryCodesResponseDto>? result = null;
+
+        await WhileTheKeyIsSilentAsync(async () => result = await EnrollAsync(draft));
+
+        Assert.Equal(10, result!.Ok().Codes.Count);
+        Assert.True((await StoredAsync(id)).TwoFactorEnabled);
+
+        // No session began, so none is recorded: the person signs in with the password and the new authenticator.
+        Assert.Empty(await FamiliesAsync());
+        Assert.Equal([AuditActions.AuthenticatorEnrolled], _audit.Actions());
+        Assert.False(await IsSignedInAsync());
+    }
+
+    /// <summary>
+    /// Runs requests while the hardware of the signing key answers nobody: another signature holds it until they are done.
+    /// </summary>
+    /// <param name="requests">The requests.</param>
+    /// <returns>A task that completes when the device is given back.</returns>
+    private static async Task WhileTheKeyIsSilentAsync(Func<Task> requests)
+    {
+        using var taken = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var held = Task.Run(
+            () => JwtHardwareLane.Run(() =>
+            {
+                taken.Set();
+                release.Wait(Token);
+                return 0;
+            }),
+            Token);
+        taken.Wait(Token);
+        try
+        {
+            await requests();
+        }
+        finally
+        {
+            release.Set();
+            await held;
+        }
+    }
+
     /// <summary>
     /// The code an e-mail carries: its six digits.
     /// </summary>
@@ -1341,6 +1536,14 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
 
         await running;
     }
+
+    /// <summary>
+    /// Has the tokens signed by a key opened like one in hardware. Called before anything asks for the signing key, which
+    /// reads the settings once.
+    /// </summary>
+    /// <param name="store">The store that keeps the key.</param>
+    private void UseHardwareKey(SoftwareKeyStore store)
+        => _services.GetRequiredService<Microsoft.Extensions.Options.IOptions<JwtOptions>>().Value.HardwareKey = store.Create("P-256");
 
     /// <summary>
     /// Decodes an authenticator key and computes its code of now.
@@ -1565,6 +1768,23 @@ public sealed class SignInSessionTests : IClassFixture<PostgresDatabase>, IAsync
         var end = _clock.GetUtcNow() + left;
         await using var scope = _services.CreateAsyncScope();
         Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.ExecuteUpdateAsync(s => s.SetProperty(static f => f.ExpiresAt, end), Token));
+    }
+
+    /// <summary>
+    /// Binds the only sign-in to a device that has renewed it once: nothing but its key renews it from now on.
+    /// </summary>
+    /// <param name="device">The device.</param>
+    /// <returns>A task.</returns>
+    private async Task BindAsync(SoftwareDevice device)
+    {
+        var now = _clock.GetUtcNow();
+        await using var scope = _services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<MasterDbContext>().RefreshTokenFamilies.ExecuteUpdateAsync(
+            s => s.SetProperty(static f => f.BoundKey, device.PublicKey)
+                .SetProperty(static f => f.BoundAlgorithm, DeviceKeyAlgorithm.Es256)
+                .SetProperty(static f => f.BoundAt, now)
+                .SetProperty(static f => f.BindingConfirmedAt, now),
+            Token);
     }
 
     /// <summary>

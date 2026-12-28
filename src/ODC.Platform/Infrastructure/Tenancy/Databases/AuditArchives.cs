@@ -662,16 +662,17 @@ public sealed class AuditArchives(
         try
         {
             (long Sequence, byte[] Hash)? cut = chainKey is null ? null : await CutAsync(connection, transaction, before, cancellationToken);
+            var hold = chainKey is null ? null : await FindHoldAsync(connection, transaction, before, cancellationToken);
             if (chainKey is not null && cut is null)
             {
-                return new AuditArchive(null, 0, null);
+                return new AuditArchive(null, 0, null, HeldBy: hold);
             }
 
             var (count, hash) = await ExportAsync(connection, transaction, temporary, key, before, cut?.Sequence, checkpoints: false, cancellationToken);
             if (count == 0)
             {
                 File.Delete(temporary);
-                return new AuditArchive(null, 0, null);
+                return new AuditArchive(null, 0, null, HeldBy: hold);
             }
 
             // Read back before anything is deleted: a key that does not open it or a short file stops here.
@@ -737,7 +738,7 @@ public sealed class AuditArchives(
                 trails!.Anchor(chainTrail, checkpoint);
             }
 
-            return new AuditArchive(file, count, digest);
+            return new AuditArchive(file, count, digest, HeldBy: hold);
         }
         catch
         {
@@ -802,6 +803,41 @@ public sealed class AuditArchives(
         command.Parameters.AddWithValue("before", before);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? (reader.GetInt64(0), reader.GetFieldValue<byte[]>(1)) : null;
+    }
+
+    /// <summary>
+    /// The entry whose date keeps older ones, linked after it, out of an archive by a moment (review R5-C07: the operator was
+    /// only told that no entry was that old).
+    /// </summary>
+    /// <param name="connection">The connection.</param>
+    /// <param name="transaction">The transaction of the archiving.</param>
+    /// <param name="before">The moment.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The entry and how many it keeps, or <see langword="null"/> when none older stands after it.</returns>
+    private static async Task<AuditArchiveHold?> FindHoldAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        await using var command = new NpgsqlCommand(
+            """
+            WITH hold AS (
+                SELECT a.id, a.occurred_at, l.sequence FROM audit_links l JOIN audit_entries a ON a.id = l.entry_id
+                WHERE a.occurred_at >= @before ORDER BY l.sequence LIMIT 1)
+            SELECT h.id, h.occurred_at, h.sequence, k.kept
+            FROM hold h
+            CROSS JOIN LATERAL (
+                SELECT count(*) AS kept FROM audit_links l JOIN audit_entries a ON a.id = l.entry_id
+                WHERE a.occurred_at < @before AND l.sequence > h.sequence) k
+            WHERE k.kept > 0
+            """,
+            connection,
+            transaction)
+        {
+            CommandTimeout = CommandTimeoutSeconds,
+        };
+        command.Parameters.AddWithValue("before", before);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        return await reader.ReadAsync(cancellationToken)
+            ? new AuditArchiveHold(reader.GetGuid(0), reader.GetFieldValue<DateTimeOffset>(1), reader.GetInt64(2), reader.GetInt64(3))
+            : null;
     }
 
     /// <summary>

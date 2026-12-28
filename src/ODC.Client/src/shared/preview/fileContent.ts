@@ -13,10 +13,12 @@ export const maxTableRows = 200;
 export const maxTableColumns = 50;
 
 /**
- * The most pixels of an image that is shown: 50 million, as many as the cabinet itself decodes of a photo. A file of a few
- * kilobytes may declare tens of thousands of pixels a side, and a browser that decodes it takes gigabytes for the tab.
+ * The most pixels of an image that is shown: 64 million, as many as the cabinet itself decodes of a photo (the server's
+ * `ImageEncoder`: the whole frame of a phone's 50-megapixel sensor, 8192 × 6144, is a little over 50 million; review
+ * R4-D04). A file of a few kilobytes may declare tens of thousands of pixels a side, and a browser that decodes it takes
+ * gigabytes for the tab.
  */
-export const maxImagePixels = 50_000_000;
+export const maxImagePixels = 64_000_000;
 
 /** The images that are shown, by extension: the ones a document may be. SVG is never among them, since it is a document of its own. */
 const imageTypes: ReadonlyMap<string, string> = new Map([

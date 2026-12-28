@@ -70,7 +70,9 @@ internal sealed class GetUserHandler(
         var manageScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
         var securityScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Security, cancellationToken);
         var units = positions.Select(static p => p.UnitId).ToList();
-        var withinHierarchy = id == currentUser.Id || await HoldsEverythingOfAsync(id, cancellationToken);
+
+        // An erased account is changed by nobody (review R5-D03), so its card offers no change.
+        var withinHierarchy = !user.IsAnonymized && (id == currentUser.Id || await HoldsEverythingOfAsync(id, cancellationToken));
         var manageable = withinHierarchy && (await users.GetAccountsHoldingMoreAsync([id], manageScope, cancellationToken)).Count == 0;
         var securable = withinHierarchy && (await users.GetAccountsHoldingMoreAsync([id], securityScope, cancellationToken)).Count == 0;
         var canEditAccount = manageable && manageScope.Covers(units) && await users.CanChangeWholeAccountAsync(id, manageScope, cancellationToken);

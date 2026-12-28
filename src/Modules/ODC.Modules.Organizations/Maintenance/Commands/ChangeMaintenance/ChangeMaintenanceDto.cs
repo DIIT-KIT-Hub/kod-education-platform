@@ -20,7 +20,7 @@ public sealed record ChangeMaintenanceDto(
     [Display(Name = "Початок обслуговування")] DateTimeOffset? StartsAt,
     [Display(Name = "Плановий кінець обслуговування")][Required] DateTimeOffset? EndsAt,
     [Display(Name = "Показувати оголошення з")] DateTimeOffset? AnnouncedFrom,
-    [Display(Name = "Завершити автоматично")] bool EndsAutomatically,
+    [Display(Name = "Завершити автоматично")][Required] bool? EndsAutomatically,
     [Display(Name = "Повідомлення українською")][MaxLength(MaintenanceWindow.MessageMaxLength)] string? MessageUk,
     [Display(Name = "Повідомлення англійською")][MaxLength(MaintenanceWindow.MessageMaxLength)] string? MessageEn,
     [Display(Name = "Версія обслуговування")][Required] int? Revision)
@@ -34,7 +34,7 @@ public sealed record ChangeMaintenanceDto(
         StartsAt?.ToUniversalTime(),
         EndsAt!.Value.ToUniversalTime(),
         AnnouncedFrom?.ToUniversalTime(),
-        EndsAutomatically,
+        EndsAutomatically!.Value,
         MessageUk,
         MessageEn);
 }

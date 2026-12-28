@@ -52,11 +52,12 @@ async function writeLetterheads(world, organization, keeper) {
     const read = async () => new Map((await keeper.get('/api/v1/letterheads')).map(l => [l.name, l.id]));
     const known = await read();
     await world.parallel(letterheads[organization].filter(l => !known.has(l.name)), 2, async letterhead => {
+        const body = { isActive: true, usesDocumentUnit: false, ...letterhead };
         await unlessTaken(world, letterhead.name, async () => {
-            const { id } = await keeper.post('/api/v1/letterheads', letterhead);
+            const { id } = await keeper.post('/api/v1/letterheads', body);
             // A new letterhead is always active: an old one is put aside by a change.
-            if (letterhead.isActive === false) {
-                await keeper.put(`/api/v1/letterheads/${id}`, letterhead);
+            if (!body.isActive) {
+                await keeper.put(`/api/v1/letterheads/${id}`, body);
             }
         });
     }, `${organization}: letterheads`);
@@ -81,6 +82,8 @@ async function writeTypes(world, organization, keeper, heads) {
             numberTemplate: null,
             hasOwnNumbers: false,
             defaultRouteId: null,
+            isContract: false,
+            requiresSignedResolutions: false,
             ...own,
             letterhead: heads.has(letterhead) ? { letterheadId: heads.get(letterhead), ...requisites } : null,
         }));
@@ -107,6 +110,7 @@ async function writeSharedRoutes(world, organization, keeper) {
             signatureFormat: null,
             signaturePackaging: null,
             signatureLevel: null,
+            signatureInternational: false,
             ...route.signature,
             stages: route.stages(),
             forTypeId: route.forType ? types.get(route.forType).id : null,
@@ -178,7 +182,7 @@ async function writePersonalRoutes(world, organization, count) {
         const browser = (await world.as(author.email)).in(organization);
         const known = new Set((await browser.get('/api/v1/saved-routes')).filter(r => !r.isShared).map(r => r.name));
         for (const { name, stages } of routes.filter(r => !known.has(r.name))) {
-            made += await unlessTaken(world, name, () => browser.post('/api/v1/saved-routes', { name, isShared: false, stages })) ? 1 : 0;
+            made += await unlessTaken(world, name, () => browser.post('/api/v1/saved-routes', { name, isShared: false, signatureInternational: false, stages })) ? 1 : 0;
         }
     });
     world.log(`  ${organization}: ${made} personal routes of ${count} authors`);

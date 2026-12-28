@@ -328,7 +328,9 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             return Refused("signature_container", Texts.T("Контейнер ASiC пошкоджений або завеликий."));
         }
 
-        if (!AsicEntries.AreSound(entries, evidence.Format))
+        // The file is those entries and nothing else (review R3-D03): no entry its directory does not list, no other name
+        // before an entry's data, no comment and no folder.
+        if (!SafeZip.HoldsNothingElse(evidence.Signed) || !AsicEntries.AreSound(entries, evidence.Format))
         {
             return ForeignContainer();
         }
@@ -477,7 +479,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             return Reading.Of(FromManifest(signature, index, own, data), carried);
         }
 
-        if (own.References.FirstOrDefault(r => string.Equals(r.Uri, document.Key, StringComparison.Ordinal)) is not { } reference)
+        if (own.References.FirstOrDefault(r => string.Equals(r.Entry, document.Key, StringComparison.Ordinal)) is not { } reference)
         {
             return OtherDocument();
         }
@@ -531,7 +533,8 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <summary>
     /// Reads the CAdES signature of the manifest of a container of several files: the manifest must name every data
     /// file and nothing else, and each SHA-2 digest must match its file (a national digest is left to nobody: the
-    /// signature then counts as not verified by the server).
+    /// signature then counts as not verified by the server). A file is named by the entry the manifest's URI stands for
+    /// (<see cref="AsicReference.Entry"/>, review R3-D01).
     /// </summary>
     /// <param name="signature">The CMS bytes.</param>
     /// <param name="index">The new signer.</param>
@@ -548,7 +551,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         var checkedHere = true;
         foreach (var (name, bytes) in data)
         {
-            if (manifest.References.FirstOrDefault(r => string.Equals(r.Uri, name, StringComparison.Ordinal)) is not { } reference)
+            if (manifest.References.FirstOrDefault(r => string.Equals(r.Entry, name, StringComparison.Ordinal)) is not { } reference)
             {
                 return OtherDocument();
             }
@@ -628,9 +631,11 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
 
         var stamp = signature.StampHere();
         var nationalStamp = stamp is null && signature.NationalStampHere() is { } token ? new NationalStamp(token.Token, token.Covered) : null;
+        var bareStamp = stamp is null && nationalStamp is null && signature.BareStampHere() is { } bare ? new BareStamp(bare.Token, bare.Covered) : null;
         return new Reading(null, new XmlRead(signature, binding, file, stamp)
         {
             NationalStamp = nationalStamp,
+            BareStamp = bareStamp,
             Carried = XadesSignature.CertificatesWithin(scope, signature.Budget),
             Validation = signature.Validation(),
         });
@@ -683,6 +688,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             Xml = new XmlSigned(signature, binding, read.File),
             Stamp = read.Stamp,
             NationalStamp = read.NationalStamp,
+            BareStamp = read.BareStamp,
             Carried = read.Carried,
             ContainerCarried = read.ContainerCarried,
             Validation = read.Validation,
@@ -731,6 +737,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         {
             Stamp = StampOf(signer),
             NationalStamp = NationalStampOf(signer),
+            BareStamp = BareStampOf(signer),
             Carried = CarriedCertificates.OfCms(reduced),
             Validation = ValidationData.Of(signer),
             Archive = signer.UnsignedAttributes.Cast<CryptographicAttributeObject>().Any(static a => a.Oid.Value == CadesArchive.StampOid) ? new Archived(cms, index, data) : null,
@@ -742,7 +749,8 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// verify itself: the token's own signature and that it covers this signer's signature value
     /// (<see cref="TimeStampTokens.Verify"/>); of several, the first one of a time-stamping authority. Whether the authority
     /// is recognised is told later (<see cref="StampedAsync"/>). A token of the national algorithms cannot be verified
-    /// here: <see cref="NationalStampOf"/> keeps it for the provider's library.
+    /// here: <see cref="NationalStampOf"/> keeps it for the provider's library. Nor can one that carries no certificate of
+    /// its service: <see cref="BareStampOf"/> keeps it until the trust list is at hand.
     /// </summary>
     /// <param name="signer">The signer.</param>
     /// <returns>The time-stamp, or <see langword="null"/>.</returns>
@@ -796,6 +804,35 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
                 if (TimeStampTokens.IsNational(value.RawData) == true)
                 {
                     return new NationalStamp(value.RawData, signer.GetSignature());
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The signature time-stamp of SHA-2 that carries no certificate of its service (an RFC 3161 token in the unsigned
+    /// attribute <c>signature-time-stamp</c>; review R3-D02: the provider's library does not ask the service for its
+    /// certificate, so the service leaves it out) with the bytes it must stamp, this signer's signature value. It is
+    /// verified once the trust list is at hand, where its certificate is looked for (<see cref="StampedAsync"/>).
+    /// </summary>
+    /// <param name="signer">The signer.</param>
+    /// <returns>The token and the bytes it stamps, or <see langword="null"/>.</returns>
+    private static BareStamp? BareStampOf(SignerInfo signer)
+    {
+        foreach (var attribute in signer.UnsignedAttributes)
+        {
+            if (attribute.Oid.Value != Oids.SignatureTimeStamp)
+            {
+                continue;
+            }
+
+            foreach (var value in attribute.Values)
+            {
+                if (TimeStampTokens.IsBare(value.RawData))
+                {
+                    return new BareStamp(value.RawData, signer.GetSignature());
                 }
             }
         }
@@ -1390,9 +1427,12 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             };
         }
 
-        if (TimeStampTokens.Verify(token, covered) is not { } stamp || !TimeStampTokens.IsTimeStamping(stamp.Authority))
+        // A token need not carry the certificate of its service (review R3-D02): the trust list has it, or the service is
+        // one nobody recognises.
+        var listed = trust.AllListed();
+        if (TimeStampTokens.Verify(token, covered, listed) is not { } stamp || !TimeStampTokens.IsTimeStamping(stamp.Authority))
         {
-            return broken;
+            return TimeStampTokens.IsBare(token) && !TimeStampTokens.IsOfListedService(token, listed) ? untrusted : broken;
         }
 
         return await TrustOfAsync(stamp, cancellationToken) switch
@@ -1621,7 +1661,8 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <summary>
     /// The time a trusted time-stamp of the signature certifies: one .NET verified, whose authority chains to the trust
     /// list, or one of the national algorithms the provider's library verified (its signature, its message imprint over the
-    /// signature value and an authority that chains to the trust list).
+    /// signature value and an authority that chains to the trust list). A token that carries no certificate of its
+    /// service is verified here with the one the trust list holds (review R3-D02), then judged like any other.
     /// </summary>
     /// <param name="found">The signature found.</param>
     /// <param name="priority">Whose turn comes first for the provider's library (the signature's).</param>
@@ -1629,7 +1670,18 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <returns>What the time-stamp says.</returns>
     private async Task<Stamping> StampedAsync(Found found, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
-        if (found.Stamp is { } stamp)
+        // A token without the certificate of its service names a certificate of the trust list or is one of a service
+        // nobody recognises, which signing again does not change.
+        var verified = found.Stamp;
+        var unnamed = false;
+        if (verified is null && found.BareStamp is { } bare)
+        {
+            var listed = trust.AllListed();
+            verified = TimeStampTokens.Verify(bare.Token, bare.Covered, listed);
+            unnamed = verified is null && !TimeStampTokens.IsOfListedService(bare.Token, listed);
+        }
+
+        if (verified is { } stamp)
         {
             return await TrustOfAsync(stamp, cancellationToken) switch
             {
@@ -1641,7 +1693,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
 
         if (found.NationalStamp is not { } token)
         {
-            return new Stamping(null);
+            return new Stamping(null, Unrecognised: unnamed);
         }
 
         return await national.VerifyTimeStampAsync(token.Token, token.Covered, priority, cancellationToken) switch
@@ -1710,8 +1762,10 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
                 continue;
             }
 
-            if (TimeStampTokens.Verify(token, null) is not { } stamp)
+            var listed = trust.AllListed();
+            if (TimeStampTokens.Verify(token, null, listed) is not { } stamp)
             {
+                unrecognised |= TimeStampTokens.IsBare(token) && !TimeStampTokens.IsOfListedService(token, listed);
                 continue;
             }
 
@@ -1779,6 +1833,12 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         /// Gets the signature time-stamp of the national algorithms, for the provider's library to verify.
         /// </summary>
         public NationalStamp? NationalStamp { get; init; }
+
+        /// <summary>
+        /// Gets the signature time-stamp of SHA-2 that carries no certificate of its service, verified once the trust list is
+        /// at hand.
+        /// </summary>
+        public BareStamp? BareStamp { get; init; }
 
         /// <summary>
         /// Gets the XML signature (XAdES) and what it signs, for a signature of that kind.
@@ -1853,6 +1913,12 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         public NationalStamp? NationalStamp { get; init; }
 
         /// <summary>
+        /// Gets its signature time-stamp of SHA-2 that carries no certificate of its service, verified once the trust list is
+        /// at hand.
+        /// </summary>
+        public BareStamp? BareStamp { get; init; }
+
+        /// <summary>
         /// Gets every certificate the signature carries anywhere, or <see langword="null"/> when they cannot be read.
         /// </summary>
         public IReadOnlyList<byte[]>? Carried { get; init; }
@@ -1886,6 +1952,15 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <param name="Covered">The bytes it must stamp: the signature value (CAdES) or the canonical <c>ds:SignatureValue</c>
     /// element (XAdES).</param>
     private sealed record NationalStamp(byte[] Token, byte[] Covered);
+
+    /// <summary>
+    /// A signature time-stamp of SHA-2 whose token carries no certificate of its service (review R3-D02), not verified yet:
+    /// the certificate is looked for in the trust list.
+    /// </summary>
+    /// <param name="Token">The RFC 3161 token.</param>
+    /// <param name="Covered">The bytes it must stamp: the signature value (CAdES) or the canonical <c>ds:SignatureValue</c>
+    /// element (XAdES).</param>
+    private sealed record BareStamp(byte[] Token, byte[] Covered);
 
     /// <summary>
     /// A CMS signature with the bytes it signs.

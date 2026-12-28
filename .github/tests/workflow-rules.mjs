@@ -1,6 +1,6 @@
 // What every workflow of the repository keeps, and which of its steps are gates nobody may take away (audit OPS-01, OPS-11;
-// reviews R7-C01, R7-C04, R7-C05). workflows.test.mjs holds the workflows to it and shows, change by change, that a
-// dangerous one is refused.
+// reviews R7-C01, R7-C04, R7-C05, R7-C07, R7-D02). workflows.test.mjs holds the workflows to it and shows, change by
+// change, that a dangerous one is refused.
 //
 // The workflows are read by a small reader of our own (a self-test installs no YAML parser), which reads only the plain
 // form they are written in — block mappings and lists, one-line lists, quoted and plain texts, block texts — and refuses
@@ -36,6 +36,116 @@ const tokenJobs = ["release.yml/gate", "release.yml/publish"];
 /** The jobs that run on a condition; every other job always runs. */
 const jobConditions = { "ci.yml/samples": "${{ !cancelled() }}" };
 
+/** The jobs that wait for others, each with the jobs it waits for, in its order; every other job waits for none. */
+const jobNeeds = {
+    "ci.yml/samples": ["server"],
+    "release.yml/build": ["gate"],
+    "release.yml/publish": ["gate", "build"],
+};
+
+/**
+ * Which runs of a workflow wait for one another or cancel one another, in its very words (review R7-D02): a run of a
+ * protected branch or a release that another one cancels judges nothing. A workflow not named here has no such rule.
+ */
+const concurrencies = {
+    "ci.yml": {
+        "group": "${{ github.event_name == 'pull_request' && format('ci-{0}-{1}', github.workflow, github.ref) || format('ci-{0}-run-{1}', github.workflow, github.run_id) }}",
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    },
+    "iit-provenance.yml": {
+        "group": "${{ github.event_name == 'pull_request' && format('iit-{0}', github.ref) || format('iit-run-{0}', github.run_id) }}",
+        "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+    },
+    "release.yml": { "group": "release-${{ github.ref }}", "cancel-in-progress": "false" },
+};
+
+/**
+ * The steps other steps ask about (`steps.<id>.outcome`, `steps.<id>.outputs`), each with a whole line of its script
+ * (review R7-D02). A condition that names an identifier no step above it has is never an error for GitHub: its outcome is
+ * empty, so the checks behind `== 'success'` are skipped without a word, and an identifier moved to another step answers
+ * for that one.
+ */
+const namedSteps = {
+    "ci.yml/server": {
+        build_unit: "dotnet build tests/UnitTests.slnf -c Release -p:SkipClientBuild=true",
+        build_integration: "dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true",
+        build_processing: "dotnet build services/processing/ODC.Processing.slnx -c Release",
+    },
+    "ci.yml/client": { install: "pnpm install --frozen-lockfile" },
+    "release.yml/gate": { gate: "node .github/release/release-gate.mjs \"$TAG\"" },
+    "release.yml/build": { pack: "echo \"sha256=$(sha256sum \"odc-v$VERSION.sha256\" | cut -d' ' -f1)\" >> \"$GITHUB_OUTPUT\"" },
+};
+
+/** What an action is given (`with`) wherever `actionOptions` names nothing else for the job. */
+const usualOptions = {
+    "actions/checkout": { "persist-credentials": "false" },
+    "actions/setup-dotnet": { "global-json-file": "global.json" },
+    "actions/setup-node": { "node-version": "24", "package-manager-cache": "false" },
+};
+
+/** The whole history with its tags: the base of a change and the releases among its ancestors are read from it. */
+const wholeHistory = { "persist-credentials": "false", "fetch-depth": "0", "fetch-tags": "true" };
+
+/**
+ * What the other uses of an action are given: per job and action, every use in the order of its steps, in its very words
+ * (review R7-D02). An option decides what a gate sees — the history a comparison reads, the commit a release is built
+ * from, the folder the findings are written to, the artifact one job hands the next — so another value, one more use or
+ * one fewer is refused; a deliberate change is made here too.
+ */
+const actionOptions = {
+    "ci.yml/server": {
+        "actions/upload-artifact": [
+            { "name": "document-tests", "path": "tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0", "if-no-files-found": "error", "retention-days": "1" },
+            { "name": "server-test-results", "path": "TestResults/**/*.trx\nTestResults/**/coverage.cobertura.xml" },
+        ],
+    },
+    "ci.yml/samples": { "actions/download-artifact": [{ "name": "document-tests", "path": "${{ env.TESTS }}" }] },
+    "ci.yml/migrations": { "actions/checkout": [wholeHistory] },
+    "ci.yml/e2e": {
+        "actions/upload-artifact": [
+            { "name": "e2e-results", "path": "src/ODC.Client/playwright-report\nsrc/ODC.Client/test-results\nsrc/ODC.Client/e2e-server.log\nsrc/ODC.Client/e2e/.state/logs" },
+        ],
+    },
+    "ci.yml/codeql": {
+        "github/codeql-action/init": [{ "languages": "${{ matrix.language }}", "build-mode": "${{ matrix.language == 'csharp' && 'manual' || 'none' }}", "queries": "security-extended" }],
+        "github/codeql-action/analyze": [{ "upload": "never", "upload-database": "false", "output": "codeql-results" }],
+        "actions/upload-artifact": [{ "name": "codeql-${{ matrix.language }}.sarif", "path": "codeql-results" }],
+    },
+    "iit-provenance.yml/provenance": {
+        "actions/upload-artifact": [{ "name": "iit-sources", "path": "${{ runner.temp }}/iit-sources\n!${{ runner.temp }}/iit-sources/*.zip", "if-no-files-found": "ignore" }],
+    },
+    "release.yml/gate": { "actions/checkout": [wholeHistory] },
+    "release.yml/build": {
+        "actions/checkout": [{ "persist-credentials": "false", "ref": "${{ needs.gate.outputs.commit }}" }],
+        "actions/upload-artifact": [{ "name": "release", "path": "${{ runner.temp }}/release", "if-no-files-found": "error" }],
+    },
+    "release.yml/publish": {
+        "actions/download-artifact": [{ "name": "release", "path": "release" }],
+        "actions/attest": [
+            { "subject-path": "release/odc-${{ env.TAG }}.tar.gz" },
+            { "subject-path": "release/odc-${{ env.TAG }}.tar.gz", "sbom-path": "release/odc-${{ env.TAG }}.cdx.json" },
+        ],
+    },
+};
+
+/**
+ * The lines that compare the tag's commit with the one the gate judged and the build packed, right before the release is
+ * created (review R7-C07): a tag moved since its gate would give the release another source than its files have. Between
+ * the comparison and `exit 1` stands the line that says so.
+ */
+const tagCheck = {
+    asks: "tagged=\"$(gh api \"repos/$GH_REPO/commits/tags/$TAG\" --jq .sha)\"",
+    compares: "if [ \"$tagged\" != \"$COMMIT\" ]; then",
+};
+
+/** The variables of the job that publishes a release, in their very words. */
+const publishVariables = {
+    TAG: "v${{ needs.gate.outputs.version }}",
+    GH_REPO: "${{ github.repository }}",
+    WORKFLOW: "${{ github.repository }}/.github/workflows/release.yml",
+    COMMIT: "${{ needs.gate.outputs.commit }}",
+};
+
 /**
  * The broker of the server's tests: a virtual host of theirs alone, on the job's own service (without the address the tests
  * fail, and at another one they would delete somebody's queues). The words are no secret: the service ends with the job.
@@ -57,8 +167,10 @@ const coverage = "--coverage --coverage-settings \"$GITHUB_WORKSPACE/.github/cov
 
 /**
  * The gates: the job, a whole line of the step's script (continued lines joined; a pattern where a part of it changes with
- * every update) and the step's condition, if it has one.
- * A gate taken away, changed, or made to run on another condition fails the self-test; a deliberate change is made here too.
+ * every update), the step's condition, if it has one, and the variables the line reads from the workflow (`variables`: the
+ * step's, the job's or the workflow's `env`, in their very words; the script only reads them).
+ * A gate taken away, changed, made to run on another condition or given another value fails the self-test; a deliberate
+ * change is made here too.
  */
 export const gates = [
     { job: "ci.yml/server", line: "node .github/dotnet/runtime-gate.mjs 11.0.1" },
@@ -66,21 +178,25 @@ export const gates = [
     { job: "ci.yml/server", line: "dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext || status=1", condition: "${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}" },
     { job: "ci.yml/server", line: "dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext || status=1", condition: "${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}" },
     { job: "ci.yml/server", line: `LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx ${coverage} || status=1`, condition: built },
+    { job: "ci.yml/server", line: namedSteps["ci.yml/server"].build_integration, condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
     { job: "ci.yml/server", line: `dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx ${coverage}`, condition: "${{ !cancelled() && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "dotnet build services/processing/ODC.Processing.slnx -c Release", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
     { job: "ci.yml/server", line: "dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx", condition: "${{ !cancelled() && steps.build_processing.outcome == 'success' }}" },
-    { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude \"$GENERATED\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
+    { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude \"$GENERATED\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}", variables: { GENERATED: "/obj/|/Migrations/|.g.cs$|/tests/" } },
     { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include \"/Modules/**/Domain/\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "! grep -q \"has the following vulnerable packages\" vulnerable.txt", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}" },
     { job: "ci.yml/samples", line: "node tools/SigningSamples/archive.mjs unpack --require --github-env \"$GITHUB_ENV\"" },
     { job: "ci.yml/samples", line: "sudo sysctl -q -w kernel.yama.ptrace_scope=2", condition: trusted },
-    { job: "ci.yml/samples", line: "dotnet \"$TESTS/ODC.Modules.Documents.UnitTests.dll\" --results-directory TestResults/samples --report-trx --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests", condition: trusted },
+    { job: "ci.yml/samples", line: "dotnet \"$TESTS/ODC.Modules.Documents.UnitTests.dll\" --results-directory TestResults/samples --report-trx --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests", condition: trusted, variables: { TESTS: "tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0" } },
     { job: "ci.yml/samples", line: "pnpm vitest run src/shared/signing/pdfRealSamples.test.ts", condition: "${{ !cancelled() && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SIGNING_SAMPLES != '' }}" },
     { job: "ci.yml/deployment", line: /^docker run --rm --network none .* nginx -t$/ },
     { job: "ci.yml/deployment", line: "systemd-analyze security --offline=true --threshold=40 --no-pager deploy/odc.service deploy/odc-auth.service deploy/odc-worker.service" },
     { job: "ci.yml/deployment", line: "shellcheck deploy/odc-command" },
-    { job: "ci.yml/migrations", line: /^node --test (?:\.github\/[\w/.-]+\.test\.mjs ?)+$/ },
+    // Every file begins with its own space, so a line is read in one way only (review R7-D01: with the space optional at
+    // the end of a file the pattern tried every split of a long line, in exponential time).
+    { job: "ci.yml/migrations", line: /^node --test(?: \.github\/[\w/.-]+\.test\.mjs)+$/ },
     { job: "ci.yml/migrations", line: "node .github/migrations/migration-list-gate.mjs \"$base\" HEAD" },
+    { job: "ci.yml/client", line: namedSteps["ci.yml/client"].install },
     { job: "ci.yml/client", line: "pnpm typecheck" },
     { job: "ci.yml/client", line: "pnpm lint", condition: installed },
     { job: "ci.yml/client", line: "pnpm test:coverage", condition: installed },
@@ -92,10 +208,12 @@ export const gates = [
     { job: "iit-provenance.yml/provenance", line: "node --test tools/IitProvenance/verify.test.mjs" },
     { job: "iit-provenance.yml/provenance", line: "node tools/IitProvenance/verify.mjs --data --save \"$RUNNER_TEMP/iit-sources\"" },
     { job: "release.yml/gate", line: "node --test .github/release/release-gate.test.mjs .github/release/sbom.test.mjs" },
-    { job: "release.yml/gate", line: "node .github/release/release-gate.mjs \"$TAG\"" },
+    { job: "release.yml/gate", line: "node .github/release/release-gate.mjs \"$TAG\"", variables: { TAG: "${{ github.ref_name }}" } },
     { job: "release.yml/build", line: "node .github/dotnet/runtime-gate.mjs 11.0.1" },
-    { job: "release.yml/publish", line: "echo \"$EXPECTED odc-$TAG.sha256\" | sha256sum --check --strict" },
-    { job: "release.yml/publish", line: "gh attestation verify \"downloaded/odc-$TAG.tar.gz\" --repo \"$GH_REPO\" --signer-workflow \"$WORKFLOW\" --source-ref \"refs/tags/$TAG\" --deny-self-hosted-runners --predicate-type \"$predicate\"" },
+    { job: "release.yml/publish", line: "echo \"$EXPECTED odc-$TAG.sha256\" | sha256sum --check --strict", variables: { EXPECTED: "${{ needs.build.outputs.sha256 }}", TAG: publishVariables.TAG } },
+    { job: "release.yml/publish", line: tagCheck.asks, variables: { GH_REPO: publishVariables.GH_REPO, TAG: publishVariables.TAG } },
+    { job: "release.yml/publish", line: tagCheck.compares, variables: { COMMIT: publishVariables.COMMIT } },
+    { job: "release.yml/publish", line: "gh attestation verify \"downloaded/odc-$TAG.tar.gz\" --repo \"$GH_REPO\" --signer-workflow \"$WORKFLOW\" --source-ref \"refs/tags/$TAG\" --deny-self-hosted-runners --predicate-type \"$predicate\"", variables: { GH_REPO: publishVariables.GH_REPO, TAG: publishVariables.TAG, WORKFLOW: publishVariables.WORKFLOW } },
     { job: "vulnerabilities.yml/nuget", line: "! grep -q \"has the following vulnerable packages\" vulnerable.txt" },
     { job: "vulnerabilities.yml/npm", line: "pnpm audit --prod" },
     { job: "vulnerabilities.yml/npm", line: "pnpm audit --dev --audit-level high", condition: "${{ !cancelled() }}" },
@@ -303,8 +421,9 @@ function scriptProblems(script) {
         problems.push("puts an expression into a script: give it to the script as an environment variable");
     }
 
-    // A download run without anybody having seen it: into a shell or an interpreter, or as the text of a command.
-    const interpreter = "(?:sudo (?:-\\S+ )*)?(?:env (?:\\S+=\\S* )*)?(?:\\S*/)?(?:(?:ba|da|z|k)?sh|node|python3?|perl|ruby|pwsh|php)\\b";
+    // A download run without anybody having seen it: into a shell or an interpreter, or as the text of a command. A
+    // variable's name holds no "=", so an assignment is read in one way only (review R7-D01).
+    const interpreter = "(?:sudo (?:-\\S+ )*)?(?:env (?:[^\\s=]+=\\S* )*)?(?:\\S*/)?(?:(?:ba|da|z|k)?sh|node|python3?|perl|ruby|pwsh|php)\\b";
     if (new RegExp(`(?<!\\|)\\|&? ?${interpreter}`).test(text) || /(?:\b(?:ba|da|z)?sh|\bsource|\beval|(?:^|\s)\.)\s[^\n]*(?:<\(|\$\(|`)\s*(?:curl|wget)\b/m.test(text)) {
         problems.push("runs what it downloads");
     }
@@ -392,8 +511,12 @@ function stepProblems(step) {
  */
 function jobProblems(name, job) {
     const problems = variableProblems(job.env);
-    for (const key of ["uses", "secrets", "container", "continue-on-error"].filter(key => key in job)) {
+    for (const key of ["uses", "secrets", "container", "continue-on-error", "concurrency"].filter(key => key in job)) {
         problems.push(`has ${key}`);
+    }
+
+    if ([job.needs ?? []].flat().join() !== (jobNeeds[name] ?? []).join()) {
+        problems.push(`needs other jobs than the rules name: ${JSON.stringify(job.needs ?? null)}`);
     }
 
     if (job["runs-on"] !== "ubuntu-latest") {
@@ -441,7 +564,110 @@ function jobProblems(name, job) {
         problems.push(...stepProblems(step).map(problem => `the step "${step.name ?? step.run?.split("\n")[0] ?? step.uses ?? index}" ${problem}`));
     }
 
+    return [...problems, ...namedStepProblems(name, job), ...optionProblems(name, job)];
+}
+
+/**
+ * The steps an expression asks about: `steps.<id>` and `steps['<id>']`; null for a form that names none (`steps.*`,
+ * `steps[x]`, the whole `steps`), which the rules do not follow.
+ * @param {unknown} part A step, or the outputs of a job.
+ * @returns {(string | null)[]} The identifiers.
+ */
+function stepsAskedBy(part) {
+    // An `if` is an expression without the braces too; elsewhere only what stands between them is one.
+    const expressions = textsOf(part).flatMap(({ path, text }) => path.endsWith("/if") ? [text] : text.match(/\$\{\{[^]*?\}\}/g) ?? []);
+    return expressions.flatMap(expression => [...expression.matchAll(/\bsteps\b(?:\s*\.\s*([\w-]+)|\s*\[\s*'([^']*)'\s*\])?/gi)].map(match => match[1] ?? match[2] ?? null));
+}
+
+/**
+ * What is wrong with the identifiers of a job's steps (review R7-D02): whatever asks about a step asks about one that
+ * stands above it, and an identifier stands on the step the rules name for it.
+ * @param {string} name The workflow's file and the job.
+ * @param {Record<string, any>} job The job.
+ * @returns {string[]} The problems.
+ */
+function namedStepProblems(name, job) {
+    const problems = [];
+    const expected = namedSteps[name] ?? {};
+    const above = new Map();
+    for (const step of Array.isArray(job.steps) ? job.steps : []) {
+        for (const id of new Set(stepsAskedBy(step))) {
+            if (id === null) {
+                problems.push("asks about its steps in a form the rules do not read");
+            } else if (!above.has(id)) {
+                problems.push(`asks about the step ${id}, which no step above the asking one is: the answer is empty, and what waits for it is skipped`);
+            }
+        }
+
+        if (step.id === undefined) {
+            continue;
+        }
+
+        if (above.has(step.id) || !Object.hasOwn(expected, step.id)) {
+            problems.push(above.has(step.id) ? `names two steps ${step.id}` : `names a step ${step.id}, which the rules do not know`);
+        }
+
+        above.set(step.id, step);
+    }
+
+    for (const id of new Set(stepsAskedBy(job.outputs))) {
+        if (id === null || !above.has(id)) {
+            problems.push(id === null ? "its outputs ask about its steps in a form the rules do not read" : `its outputs ask about the step ${id}, which is none of its steps`);
+        }
+    }
+
+    for (const [id, line] of Object.entries(expected)) {
+        if (!commandsOf(above.get(id)?.run ?? "").includes(line)) {
+            problems.push(`the step ${id} is not the one that runs: ${line}`);
+        }
+    }
+
     return problems;
+}
+
+/**
+ * What is wrong with the options (`with`) a job gives its actions (review R7-D02).
+ * @param {string} name The workflow's file and the job.
+ * @param {Record<string, any>} job The job.
+ * @returns {string[]} The problems.
+ */
+function optionProblems(name, job) {
+    const given = new Map();
+    for (const step of (Array.isArray(job.steps) ? job.steps : []).filter(step => typeof step.uses === "string")) {
+        const action = step.uses.split("@")[0];
+        given.set(action, [...given.get(action) ?? [], step.with]);
+    }
+
+    const named = actionOptions[name] ?? {};
+    const problems = Object.keys(named).filter(action => !given.has(action)).map(action => `does not use ${action}, which the rules name for it`);
+    for (const [action, options] of given) {
+        const expected = named[action] ?? (Object.hasOwn(usualOptions, action) ? options.map(() => usualOptions[action]) : []);
+        if (options.length !== expected.length || options.some((option, index) => !same(option, expected[index]))) {
+            problems.push(`gives ${action} other options (with) than the rules name, or uses it another number of times`);
+        }
+    }
+
+    return problems;
+}
+
+/**
+ * What is wrong with the job that publishes a release (review R7-C07): right before the release is created, the commit
+ * the tag names now is compared with the one the gate judged and the build packed.
+ * @param {Record<string, any>} job The job.
+ * @returns {string[]} The problems.
+ */
+function publishProblems(job) {
+    const commands = (Array.isArray(job?.steps) ? job.steps : []).flatMap(step => commandsOf(step.run ?? ""));
+    const asked = commands.indexOf(tagCheck.asks);
+    const refusal = commands[asked + 2] ?? "";
+    const compared = asked >= 0
+        && commands[asked + 1] === tagCheck.compares
+        && /^echo "::error [^"`]*"$/.test(refusal) && !refusal.includes("$(")
+        && commands[asked + 3] === "exit 1"
+        && commands[asked + 4] === "fi";
+    return compared && commands.findIndex(command => command.startsWith("gh release ")) === asked + 5 && commands[asked + 5].startsWith("gh release create ")
+        ? []
+        : ["does not compare the commit the tag names with the one the gate judged right before it creates the release"];
 }
 
 /**
@@ -508,6 +734,10 @@ export function workflowProblems(name, source) {
         problems.push(`${name}: has defaults of its own`);
     }
 
+    if (Object.hasOwn(concurrencies, name) ? !same(workflow.concurrency, concurrencies[name]) : workflow.concurrency !== undefined) {
+        problems.push(`${name}: its concurrency is not what the rules name: ${JSON.stringify(workflow.concurrency ?? null)}`);
+    }
+
     problems.push(...variableProblems(workflow.env).map(problem => `${name}: ${problem}`));
     for (const [id, job] of Object.entries(workflow.jobs ?? {})) {
         problems.push(...jobProblems(`${name}/${id}`, job ?? {}).map(problem => `${name}/${id}: ${problem}`));
@@ -520,6 +750,10 @@ export function workflowProblems(name, source) {
         if ([codeql?.strategy?.matrix?.language].flat().join() !== "csharp,javascript-typescript,actions" || analysis?.with?.queries !== "security-extended" || analysis.if !== undefined) {
             problems.push(`${name}/codeql: does not analyse the server, the client and the workflows with the extended queries`);
         }
+    }
+
+    if (name === "release.yml") {
+        problems.push(...publishProblems(workflow.jobs?.publish).map(problem => `${name}/publish: ${problem}`));
     }
 
     // A secret by any way of naming it (secrets.X, secrets['X'], toJSON(secrets)), and the token of the run.
@@ -543,14 +777,35 @@ export function workflowProblems(name, source) {
     }
 
     for (const gate of gates.filter(gate => gate.job.startsWith(`${name}/`))) {
-        const steps = workflow.jobs?.[gate.job.slice(name.length + 1)]?.steps ?? [];
+        const job = workflow.jobs?.[gate.job.slice(name.length + 1)];
+        const steps = Array.isArray(job?.steps) ? job.steps : [];
         const holding = steps.filter(step => typeof step.run === "string" && commandsOf(step.run).some(line => typeof gate.line === "string" ? line === gate.line : gate.line.test(line)));
+        const step = holding.find(step => step.if === gate.condition);
         if (holding.length === 0) {
             problems.push(`${gate.job}: the gate is gone: ${gate.line}`);
-        } else if (!holding.some(step => step.if === gate.condition)) {
+        } else if (!step) {
             problems.push(`${gate.job}: the gate runs on another condition (${holding[0].if ?? "none"}): ${gate.line}`);
+        } else {
+            problems.push(...givenProblems(gate.variables, { ...workflow.env, ...job.env, ...step.env }, step.run).map(problem => `${gate.job}: the gate ${problem}: ${gate.line}`));
         }
     }
 
     return problems;
+}
+
+/**
+ * What is wrong with the variables a gate's line reads (review R7-D02): each has the very value the rules name, given by
+ * the workflow (`env` of the step, the job or the workflow), and the step's script only reads it.
+ * @param {Record<string, string> | undefined} expected The variables of the gate with their values.
+ * @param {Record<string, unknown>} given The variables the step runs with.
+ * @param {string} script The step's script.
+ * @returns {string[]} The problems.
+ */
+function givenProblems(expected, given, script) {
+    const text = commandsOf(script).join("\n");
+    return Object.entries(expected ?? {}).flatMap(([variable, value]) => {
+        const read = text.replaceAll(`\${${variable}}`, "").replace(new RegExp(`\\$${variable}\\b`, "g"), "");
+        const problems = given[variable] === value ? [] : [`is given another ${variable} than the rules name (${JSON.stringify(given[variable] ?? null)})`];
+        return new RegExp(`\\b${variable}\\b`).test(read) ? [...problems, `runs in a script that sets ${variable} itself`] : problems;
+    });
 }

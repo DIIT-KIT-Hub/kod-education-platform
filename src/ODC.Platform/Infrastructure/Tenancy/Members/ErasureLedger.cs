@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -23,12 +24,18 @@ namespace ODC.Platform.Infrastructure.Tenancy.Members;
 /// <param name="keys">The key of the audit chains.</param>
 /// <param name="scopes">Creates the scope of the master database.</param>
 /// <param name="timeProvider">The clock.</param>
-public sealed class ErasureLedger(string file, AuditChainKeys keys, IServiceScopeFactory scopes, TimeProvider timeProvider)
+/// <param name="logger">The logger (null: nothing is logged).</param>
+public sealed partial class ErasureLedger(string file, AuditChainKeys keys, IServiceScopeFactory scopes, TimeProvider timeProvider, ILogger<ErasureLedger>? logger = null)
 {
     /// <summary>
     /// The name of the file in the folder of the audit archives.
     /// </summary>
     public const string FileName = "erasures.jsonl";
+
+    /// <summary>
+    /// How many accounts of the record one query of <see cref="FindReturnedAsync"/> asks the master about.
+    /// </summary>
+    private const int ReturnedChunk = 1000;
 
     /// <summary>
     /// Gets the file.
@@ -58,7 +65,8 @@ public sealed class ErasureLedger(string file, AuditChainKeys keys, IServiceScop
             {
                 var held = lines.Select(Parse).OfType<Line>().Where(line => IsSealed(line, key)).Select(static line => line.Account).ToHashSet();
                 return [.. accounts.Where(held.Add).Select(account => JsonSerializer.Serialize(new Line(account, now, SealOf(account, now, key)), JsonSerializerOptions.Web))];
-            });
+            },
+            ReportCutOff);
     }
 
     /// <summary>
@@ -108,6 +116,44 @@ public sealed class ErasureLedger(string file, AuditChainKeys keys, IServiceScop
     }
 
     /// <summary>
+    /// The accounts the record names as erased whose data the master database holds again (review R5-D02): the master is
+    /// older than the record — a physical restore of the cluster to an earlier moment, a copy of the database put back by
+    /// hand — and nothing in it knows of the erasures made since. A restore of the platform's backup erases them again by
+    /// itself (<see cref="AccountAnonymization.EraseAgainAsync"/>); here nobody ran one, so the start only tells.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The accounts, by their identifiers (none without a record).</returns>
+    public async Task<IReadOnlyList<Guid>> FindReturnedAsync(CancellationToken cancellationToken)
+    {
+        var record = await ReadAsync(cancellationToken);
+        if (record.Accounts.Count == 0)
+        {
+            return [];
+        }
+
+        await using var scope = scopes.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        List<Guid> returned = [];
+        foreach (var chunk in record.Accounts.Chunk(ReturnedChunk))
+        {
+            var ids = chunk.ToList();
+            var held = await master.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).Select(static u => new { u.Id, u.Email }).ToListAsync(cancellationToken);
+            returned.AddRange(held.Where(static u => !string.Equals(u.Email, ErasedAccounts.AddressOf(u.Id), StringComparison.OrdinalIgnoreCase)).Select(static u => u.Id));
+        }
+
+        returned.Sort();
+        return returned;
+    }
+
+    /// <summary>
+    /// Logs the end of the record that was cut off before new lines were appended.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="bytes">How many bytes went.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The record of the erased accounts (erasures.jsonl) ended with {Bytes} bytes that are no whole line (a write a crash cut short, or a line somebody changed): they were cut off, and every start and every backup of the platform write again the accounts the master holds as erased. If no server crashed while it wrote there, look at who can write into the folder")]
+    private static partial void LogCutOff(ILogger logger, int bytes);
+
+    /// <summary>
     /// The seal of a line.
     /// </summary>
     /// <param name="account">The account.</param>
@@ -140,6 +186,18 @@ public sealed class ErasureLedger(string file, AuditChainKeys keys, IServiceScop
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Tells of an unfinished line cut off the end of the record (review R5-D04): it went without a word before.
+    /// </summary>
+    /// <param name="bytes">How many bytes went.</param>
+    private void ReportCutOff(int bytes)
+    {
+        if (logger is not null)
+        {
+            LogCutOff(logger, bytes);
         }
     }
 

@@ -19,6 +19,8 @@ using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.Signing.Commands.ConfirmTaxNumber;
 using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Services;
@@ -142,8 +144,8 @@ public sealed class RequestContractsTests
     {
         static string? Refusal(object contract) => RequestContracts.Check(contract)?.Message;
 
-        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null!, false, true, false)));
-        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", "feature", false, true, false)));
+        Assert.Equal("Поле «Категорія» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", null!, false, true, false, true)));
+        Assert.Null(Refusal(new NewsRequestDto("a", "b", "c", "feature", false, true, false, true)));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid() }));
         Assert.Equal("Поле «Роль учасника» є обов'язковим.", Refusal(new CreateDocumentFormDto { Title = "a", OrganizationUnitId = Guid.NewGuid(), TypeId = Guid.NewGuid(), Stages = [new() { Participants = [new() { UserId = Guid.NewGuid() }] }] }));
         Assert.Equal("Поле «Вид документа» є обов'язковим.", Refusal(new UpdateDocumentFormDto { Revision = 1, Title = "a", OrganizationUnitId = Guid.NewGuid() }));
@@ -155,6 +157,22 @@ public sealed class RequestContractsTests
         Assert.Equal("Поле «Формат файлу» є обов'язковим.", Refusal(new UserExportRequestDto("1234567899", null)));
         Assert.Equal("Поле «Статус» є обов'язковим.", Refusal(new UserStatusRequestDto(null)));
         Assert.Null(Refusal(new UserStatusRequestDto(false)));
+    }
+
+    /// <summary>
+    /// A flag a request leaves out is missing too, never switched off (review R4-B03), in a list of the contract as well.
+    /// </summary>
+    [Fact]
+    public void A_flag_that_was_not_sent_is_missing()
+    {
+        static string? Refusal(object contract) => RequestContracts.Check(contract)?.Message;
+
+        Assert.Equal("Поле «Закріпити новину» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", "feature", null, true, false, true)));
+        Assert.Equal("Поле «Опублікувати» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", "feature", false, null, false, true)));
+        Assert.Equal("Поле «Дозволити коментарі» є обов'язковим.", Refusal(new NewsRequestDto("a", "b", "c", "feature", false, true, false, null)));
+        Assert.Equal("Поле «Статус» є обов'язковим.", Refusal(new DocumentTypeRequestDto(null, "a", null, 0, null, null, false, null, [], false, false)));
+        Assert.Equal("Поле «Обов'язковість поля» є обов'язковим.", Refusal(new DocumentTypeRequestDto(null, "a", null, 0, true, null, false, null, [new("key", "b", DocumentFieldKind.Text, null, null, null)], false, false)));
+        Assert.Null(Refusal(new DocumentTypeRequestDto(null, "a", null, 0, false, null, false, null, [new("key", "b", DocumentFieldKind.Text, false, null, null)], false, false)));
     }
 
     [Fact]

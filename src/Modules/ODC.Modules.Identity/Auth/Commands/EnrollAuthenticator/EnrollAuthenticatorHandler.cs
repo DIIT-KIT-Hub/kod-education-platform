@@ -3,6 +3,7 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -28,14 +29,16 @@ namespace ODC.Modules.Identity.Auth.Commands.EnrollAuthenticator;
 /// <param name="audit">The audit logger.</param>
 /// <param name="outbox">Queues the notice to the owner.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
-internal sealed class EnrollAuthenticatorHandler(
+/// <param name="logger">The logger.</param>
+internal sealed partial class EnrollAuthenticatorHandler(
     SignInManager<User> signInManager,
     UserManager<User> userManager,
     SignInFlow flow,
     AccountSaves saves,
     IAuditLogger audit,
     IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
+    IOptions<EmailOptions> emailOptions,
+    ILogger<EnrollAuthenticatorHandler> logger) : IRequestHandler<EnrollAuthenticatorCommand, Result<RecoveryCodesResponseDto>>
 {
     /// <inheritdoc />
     public async Task<Result<RecoveryCodesResponseDto>> HandleAsync(EnrollAuthenticatorCommand request, CancellationToken cancellationToken)
@@ -62,6 +65,14 @@ internal sealed class EnrollAuthenticatorHandler(
             }
         }
     }
+
+    /// <summary>
+    /// Logs an enrolment that ended without a session because the signing key made no signature.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The account.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The signing key made no signature after the authenticator of account {UserId} was connected: the recovery codes were handed out and no session began")]
+    private static partial void LogWithoutSession(ILogger logger, Guid userId);
 
     /// <summary>
     /// Checks the code of the held pending sign-in and enrolls the authenticator.
@@ -184,9 +195,21 @@ internal sealed class EnrollAuthenticatorHandler(
             return AccountSaves.IsConflict(issued) ? Error.Concurrency() : SignInFlow.NoPendingSignIn();
         }
 
-        if (!await flow.IssueAsync(pending, request.RememberMe))
+        try
         {
-            return SignInFlow.NoPendingSignIn();
+            if (!await flow.IssueAsync(pending, request.RememberMe))
+            {
+                return SignInFlow.NoPendingSignIn();
+            }
+        }
+        catch (SigningKeyUnavailableException)
+        {
+            // The authenticator is connected and its recovery codes are saved, but the signing key made no signature for
+            // the session (review R1-D02: the answer was 503 and the codes, shown this once only, were lost). The person
+            // gets the codes and signs in again with the password and the new authenticator; no sign-in is recorded, since
+            // none began.
+            LogWithoutSession(logger, user.Id);
+            return new RecoveryCodesResponseDto([.. codes]);
         }
 
         await flow.RecordSignInAsync(pending, "новий автентифікатор");

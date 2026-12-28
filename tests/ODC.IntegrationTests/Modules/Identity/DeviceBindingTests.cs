@@ -115,7 +115,7 @@ public sealed class DeviceBindingTests(OdcApplication app)
     }
 
     [Fact]
-    public async Task Refused_proofs_of_one_sign_in_are_read_and_audited_only_a_few_times_a_minute()
+    public async Task Refused_proofs_of_one_sign_in_are_audited_only_a_few_times_a_minute_and_stop_no_right_one()
     {
         using var device = new SoftwareDevice();
         using var other = new SoftwareDevice();
@@ -132,7 +132,8 @@ public sealed class DeviceBindingTests(OdcApplication app)
             Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
         }
 
-        foreach (var proof in new[] { other.Prove(challenge, withKey: false), device.Prove(challenge, withKey: false) })
+        // The further wrong ones are still checked, but answered shortly and not audited.
+        foreach (var proof in new[] { other.Prove(challenge, withKey: false), "made.up.proof" })
         {
             using var paused = await RenewAsync(client, id, proof);
             Assert.Equal(HttpStatusCode.TooManyRequests, paused.StatusCode);
@@ -141,9 +142,42 @@ public sealed class DeviceBindingTests(OdcApplication app)
             Assert.False(paused.Headers.Contains("Set-Cookie"));
         }
 
-        // Nothing was renewed or ended, and the trail holds the five that were read, not the rest.
+        // Nothing was renewed or ended, and the trail holds the five that were audited, not the rest.
         Assert.Equal(before, await GenerationAsync(id));
         Assert.Equal(5, await RefusedProofsAsync() - audited);
+
+        // The browser with the key is not kept waiting by them (review R1-D03).
+        using var renewed = await RenewAsync(client, id, device.Prove(challenge, withKey: false));
+        await ApiClient.ExpectAsync(renewed, HttpStatusCode.OK);
+        Assert.Equal(before + 1, await GenerationAsync(id));
+        Assert.Equal(5, await RefusedProofsAsync() - audited);
+    }
+
+    [Fact]
+    public async Task Review13_R1_wrong_proofs_with_a_replaced_token_do_not_stop_the_device()
+    {
+        // R1-D03: whoever holds a token replaced long ago kept the browser with the key from renewing.
+        using var device = new SoftwareDevice();
+        using var thief = new SoftwareDevice();
+        var (client, offered) = await SignInAsync(Demo.Deputy);
+        using var browser = client;
+        var stale = RefreshCookie(client).Value;
+        var (id, challenge) = await ConfirmAsync(client, device, offered);
+        var current = RefreshCookie(client).Value;
+        var before = await GenerationAsync(id);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+
+        RefreshCookie(client).Value = stale;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            using var refused = await RenewAsync(client, id, thief.Prove(challenge, withKey: false));
+            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        }
+
+        RefreshCookie(client).Value = current;
+        using var renewed = await RenewAsync(client, id, device.Prove(challenge, withKey: false));
+        Assert.Equal(HttpStatusCode.OK, renewed.StatusCode);
+        Assert.Equal(before + 1, await GenerationAsync(id));
     }
 
     [Fact]

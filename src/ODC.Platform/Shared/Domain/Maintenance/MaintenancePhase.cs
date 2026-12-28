@@ -2,7 +2,7 @@ namespace ODC.Platform.Shared.Domain.Maintenance;
 
 /// <summary>
 /// Where the cabinet stands at a moment: worked out from the open window and the clock, never stored, so every process
-/// answers the same without being told that a planned start has come (ADR 0011).
+/// answers the same without being told that a planned start has come.
 /// </summary>
 public enum MaintenancePhase
 {

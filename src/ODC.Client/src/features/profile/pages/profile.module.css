@@ -109,33 +109,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.secret {
-    display: grid;
-    gap: var(--ds-space-3);
-    padding: var(--ds-space-4);
-    border: 1.5px dashed var(--ds-color-border-strong);
-    border-radius: var(--ds-radius-md);
-    animation: var(--ds-anim-pop-fast);
-}
-
-.codes {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr));
-    gap: var(--ds-space-2);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-.codes li {
-    padding: var(--ds-space-3);
-    border-radius: var(--ds-radius-sm);
-    background: var(--ds-color-surface-3);
-    font-family: var(--ds-font-mono);
-    font-weight: 700;
-    text-align: center;
-    letter-spacing: 0.08em;
-}
-
 /* The confirmation with a code: what it does, the code and the buttons, one under another. */
 .stepUp {
     display: grid;

@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Letterheads.Domain;
 
 namespace ODC.Modules.Documents.Letterheads.Dtos;
@@ -17,8 +16,8 @@ namespace ODC.Modules.Documents.Letterheads.Dtos;
 /// <param name="HasExecutor">Whether a letter names who prepared it.</param>
 public sealed record DocumentTypeLetterheadDto(
     Guid LetterheadId,
-    [Display(Name = "Назва виду на бланку")][MaxLength(Letterhead.KindNameMaxLength)] string? KindName,
-    [Display(Name = "Місце складання")][MaxLength(LetterheadRequisites.PlaceMaxLength)] string? Place,
+    string? KindName,
+    string? Place,
     bool HasRegistration,
     bool HasHeading,
     bool HasAddressee,
@@ -45,10 +44,4 @@ public sealed record DocumentTypeLetterheadDto(
                 requisites.HasSignature,
                 requisites.HasExecutor)
             : null;
-
-    /// <summary>
-    /// What the type prints on the letterhead.
-    /// </summary>
-    /// <returns>The requisites.</returns>
-    public LetterheadRequisites ToRequisites() => new(KindName, Place, HasRegistration, HasHeading, HasAddressee, HasReference, HasSignature, HasExecutor);
 }

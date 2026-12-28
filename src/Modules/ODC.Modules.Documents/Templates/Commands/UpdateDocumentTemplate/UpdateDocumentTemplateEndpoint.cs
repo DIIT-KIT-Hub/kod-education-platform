@@ -39,6 +39,6 @@ internal sealed class UpdateDocumentTemplateEndpoint : IEndpoint
     {
         await using var content = file?.OpenReadStream();
         var upload = file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length);
-        return (await handler.HandleAsync(new UpdateDocumentTemplateCommand(id, form.Name, form.IsActive, upload), cancellationToken)).ToNoContent();
+        return (await handler.HandleAsync(new UpdateDocumentTemplateCommand(id, form.Name, form.IsActive!.Value, upload), cancellationToken)).ToNoContent();
     }
 }

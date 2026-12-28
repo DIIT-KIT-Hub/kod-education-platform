@@ -186,5 +186,8 @@ internal sealed class TestAuthority : IDisposable
 
         /// <inheritdoc />
         public bool IsListed(X509Certificate2 certificate) => new ListedCertificates([root, .. listed]).Contains(certificate);
+
+        /// <inheritdoc />
+        public X509Certificate2Collection AllListed() => [root, .. listed];
     }
 }

@@ -52,6 +52,7 @@ export function Content() {
             <p>Download the PDF and open it in your own program if:</p>
             <ul>
                 <li>you see the message “Could not show all of the content”;</li>
+                <li>the cabinet warns you of hidden layers, print-only content or embedded files;</li>
                 <li>the file is protected with a password or has more than 2,000 pages.</li>
             </ul>
 

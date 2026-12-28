@@ -4,7 +4,7 @@ import { api } from "@/shared/api/client";
 import { makeAuthContext, makeUser } from "@/test/factories";
 import { createTestQueryClient } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { messageCheckInterval, usePageHold, watchIdentity } from "./identity";
+import { identityCheckInterval, messageCheckInterval, usePageHold, watchIdentity } from "./identity";
 import { authContextQuery, reloadAuthContext } from "./session";
 import { sessionChannel } from "./sessionWatch";
 import { forgetLocally } from "./signedOut";
@@ -43,6 +43,29 @@ async function settle(): Promise<void> {
 }
 
 /**
+ * Lets the faked time pass in short steps, so that messages and answers arrive in between.
+ * @param milliseconds How long.
+ */
+async function pass(milliseconds: number): Promise<void> {
+    const step = 50;
+    for (let left = milliseconds; left > 0; left -= step) {
+        await vi.advanceTimersByTimeAsync(Math.min(step, left));
+        await new Promise<void>((resolve) => setImmediate(resolve));
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+}
+
+/**
+ * Gives messages and answers the real time to arrive while the faked time stands still.
+ */
+async function arrive(): Promise<void> {
+    const until = performance.now() + 200;
+    while (performance.now() < until) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+}
+
+/**
  * Shows the page again after another tab.
  */
 function show(): void {
@@ -58,6 +81,7 @@ beforeEach(() => {
 afterEach(() => {
     stop();
     tab.close();
+    vi.useRealTimers();
 });
 
 describe("watchIdentity between the tabs", () => {
@@ -184,6 +208,41 @@ describe("watchIdentity between the tabs", () => {
         expect(calls).toHaveLength(1);
         expect(leave).not.toHaveBeenCalled();
         expect(queryClient.getQueryData(["chats", "list"])).toEqual([]);
+    });
+
+    it("repeats a question the server did not answer, after the longer pause and without another message (review R6-D05)", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+        let up = false;
+        const calls = mockApi("get", "/api/v1/auth/context", () =>
+            up ? Response.json(makeAuthContext(null)) : problem(503, "unavailable"),
+        );
+        const { queryClient, leave } = watch(own);
+
+        // The message comes, the question goes out and the refusal comes back: 200 ms of the faked time at most.
+        tab.postMessage({ userId: null });
+        await arrive();
+        await pass(100);
+        await arrive();
+        await pass(100);
+        await arrive();
+        expect(calls).toHaveLength(1);
+        expect(leave).not.toHaveBeenCalled();
+
+        // The message still stands, though nobody repeats it and the page is not shown again: the server is asked once
+        // more, no sooner than a page shown again would ask.
+        up = true;
+        await pass(identityCheckInterval - 1000);
+        await arrive();
+        expect(calls).toHaveLength(1);
+        expect(leave).not.toHaveBeenCalled();
+
+        await pass(2000);
+        await arrive();
+        await pass(200);
+
+        expect(calls).toHaveLength(2);
+        expect(leave).toHaveBeenCalledExactlyOnceWith(null);
+        expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
     });
 
     it("stays for its own identity, for the end of the sign-in on the same channel and before its context loaded", async () => {

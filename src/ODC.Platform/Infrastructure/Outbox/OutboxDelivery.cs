@@ -286,14 +286,18 @@ internal sealed partial class OutboxDelivery(
 
     /// <summary>
     /// Starts the span of a message's delivery: a child of the work that wrote it when its trace context was kept (else
-    /// of the current work), named by the event, which is a bounded set (OpenTelemetry messaging conventions).
+    /// of the current work), named by the event, which is a bounded set (OpenTelemetry messaging conventions). The kept
+    /// context is a remote parent: it came out of a row, perhaps of another process and a minute later, and the tracer
+    /// gives no span at all to a child of a local parent that was not sampled, so with a sampling below 1 the log lines
+    /// and audit entries of a late delivery named no trace (review R4-C06). Under a remote parent that was not sampled
+    /// the span is not recorded either, but it exists and carries the trace's identifier.
     /// </summary>
     /// <param name="message">The message.</param>
     /// <param name="here">The organization of its database, or none.</param>
-    /// <returns>The span, or null when nothing records it.</returns>
+    /// <returns>The span, or null when nothing listens.</returns>
     private static Activity? StartDelivery(OutboxMessage message, Organization? here)
     {
-        var activity = ActivityContext.TryParse(message.TraceParent, null, out var parent)
+        var activity = ActivityContext.TryParse(message.TraceParent, null, isRemote: true, out var parent)
             ? OdcTelemetry.Source.StartActivity($"process {message.Type}", ActivityKind.Consumer, parent)
             : OdcTelemetry.Source.StartActivity($"process {message.Type}", ActivityKind.Consumer);
         if (activity is { IsAllDataRequested: true })

@@ -150,6 +150,33 @@ public sealed class OperatorCommandTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task While_a_restore_of_the_platform_is_unfinished_the_commands_do_nothing()
+    {
+        // Reviews R5-C06 and R5-D08: a master a cut-off restore left still holds the copy's sign-ins and decisions.
+        app.RequireServer();
+        var completion = app.Services.GetRequiredService<PlatformRestoreCompletion>();
+        await completion.WriteAsync(new PlatformRestoreMarker(Guid.CreateVersion7(), Guid.NewGuid(), DateTimeOffset.UtcNow, "00", null), TestContext.Current.CancellationToken);
+        try
+        {
+            foreach (var command in (string[][])[["backup", "FUND"], ["audit-verify", "FUND"], ["outbox", "dead", "--all"]])
+            {
+                var refused = await RunAsync(command);
+
+                Assert.Equal((1, string.Empty), (refused.Code, refused.Output));
+                Assert.StartsWith("A restore of the platform is not finished", refused.Error, StringComparison.Ordinal);
+            }
+
+            Assert.True(completion.IsPending(), "a refused command removed the marker");
+        }
+        finally
+        {
+            File.Delete(completion.MarkerFile);
+        }
+
+        Assert.Equal(0, (await RunAsync("audit-verify", "FUND")).Code);
+    }
+
+    [Fact]
     public async Task Declaring_the_platforms_key_lost_does_nothing_while_the_key_exists()
     {
         // Review R5-Y01: the way out of PlatformKeyMissingException never touches a cabinet whose key is in place.

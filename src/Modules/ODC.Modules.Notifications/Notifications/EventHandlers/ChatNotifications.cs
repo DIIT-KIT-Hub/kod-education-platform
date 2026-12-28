@@ -33,7 +33,11 @@ internal sealed class ChatNotifications(ICommunicationFacts facts, INotifier not
     public async Task HandleAsync(ChatMessageEdited domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        var text = await facts.GetChatMessageTextAsync(domainEvent.MessageId, cancellationToken);
-        await notifier.RequoteAsync(domainEvent.MessageId, text, cancellationToken);
+
+        // The new text only for the chat's audience of this moment: whoever was taken out of the chat, left the organization
+        // or lost the right to chats since they were told keeps no quotation (review R4-D01). A message that is gone has
+        // neither a text nor readers.
+        var quotation = await facts.GetChatQuotationAsync(domainEvent.ChatId, domainEvent.MessageId, cancellationToken);
+        await notifier.RequoteAsync(domainEvent.MessageId, quotation?.Text, quotation?.Readers ?? [], cancellationToken);
     }
 }

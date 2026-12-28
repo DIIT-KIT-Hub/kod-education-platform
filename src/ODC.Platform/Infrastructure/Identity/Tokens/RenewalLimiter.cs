@@ -29,8 +29,10 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider, int servers)
     public const int MaxRepeats = 300;
 
     /// <summary>
-    /// The most proofs of the device's key one sign-in may have refused in a <see cref="Period"/>: a browser with the key
-    /// sends none that is wrong, and whoever only holds the cookie fills neither the audit trail nor the processor.
+    /// The most refused proofs of the device's key of one sign-in that are audited and told what was wrong in a
+    /// <see cref="Period"/>: a browser with the key sends none that is wrong, and whoever only holds the cookie fills no
+    /// audit trail. Every proof is still read and checked: a right one renews whatever was refused before it (review
+    /// R1-D03: wrong proofs sent with a cookie replaced long ago kept the genuine device from renewing).
     /// </summary>
     public const int MaxRefusedProofs = 5;
 
@@ -97,10 +99,11 @@ internal sealed class RenewalLimiter(TimeProvider timeProvider, int servers)
     }
 
     /// <summary>
-    /// Tells how long a sign-in whose proofs were refused too often waits before another one is read.
+    /// Tells how long a sign-in whose proofs were refused too often waits before another wrong one is audited and answered
+    /// in full. It is asked only once a proof proved wrong: a right one never waits for it.
     /// </summary>
     /// <param name="signInId">The sign-in.</param>
-    /// <returns>The pause, or <see langword="null"/> when a proof may be read.</returns>
+    /// <returns>The pause, or <see langword="null"/> when a wrong proof is still counted and audited.</returns>
     public TimeSpan? FindProofPause(Guid signInId)
     {
         var now = timeProvider.GetUtcNow();

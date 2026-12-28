@@ -145,6 +145,17 @@ public sealed class SignatureInspectionTests : IDisposable
     }
 
     [Fact]
+    public async Task A_container_that_carries_more_than_its_entries_is_not_imported_r3_d03()
+    {
+        using var signer = Signer(Now.AddYears(-1), Now.AddYears(1));
+        var container = SignedElsewhere.Asic("contract.txt", Content, SignedElsewhere.Cades(Content, detached: true, signer));
+        byte[] commented = [.. container[..^2], 4, 0, .. "void"u8];
+
+        Assert.True((await InspectAsync(container, name: "contract.asics")).IsSuccess);
+        Assert.Equal("signature_container", (await InspectAsync(commented, name: "contract.asics")).Error?.Code);
+    }
+
+    [Fact]
     public async Task A_signed_pdf_shows_all_its_signatures()
     {
         using var first = Signer(Now.AddYears(-1), Now.AddYears(1));
@@ -212,5 +223,8 @@ public sealed class SignatureInspectionTests : IDisposable
 
         /// <inheritdoc />
         public bool IsListed(X509Certificate2 certificate) => false;
+
+        /// <inheritdoc />
+        public X509Certificate2Collection AllListed() => [];
     }
 }

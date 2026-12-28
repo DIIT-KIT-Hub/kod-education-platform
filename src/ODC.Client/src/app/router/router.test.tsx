@@ -1,9 +1,11 @@
 import { I18nProvider } from "@lingui/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
-import { RouterProvider, createMemoryRouter, isRouteErrorResponse, type RouteObject } from "react-router";
+import { RouterProvider, createMemoryRouter, isRouteErrorResponse, matchRoutes, type RouteObject } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { helpChapters } from "@/features/help/lib/contents";
+import { newRecoveryCodesPath } from "@/features/profile/lib/newRecoveryCodes";
+import { NewRecoveryCodesPage } from "@/features/profile/pages/NewRecoveryCodesPage";
 import { i18n } from "@/shared/i18n/i18n";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
@@ -317,6 +319,31 @@ describe("sign-in pages", () => {
 
         expect(at(await open("/account/photo"))).toBe("/account/login?returnUrl=%2Faccount%2Fphoto");
         expect(at(await open("/account/change-password"))).toBe("/account/login?returnUrl=%2Faccount%2Fchange-password");
+    });
+});
+
+describe("the page of new recovery codes", () => {
+    it("stands in the first chunk, right under the root and without a guard: nothing loads it anew (review R6-C05)", async () => {
+        const matches = matchRoutes(captured().routes, newRecoveryCodesPath) ?? [];
+
+        // The root layout and the page, with neither the outlet of the signed-in pages nor the shell in between.
+        expect(matches.map((match) => match.route.path)).toEqual([undefined, "profile/recovery-codes"]);
+        const page = matches.at(-1)?.route;
+        expect(page?.Component).toBe(NewRecoveryCodesPage);
+        expect(page?.lazy).toBeUndefined();
+        expect(page?.loader).toBeUndefined();
+
+        signedIn(makeUser());
+        const router = await open(newRecoveryCodesPath);
+        expect(at(router)).toBe(newRecoveryCodesPath);
+        expect(router.state.errors).toBeNull();
+        expect(leafOf(router).path).toBe("profile/recovery-codes");
+    });
+
+    it("takes no guard from the security settings, where the page leads without codes", async () => {
+        signedIn(null);
+
+        expect(at(await open("/profile/security"))).toBe("/account/login?returnUrl=%2Fprofile%2Fsecurity");
     });
 });
 

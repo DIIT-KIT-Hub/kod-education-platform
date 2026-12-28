@@ -1,9 +1,15 @@
 using System.Net;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.SignIn;
+using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Security;
 using ODC.Web.Limits;
 
@@ -101,12 +107,54 @@ public sealed class GeneralRateLimitsTests
     }
 
     [Fact]
-    public async Task The_renewals_of_an_office_are_counted_like_requests_and_apart_from_its_passwords()
+    public async Task The_renewals_without_a_cookie_have_a_limit_of_their_own_apart_from_the_passwords_and_the_requests()
     {
-        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Api = 6, AnonymousAccount = 2 });
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Api = 3, AnonymousRenewals = 6, AnonymousAccount = 2 });
 
         Assert.Equal(6, Passed(limiter, static () => Post("/api/v1/auth/session/renewal", null, Office), 10));
         Assert.Equal(2, Passed(limiter, static () => Post("/api/v1/auth/login", null, Office), 10));
+        Assert.Equal(3, Passed(limiter, static () => Get("/api/v1/auth/context", null), 10));
+    }
+
+    [Fact]
+    public async Task Review13_R1_a_renewal_is_counted_for_its_cookie_and_not_for_the_address_of_the_office()
+    {
+        // R1-D04, R4-D03: a flood from one address kept every bound sign-in behind it from renewing.
+        var cookies = Cookies();
+        using var services = new ServiceCollection().AddSingleton(cookies).BuildServiceProvider();
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Account = 3, AnonymousRenewals = 2 });
+        var signIn = Guid.CreateVersion7();
+        var current = CookieOf(cookies, signIn, generation: 7);
+
+        // No cookie, one nobody of the cabinet wrote and the token of another cookie count for the address together.
+        var foreign = cookies.Protect(JwtDefaults.AccessTokenCookie, RefreshToken.Format(RefreshToken.NewKey(), signIn, 7));
+        Assert.Equal(1, Passed(limiter, () => Renewal(services, null, Office), 1));
+        Assert.Equal(1, Passed(limiter, () => Renewal(services, "made-up", Office), 1));
+        Assert.Equal(0, Passed(limiter, () => Renewal(services, foreign, Office), 5));
+
+        // The sign-ins of the office renew all the same, each with a limit of its own.
+        Assert.Equal(3, Passed(limiter, () => Renewal(services, current, Office), 10));
+        Assert.Equal(10, Passed(limiter, () => Renewal(services, CookieOf(cookies, Guid.CreateVersion7(), generation: 0), Office), 10));
+    }
+
+    [Fact]
+    public async Task Review13_R1_whoever_holds_an_old_cookie_does_not_use_up_the_renewals_of_the_browser()
+    {
+        // R1-D03: a limit for the sign-in alone would let the holder of a copied cookie put the person's browser off.
+        var cookies = Cookies();
+        using var services = new ServiceCollection().AddSingleton(cookies).BuildServiceProvider();
+        await using var limiter = GeneralRateLimits.Create(new RateLimitOptions { Account = 3, AnonymousRenewals = 2 });
+        var signIn = Guid.CreateVersion7();
+        var stale = CookieOf(cookies, signIn, generation: 1);
+        var current = CookieOf(cookies, signIn, generation: 7);
+
+        // An older one behind the same address, and a copy of the current one elsewhere: a new network of IPv6 every time too.
+        Assert.Equal(3, Passed(limiter, () => Renewal(services, stale, Office), 10));
+        Assert.Equal(3, Passed(limiter, () => Renewal(services, current, "198.51.100.9"), 10));
+        var network = 0;
+        Assert.Equal(20, Passed(limiter, () => Renewal(services, current, $"2001:db8:1:{network++:x}::1"), 20));
+
+        Assert.Equal(3, Passed(limiter, () => Renewal(services, current, Office), 10));
     }
 
     [Fact]
@@ -213,6 +261,42 @@ public sealed class GeneralRateLimitsTests
         }
 
         return passed;
+    }
+
+    /// <summary>
+    /// The encryption of the token cookies with keys of its own.
+    /// </summary>
+    /// <returns>The cookies.</returns>
+    private static TokenCookies Cookies()
+        => new(new EphemeralDataProtectionProvider(), new LogThrottle(TimeProvider.System), NullLogger<TokenCookies>.Instance);
+
+    /// <summary>
+    /// The refresh cookie of a sign-in.
+    /// </summary>
+    /// <param name="cookies">The encryption.</param>
+    /// <param name="signIn">The sign-in.</param>
+    /// <param name="generation">The generation of its token.</param>
+    /// <returns>The value of the cookie.</returns>
+    private static string CookieOf(TokenCookies cookies, Guid signIn, int generation)
+        => cookies.Protect(JwtDefaults.RefreshTokenCookie, RefreshToken.Format(RefreshToken.NewKey(), signIn, generation));
+
+    /// <summary>
+    /// A renewal of a sign-in bound to its device.
+    /// </summary>
+    /// <param name="services">The services of the request.</param>
+    /// <param name="cookie">The refresh cookie, or null without one.</param>
+    /// <param name="address">The client's address.</param>
+    /// <returns>The request.</returns>
+    private static DefaultHttpContext Renewal(IServiceProvider services, string? cookie, string address)
+    {
+        var context = Post("/api/v1/auth/session/renewal", null, address);
+        context.RequestServices = services;
+        if (cookie is not null)
+        {
+            context.Request.Headers.Cookie = $"{JwtDefaults.RefreshTokenCookie}={cookie}";
+        }
+
+        return context;
     }
 
     /// <summary>

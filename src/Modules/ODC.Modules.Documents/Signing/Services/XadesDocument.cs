@@ -252,7 +252,8 @@ internal sealed class XadesDocument
     /// <summary>
     /// Whether the document is a signatures file of an ASiC container that holds signatures and nothing else: at least one,
     /// each a child of the root element, with only white space around them. Any text, comment or element beside them would be
-    /// signed by nobody (review R3-C02).
+    /// signed by nobody (review R3-C02), and so would an object of a signature that none of its references covers
+    /// (<see cref="XadesSignature.CoversItsObjects"/>, review R3-D03).
     /// </summary>
     /// <returns>Whether it is.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
@@ -262,8 +263,13 @@ internal sealed class XadesDocument
         foreach (var node in Xml.ChildNodes.Cast<XmlNode>().Concat(Xml.DocumentElement!.ChildNodes.Cast<XmlNode>()))
         {
             Budget.Step();
-            if (node is XmlElement { LocalName: "Signature", NamespaceURI: XadesSignature.Ds } && node.ParentNode == Xml.DocumentElement)
+            if (node is XmlElement { LocalName: "Signature", NamespaceURI: XadesSignature.Ds } signature && node.ParentNode == Xml.DocumentElement)
             {
+                if (!XadesSignature.CoversItsObjects(this, signature))
+                {
+                    return false;
+                }
+
                 signatures++;
             }
             else if (node != Xml.DocumentElement && node is not (XmlDeclaration or XmlWhitespace or XmlSignificantWhitespace))

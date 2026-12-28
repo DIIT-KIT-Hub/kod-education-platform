@@ -87,6 +87,11 @@ internal sealed class UserDirectory(
     public const string OwnAccountCode = "own_account";
 
     /// <summary>
+    /// The error code of a change of an account whose personal data was erased (review R5-D03).
+    /// </summary>
+    public const string ErasedAccountCode = "account_erased";
+
+    /// <summary>
     /// Gets a value indicating whether e-mails can be sent.
     /// </summary>
     public bool CanSendEmail => outbox.IsEnabled;
@@ -678,7 +683,9 @@ internal sealed class UserDirectory(
     /// Loads a user for modification: the account must have a position in the administrator's organizations (all of
     /// its positions when <paramref name="requireWholeAccount"/> is set), and the current user's permissions must cover
     /// the target's: those of every organization the account works in, and those of each position here where that position
-    /// is (<see cref="GetAccountsHoldingMoreAsync"/>, review R2-C01).
+    /// is (<see cref="GetAccountsHoldingMoreAsync"/>, review R2-C01). An erased account is changed by nobody (review
+    /// R5-D03): unblocked or given a position, an address or a name again, it would be erased once more, with all of that,
+    /// by the next restore of the platform from a backup of before its erasure.
     /// </summary>
     /// <param name="id">The user identifier.</param>
     /// <param name="scope">The administration scope of the operation's permission.</param>
@@ -693,6 +700,11 @@ internal sealed class UserDirectory(
         if (user is null || !scope.Overlaps(units))
         {
             return NotFound();
+        }
+
+        if (user.IsAnonymized)
+        {
+            return Error.Validation(Texts.T("Цей обліковий запис знеособлено: його дані стерто, і ним більше не користуються. Якщо людина повернулася, створіть для неї новий обліковий запис."), ErasedAccountCode);
         }
 
         if (requireWholeAccount && (!scope.Covers(units) || !await CanChangeWholeAccountAsync(id, scope, cancellationToken)))

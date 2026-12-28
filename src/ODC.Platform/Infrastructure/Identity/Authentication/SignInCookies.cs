@@ -76,10 +76,12 @@ public sealed partial class SignInCookies(
     }
 
     /// <summary>
-    /// Has the response carry only the refresh token of a renewed sign-in whose access token could not be signed
-    /// (<see cref="SigningKeyUnavailableException"/>): the rotation is saved already, and a browser left with the token
-    /// before it would present that one again after the reuse interval and lose its sign-in as a copied one. The same holds
-    /// for a token this process cannot check, or a check that fails after the rotation.
+    /// Has the response carry only the refresh token of a renewed sign-in, whatever becomes of the rest of the request: the
+    /// rotation is saved already, and a browser left with the token before it would present that one again after the reuse
+    /// interval and lose its sign-in as a copied one. So it is for a new access token this process cannot check, for a check
+    /// that fails after the rotation, and for a request answered with the token another one rotated a moment ago whose own
+    /// access token could not be signed (<see cref="SigningKeyUnavailableException"/>; a renewal that rotates signs first,
+    /// review R1-D01, so it has no token to keep then and this does nothing).
     /// </summary>
     /// <param name="context">The request.</param>
     /// <param name="family">The renewed sign-in with its new refresh token.</param>

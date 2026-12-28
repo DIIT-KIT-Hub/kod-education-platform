@@ -371,8 +371,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var theirs = await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(clerk.Context!.User!.Id));
         using var posted = await engineer.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{theirs.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", $"<p>{SecretOfTheFirst}</p>")]);
         var theirMessage = await ApiClient.ReadAsync<ChatMessageDto>(posted);
-        var first = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Перша новина", "Перша", "<p>Перша</p>", "feature", false, true, false));
-        var second = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Друга новина", "Друга", "<p>Друга</p>", "feature", false, true, false));
+        var first = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Перша новина", "Перша", "<p>Перша</p>", "feature", false, true, false, true));
+        var second = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Друга новина", "Друга", "<p>Друга</p>", "feature", false, true, false, true));
         var engineersComment = await engineer.PostAsync<CreatedIdDto>($"/api/v1/news/{second.Id}/comments", new CommentRequestDto("Коментар інженера"));
         var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
 
@@ -1113,16 +1113,16 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/acquaintance/recipient-counts") => Json(new RecipientCountRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/acquaintance/rounds") => Json(new StartAcquaintanceRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)], Note: Taken)),
             ("POST", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports") => Json(new AcquaintanceExportRequestDto(RegisterFormat.Csv)),
-            ("PUT", "/api/v1/documents/{id}/contract") => Json(new ContractTermsRequestDto(Taken, ContractProlongation.None)),
+            ("PUT", "/api/v1/documents/{id}/contract") => Json(new ContractTermsRequestDto(Taken, ContractProlongation.None, false)),
             ("PUT", "/api/v1/documents/{id}/contract/disagreement-note") => Json(new DisagreementNoteRequestDto(DateTimeOffset.UnixEpoch, Taken)),
             ("POST", "/api/v1/documents/{id}/contract/termination") => Json(new ContractTerminationRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), Taken, DateTimeOffset.UnixEpoch)),
             ("POST", "/api/v1/documents/{id}/contract/completion") => Json(new ContractCompletionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), DateTimeOffset.UnixEpoch, Taken)),
-            ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null)),
-            ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken)),
+            ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null, false, false)),
+            ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken, true)),
             ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(RegisterFormat.Csv)),
             ("POST", "/api/v1/documents/{id}/registration") => Json(new RegisterDocumentRequestDto(BuiltInRegistrationJournals.Internal)),
             ("PUT", "/api/v1/documents/{id}/registration") => Json(new RegistrationFactsRequestDto(Summary: Taken)),
-            ("PUT", "/api/v1/letterheads/{id}") => Json(new LetterheadRequestDto(Taken, LetterheadKind.General, LetterheadLayout.Centered)),
+            ("PUT", "/api/v1/letterheads/{id}") => Json(new LetterheadRequestDto(Taken, LetterheadKind.General, LetterheadLayout.Centered, true, false)),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
             ("PUT", "/api/v1/case-files/{id}") => Json(CaseOf("TAKEN", Taken, fund.UnitId)),
             ("POST", "/api/v1/case-files/{id}/holds") => Json(new LegalHoldRequestDto(Taken)),
@@ -1147,7 +1147,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/non-working-days/{id}") => Json(new NonWorkingDayRequestDto(DateOnly.FromDateTime(DateTime.UtcNow), Taken)),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
-            ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)])),
+            ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)], false)),
             ("PUT", "/api/v1/signer-groups/{id}") => Json(new SignerGroupRequestDto(Taken, [fund.EmployeeId])),
             ("POST", "/api/v1/members/{memberId}/absences") => Json(new AbsenceRequestDto(fund.EmployeeId, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2), Taken)),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
@@ -1307,12 +1307,12 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var resolution = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{document}/resolutions", new ResolutionRequestDto(SecretDocument, null, true, [LedBy(employeeId)]));
-        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
-        var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null));
+        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)], false));
+        var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null, false, false));
         var journal = await head.PostAsync<CreatedIdDto>("/api/v1/registration-journals", new CreateRegistrationJournalRequestDto($"J{Guid.NewGuid():N}"[..12], $"Журнал фонду {Guid.NewGuid():N}", DocumentFlow.Incoming));
         using var templated = await head.SendFormAsync(HttpMethod.Post, "/api/v1/document-templates", [("Name", $"Шаблон фонду {Guid.NewGuid():N}"), ("TypeId", documentType.Id.ToString())], new UploadedFile("file", "template.docx", TestFiles.Docx("{{title}}"), "application/octet-stream"));
         var template = (await ApiClient.ReadAsync<CreatedIdDto>(templated)).Id;
-        var letterhead = await head.PostAsync<CreatedIdDto>("/api/v1/letterheads", new LetterheadRequestDto($"Бланк фонду {Guid.NewGuid():N}", LetterheadKind.General, LetterheadLayout.Centered));
+        var letterhead = await head.PostAsync<CreatedIdDto>("/api/v1/letterheads", new LetterheadRequestDto($"Бланк фонду {Guid.NewGuid():N}", LetterheadKind.General, LetterheadLayout.Centered, true, false));
         var counterparty = await head.PostAsync<CreatedIdDto>("/api/v1/counterparties", new CounterpartyRequestDto(CounterpartyKind.Individual, "Контрагент фонду", null, null, null, null, null));
         var signerGroup = await head.PostAsync<CreatedIdDto>("/api/v1/signer-groups", new SignerGroupRequestDto($"Група фонду {Guid.NewGuid():N}", [employeeId]));
         using var drafted = await head.SendFormAsync(

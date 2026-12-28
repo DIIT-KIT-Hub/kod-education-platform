@@ -112,6 +112,18 @@ entries of `CAs.json` that are not are left out and logged) whose every address,
 `Signing:ProxyTimeoutSeconds`, is public (`PublicAddresses`). Otherwise the status counts as unknown (400
 `certificate_status_unknown`). Right after the call it is offline again; a failure to switch drops the library.
 
+**One exception the library makes by itself** (found on 2026-12-28 by sending its requests to a local port): an XML signature
+without validation data — XAdES B-B and B-T, in an ASiC container too — makes it ask the OCSP server of the signer's CA
+although the offline mode is on, OCSP is off and no revocation list is used, and it asks **before** it compares the value: a
+changed signature gives 0x0051 ("Error at an attempt to get status of certificate by OCSP protocol") while the server is
+silent, 0x0023 ("Wrong signature") once it answers. No setting tried turned that off. So:
+
+- such a signature reaches the library only when none of the servers it may ask leads to an internal address
+  (`IitSignatureVerifier.MayBeAskedAsync`);
+- an error about the status during the check of the value means "not verified" (503 `signature_unverifiable`), never
+  "verified, status unknown" (`ValueOutcome`): an import took a signature for a confirmed one of other bytes before;
+- while a provider's OCSP server is down, XAdES signatures of its keys at these two levels cannot be verified here.
+
 ## The ДСТУ sample
 
 `DstuSampleTests` verifies a real ДСТУ 4145 signature the whole way the server does (the CMS, the certificate with its

@@ -434,7 +434,7 @@ async function prepare(page, me) {
             ["Договори", true, inTurn(signers)],
             ["Відрядження", true, inTurn(signers.slice(0, 2))],
         ]) {
-            await page.api("POST", "/api/v1/saved-routes", { name, isShared, stages });
+            await page.api("POST", "/api/v1/saved-routes", { name, isShared, stages, signatureInternational: false });
         }
     }
 

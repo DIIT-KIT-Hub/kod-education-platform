@@ -17,7 +17,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Authorization;
 /// suspension of an organization. So two administrators who take the rights from each other at the same moment never both
 /// succeed. A change that is whole in itself, whatever was read before — an import: the positions after it, the accounts it
 /// blocks — takes the lock only right before the check, and only when it touches somebody who holds the permission (review
-/// R2-C03). What cannot take anybody away needs no lock: a new account, a resumed organization, the deletion of an
+/// R2-C03); one that works without it asks again as the last statement of its transaction (review R2-D05). What cannot take anybody away needs no lock: a new account, a resumed organization, the deletion of an
 /// organization (only of a suspended one, whose people do not count) or of a role (only of one nobody holds).
 /// <para>The lock is always taken last — after the lifecycle lock of an organization, never before one — so the two never
 /// wait for each other. One request of this server at a time waits for it on a database session of its own, the others

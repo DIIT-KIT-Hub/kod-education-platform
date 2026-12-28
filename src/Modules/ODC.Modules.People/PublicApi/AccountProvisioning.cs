@@ -136,7 +136,9 @@ internal sealed class AccountProvisioning(
         }
 
         var mark = await db.ProvisionedAccounts.FirstOrDefaultAsync(a => a.UserId == holder.Id, cancellationToken);
-        if (mark is null || !await MayTakeOverAsync(source, mark, cancellationToken))
+
+        // An erased account is taken over by no connection (review R5-D03): its address answers like any other taken one.
+        if (mark is null || holder.IsAnonymized || !await MayTakeOverAsync(source, mark, cancellationToken))
         {
             return await rules.RefuseAddressAsync(source, holder, cancellationToken);
         }
@@ -297,14 +299,17 @@ internal sealed class AccountProvisioning(
         => Error.Conflict(Texts.T("Обліковий запис змінився після того, як його прочитали. Прочитайте його ще раз."), ProvisioningCodes.VersionMismatch);
 
     /// <summary>
-    /// The marks of the accounts a connection keeps here now.
+    /// The marks of the accounts a connection keeps here now. An erased account is none of them (review R5-D03): the
+    /// connection neither reads it nor fills it in or unblocks it again, which the next restore of the platform from a
+    /// backup of before the erasure would undo.
     /// </summary>
     /// <param name="source">The connection.</param>
     /// <returns>The query.</returns>
     private IQueryable<ProvisionedAccount> Kept(ProvisioningSourceDto source)
     {
         var (connection, here) = (source.ConnectionId, context.Require().Id);
-        return db.ProvisionedAccounts.Where(a => a.ConnectionId == connection && a.OrganizationId == here && a.RemovedAt == null);
+        var erased = db.Users.Where(static u => u.Email!.EndsWith(User.AnonymizedDomain)).Select(static u => u.Id);
+        return db.ProvisionedAccounts.Where(a => a.ConnectionId == connection && a.OrganizationId == here && a.RemovedAt == null && !erased.Contains(a.UserId));
     }
 
     /// <summary>

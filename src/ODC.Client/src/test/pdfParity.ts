@@ -164,6 +164,71 @@ function shiftedDocument(first: 0 | 1): PdfBuilder {
 }
 
 /**
+ * A document whose table lists the objects 1 to 5 and, as its last row, the number 6, which the file does not hold
+ * (review R6-D02).
+ * @param row The row of 6 as written: `0000000000 00000 n ` is how Quartz and Skia write a number they reserved and
+ * never wrote.
+ * @returns The builder, ready for a signer.
+ */
+function reservingDocument(row: string): PdfBuilder {
+    const pdf = new PdfBuilder("", "", helvetica);
+    pdf.size = 7;
+    const objects =
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+        `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>\nendobj\n` +
+        `4 0 obj\n<< /Length ${pay100.length} >>\nstream\n${pay100}\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n`;
+    return pdf.revise(objects, {
+        table: (start) => {
+            const rows = [...offsetsOf(objects, start)].map(([, offset]) => `${pad(offset)} 00000 n \n`).join("");
+            return `xref\n0 7\n0000000000 65535 f \n${rows}${row}\n`;
+        },
+    });
+}
+
+/**
+ * The document of {@link formDocument} with 16 in use, then an update whose table lists 16 in use at offset 0: the row
+ * of a reserved number over an older definition, which PDFium may keep (review R6-D02).
+ * @returns The builder, signed.
+ */
+function reservedOverDefinition(): PdfBuilder {
+    return formDocument(null)
+        .update("", { table: () => "xref\n16 1\n0000000000 00000 n \n" })
+        .sign();
+}
+
+/**
+ * A hybrid document whose table lists 30, a number nothing uses, in use at offset 0 (review R6-D02): the row of
+ * {@link freedHybrid}'s control with `n` for `f`.
+ * @returns The builder, signed, with validation data.
+ */
+function reservedInHybrid(): PdfBuilder {
+    const pdf = compressedDocument({ plain: true, hybrid: true, freed: new Map([[30, 0]]) });
+    const free = "30 1\n0000000000 00000 f \n";
+    if (!pdf.text.includes(free)) {
+        throw new Error("The hybrid document's table has no free row of 30.");
+    }
+
+    pdf.text = pdf.text.replace(free, "30 1\n0000000000 00000 n \n");
+    return pdf.sign().validationData();
+}
+
+/**
+ * A document whose head of the free list, the row of object 0, is written as given (review R6-D02).
+ * @param generation The row's generation: MuPDF writes 65536.
+ * @returns The builder, signed, with validation data.
+ */
+function headOfGeneration(generation: number): PdfBuilder {
+    const pdf = payDocument();
+    const head = "0000000000 65535 f \n";
+    if (!pdf.text.includes(head)) {
+        throw new Error("The document's table has no row of object 0.");
+    }
+
+    pdf.text = pdf.text.replace(head, `0000000000 ${generation} f \n`);
+    return pdf.sign().validationData();
+}
+
+/**
  * A document whose content takes its length from the integer object 6.
  * @param generation The generation its /Length names (the object's is 0).
  * @returns The builder, signed.
@@ -1000,5 +1065,85 @@ export const parityCases: readonly ParityCase[] = [
         "1.2.x after the document's trailer: pdf.js reads 1.2 and gives up at .x, the second token",
         () => followed(payDocument(), "1.2.x"),
         "R6-B03",
+    ),
+    // The forms of common writers every viewer reads alike (R6-D02), each with what must stay refused beside it.
+    accepted(
+        "extends",
+        "the document's object stream names 40 in /Extends, as the Adobe PDF Library writes it: no viewer follows it",
+        () => compressedDocument({ plain: true, objectStream: " /Extends 40 0 R" }).sign().validationData(),
+        "R6-D02",
+    ),
+    {
+        name: "r6-d02-extends-defined-later",
+        review: "R6-D02",
+        description:
+            "the same document; validation data with a copy of the document information at 40, the number /Extends names: no new object",
+        client: "changed",
+        server: "signature_coverage",
+        build: () => {
+            const pdf = compressedDocument({ plain: true, objectStream: " /Extends 40 0 R" }).sign();
+            return pdf.update(storeObjects(pdf) + `40 0 obj\n${informationCopy}\nendobj\n`);
+        },
+    },
+    accepted(
+        "reserved-row",
+        "the document's table lists 6 in use at offset 0 under generation 0, a number its writer reserved and never wrote (Quartz, Skia): free for every viewer",
+        () => reservingDocument("0000000000 00000 n ").sign().validationData(),
+        "R6-D02",
+    ),
+    refused(
+        "reserved-row-generation-1",
+        "the same row under generation 1: an entry in use that names no object",
+        () => reservingDocument("0000000000 00001 n ").sign().validationData(),
+        "R6-D02",
+    ),
+    refused(
+        "reserved-row-in-an-update",
+        "validation data whose table lists 6, which the document reserved, in use at offset 0: an update reserves nothing",
+        () => {
+            const pdf = reservingDocument("0000000000 00000 n ").sign();
+            return updateWithRow(pdf, storeObjects(pdf), "6 1\n0000000000 00000 n \n");
+        },
+        "R6-D02",
+    ),
+    refused(
+        "reserved-row-in-a-hybrid-table",
+        "a hybrid file whose table lists 30 in use at offset 0: pdf.js and PDFium keep the row over the stream's entry (the control: r6-a02-freed-control)",
+        reservedInHybrid,
+        "R6-D02",
+    ),
+    {
+        name: "r6-d02-reserved-row-over-a-definition",
+        review: "R6-D02",
+        description:
+            "16 in use, then a table that lists it in use at offset 0; validation data defining it again: a change of the object PDFium may still show",
+        client: "changed",
+        server: "signature_coverage",
+        build: () => regenerated(reservedOverDefinition(), 16, "<< /X1 10 0 R /X2 40 0 R >>", 0),
+    },
+    accepted(
+        "reserved-row-over-a-definition-control",
+        "the same document with validation data alone (the control)",
+        () => reservedOverDefinition().validationData(),
+        "R6-D02",
+    ),
+    accepted(
+        "generation-65536",
+        "the row of object 0, the head of the free list, under generation 65536, as MuPDF writes it",
+        () => headOfGeneration(65536),
+        "R6-D02",
+    ),
+    refused("generation-65537", "the row of object 0 under generation 65537", () => headOfGeneration(65537), "R6-D02"),
+    refused(
+        "generation-65536-of-another-number",
+        "the free row of 6 under generation 65536: only object 0 may carry it",
+        () => reservingDocument("0000000000 65536 f ").sign().validationData(),
+        "R6-D02",
+    ),
+    accepted(
+        "generation-65535-of-another-number",
+        "the free row of 6 under generation 65535 (the control)",
+        () => reservingDocument("0000000000 65535 f ").sign().validationData(),
+        "R6-D02",
     ),
 ];

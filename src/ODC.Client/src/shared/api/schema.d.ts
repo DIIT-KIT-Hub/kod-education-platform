@@ -16943,7 +16943,7 @@ export interface components {
             /**
              * Format: int32
              * @description How many seconds ago that was. Required: one left out would arrive as "just now" and keep the
-             *                 sign-in going without any activity (review SF-7).
+             *                 sign-in going without any activity.
              */
             secondsAgo: null | number;
         };
@@ -18778,7 +18778,7 @@ export interface components {
              */
             announcedFrom: null | string;
             /** @description Whether it ends by itself at the planned end. */
-            endsAutomatically: boolean;
+            endsAutomatically: null | boolean;
             /** @description What the people are told, in Ukrainian. Public. */
             messageUk: null | string;
             /** @description The same in English. */
@@ -19530,6 +19530,8 @@ export interface components {
             /** @description What the contract is about. */
             subject: string;
             prolongation: null | components["schemas"]["ContractProlongation"];
+            /** @description Whether the amount includes VAT. */
+            includesVat: null | boolean;
             /** @description The number the parties gave it. */
             number?: null | string;
             /**
@@ -19544,11 +19546,6 @@ export interface components {
             amount?: null | number;
             /** @description The currency of the amount: three capital Latin letters (ISO 4217). */
             currency?: null | string;
-            /**
-             * @description Whether the amount includes VAT.
-             * @default false
-             */
-            includesVat: boolean;
             /**
              * Format: date
              * @description The first day.
@@ -20853,7 +20850,7 @@ export interface components {
             label: string;
             kind: null | components["schemas"]["DocumentFieldKind"];
             /** @description Whether every document of the type must fill it in. */
-            isRequired: boolean;
+            isRequired: null | boolean;
             /**
              * Format: int32
              * @description The most characters of a text (none: the most its kind allows).
@@ -21643,6 +21640,33 @@ export interface components {
             /** @description Whether a letter names who prepared it. */
             hasExecutor: boolean;
         };
+        /**
+         * @description The letterhead of a type of documents and what the type prints on it, as an administrator sends them: the choice is
+         *     replaced whole, so every flag is named.
+         */
+        DocumentTypeLetterheadInputDto: {
+            /**
+             * Format: uuid
+             * @description The letterhead.
+             */
+            letterheadId: string;
+            /** @description The name of the kind on a general letterhead. */
+            kindName: null | string;
+            /** @description Where the documents are made; a letter has no such line. */
+            place: null | string;
+            /** @description Whether the date and the registration index are printed, or blanks for them. */
+            hasRegistration: null | boolean;
+            /** @description Whether the title is printed as the heading of the text. */
+            hasHeading: null | boolean;
+            /** @description Whether the addressee is printed. */
+            hasAddressee: null | boolean;
+            /** @description Whether a letter names the document it answers. */
+            hasReference: null | boolean;
+            /** @description Whether the positions and names of the signers are printed. */
+            hasSignature: null | boolean;
+            /** @description Whether a letter names who prepared it. */
+            hasExecutor: null | boolean;
+        };
         /** @description A type of documents as authors choose it and the register filters by it. */
         DocumentTypeOptionDto: {
             /**
@@ -21691,11 +21715,11 @@ export interface components {
              */
             sortOrder: number;
             /** @description Whether authors may choose the type. */
-            isActive: boolean;
+            isActive: null | boolean;
             /** @description The template of the registration numbers (none: `{yyyy}/{n}`). */
             numberTemplate: null | string;
             /** @description Whether the type counts on its own, from one every year. */
-            hasOwnNumbers: boolean;
+            hasOwnNumbers: null | boolean;
             /**
              * Format: uuid
              * @description The base route of the organization offered for a new document.
@@ -21703,23 +21727,17 @@ export interface components {
             defaultRouteId: null | string;
             /** @description The own fields in their order. */
             fields: null | components["schemas"]["DocumentFieldDefinitionInputDto"][];
+            /** @description Whether the documents of the type are contracts (a built-in type ignores it). */
+            isContract: null | boolean;
+            /** @description Whether a resolution on a document of the type is given to its people only once its author signed it. */
+            requiresSignedResolutions: null | boolean;
             numberedAt?: null | components["schemas"]["DocumentNumbering"];
             /**
              * Format: uuid
              * @description The journal its documents are registered in, if any.
              */
             journalId?: null | string;
-            /**
-             * @description Whether the documents of the type are contracts (a built-in type ignores it).
-             * @default false
-             */
-            isContract: boolean;
-            letterhead?: null | components["schemas"]["DocumentTypeLetterheadDto"];
-            /**
-             * @description Whether a resolution on a document of the type is given to its people only once its author signed it.
-             * @default false
-             */
-            requiresSignedResolutions: boolean;
+            letterhead?: null | components["schemas"]["DocumentTypeLetterheadInputDto"];
             /** @description The signs by which a file is taken for the type (left out: those the cabinet brings). */
             signs?: null | components["schemas"]["TypeSignInputDto"][];
         };
@@ -22074,7 +22092,7 @@ export interface components {
              * @description Gets or sets the documents. Without any, every file is one, and separate signatures are paired with their originals
              *     by the names.
              */
-            items?: components["schemas"]["ImportItemInputDto"][];
+            items?: null | components["schemas"]["ImportItemInputDto"][];
         };
         /** @description A document found in a file signed elsewhere. */
         ImportedContentDto: {
@@ -22185,11 +22203,11 @@ export interface components {
              */
             documentDate?: null | string;
             /** @description Gets or sets the values of the type's own fields (a field left out has no value). */
-            fields?: components["schemas"]["DocumentFieldInputDto"][];
+            fields?: null | components["schemas"]["DocumentFieldInputDto"][];
             /** @description Gets or sets the tags. */
-            tags?: string[];
+            tags?: null | string[];
             /** @description Gets or sets the counterparties. */
-            counterpartyIds?: string[];
+            counterpartyIds?: null | string[];
         };
         /**
          * @description Why a signature made outside the cabinet is not simply valid.
@@ -22508,22 +22526,16 @@ export interface components {
             name: string;
             kind: null | components["schemas"]["LetterheadKind"];
             layout: null | components["schemas"]["LetterheadLayout"];
-            /**
-             * @description Whether a type may choose it (a new one always may).
-             * @default true
-             */
-            isActive: boolean;
+            /** @description Whether a type may choose it (a new one always may). */
+            isActive: null | boolean;
+            /** @description Whether the unit of the document is printed. */
+            usesDocumentUnit: null | boolean;
             /** @description The higher body. */
             higherBody?: null | string;
             /** @description The full name of the organization (blank: the name in the structure). */
             fullName?: null | string;
             /** @description The short name. */
             shortName?: null | string;
-            /**
-             * @description Whether the unit of the document is printed.
-             * @default false
-             */
-            usesDocumentUnit: boolean;
             /** @description A fixed structural unit. */
             unit?: null | string;
             /** @description The name of the kind of document, for a letterhead of one kind. */
@@ -22632,7 +22644,7 @@ export interface components {
             longestNoticeDays: number;
         };
         /**
-         * @description What a maintenance window closes once it began (ADR 0011).
+         * @description What a maintenance window closes once it began.
          * @enum {unknown}
          */
         MaintenanceMode: "ReadOnly" | "Full";
@@ -22640,7 +22652,7 @@ export interface components {
         MaintenanceOutcome: "Completed" | "Cancelled";
         /**
          * @description Where the cabinet stands at a moment: worked out from the open window and the clock, never stored, so every process
-         *     answers the same without being told that a planned start has come (ADR 0011).
+         *     answers the same without being told that a planned start has come.
          * @enum {unknown}
          */
         MaintenancePhase: "None" | "Announced" | "ReadOnly" | "Full";
@@ -22663,7 +22675,7 @@ export interface components {
              */
             announcedFrom: null | string;
             /** @description Whether it ends by itself at the planned end. */
-            endsAutomatically: boolean;
+            endsAutomatically: null | boolean;
             /** @description What the people are told, in Ukrainian. Public. */
             messageUk: null | string;
             /** @description The same in English. */
@@ -23071,16 +23083,13 @@ export interface components {
             /** @description The code of the category (`GET /api/v1/news-categories`). */
             category: string;
             /** @description Whether the article is pinned. */
-            isPinned: boolean;
+            isPinned: null | boolean;
             /** @description Whether the article is published. */
-            publish: boolean;
+            publish: null | boolean;
             /** @description Whether to remove the cover image. */
             removeCover: boolean;
-            /**
-             * @description Whether readers may comment (default: yes).
-             * @default true
-             */
-            allowComments: boolean;
+            /** @description Whether readers may comment. */
+            allowComments: null | boolean;
         };
         /** @description The view counter of an article after a view was recorded. */
         NewsViewCountDto: {
@@ -23231,9 +23240,11 @@ export interface components {
              * @description The person to chat with.
              */
             userId: string;
-            /** @description The e-mail address of that person, as the people picker answered it. Only a guest of the organization needs it, and only
+            /**
+             * @description The e-mail address of that person, as the people picker answered it. Only a guest of the organization needs it, and only
              *     to begin a chat with somebody they share none with: the picker shows a guest such a person by the whole address alone,
-             *     so the address, not an identifier met elsewhere, is what lets them write. */
+             *     so the address, not an identifier met elsewhere, is what lets them write.
+             */
             email?: null | string;
         };
         /**
@@ -24752,7 +24763,7 @@ export interface components {
             /** @description The official position title. */
             title: null | string;
             /** @description Whether this is the main position. */
-            isPrimary: boolean;
+            isPrimary: null | boolean;
         };
         /** @description Another document of the same counterparty with the same number. */
         PossibleDuplicateDto: {
@@ -24837,7 +24848,7 @@ export interface components {
             canEditTaxNumber: boolean;
             /**
              * @description Whether the owner proved the address (the activation or the code e-mailed to a changed
-             *                 one, review R1-X01); until then the account's e-mails to it name nobody and the profile offers the code.
+             *                 one); until then the account's e-mails to it name nobody and the profile offers the code.
              */
             emailConfirmed: boolean;
         };
@@ -25766,7 +25777,7 @@ export interface components {
             /** @description The granted permission codes. */
             permissions: string[];
             /** @description Whether the role is a leadership position (its holders are listed first in a unit). */
-            isLeadership: boolean;
+            isLeadership: null | boolean;
         };
         /** @description A row of the role grid. */
         RoleListItemDto: {
@@ -25982,18 +25993,15 @@ export interface components {
             /** @description The name. */
             name: string;
             /** @description Whether it is a base route of the organization, offered to every author (needs `documents.routes`). */
-            isShared: boolean;
+            isShared: null | boolean;
             signatureFormat: null | components["schemas"]["SignatureFormat"];
             signaturePackaging: null | components["schemas"]["SignaturePackaging"];
             /** @description The signature level (none: the default of the format). */
             signatureLevel: null | string;
             /** @description The stages in order. */
             stages: components["schemas"]["RouteStageInputDto"][];
-            /**
-             * @description Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA).
-             * @default false
-             */
-            signatureInternational: boolean;
+            /** @description Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA). */
+            signatureInternational: null | boolean;
             /**
              * Format: uuid
              * @description The type of documents a base route is written for (none: any): the conditions of its stages may ask of its own fields
@@ -26240,7 +26248,7 @@ export interface components {
         SendEmailConfirmationRequestDto: {
             /**
              * @description The token of the code the browser holds: the new token accepts that code too, while it is in
-             *                 force (review R1-Y03).
+             *                 force.
              */
             previousToken: null | string;
         };
@@ -26306,7 +26314,7 @@ export interface components {
         };
         /**
          * @description Who checked a signature cryptographically when it was received. No member is zero, so a value nobody set (the
-         *     default) never reads as verified (review R3-N05).
+         *     default) never reads as verified.
          * @enum {unknown}
          */
         SignatureCheck: "Server" | "Library";
@@ -26850,7 +26858,7 @@ export interface components {
              */
             expiresAt: null | string;
         };
-        /** @description One confirmation of a taxpayer number by a signature of the cabinet's statement (review R2-V03). */
+        /** @description One confirmation of a taxpayer number by a signature of the cabinet's statement. */
         TaxNumberEvidenceDto: {
             /**
              * Format: uuid
@@ -26870,7 +26878,7 @@ export interface components {
             statement: string;
         };
         /**
-         * @description Another account holding the same taxpayer number as the one on the card (review R2-V03), shown to a platform
+         * @description Another account holding the same taxpayer number as the one on the card, shown to a platform
          *     administrator only.
          */
         TaxNumberHolderDto: {
@@ -27231,7 +27239,7 @@ export interface components {
              * @description The display order among siblings.
              */
             sortOrder: number;
-            /** @description Whether the unit is active; required, so a form without it deactivates nothing (review R4-A02). */
+            /** @description Whether the unit is active; required, so a form without it deactivates nothing. */
             isActive: null | boolean;
             /**
              * @description The code of an organization in the state register (ЄДРПОУ): left out, it stays as it is; blank, it is
@@ -27352,7 +27360,7 @@ export interface components {
             /** @description The icon name. */
             icon: null | string;
             /** @description Whether units of this type are organizations. */
-            isOrganization: boolean;
+            isOrganization: null | boolean;
             /**
              * Format: int32
              * @description The display order.
@@ -27490,7 +27498,7 @@ export interface components {
             /** @description Gets or sets the name. */
             name: string;
             /** @description Gets or sets a value indicating whether authors may choose the template. */
-            isActive?: boolean;
+            isActive: null | boolean;
         };
         /** @description Body of `PUT /api/v1/profile/tax-number`. */
         UpdateProfileTaxNumberRequestDto: {
@@ -27501,6 +27509,8 @@ export interface components {
         UpdateRegistrationJournalRequestDto: {
             /** @description The name (of a built-in journal it stays). */
             name: string;
+            /** @description Whether documents are registered in it. */
+            isActive: null | boolean;
             /** @description The template of the indexes (none: the default one). */
             indexTemplate?: null | string;
             /**
@@ -27509,11 +27519,6 @@ export interface components {
              * @default 0
              */
             sortOrder: number;
-            /**
-             * @description Whether documents are registered in it.
-             * @default true
-             */
-            isActive: boolean;
             /** @description The units whose documents it takes, with those under them; none for every unit. */
             unitIds?: null | string[];
         };
@@ -27605,16 +27610,16 @@ export interface components {
              * @description How many passkeys the owner added: each signs in without the password and the code; a reset of the password or the authenticator removes them all.
              */
             passkeyCount: number;
-            /** @description Whether the owner proved the address (the activation, or the code e-mailed to an address changed since: review R1-X01); until then the account's e-mails to it name nobody. */
+            /** @description Whether the owner proved the address (the activation, or the code e-mailed to an address changed since); until then the account's e-mails to it name nobody. */
             emailConfirmed: boolean;
-            /** @description Whether the owner bound the taxpayer number to this account by a signature of the cabinet's statement (review R2-W03); shown with the number only (null where the number is not shown). */
+            /** @description Whether the owner bound the taxpayer number to this account by a signature of the cabinet's statement; shown with the number only (null where the number is not shown). */
             taxNumberConfirmed: null | boolean;
             /**
              * Format: date-time
              * @description When that signature bound it, shown with the number only.
              */
             taxNumberConfirmedAt: null | string;
-            /** @description The other accounts that hold the same taxpayer number, for a platform administrator only (review R2-V03: they resolve who the number belongs to); null for anyone else. */
+            /** @description The other accounts that hold the same taxpayer number, for a platform administrator only (they resolve who the number belongs to); null for anyone else. */
             taxNumberHolders: null | components["schemas"]["TaxNumberHolderDto"][];
             /** @description Whether the reader may read the signed statements that bound the account's numbers (a platform administrator: `GET /api/v1/signing/tax-number-evidence/{id}`, audited). */
             canReadTaxNumberEvidence: boolean;
@@ -27694,9 +27699,21 @@ export interface components {
             errors: components["schemas"]["ImportRowErrorDto"][];
             /**
              * Format: int32
-             * @description How many accounts were called to the activation: the new ones and those the import unblocked while they awaited it.
+             * @description How many of the new accounts were e-mailed an invitation: zero while the cabinet sends no e-mail.
              */
             invitationsSent: number;
+            /**
+             * Format: int32
+             * @description How many accounts the import unblocked while they awaited activation: their
+             *                 owners are called to it by e-mail when the cabinet sends e-mail, and the administrator tells them otherwise. They are no new
+             *                 accounts and are not counted among the invitations.
+             */
+            activationCalls: number;
+            /**
+             * @description Whether the cabinet sends e-mail: when it does not, nobody was written to, whatever the import
+             *                 created or unblocked.
+             */
+            emailConfigured: boolean;
         };
         /** @description A row of the user grid. */
         UserListItemDto: {
@@ -27832,7 +27849,7 @@ export interface components {
         };
         /** @enum {unknown} */
         UserStatusFilter: "All" | "Active" | "Blocked" | "AwaitingActivation";
-        /** @description Body of `PUT /api/v1/users/{id}/status`. The state must be named: one left out used to mean a block (review R4-A02). */
+        /** @description Body of `PUT /api/v1/users/{id}/status`. The state must be named: one left out used to mean a block. */
         UserStatusRequestDto: {
             /** @description `true` to activate, `false` to block the account. */
             isActive: null | boolean;
@@ -28339,6 +28356,7 @@ export type DocumentTemplateOptionDto = components['schemas']['DocumentTemplateO
 export type DocumentTextStatus = components['schemas']['DocumentTextStatus'];
 export type DocumentTypeDto = components['schemas']['DocumentTypeDto'];
 export type DocumentTypeLetterheadDto = components['schemas']['DocumentTypeLetterheadDto'];
+export type DocumentTypeLetterheadInputDto = components['schemas']['DocumentTypeLetterheadInputDto'];
 export type DocumentTypeOptionDto = components['schemas']['DocumentTypeOptionDto'];
 export type DocumentTypeRefDto = components['schemas']['DocumentTypeRefDto'];
 export type DocumentTypeRequestDto = components['schemas']['DocumentTypeRequestDto'];

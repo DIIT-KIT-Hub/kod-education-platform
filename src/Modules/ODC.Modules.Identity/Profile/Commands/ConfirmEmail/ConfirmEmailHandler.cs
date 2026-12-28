@@ -18,7 +18,9 @@ namespace ODC.Modules.Identity.Profile.Commands.ConfirmEmail;
 /// the lockout of the sign-in's second factor, so anyone holding a session — or a typo-prone owner — locked the owner
 /// out of signing in. The address is marked confirmed by one statement that holds only while the account still has that
 /// address, with a new concurrency stamp, so neither a change racing it nor a stale save of another request undoes or
-/// misplaces it; it holds only while the sign-in of the request stands (review R1-A02).
+/// misplaces it; it holds only while the sign-in of the request stands (review R1-A02), which is asked before the code is
+/// counted too: a sign-in ended meanwhile neither uses up an attempt of the owner's nor learns whether its code was right
+/// (review R1-B02).
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="account">The current user's account.</param>
@@ -63,6 +65,9 @@ internal sealed class ConfirmEmailHandler(
         {
             return Result.Success();
         }
+
+        // A sign-in that was ended compares no code (review R1-B02), as with the second factor's; the save asks again.
+        await saves.EnsureSignInStandsAsync(user.Id, SignInLock.None, cancellationToken);
 
         // Counted before it is compared (review R1-Q01): parallel requests never compare more codes than the guard allows.
         // Once counted, the attempt is compared and audited whether or not the client still waits (review R1-C01).

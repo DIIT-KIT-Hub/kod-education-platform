@@ -10,6 +10,7 @@ using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
 
@@ -405,6 +406,28 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task The_end_cut_off_the_copies_is_told()
+    {
+        // Review R5-D04: the fragment went without a word, and a line somebody damaged would go the same way.
+        await PrepareAsync();
+        await WriteAsync(1);
+        await SealAsync();
+        var checkpoints = Anchors.Read(Trail, _key.Id).Checkpoints;
+        await using (var stream = new FileStream(Anchors.FileOf(Trail, _key.Id), FileMode.Open, FileAccess.Write))
+        {
+            stream.SetLength(stream.Length - 10);
+        }
+
+        var logger = new RecordingLogger<AuditAnchors>();
+        var anchors = new AuditAnchors(Anchors.Folder, logger);
+
+        Assert.Equal(1, anchors.Append(Trail, checkpoints));
+        Assert.Contains("that are no whole line", Assert.Single(logger.Messages), StringComparison.Ordinal);
+        Assert.Equal(0, anchors.Append(Trail, checkpoints));
+        Assert.Single(logger.Messages);
+    }
+
+    [Fact]
     public async Task Damaged_copies_break_the_trail_without_growing_until_the_operator_accepts_it()
     {
         await PrepareAsync();
@@ -506,6 +529,30 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task An_archive_names_the_entry_whose_date_keeps_older_ones()
+    {
+        // Review R5-C07: one entry of a wrong clock keeps every later one, and the operator was told that none was that old.
+        var connectionString = await PrepareAsync(triggers: true);
+        await WriteAsync(2, at: Cut.AddDays(-20));
+        var later = Assert.Single(await WriteAsync(1, at: Cut.AddDays(30)));
+        await WriteAsync(3, at: Cut.AddDays(-10));
+        var archives = new AuditArchives(null!, null!, null!, null!, null!, null!, _time, Trails());
+        var expected = new AuditArchiveHold(later, Cut.AddDays(30), 3, 3);
+
+        var first = await archives.ArchiveAsync(connectionString, EncryptedFile.NewKey(), "platform", Path.Combine(_folder.Path, "archives"), Cut, Token);
+        Assert.Equal((2L, expected), (first.Count, first.HeldBy));
+
+        // Now it is the first one of the chain, and nothing at all is archived.
+        var second = await archives.ArchiveAsync(connectionString, EncryptedFile.NewKey(), "platform", Path.Combine(_folder.Path, "archives"), Cut, Token);
+        Assert.Equal((0L, (string?)null, expected), (second.Count, second.File, second.HeldBy));
+
+        // An archive by a day after that date holds nothing back.
+        var third = await archives.ArchiveAsync(connectionString, EncryptedFile.NewKey(), "platform", Path.Combine(_folder.Path, "archives"), Cut.AddDays(31), Token);
+        Assert.Null(third.HeldBy);
+        Assert.Equal(4, third.Count);
+    }
+
+    [Fact]
     public async Task Writers_of_one_trail_at_once_take_their_numbers_one_after_another()
     {
         await PrepareAsync();
@@ -603,6 +650,45 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
         // The operator's acceptance, by another process, ends it here too.
         await Trails(services).AcceptAsync(null, Token);
         Assert.Equal(0, await CountBrokenAsync(trails));
+    }
+
+    [Fact]
+    public async Task A_whole_verification_that_did_not_end_is_tried_again_after_an_hour_and_told_when_overdue()
+    {
+        // Review R5-C07: a whole verification that was cut off put the next one off by a whole interval, without a word.
+        var interval = TimeSpan.FromHours(6);
+        await PrepareAsync();
+        var ids = await WriteAsync(3);
+        await using var services = Services();
+        using var registry = new OrganizationRegistry(services.GetRequiredService<IServiceScopeFactory>(), _time);
+        var trails = Trails(services, registry);
+        await trails.VerifyDueAsync(interval, Token);
+
+        // The change of a sealed entry is seen by a whole verification alone.
+        await ExecuteAsync($"UPDATE audit_entries SET details = 'Підмінено' WHERE id = '{ids[0]}'");
+        _time.Advance(TimeSpan.FromMinutes(30));
+        await trails.VerifyDueAsync(interval, Token);
+        Assert.Equal(0, await CountBrokenAsync(trails));
+
+        _time.Advance(interval);
+        await WithoutLinksAsync(() => trails.VerifyDueAsync(interval, Token));
+        _time.Advance(TimeSpan.FromMinutes(15));
+        await trails.VerifyDueAsync(interval, Token);
+        Assert.Equal(0, await CountBrokenAsync(trails));
+
+        _time.Advance(AuditTrails.WholeRetryPause);
+        await trails.VerifyDueAsync(interval, Token);
+        Assert.Equal(1, await CountBrokenAsync(trails));
+        Assert.Equal(0, trails.CountOverdue());
+
+        // None came to its end for two intervals.
+        _time.Advance(interval + interval + TimeSpan.FromMinutes(1));
+        await WithoutLinksAsync(() => trails.VerifyDueAsync(interval, Token));
+        Assert.Equal(1, trails.CountOverdue());
+
+        _time.Advance(AuditTrails.WholeRetryPause);
+        await trails.VerifyDueAsync(interval, Token);
+        Assert.Equal(0, trails.CountOverdue());
     }
 
     /// <summary>
@@ -713,12 +799,13 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     /// The trails, as far as a verification and an acceptance of the platform's trail need them.
     /// </summary>
     /// <param name="services">The services (<see cref="Services"/>).</param>
+    /// <param name="registry">The registry, for a round over every trail.</param>
     /// <returns>The trails.</returns>
-    private AuditTrails Trails(ServiceProvider services)
+    private AuditTrails Trails(ServiceProvider services, OrganizationRegistry? registry = null)
     {
         using var context = new MasterDbContext(database.MasterOptions);
         var master = new MasterDatabase(context.Database.GetConnectionString()!, new DatabaseOptions { SeparateRole = false });
-        return new AuditTrails(services.GetRequiredService<IServiceScopeFactory>(), master, null!, null!, null!, Keys(), Anchors, _time, NullLogger<AuditTrails>.Instance);
+        return new AuditTrails(services.GetRequiredService<IServiceScopeFactory>(), master, registry!, null!, new OrganizationSchema(), Keys(), Anchors, _time, NullLogger<AuditTrails>.Instance);
     }
 
     /// <summary>
@@ -854,6 +941,24 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
         await connection.OpenAsync(Token);
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync(Token);
+    }
+
+    /// <summary>
+    /// Does something while the chain cannot be read (its table has another name).
+    /// </summary>
+    /// <param name="work">The work.</param>
+    /// <returns>A task.</returns>
+    private async Task WithoutLinksAsync(Func<Task> work)
+    {
+        await ExecuteAsync("ALTER TABLE audit_links RENAME TO audit_links_away");
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            await ExecuteAsync("ALTER TABLE audit_links_away RENAME TO audit_links");
+        }
     }
 
     /// <summary>

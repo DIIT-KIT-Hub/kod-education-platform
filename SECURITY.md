@@ -25,7 +25,9 @@ cabinet, its NuGet and npm packages, the .NET runtime, and on the server Postgre
 | medium and low | the next release, at most 90 days |
 
 - `.github/workflows/vulnerabilities.yml` compares the locked packages with the advisories every day and fails on a
-  finding; CI does the same for every change; Dependabot proposes the update. The three days a new version waits
+  finding; CI does the same for every change; Dependabot proposes the update. GitHub starts a schedule only from the
+  default branch, so the daily comparison begins to act once that workflow is merged into `develop`; until then it runs
+  only when somebody starts it by hand (review R7-D04). The three days a new version waits
   (`minimumReleaseAge`, `cooldown`) are skipped for a security fix — by an exception naming that version, removed
   afterwards.
 - A finding that does not affect the cabinet is written down with the reason, in the pull request that ignores it.

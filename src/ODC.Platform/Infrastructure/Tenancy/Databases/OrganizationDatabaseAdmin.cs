@@ -324,8 +324,9 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// <summary>
     /// Brings a database of the organization (its own or the one a backup is restored into) to the latest migration as
     /// its owner and keeps its audit trail append-only for the application role. A database where the application role
-    /// owns anything is refused before the owner runs a statement there
-    /// (<see cref="ApplicationRoleObjects.RefuseAsync"/>, review R2-B01).
+    /// owns anything that could run is refused before the owner runs a statement there
+    /// (<see cref="ApplicationRoleObjects.RefuseAsync"/>, review R2-B01; a large object or a default privilege of the
+    /// role is a warning: review R2-D02).
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="database">The database (null: the organization's own).</param>
@@ -337,7 +338,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         if (databases.HasRoles(organization))
         {
             var inside = new NpgsqlConnectionStringBuilder(databases.OwnerConnectionStringOf(organization)) { Database = database ?? organization.DatabaseName };
-            await ApplicationRoleObjects.RefuseAsync(inside.ConnectionString, OrganizationDatabases.AppRole(organization.DatabaseName), OrganizationDatabases.OwnerRole(organization.DatabaseName), ownedOnly: false, cancellationToken);
+            await ApplicationRoleObjects.RefuseAsync(inside.ConnectionString, OrganizationDatabases.AppRole(organization.DatabaseName), OrganizationDatabases.OwnerRole(organization.DatabaseName), ownedOnly: false, logger ?? NullLogger<OrganizationDatabaseAdmin>.Instance, cancellationToken);
         }
 
         await using var db = OwnerContext(organization, database);
@@ -767,8 +768,10 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// Makes sure that nothing of the master's application role runs as the owner (review R2-B01), before the owner's
     /// migration: takes <c>CREATE</c> on the schema <c>public</c> and on the database from <c>PUBLIC</c> and the role, as far
     /// as the owner may (what remains is refused by <see cref="GrantMasterAsync(MasterDatabase, CancellationToken)"/>), then
-    /// refuses a master where the role owns anything or may create in another schema
-    /// (<see cref="ApplicationRoleObjects.RefuseAsync"/>). Nothing happens when the master has no role of its own.
+    /// refuses a master where the role owns anything that could run or may create in another schema
+    /// (<see cref="ApplicationRoleObjects.RefuseAsync"/>; a large object or a default privilege of the role is a warning,
+    /// which stops neither the start nor an operator's command: review R2-D02). Nothing happens when the master has no
+    /// role of its own.
     /// </summary>
     /// <param name="master">The master database's accounts.</param>
     /// <param name="onlyAdd">Whether nothing is revoked and no privilege refused, only the objects (the operator's
@@ -795,7 +798,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             await TryChangePrivilegesAsync(connection, $"REVOKE CREATE ON DATABASE {Quote(master.DatabaseName)} FROM {grantees}", cancellationToken);
         }
 
-        await RefuseObjectsInMasterAsync(master, onlyAdd, cancellationToken);
+        await RefuseObjectsInMasterAsync(master, onlyAdd, logger ?? NullLogger<OrganizationDatabaseAdmin>.Instance, cancellationToken);
     }
 
     /// <summary>
@@ -898,7 +901,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// nothing of any other table (the log; <see cref="MasterAccessOf"/>); no <c>CREATE</c> on the schema or the database. The grants
     /// follow the model at every start, so no default privileges are left: a table the owner creates later — the log's,
     /// which the sink may create at any time (review R2-X01) — gives the role nothing until a start that knows it.
-    /// A master where the role owns anything is refused, by an operator's repair too (review R2-B01).
+    /// A master where the role owns anything that could run is refused, by an operator's repair too (review R2-B01).
     /// <c>CREATE</c> on the schema is taken from <c>PUBLIC</c> (review R2-X04: a database brought from PostgreSQL 14 or
     /// older keeps that grant, and whoever may create there may put a table or function of their own in the way of the
     /// cabinet's), and on the database from <c>PUBLIC</c> and the role (review R2-A02: a schema named like the owner comes
@@ -970,7 +973,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
             await RefuseMembershipsAsync(connection, role, cancellationToken);
         }
 
-        await RefuseObjectsInMasterAsync(master, onlyAdd, cancellationToken);
+        await RefuseObjectsInMasterAsync(master, onlyAdd, logger ?? NullLogger<OrganizationDatabaseAdmin>.Instance, cancellationToken);
         await GrantOrCheckAsync(
             connection,
             $"GRANT CONNECT ON DATABASE {Quote(master.DatabaseName)} TO {app}",
@@ -1304,15 +1307,17 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     }
 
     /// <summary>
-    /// Refuses a master where the application role owns anything or, at a start, may create in a schema beside
-    /// <c>public</c> (<see cref="ApplicationRoleObjects.RefuseAsync"/>).
+    /// Refuses a master where the application role owns anything that could run or, at a start, may create in a schema
+    /// beside <c>public</c> (<see cref="ApplicationRoleObjects.RefuseAsync"/>); a large object or a default privilege of
+    /// the role is a warning (review R2-D02).
     /// </summary>
     /// <param name="master">The master database's accounts.</param>
     /// <param name="onlyAdd">Whether only the objects are looked for (the operator's repair).</param>
+    /// <param name="log">Where the warnings go.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private static Task RefuseObjectsInMasterAsync(MasterDatabase master, bool onlyAdd, CancellationToken cancellationToken)
-        => ApplicationRoleObjects.RefuseAsync(master.OwnerConnectionString, master.ApplicationRole, master.OwnerName ?? "<the owner's account>", ownedOnly: onlyAdd, cancellationToken);
+    private static Task RefuseObjectsInMasterAsync(MasterDatabase master, bool onlyAdd, ILogger log, CancellationToken cancellationToken)
+        => ApplicationRoleObjects.RefuseAsync(master.OwnerConnectionString, master.ApplicationRole, master.OwnerName ?? "<the owner's account>", ownedOnly: onlyAdd, log, cancellationToken);
 
     /// <summary>
     /// Reads the tables of the schema <c>public</c> of the master: whether the connection's account owns them (as a member
@@ -1643,7 +1648,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
     /// database <c>pg_upgrade</c> brought from PostgreSQL 14 or older, where it stays the superuser's) changes nothing for
     /// these statements — PostgreSQL only warns —, so what the roles hold there is read back: the owner must create in it,
     /// the application role use it and create nothing, or the organization stays unavailable with the statements to run.
-    /// It stays so, too, while the application role owns anything there (review R2-B01), checked first: the statements
+    /// It stays so, too, while the application role owns anything there that could run (review R2-B01), checked first: the statements
     /// below run with the administration account's and the owner's rights.
     /// </summary>
     /// <param name="organization">The organization.</param>
@@ -1655,7 +1660,7 @@ public sealed partial class OrganizationDatabaseAdmin(OrganizationDatabases data
         var (ownerRole, appRole) = (OrganizationDatabases.OwnerRole(organization.DatabaseName), OrganizationDatabases.AppRole(organization.DatabaseName));
         var owner = Quote(ownerRole);
         var app = Quote(appRole);
-        await ApplicationRoleObjects.RefuseAsync(databases.AdministrationConnectionString(database), appRole, ownerRole, ownedOnly: false, cancellationToken);
+        await ApplicationRoleObjects.RefuseAsync(databases.AdministrationConnectionString(database), appRole, ownerRole, ownedOnly: false, logger ?? NullLogger<OrganizationDatabaseAdmin>.Instance, cancellationToken);
         await using var inside = await OpenAsync(database, cancellationToken);
 
         // The grants before the revocation: the application role never loses the schema it uses through PUBLIC.

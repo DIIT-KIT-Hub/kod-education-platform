@@ -33,6 +33,18 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// section is an empty table whose stream comes before the older table with the free rows, for pdf.js too.
 /// </para>
 /// <para>
+/// Three forms common writers produce are read as every viewer reads them (review R6-D02; the reader refused them, and
+/// with them most files of Acrobat, macOS, iOS and Google Docs). A table's row <c>0000000000 00000 n</c> is a number
+/// reserved and never written, so it is a free entry here (<see cref="PdfXrefSection.ReadTable"/>): free for
+/// <see cref="Entry"/> and <see cref="InUse"/>, and under it an older definition is kept like under any free row
+/// (<see cref="EverUsed"/>, <see cref="LastDefinition"/>: PDFium keeps an older definition of a higher generation or
+/// in an object stream), so an update that defines the number changes that object or adds a new one by the usual rules.
+/// Not the number of the file's first object, which poppler would read for it (<see cref="IsReserved"/>), and not in a
+/// hybrid file's table, where pdf.js and PDFium keep the row over the stream's entry. The free row of object 0 may
+/// carry generation 65536 (MuPDF). And an object stream's <c>/Extends</c> is not followed, as no viewer follows it
+/// (<see cref="PdfObjectStream"/>): an object stands in an object stream only where an entry names it.
+/// </para>
+/// <para>
 /// The structures known to send pdf.js to rebuild the cross-reference from the text of the file are refused too (reviews
 /// R6-Z01, R6-A01, R6-A02, found in the source of pdf.js 6.5): the rebuilt file may show an object no entry names, which
 /// refers to a number an update adds later, unseen by the check. Besides what the sections and streams refuse: a
@@ -132,6 +144,11 @@ internal sealed class PdfFile
     private bool _mergingStream;
 
     /// <summary>
+    /// The number the file's first object is written under, once asked for; -1 when the file begins with no integer.
+    /// </summary>
+    private int? _firstNumber;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PdfFile"/> class.
     /// </summary>
     /// <param name="pdf">The whole file.</param>
@@ -205,6 +222,14 @@ internal sealed class PdfFile
                 if (!stream.TryInteger(out var streamAt))
                 {
                     throw PdfStructureException.Malformed("/XRefStm is no integer.");
+                }
+
+                // A row "in use at offset 0" is an entry in use for pdf.js and PDFium, which keep it over whatever the
+                // stream says of the number; taken as free here, the stream would place the number (review R6-D02).
+                // No writer of hybrid files reserves numbers so.
+                if (section.Reserves)
+                {
+                    throw PdfStructureException.Malformed("A hybrid file's table lists an object in use at offset 0.");
                 }
 
                 file._mergingStream = true;
@@ -793,7 +818,7 @@ internal sealed class PdfFile
         var start = parser.Position;
         if (!streamOnly && parser.TryReadKeyword("xref"u8))
         {
-            return PdfXrefSection.ReadTable(parser, start, _budget, Merge);
+            return PdfXrefSection.ReadTable(parser, start, _budget, Merge, IsReserved);
         }
 
         var stream = PdfObject.Read(parser, build: true, references: null, DirectLength);
@@ -805,6 +830,27 @@ internal sealed class PdfFile
         parser.CheckReadAhead(1);
         var data = PdfStreams.Decode(_pdf, stream.DataStart, stream.DataLength, stream.Value, _budget);
         return PdfXrefSection.ReadStream(start, stream.Number, stream.Value, data, _budget, Merge);
+    }
+
+    /// <summary>
+    /// Tells whether a table's row "in use at offset 0, generation 0" of a number is a number its writer reserved and
+    /// never wrote, free for every viewer (review R6-D02, <see cref="PdfXrefSection.ReadTable"/>): any number but the
+    /// one the file's first object is written under. pdf.js, PDFium, MuPDF and qpdf read nothing at offset 0, but
+    /// poppler reads on from there past the header's comments and takes the first object of the file when it carries
+    /// that number, whatever the entries say of it; no writer reserves the number of an object it wrote.
+    /// </summary>
+    /// <param name="number">The object number.</param>
+    /// <returns>Whether it is.</returns>
+    private bool IsReserved(int number)
+    {
+        if (_firstNumber is null)
+        {
+            var parser = new PdfParser(_pdf, 0, Length, _budget);
+            parser.SkipBlank();
+            _firstNumber = parser.TryReadInteger(out var first) && first is >= 0 and <= int.MaxValue ? (int)first : -1;
+        }
+
+        return number != _firstNumber;
     }
 
     /// <summary>

@@ -14,5 +14,11 @@
   "Назва виду на бланку": "Document type name on the letterhead",
   "Поштова адреса": "Postal address",
   "Вебсайт": "Website",
-  "Місце складання": "Place of issue"
+  "Місце складання": "Place of issue",
+  "Дата й індекс на бланку": "Date and index on the letterhead",
+  "Заголовок на бланку": "Heading on the letterhead",
+  "Адресат на бланку": "Addressee on the letterhead",
+  "Посилання на вхідний документ на бланку": "Reference to the incoming document on the letterhead",
+  "Підпис на бланку": "Signature on the letterhead",
+  "Виконавець на бланку": "Prepared by on the letterhead"
 }

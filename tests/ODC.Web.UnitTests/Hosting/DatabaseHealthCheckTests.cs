@@ -142,6 +142,33 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
         Assert.Contains($"older than {minimum}", result.Description, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task A_trail_not_verified_whole_for_two_intervals_makes_the_cabinet_degraded()
+    {
+        // Review R5-C07: a whole verification that never came to its end was only a line of the log.
+        database.Reset();
+        await RequireCurrentServerAsync();
+        await using var services = Services();
+        var scopes = services.GetRequiredService<IServiceScopeFactory>();
+        using var registry = new OrganizationRegistry(scopes, TimeProvider.System);
+        var clock = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var keys = Keys(clock);
+        var interval = TimeSpan.FromHours(6);
+
+        // Nothing answers at the address of the trail's database, so no verification comes to its end.
+        var unreachable = new MasterDatabase("Host=127.0.0.1;Port=1;Database=none;Username=none;Timeout=2", new DatabaseOptions { SeparateRole = false });
+        var trails = new AuditTrails(scopes, unreachable, registry, null!, new OrganizationSchema(), keys, null!, clock, NullLogger<AuditTrails>.Instance);
+        var check = Check(services, registry, new OutboxStatus(), keys, clock, trails: trails);
+
+        await trails.VerifyDueAsync(interval, Token);
+        clock.Advance(interval + interval);
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        var degraded = await check.CheckHealthAsync(new HealthCheckContext(), Token);
+        Assert.Equal((HealthStatus.Degraded, "1 audit trails were not verified whole in time."), (degraded.Status, degraded.Description));
+    }
+
     /// <summary>
     /// The key of the chains, given instead of the master's secret.
     /// </summary>
@@ -163,11 +190,12 @@ public sealed class DatabaseHealthCheckTests(PostgresDatabase database) : IClass
     /// <param name="keys">The key of the chains.</param>
     /// <param name="clock">The clock.</param>
     /// <param name="minimum">The oldest server release the operator trusts, if set.</param>
+    /// <param name="trails">The chains of the audit trails (none: some that no background work verified).</param>
     /// <returns>The check.</returns>
-    private static DatabaseHealthCheck Check(ServiceProvider services, OrganizationRegistry registry, OutboxStatus outbox, AuditChainKeys keys, TimeProvider clock, string? minimum = null)
+    private static DatabaseHealthCheck Check(ServiceProvider services, OrganizationRegistry registry, OutboxStatus outbox, AuditChainKeys keys, TimeProvider clock, string? minimum = null, AuditTrails? trails = null)
     {
         var scopes = services.GetRequiredService<IServiceScopeFactory>();
-        var trails = new AuditTrails(scopes, null!, registry, null!, new OrganizationSchema(), keys, null!, clock, NullLogger<AuditTrails>.Instance);
+        trails ??= new AuditTrails(scopes, null!, registry, null!, new OrganizationSchema(), keys, null!, clock, NullLogger<AuditTrails>.Instance);
         return new DatabaseHealthCheck(scopes, registry, new OrganizationSchema(), outbox, trails, Options.Create(new DatabaseOptions { MinimumServerVersion = minimum }), clock);
     }
 

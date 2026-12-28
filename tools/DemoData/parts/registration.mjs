@@ -111,6 +111,8 @@ async function makeTypes(world, organization, clerk, journals) {
         // Another part may have given the name to a type of its own.
         const name = present.some(t => t.name.toLowerCase() === type.name.toLowerCase()) ? `${type.name} (журнал)` : type.name;
         const created = await world.attempt(`type ${type.code}`, () => browser.post('/api/v1/document-types', {
+            isContract: false,
+            requiresSignedResolutions: false,
             ...type,
             name,
             sortOrder: 300 + index * 10,

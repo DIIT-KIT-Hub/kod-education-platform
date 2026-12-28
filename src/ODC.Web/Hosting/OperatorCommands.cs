@@ -341,7 +341,7 @@ internal static partial class OperatorCommands
             // A master a cut-off restore left holds the copy's sign-ins and decisions still (review R5-C06).
             if (await services.GetRequiredService<PlatformRestoreCompletion>().IsPendingAsync(cancellationToken))
             {
-                await error.WriteLineAsync("A restore of the platform is not finished: run it again with the same folder (restore platform FOLDER), or run migrate or start the cabinet, which finish it. Nothing was done.".AsMemory(), cancellationToken);
+                await error.WriteLineAsync("A restore of the platform is not finished: run it again with the same folder (restore platform FOLDER); migrate and a start of the cabinet finish it too once its dump went in, and say so when it did not. Nothing was done.".AsMemory(), cancellationToken);
                 return 1;
             }
 
@@ -352,7 +352,31 @@ internal static partial class OperatorCommands
         {
             case "migrate" when command.Length == 1:
                 {
-                    await services.GetRequiredService<DatabaseInitializer>().InitializeAsync(cancellationToken);
+                    var start = services.GetRequiredService<DatabaseInitializer>();
+                    await start.InitializeAsync(cancellationToken);
+
+                    // A restore of the platform that was cut off is finished by these steps: the operator sees what it
+                    // cancelled and erased here, as the restore itself would have shown it (review R5-D07).
+                    if (start.FinishedRestore is { } finished)
+                    {
+                        await output.WriteLineAsync("A restore of the platform that was cut off was finished:".AsMemory(), cancellationToken);
+                        await ReportPlatformRestoreAsync(finished, services.GetRequiredService<ErasureLedger>().File, output, error, cancellationToken);
+                        await output.WriteLineAsync("Check the platform's trail (audit-verify platform) and restore every organization whose database is gone (restore CODE FOLDER --without-trail) before the servers start.".AsMemory(), cancellationToken);
+                    }
+
+                    // Databases older than the record of the erased accounts (a physical restore of the cluster to an
+                    // earlier moment) hold the data of people erased since: said here too, not in the log alone (review
+                    // R5-D02). It fails nothing: the databases are migrated, and the operator decides what follows.
+                    if (start.ReturnedErasures.Count > 0)
+                    {
+                        await error.WriteLineAsync($"The master database holds the data of {start.ReturnedErasures.Count} account(s) that {services.GetRequiredService<ErasureLedger>().File} names as erased: the databases are older than that record, so whatever was erased, deleted or cancelled since is not in them.".AsMemory(), cancellationToken);
+                        foreach (var account in start.ReturnedErasures)
+                        {
+                            await error.WriteLineAsync($"  {account}".AsMemory(), cancellationToken);
+                        }
+
+                        await error.WriteLineAsync("Before people work in the cabinet: erase these accounts again (anonymize-account EMAIL --yes, each blocked and without a position first) and check every organization whose deletion was decided or cancelled since (docs/INCIDENT-RESPONSE.md).".AsMemory(), cancellationToken);
+                    }
 
                     // An organization whose lifecycle lock another operation held past Organizations:StartLockWaitSeconds
                     // was left out (review R4-Y04): it is named, and the command fails, so the operator runs it again.
@@ -388,7 +412,7 @@ internal static partial class OperatorCommands
                     await output.WriteLineAsync($"platform: {written.Folder} (it opens with the certificate of DataProtection:CertificatePath: keep that certificate and its password apart from the backups)".AsMemory(), cancellationToken);
                     foreach (var unreadable in written.UnreadableFiles)
                     {
-                        await error.WriteLineAsync($"platform: no key in the backup opens the file {unreadable}; it is in the backup as it is.".AsMemory(), cancellationToken);
+                        await error.WriteLineAsync($"platform: the file does not read with the keys in the backup: {unreadable}. It is in the backup as it is.".AsMemory(), cancellationToken);
                     }
 
                     if (written.UnreadableFiles.Count > 0)
@@ -1110,7 +1134,14 @@ internal static partial class OperatorCommands
         try
         {
             var done = await archive();
-            await output.WriteLineAsync(done.File is null ? $"{trail}: no entry that old" : $"{trail}: {done.Count} entries → {done.File} (SHA-256 {done.Sha256})");
+            var nothing = done.HeldBy is null ? $"{trail}: no entry that old" : $"{trail}: nothing was archived";
+            await output.WriteLineAsync(done.File is null ? nothing : $"{trail}: {done.Count} entries → {done.File} (SHA-256 {done.Sha256})");
+            if (done.HeldBy is { } held)
+            {
+                // An archive takes the beginning of the chain only: whoever reads the trail must know why older entries stay.
+                await output.WriteLineAsync(string.Create(CultureInfo.InvariantCulture, $"{trail}: {held.Kept} older entries stay: they stand in the chain after the entry {held.Entry} dated {held.OccurredAt.ToUniversalTime():u} (link {held.Sequence}). An archive by a day after that date takes them, once that day has come; a date in the future means a wrong clock or a row somebody inserted"));
+            }
+
             return 0;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

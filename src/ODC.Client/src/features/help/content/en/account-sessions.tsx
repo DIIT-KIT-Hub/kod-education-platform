@@ -44,8 +44,8 @@ export function Content() {
                 This signs you out of this browser only. To end your other sessions, use the page <Ref to="profile-sessions" />.
             </p>
             <Note title="If you see “Sign-out not finished”">
-                There is no connection to the server, so the session in this browser is still active. Don't close the tab: the cabinet
-                finishes signing out as soon as the connection is back.
+                There is no connection to the server, so the session in this browser is still active. Don't close this tab: the cabinet
+                finishes signing out as soon as the connection is back. Close the cabinet's other tabs: they still show your data.
             </Note>
             <h2>When sessions on other devices end</h2>
             <p>Other devices lose access within seconds if:</p>

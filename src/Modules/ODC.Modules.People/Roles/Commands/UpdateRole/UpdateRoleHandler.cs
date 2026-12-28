@@ -64,7 +64,7 @@ internal sealed class UpdateRoleHandler(
 
         var saved = await DomainErrors.RunGuardedAsync(async () =>
         {
-            role.Update(data.Name, data.Description, data.IsLeadership);
+            role.Update(data.Name, data.Description, data.IsLeadership!.Value);
             role.SetPermissions(data.Permissions);
             audit.Add(AuditActions.RoleChanged, nameof(Role), role.Id.ToString(), $"Змінено роль «{role.Name}»: {string.Join(", ", role.Permissions.Select(static p => p.ClaimValue))}");
             if (await RoleRules.SaveAsync(db, role, cancellationToken) is { } taken)

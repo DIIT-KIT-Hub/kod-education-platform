@@ -84,7 +84,7 @@ public sealed class NewsTests(OdcApplication app)
     /// </summary>
     /// <param name="title">The title.</param>
     /// <returns>The request.</returns>
-    private static NewsRequestDto Article(string title) => new(title, title, $"<p>{title}</p>", "feature", false, true, false);
+    private static NewsRequestDto Article(string title) => new(title, title, $"<p>{title}</p>", "feature", false, true, false, true);
 
     /// <summary>
     /// Publishes an article.

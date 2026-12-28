@@ -154,8 +154,8 @@ internal sealed class DocumentService(
     /// <summary>
     /// The refusal of the author who would take the document from under a signer: while another person holds the signing
     /// turn, the document is neither withdrawn nor given another file. The turn ends by itself
-    /// (<see cref="SignatureChain.TurnDuration"/>, at most <see cref="SignatureChain.LongestTurn"/>), so the author only
-    /// waits.
+    /// (<see cref="SignatureChain.TurnDuration"/>, at most <see cref="SignatureChain.LongestTurn"/>), so the author waits
+    /// for that end, unless the signer takes a new turn.
     /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="userId">The author.</param>

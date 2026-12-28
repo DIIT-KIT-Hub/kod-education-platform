@@ -147,7 +147,13 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   (`watchIdentity`): the page forgets everything and leaves only when `/auth/context` names somebody else or nobody; the
   messages share one question, at most one every two seconds (review R6-C04). A page that would lose something for good
   (recovery codes, an
-  unfinished sign-out) holds the tab with `usePageHold`; it must show no data of the cabinet.
+  unfinished sign-out) holds the tab with `usePageHold`; it must show no data of the cabinet. So recovery codes made in the
+  profile (new codes, a new authenticator) are shown on a page of their own, `NewRecoveryCodesPage`
+  (`/profile/recovery-codes`: in the first chunk, outside the shell, no loader; review R6-C05): the cards hand the codes
+  over in the memory of the tab (`features/profile/lib/newRecoveryCodes.ts`, never the cache, the history or the storage),
+  the page ends the live connection, whose question about the sign-in would lead away, and «Повернутися до профілю» asks
+  the server who is signed in: the same person goes back inside the application, anybody else gets a full load. Without
+  codes (a reload, the address, "back") it leads to `/profile/security`.
 - **The live connection asks before it tries again** (`shared/realtime/live.ts`): after a failed start, a failed reconnect or
   a close by the server it calls `GET /api/v1/auth/session` through `api`; a 401 ends the connection and leads to the
   sign-in page, anything else keeps the growing pauses. SignalR's own errors tell no 401 from a network failure.
@@ -189,7 +195,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   through `signOut` (`features/auth/lib/signOut.ts`): a server that does not answer keeps nothing of the person in the tab, and
   `SignOutPage` (`/account/sign-out`, in the first chunk; only with the history state of a
   sign-out asked for here, which names the account: somebody else who signed in meanwhile stays signed in) says so and repeats
-  it — on `online`, every 15 s and on demand (audit WEB-08). The `returnUrl` of a guard
+  it — on `online`, every 15 s and on demand (audit WEB-08). Only the account is compared, a decision (review R6-C05): the
+  same person who signed in again meanwhile is signed out too, the safe side. The other tabs still find the sign-in and keep
+  their data on the screen, so the page tells the person to close them (review R6-D06). The `returnUrl` of a guard
   is the route without the organization's prefix (`returnPathOf`), which the router adds back. Guards in `app/router/guards.ts`
   (`requireReadyUser`: signed in with a photo; `requireUser`, `requireAnonymous`, `requireActivation`;
   `requirePermission(a, b, …)` lets a route through with any of the permissions, `adminPermissions` for `/admin`).
@@ -299,7 +307,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   and sends nothing. A PDF that carries signatures inside is another file than the registered one, and the text says so.
 - **Viewing a file** (`shared/preview`): `FilePreviewDialog` opens a PDF in `PdfDialog` and the rest in `FilePreview` by
   `previewKind`: PNG and JPEG as an `<img>` of a `blob:` URL (never SVG; one whose header declares more than
-  `maxImagePixels`, 50 million, is not given to the browser's decoder: `imagePixels`, security test S10-03), TXT, XML and JSON as text, CSV as a table — the first
+  `maxImagePixels`, 64 million like the server's limit of a photo, is not given to the browser's decoder: `imagePixels`, security test S10-03), TXT, XML and JSON as text, CSV as a table — the first
   200 KB, 200 rows and 50 columns, and it says when it shows a part. The encoding is that of the byte order mark, else UTF-8,
   else Windows-1251. The bytes pass the same SHA-256 check as a PDF, and a file is never inserted as HTML.
 - **Reading a PDF** (`shared/pdf`): `PdfDialog` (a `full` `Dialog`) → `PdfViewer` (page number, zoom, download, the pages
@@ -309,17 +317,25 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   it starts itself and always ends (`task.destroy()` does not end a worker given as a port), draws the page to a canvas
   with the text layer over it, and gives pdf.js the values of form fields that have no appearance of their own
   (`keepFormValues`: it would leave them out silently). A signer must never miss a part of a page: pdf.js skips what it
-  cannot read without an error, so the file is read with `stopAtErrors`, `isComplete` checks after each drawing that no image
-  or font failed and that every field value and annotation has its commands, and a page that lacks something is drawn from a
+  cannot read without an error, so the file is read with `stopAtErrors`, `isComplete` checks after each drawing that the
+  commands came to their end (`watchEnd`, review R6-D01: pdf.js draws what stands before an error and says nothing; it wraps
+  the private `_renderPageChunk`, so after an update of pdf.js run `e2e/documents.spec.ts`: without the method every page is
+  named as not whole), that no image
+  or font failed — one over `maxImagePixels` is not decoded (R6-D04) — and that every field value and annotation has its commands, and a page that lacks something is drawn from a
   second, tolerant reading and named in the viewer's alert (`DrawnPage.complete`). Scripts, links and fields are never active; a file with scripts or
   a dynamic form (XFA) says so. Scripts are looked for in the document, its form fields and every page (`isScripted`),
   never with pdf.js's `hasJSActions`, which takes every signature field for a script; a widget without an appearance
-  counts as missing, except an unsigned signature field (review R6-C03). The plugin `pdfViewerFiles` of `vite.config.ts`
+  counts as missing, except an unsigned signature field (review R6-C03). What the screen does not show is told too: layers
+  that are off, annotations only for printing, embedded files (`layered`, `printOnly`, `attached`; review R3-C06), and the text
+  of a layer that is off is left out of the text layer (`shownTextOf`), or a screen reader would read it aloud. `readsAlike`
+  (`pdfAgreement.ts`) refuses what programs are known to read in two ways: what the strict reader refuses, a page tree whose
+  `/Count`, `/Type`, `/Kids` or `/Parent` disagree (an exact copy of the root may be the parent: the IIT library writes one)
+  and a stream with `/F` or `/DP` (R6-D03); it is a list, not a proof. The plugin `pdfViewerFiles` of `vite.config.ts`
   copies the worker, character maps, fonts
   and image decoders into `assets/pdf/<version>/` — names without a hash, since pdf.js builds the addresses itself —, which
   the server answers with a CSP without network, so the page fetches those files for the worker (`useWorkerFetch: false`).
   Unit tests stand in for pdf.js; `e2e/documents.spec.ts` reads a real file (`e2e/support/pdf.ts`: a script, a field
-  without an appearance, twelve pages; a damaged scan).
+  without an appearance, twelve pages; a damaged scan; pages an error cuts off; layers, print-only parts and embedded files).
 - **Chats on touch screens** (`(hover: none)`): a tap on a message or its three dots opens its actions (one message at a
   time, the id in `MessageList`), Enter starts a new line. An unsent text is kept per person, organization and chat in the
   memory of the page only (`shared/lib/messageDrafts.ts`, forgotten by `forgetSignedOut`), never in the browser's storage.
@@ -392,7 +408,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   cross-reference as a viewer reads it, never by searching its text: `pdfStructure.ts` (`PdfParser` without recursion,
   `PdfFile`: `startxref`, tables, cross-reference streams with PNG predictors, `/Prev`, hybrid `/XRefStm`, object
   streams, Flate through `DecompressionStream`; `PdfUpdate`: what follows a signed version, byte by byte, every object
-  listed exactly where it stands, the revisions a viewer reaches from the last `startxref` of the file; `PdfBudget` with the server's `PdfLimits`, a deadline and the objects built once per reading — no object may lie inside another; its revisions, references and the memory it keeps bounded, every comparison of the rules counted, a `/Length` by reference only an integer object, never a stream nor a cycle; the header at byte 0, the last `startxref` within the last 1024 bytes followed only by its offset, `%%EOF` and white space, no linearization claiming the whole file — its numbers read in any real form, a `/L` that is no whole number refused, R3-X02: `checkFileEndsAsViewersRead`, reviews R3-W01–W04; a number a newer section frees while an older one defines it is free, but its newest definition in use is kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`: PDFium frees nothing for a classic table's free row, whatever its generation (R6-Z05); a cross-reference stream's free entry does free it there, the reading keeps it in both cases), a definition after the newest signature changes it and keeps its generation (R6-Y02), and the references of the file and the objects laid side by side take it too, its object stream opened (`scanReferences`, `checkAlone`, R6-Y01, R6-Y04); every trailer after the signed version keeps a direct integer `/Size` never below the signed version's and above every number in use (`trailersKeep`, R6-Y03); a hybrid file read by its `/XRefStm`, refused when its table places a number elsewhere or the stream frees it (`PdfFile.merge`, R3-X01), or when the table frees a number its stream places and anything refers to it (`checkFreedByTable`, R6-A02: pdf.js keeps the table's row); none of the structures known to send pdf.js to rebuild the cross-reference from the text of the file — an object stream of a generation other than 0, a slot of one that is not exactly one value though no entry names it (`readSlots`, R6-A01), a reference of another generation than its object's, object 0 in use and the rest of the list in the root guide: `checkGeneration`, `checkHeld`, `checkReferences`, `checkCatalog`, `checkReadAhead`, R6-Z01; the list is what pdf.js's source shows, not a proof, so an update is also refused when its raw bytes hide an object or a trailer such a rebuilding would find: `checkNothingHidden` (only the update's bytes: what the signed version hides is not searched, since real files hold such bytes, so there the list alone protects, R6-B02); no array spread into a call: `pushEach`, R6-X03) and `pdfSignatures.ts`
+  listed exactly where it stands, the revisions a viewer reaches from the last `startxref` of the file; `PdfBudget` with the server's `PdfLimits`, a deadline and the objects built once per reading — no object may lie inside another; its revisions, references and the memory it keeps bounded, every comparison of the rules counted, a `/Length` by reference only an integer object, never a stream nor a cycle; the header at byte 0, the last `startxref` within the last 1024 bytes followed only by its offset, `%%EOF` and white space, no linearization claiming the whole file — its numbers read in any real form, a `/L` that is no whole number refused, R3-X02: `checkFileEndsAsViewersRead`, reviews R3-W01–W04; a number a newer section frees while an older one defines it is free, but its newest definition in use is kept (`PdfFile.everUsed`, `lastDefinition`, `lastInUse`: PDFium frees nothing for a classic table's free row, whatever its generation (R6-Z05); a cross-reference stream's free entry does free it there, the reading keeps it in both cases), a definition after the newest signature changes it and keeps its generation (R6-Y02), and the references of the file and the objects laid side by side take it too, its object stream opened (`scanReferences`, `checkAlone`, R6-Y01, R6-Y04); every trailer after the signed version keeps a direct integer `/Size` never below the signed version's and above every number in use (`trailersKeep`, R6-Y03); a hybrid file read by its `/XRefStm`, refused when its table places a number elsewhere or the stream frees it (`PdfFile.merge`, R3-X01), or when the table frees a number its stream places and anything refers to it (`checkFreedByTable`, R6-A02: pdf.js keeps the table's row); none of the structures known to send pdf.js to rebuild the cross-reference from the text of the file — an object stream of a generation other than 0, a slot of one that is not exactly one value though no entry names it (`readSlots`, R6-A01), a reference of another generation than its object's, object 0 in use and the rest of the list in the root guide, with the three forms of common writers it takes (R6-D02: `/Extends`, a reserved row `0000000000 00000 n`, generation 65536 of object 0): `checkGeneration`, `checkHeld`, `checkReferences`, `checkCatalog`, `checkReadAhead`, R6-Z01; the list is what pdf.js's source shows, not a proof, so an update is also refused when its raw bytes hide an object or a trailer such a rebuilding would find: `checkNothingHidden` (only the update's bytes: what the signed version hides is not searched, since real files hold such bytes, so there the list alone protects, R6-B02); no array spread into a call: `pushEach`, R6-X03) and `pdfSignatures.ts`
   (`readPdfSignatures`: the signature dictionaries a viewer reaches, the time-stamps and whether the newest signature
   covers the file but its B-LT/B-LTA data, by the server's `PdfIncrement` rules — validation data may add only what a
   `/DSS` reaches: `servesTheStore`, R3-X01; `agreesWithLibrary`; the XMP metadata of a time-stamp's update compared by `pdfMetadata.ts`, a small XML reader of its own: the worker has no DOM; linear in the XML and within the reading's deadline, R6-X01). Anything it
@@ -543,6 +559,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   signs in, by the cookie `__Host-odc.push` (a digest of the address). Signing out removes both.
 - No text says that a signature is recognized in the EU, that a pack's form is approved, or that an imported signature was
   accepted by the cabinet.
+
 ## Design system
 
 - **The person's own colours** (`ColorsCard` in the profile: ready sets, the four fields folded under «Власні кольори» unless

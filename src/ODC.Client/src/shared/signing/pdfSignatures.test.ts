@@ -1150,6 +1150,19 @@ describe("what makes pdf.js rebuild the cross-reference (R6-A01, R6-A02)", () =>
         expect(await holding("<< /A 40 0 R /B 4 9 R >>"), "references of a slot nothing names").toBe("signed");
     });
 
+    it("reads every slot of the signed version also when the validation data add no object (R6-D05)", async () => {
+        // Only the catalog written again, with an empty store: no rule asks what the signed version refers to, so nothing
+        // but the reading of the whole signed version (`isValidationData`) meets the slot.
+        const stored = (object: string) => {
+            const pdf = compressedDocument({ more: [[30, object]] }).sign();
+            const catalog = pdf.catalog().replace(" >>\nendobj\n", " /DSS << >> >>\nendobj\n");
+            expect(catalog, "the catalog with a store").toContain("/DSS");
+            return verdict(pdf.update(catalog));
+        };
+        expect(await stored("<< /A [ ] >>"), "a whole slot (the control)").toBe("signed");
+        expect(await stored("<< /A ["), "an array without its end").toBe("unreadable");
+    });
+
     it("takes nothing but white space between an object stream's header and its first object", async () => {
         const gap = (text: string) => {
             const pdf = compressedDocument({ plain: true });
@@ -1584,5 +1597,140 @@ describe("a copy of the document information (R7-Y05)", () => {
             await verdict(store.update(`${storeObjects(store, "", " /Extra 40 0 R")}40 0 obj\n${informationCopy}\nendobj\n`)),
             "a part of the store",
         ).toBe("signed");
+    });
+});
+
+describe("the forms of common writers (R6-D02)", () => {
+    /** The row of a number its writer reserved and never wrote, as Quartz and Skia write it. */
+    const reserved = "0000000000 00000 n \n";
+
+    /**
+     * A revision's table written as given.
+     * @param text Its subsections.
+     * @returns The options of the revision.
+     */
+    const rows = (text: string): RevisionOptions => ({ table: () => `xref\n${text}` });
+
+    /**
+     * A document with a later table that lists the number 9, which the file does not hold.
+     * @param row The row of 9.
+     * @returns The builder, ready for a signer (who takes the numbers from 10 on).
+     */
+    const reserving = (row = reserved) => {
+        const pdf = new PdfBuilder();
+        pdf.size = 10;
+        return pdf.update("", rows(`9 1\n${row}`));
+    };
+
+    /**
+     * Reads the cross-reference of a file.
+     * @param pdf The builder.
+     * @returns The file.
+     */
+    const sectionsOf = (pdf: PdfBuilder) => PdfFile.read(pdf.bytes, pdf.bytes.length, new PdfBudget());
+
+    it("signs a document whose object stream names another in /Extends, and holds nothing through it", async () => {
+        const extending = () => compressedDocument({ objectStream: " /Extends 40 0 R" });
+        expect(await verdict(extending().sign()), "the document").toBe("signed");
+        expect(await verdict(extending().sign().validationData()), "its validation data").toBe("signed");
+
+        // The number it names counts like every other reference of the file: an update that defines it adds no new object.
+        const copyAt40 = (pdf: PdfBuilder) => verdict(pdf.update(`${storeObjects(pdf)}40 0 obj\n${informationCopy}\nendobj\n`));
+        expect(await copyAt40(extending().sign()), "the number /Extends names, defined later").toBe("changed");
+        expect(await copyAt40(compressedDocument().sign()), "without /Extends (the control)").toBe("signed");
+
+        // And it names the generation of its object (R6-Z01): the object stream 6 itself here.
+        expect(await verdict(compressedDocument({ objectStream: " /Extends 6 0 R" }).sign().validationData()), "its generation").toBe(
+            "signed",
+        );
+        expect(await verdict(compressedDocument({ objectStream: " /Extends 6 1 R" }).sign().validationData()), "another generation").toBe(
+            "unreadable",
+        );
+    });
+
+    it("takes the row of a reserved number for a free one, wherever the reading asks", async () => {
+        const file = await sectionsOf(reserving());
+        expect(file.inUse(9)).toBe(false);
+        expect(file.everUsed(9)).toBe(false);
+        expect(file.lastDefinition(9)).toBeUndefined();
+        expect(await verdict(reserving().sign()), "the document").toBe("signed");
+        expect(await verdict(reserving().sign().validationData()), "its validation data").toBe("signed");
+        expect(await verdict(reserving().sign().sign()), "signed again").toBe("signed");
+
+        // Under it an older definition is kept like under any free row (R3-X01, R6-Z05): defined again after the
+        // signature, it is a change of the object PDFium may still show.
+        const over = () => formDocument(null).update("", rows(`16 1\n${reserved}`));
+        const kept = await sectionsOf(over());
+        expect(kept.inUse(16)).toBe(false);
+        expect(kept.everUsed(16)).toBe(true);
+        expect(kept.lastDefinition(16)?.value.kind, "the definition before the row").toBe("dictionary");
+        expect(await verdict(over().sign().validationData()), "over a definition, validation data alone").toBe("signed");
+        expect(await verdict(regenerated(over().sign(), 16, "<< /X1 10 0 R /X2 40 0 R >>", 0)), "defined again").toBe("changed");
+    });
+
+    it("takes only that very row", async () => {
+        // Object 0 in use, or a subsection that begins at 1 with a free row: pdf.js rebuilds the file, or counts the rows
+        // in use from 0 (R6-Z01). A generation above 0 PDFium would remember.
+        const zero = new PdfBuilder();
+        zero.text = zero.text.replace("0000000000 65535 f \n", reserved);
+        expect(await verdict(zero.sign()), "object 0").toBe("unreadable");
+        // The catalog and the page tree are written again after the table, so only its form refuses the file.
+        const again = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n";
+        const shifted = (table: string) => verdict(new PdfBuilder().update("", rows(table)).update(again).sign());
+        expect(await shifted(`1 2\n0000000000 00001 f \n${reserved}`), "a shifted table").toBe("unreadable");
+        expect(await shifted(`1 1\n0000000000 00001 f \n2 1\n${reserved}`), "the same rows apart (the control)").toBe("signed");
+        expect(await verdict(reserving("0000000000 00001 n \n").sign()), "generation 1").toBe("unreadable");
+
+        // Not the number of the file's first object: poppler reads on from offset 0 past the header and takes that object.
+        const first = new PdfBuilder("");
+        first.size = 10;
+        const objects =
+            "9 0 obj\n<< /Unused true >>\nendobj\n" +
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R >>\nendobj\n" +
+            "4 0 obj\n<< /Length 16 >>\nstream\nBT (order) Tj ET\nendstream\nendobj\n5 0 obj\n<< /Producer (Word) >>\nendobj\n";
+        first.revise(objects, { entries: new Map(offsetsOf(objects, first.text.length)).set(9, 0) });
+        expect((await sectionsOf(first)).inUse(9), "the number of the file's first object stays in use").toBe(true);
+    });
+
+    it("takes no such row in an update", async () => {
+        // There it stays an entry in use that names no object: over a number ever used it would end an object PDFium
+        // still shows, and no writer of an update reserves numbers.
+        const after = (pdf: PdfBuilder, number: number) => {
+            const signed = pdf.sign();
+            return verdict(signed.update("", { ...rows(`${number} 1\n${reserved}`), size: `/Size ${Math.max(signed.size, number + 1)}` }));
+        };
+        expect(await after(new PdfBuilder(), 20), "a number nobody used").toBe("unreadable");
+        expect(await after(reserving(), 9), "a number the document reserved").toBe("unreadable");
+        expect(await after(formDocument(null), 16), "a number in use").toBe("unreadable");
+        expect(await after(formDocument(0), 16), "a number the document freed").toBe("unreadable");
+    });
+
+    it("takes no such row in a hybrid file's table", async () => {
+        // pdf.js and PDFium keep the table's row over the stream's entry; a free row would leave the number to the stream.
+        const hybrid = (row: string) => {
+            const pdf = compressedDocument({ hybrid: true, freed: new Map([[30, 0]]) });
+            const free = "30 1\n0000000000 00000 f \n";
+            expect(pdf.text, "the table's free row").toContain(free);
+            pdf.text = pdf.text.replace(free, `30 1\n${row}`);
+            return verdict(pdf.sign().validationData());
+        };
+        expect(await hybrid("0000000000 00000 f \n"), "a free row (the control)").toBe("signed");
+        expect(await hybrid(reserved), "the row of a reserved number").toBe("unreadable");
+    });
+
+    it("takes generation 65536 only for the free row of object 0", async () => {
+        // MuPDF writes the head of the free list so; nothing refers to object 0.
+        const head = (row: string) => {
+            const pdf = new PdfBuilder();
+            pdf.text = pdf.text.replace("0000000000 65535 f \n", row);
+            return verdict(pdf.sign().validationData());
+        };
+        expect(await head("0000000000 65536 f \n"), "object 0, free").toBe("signed");
+        expect(await head("0000000000 65537 f \n"), "one more").toBe("unreadable");
+        expect(await head("0000000000 65536 n \n"), "object 0, in use").toBe("unreadable");
+        expect(await verdict(reserving("0000000000 65535 f \n").sign()), "another number, 65535 (the control)").toBe("signed");
+        expect(await verdict(reserving("0000000000 65536 f \n").sign()), "another number, free").toBe("unreadable");
+        expect(await verdict(reserving("0000000000 65536 n \n").sign()), "another number, in use").toBe("unreadable");
     });
 });

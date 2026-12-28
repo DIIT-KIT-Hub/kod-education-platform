@@ -153,7 +153,10 @@ typecheck, lint, tests, the production build and `pnpm audit --prod`; the e2e jo
 the built client and a Release server with the demo data; the migrations job (pull requests, pushes, by hand) first runs
 the self-tests of the CI gates (`node --test` of `.github/{migrations,codeql,dotnet,coverage,tests,release}/*.test.mjs`; `workflows.test.mjs` holds the workflows to their
 rules (`.github/tests/workflow-rules.mjs`, a strict reader: triggers, permissions, secrets, actions, scripts, caches and
-the exact line of every gate; a deliberate change of a gate's line or minimum changes it there too, review R7-C04):
+the exact line of every gate; a deliberate change of a gate's line or minimum changes it there too, review R7-C04; and
+what switches a check off without a word, review R7-D02: a step with an `id` is one the rules name, runs its line and
+stands above whatever asks `steps.<id>`, and `needs`, the `with` of every action, `concurrency` and the variables a
+gate reads — `GENERATED`, `TESTS`, `TAG`, `COMMIT` — are exactly what the rules name):
 actions pinned by commit, no build beside a secret, PostgreSQL's version and digest), then
 `.github/migrations/migration-list-gate.mjs` judges the **transition** from the base (a pull request's base branch as merged — `HEAD^1` of the merge commit
 checked out, review R7-W08 —, a
@@ -182,8 +185,11 @@ or its tools fails instead of skipping (`Required.SkipWhen` in both test project
 are the owner's, listed in `CONTRIBUTING.md` ("Repository settings"). **Releases** (`.github/workflows/release.yml`, tags
 `v*`; audit OPS-01): the gate job checks the tag, the branch and the CI run of the commit, the build job packs a
 portable publish (the lock files name no runtime identifier) with a CycloneDX SBOM and without any right to write,
-the publish job (environment `release`) attests, verifies and publishes; only that archive is deployed.
-`vulnerabilities.yml` compares the locked packages with the advisories every day (audit OPS-07). Process and policy: `CONTRIBUTING.md` (small pull requests
+the publish job (environment `release`) attests, refuses a tag that names another commit by then than the gate judged
+(review R7-C07), verifies and publishes; only that archive is deployed. The gate judges the CI run of the tag's own
+commit: a run started by hand judges the head of the branch, never an older commit.
+`vulnerabilities.yml` compares the locked packages with the advisories every day (audit OPS-07), once it is in
+`develop`: a schedule runs only from the default branch (review R7-D04). Process and policy: `CONTRIBUTING.md` (small pull requests
 into `develop` with CI), `SECURITY.md` (reporting, secrets), `docs/threat-model.md` (update it with a new asset, entry
 point or trust boundary), `.github/CODEOWNERS` (tenancy, identity, signing, `/deploy/`, `/services/processing/`). The
 REST API table of `docs/API.md` is
@@ -660,7 +666,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   whose schema is the superuser's; review R2-A01) or schemas in the database (a grant of another account; review R2-A02),
   naming the SQL that repairs it); `CONNECT` is revoked from `PUBLIC`. What an application role owns in its database, or
   `CREATE` on any schema, refuses the organization or the start before the owner's migration (`ApplicationRoleObjects`,
-  `SecureMasterAsync`, review R2-B01; nothing is dropped by the cabinet, an operator's repair refuses the objects only),
+  `SecureMasterAsync`, review R2-B01; nothing is dropped by the cabinet, an operator's repair refuses the objects only;
+  a large object or a default privilege of the role, made without any right and run by nothing, is only a warning, so one
+  statement as the role stops no start or command, and so is a function, operator or type another account owns in
+  `public`; the advised statements begin with `SET search_path = pg_catalog;`: reviews R2-D01 to R2-D03),
   and every connection pins `search_path` (`DatabaseOptions.SearchPath`: `public`; the locks and that check
   `pg_catalog`): build a connection string through `DatabaseOptions.Pooled` or `OrganizationDatabases`. Every database
   of the cabinet is created from
@@ -825,7 +834,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`ChatGroups`, `ChatGroupsPerDay`), changes (`ChatChanges`) and reactions (`ChatReactions`); an edit counts like a new
   message or comment; `ChatLimitTests` holds every address that changes a chat to its limit (review R4-C04).
   `SubmissionLimits` counts how often one document is sent for signing, how many documents one person sends and how
-  often they ask one signer, per hour and day (review R4-C04); a refused sending takes nothing from any budget.
+  often they ask one signer, per hour and day (review R4-C04); a refused sending takes nothing from any budget, nor does a
+  save refused for its file: a save that sends asks `Check` (which takes nothing) before any work on the file and `Count`
+  only once the file passed its checks and the scan, right before it is stored (review R2-D04).
 - **Backups** (`OrganizationBackups`; the tools are asked their version first — an older major than the server's is
   refused, `PostgresTools` — and get the connection's TLS mode, root and client certificate:
   `DatabaseTransport.ToolEnvironment`, audit DB-03, DB-07): `pg_dump` as the owner encrypted with the organization's key, its files (already
@@ -846,7 +857,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   **The platform's backup** (audit DB-06, `PlatformBackups`: `backup platform`, `restore platform FOLDER`): the master without
   its log and the platform's files under a random key encrypted for the Data Protection certificate and signed with it (the
   platform's own key is inside the dump); restored only into a missing or empty master, every session ended,
-  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled, every API key and SCIM token ended (`ICredentialCopies`: one revoked after the backup would work again); a start, `migrate` or the same command completes one cut off. The command reads the master's types again after the dump (`PlatformBackups.ReloadTypesAsync`: it looked into the empty master before, and Npgsql remembered no `citext`). `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. **Scheduled backups** (`BackupService`, `Organizations:Backups:*`, off by default): daily at `Schedule:Hour` (2, Kyiv time) the platform, then every active organization, one server at a time (`MasterLocks.BackupWork`), at most three attempts a day; every run, the commands' too, is a row of the master's `backup_runs` (kept a year), shown on `/admin/backups`, where an administrator may ask for one (`POST /api/v1/backups`, step-up, 202; 409 `backup_in_progress`, `backup_unavailable`). `BackupPruning` keeps 7 days, 4 weeks and 6 months and deletes only folders ending in `-scheduled` whose manifest names that very target. `BackupHealthCheck` degrades the readiness while the newest *scheduled* run failed or is older than `WarnAfterHours` (36). There is deliberately no restore over HTTP. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
+  `platform.restored`. A restore of the platform is finished by `PlatformRestoreCompletion` under a durable marker (`platform.restoring`; reviews R5-C02, R5-C03, R5-C06): sign-ins ended, erased accounts erased again by `ErasureLedger` (`BackupRoot/audit/erasures.jsonl`, sealed lines), decided deletions cancelled, every API key and SCIM token ended (`ICredentialCopies`: one revoked after the backup would work again); the marker is written again with `LoadedAt` once `pg_restore` returned, and only such a one is finished by a start or `migrate` (which prints what it cancelled and erased); a marker beside a master without tables, or one that records no dump beside a master with tables, stops both before the master's migration and nothing but a finished restore removes it — the same command run again completes any (reviews R5-D01, R5-D06, R5-D07). The command reads the master's types again after the dump (`PlatformBackups.ReloadTypesAsync`: it looked into the empty master before, and Npgsql remembered no `citext`). `backup platform` holds `MasterLocks.PlatformFiles` and names the files no key in it opens (exit 1; review R5-C04). An organization's restore erases whoever is erased in the master before the swap (`ErasedAccounts`). `KnownMigrations.EnsureRestorable` refuses a backup of an unknown schema first (reviews R5-B01, R5-B02). Never advise a plain `pg_dump` of the master. **Scheduled backups** (`BackupService`, `Organizations:Backups:*`, off by default): daily at `Schedule:Hour` (2, Kyiv time) the platform, then every active organization, one server at a time (`MasterLocks.BackupWork`), at most three attempts a day; every run, the commands' too, is a row of the master's `backup_runs` (kept a year), shown on `/admin/backups`, where an administrator may ask for one (`POST /api/v1/backups`, step-up, 202; 409 `backup_in_progress`, `backup_unavailable`). `BackupPruning` keeps 7 days, 4 weeks and 6 months and deletes only folders ending in `-scheduled` whose manifest names that very target. `BackupHealthCheck` degrades the readiness while the newest *scheduled* run failed or is older than `WarnAfterHours` (36). There is deliberately no restore over HTTP. The first Ctrl+C — or SIGTERM, SIGHUP, SIGQUIT (`OperatorCommands.CancelOnSignals`, review R5-N08) — cancels an
   operator command (the step under way undoes what it began, what was finished stays — `OperatorCommands.CancelledMessage`,
   review R5-W03; it exits 1, like a command that fails: one line on the error stream,
   the exception in the log; a terminal that is gone — SIGHUP — neither keeps it running nor changes the code: R5-Z04),
@@ -862,7 +873,13 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   evidence of taxpayer numbers and the trails stay; the entry `users.anonymized` names only the identifier. A new place that
   copies a person's name, address, phone or number belongs into it — a module's in an organization's database into an
   `IMemberTraces` (as `AbsenceTraces` does for the notes of absences), which both callers ask —, and into `ErasedAccounts` (an organization's) or
-  `AccountAnonymization.EraseAgainAsync` (the master's), which erase again after a restore (review R5-C03).
+  `AccountAnonymization.EraseAgainAsync` (the master's), which erase again after a restore (review R5-C03). An erased account
+  never works again (review R5-D03): `User.SetActive(true)` refuses it, and so do the card (400 `account_erased`), the import,
+  SCIM and `grant-administrator`; a new path that brings an account back does the same. An organization's
+  restore takes the erased from the record too, since the master may not know them (`ErasedAccounts.ReadAsync` with the
+  ledger, review R5-D05). Databases put back by PostgreSQL itself are only compared with the record: every start and
+  `migrate` name the accounts whose data is back (`ErasureLedger.FindReturnedAsync`) and erase nobody (review R5-D02;
+  `docs/INCIDENT-RESPONSE.md`).
 - **The server's own work** in an organization: `OrganizationScopes.RunAsync(organization, work)` (a scope with the
   organization entered); seeding, `MemberCopies` and `AccountPermissions` use it. SignalR runs hub calls in scopes of
   their own: `OrganizationHubFilter` enters the organization of the connection's request, so hubs resolve handlers
@@ -984,10 +1001,15 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `Organizations:BackupRoot/audit/chain/<trail>-<key id>.jsonl` (the trail is the organization's identifier or
   `platform`). A copy a crash cut short is cut off and written again from the database, nothing twice, and `audit-verify
   accept` sets a damaged copies file aside (`AuditAnchors`, `DurableLines`, review R5-C01). The checkpoints are indexed
-  by their kind and number (review R5-C07). `AuditCheckpointService` verifies every trail (the platform's and every
+  by their kind and number (review R5-C07). An append compares only the last 64 KB of the file, and what it cuts off the end
+  is a warning (review R5-D04); only a file somebody else has open is tried again (`DurableLines.IsInUse`, review R5-D07).
+  `AuditCheckpointService` verifies every trail (the platform's and every
   ready organization's) a minute
   after the start and every `Audit:CheckpointInterval` (15 min) from the newest checkpoint, whole every
-  `Audit:VerificationInterval` (a day), and seals the head of a whole one. `AuditChain.VerifyAsync`, in one read-only
+  `Audit:VerificationInterval` (a day), and seals the head of a whole one. The whole one is due per trail
+  (`AuditTrails.VerifyDueAsync`, in the process's memory): one that did not come to its end is tried again after an hour,
+  and a trail without a finished one for two intervals degrades that process's readiness (`CountOverdue`, review R5-C07).
+  `AuditChain.VerifyAsync`, in one read-only
   snapshot, checks the seal of every checkpoint since the operator's last acceptance, that every anchor is still in the
   database unchanged, every link from the start (the beginning, the newest `Archive` or `Accepted` checkpoint): no number
   missing, its entry there with the same content; that every later checkpoint still names its link (a chain rewritten or
@@ -995,7 +1017,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   none (`AuditTrails.BeginAllAsync`; else its first verification): `Genesis` at 0, the entries written before taken in
   by their moments, and nothing is linked before the beginning (`AuditChain.AppendAsync`), so an earlier version's
   entries come first and the archive can take them. The archive takes the chain's prefix of entries older than its
-  cut, so an entry taken in late (accepted with an old moment) waits for the entries linked before it. A break is logged as critical every round, audited as
+  cut, so an entry taken in late (accepted with an old moment) waits for the entries linked before it; the command names
+  the entry whose later date keeps older ones (`AuditArchiveHold`, review R5-C07). A new organization's chain begins as it
+  is created, before anything is written there. A break is logged as critical every round, audited as
   `audit.chain-broken` when it is new (an organization's in its trail and the platform's; the entity is the trail,
   `AuditTrails.EntityType`) and keeps `/health/ready` degraded (`AuditTrails.CountBrokenAsync`: trails whose newest
   outcome is a break — newest by the outcome's link in the platform's chain, whose hash must verify, never by its date;
@@ -1090,7 +1114,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   minute that come back a twelfth every 5 s, `Media` 1200, the policy `ExpensiveReads` (exports, that of the document register too, the audit log, the
   search by a taxpayer number: 60, two at once), and the POSTs to `/auth` and `/profile`: `Account` 20 of a signed-in
   person, `AnonymousAccount` 120 of an address for each step of the sign-in (audit RATE-08: guessing is stopped by the
-  throttle and the guards, this only by a flood), signing out never. An IPv6 client is counted by its /64, /56 (three
+  throttle and the guards, this only by a flood), signing out never; the renewals by a device's key are counted for each refresh
+  cookie and address (`Account`), those without a readable cookie by the address (`AnonymousRenewals` 120), so an office behind
+  one address shares nothing (review R1-D04). An IPv6 client is counted by its /64, /56 (three
   times the limit) and /48 (ten times): `ClientAddress` (audit RATE-09). A client meets every limit of its own first,
   then those of its /56, then of its /48 (review R4-C02); the activation's limit is there too, the policy `activation`
   only marks the endpoint. An endpoint that asks nobody who they are carries
@@ -1155,9 +1181,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `openssl.cnf`, a CNG provider on Windows; both sources at once stop the start): it signs once at the start, then one
   signature at a time (`JwtHardwareLane`), its public half checks the tokens in memory, and `JwtKeyHealthCheck` degrades
   the readiness while it does not sign (docs/DEPLOYMENT.md; not tried on a real device yet). A key that made no signature is
-  `SigningKeyUnavailableException` → 503 `signing_unavailable`, never a lost sign-in: a renewal that already rotated still
-  hands the browser the rotated refresh token (`SignInCookies.Keep`), and a new sign-in whose access token could not be
-  issued is taken back while the browser's previous one stands (`JwtAuthenticationHandler.HandleSignInAsync`). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
+  `SigningKeyUnavailableException` → 503 `signing_unavailable`, never a lost sign-in (reviews R1-D01, R1-D02): a renewal signs
+  before it rotates (`LocalSignInRenewals`), so without a signature the family and the cookies stay as they were; a new sign-in
+  whose access token could not be issued is taken back while the browser's previous one stands, and its right password is no
+  failure (`JwtAuthenticationHandler.HandleSignInAsync`); a request whose own change is already saved is answered as usual and
+  only loses the access cookie. While the hardware is silent one request at a time waits for it, the others get the 503 at
+  once (review R1-D07). Each key has exactly one algorithm (`JwtSigningKey.AlgorithmOf`); a token is
   read strictly first (`JwtCompactForm`: one base64url spelling, no name twice, a `kid`, no `crit`), its key is the one whose
   identifier is exactly that `kid` (`IssuerSigningKeyResolver`: left to itself the library accepted a token whose `kid` did not match exactly, `JwtForgeryTests`), and its claims are
   required after the signature. **The standards requirement by requirement: `docs/JWT-CONFORMANCE.md`** — change it with the
@@ -1173,7 +1202,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the next generation, any older authentic generation revokes the family (except the previous one within
   `RefreshTokenReuseInterval` = 10 s, for parallel requests: it gets the current token, no rotation; one from another
   browser or network then, and every reuse but the last token's return to its own browser, is audited —
-  `auth.session-anomaly`, `auth.session-revoked` — and told to the owner, `AccountEmails.SignInCopied`). Families end on
+  `auth.session-anomaly`, `auth.session-revoked` — and told to the owner, `AccountEmails.SignInCopied`, once per sign-in; so is
+  the cookie of a sign-in bound to its device that comes alone from elsewhere: review R1-D06). Families end on
   sign-out, idle 1 h / absolute 12 h (NIST SP 800-63B-4 AAL2; outside Development the start refuses longer than 1 h / 24 h),
   or a security stamp mismatch; an end deletes the family by its identifier, whatever generation it has, and is never
   cancelled (JWT-02). **Idle means the person** (JWT-03): a rotation moves no end, only `PUT /api/v1/auth/session/activity`
@@ -1218,7 +1248,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   through `SignInRenewal`, every token cookie through `SignInCookies` (the access cookie goes `CookieMargin` before its
   token). An EC key must lie on P-256 (`DeviceKey.IsOnP256`: CNG throws
   `PlatformNotSupportedException` otherwise), and after 5 refused proofs of one sign-in in a minute (each server its share:
-  `RenewalLimiter.MaxRefusedProofs`) the renewal answers 429 before it reads or audits another. Tests use `SoftwareDevice`.
+  `RenewalLimiter.MaxRefusedProofs`) another wrong one answers 429 and is not audited, while the device's right one still renews
+  (review R1-D03: whoever holds the cookie alone must not stop the owner). Tests use `SoftwareDevice`.
   **The list of one's sign-ins** (review JWT-N1, OWASP ASVS 5.0 §7.5.2; `ListSessions`, `EndSession` of the profile):
   `GET /api/v1/profile/sessions` lists the person's families that stand, never a key or a token;
   `DELETE …/{id}` (`[RequiresStepUp]`) ends another one (404 for anybody else's, 400 `current_session` for this one),
@@ -1314,7 +1345,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `TwoFactor*SignInAsync`, whose in-memory count lost parallel failures on the concurrency stamp. `AccountLockout`
   reads the application's `TimeProvider`, like Identity's `UserManager` in .NET 11. An unknown or passwordless account computes a dummy hash and answers the same
   generic error. Anonymous requests hash at most as many passwords at once as the server has processors (`PasswordLane`: the sign-in and the
-  activation; no turn within 2 s answers 503 `server_busy`, taken before anything about the account shows and before the attempt is counted; audit RATE-09). A quarter of the turns, one at least, is kept for known devices (`EnterKnownAsync`, review R1-C06); a device that used up its allowance waits with the strangers, and a change of one's own password takes no turn.
+  activation; no turn within 2 s answers 503 `server_busy`, taken before anything about the account shows and before the attempt is counted; audit RATE-09). A quarter of the turns, one at least, is kept for known devices (`EnterKnownAsync`, review R1-C06), and a known device that finds no turn free waits for both kinds and takes the first that comes free, anybody's or a kept one (review R4-D02); a device that used up its allowance waits with the strangers, and a change of one's own password takes no turn.
 - **Saving an account under parallel attempts** (`AccountSaves`, review R1-V04): every reservation of an attempt gives
   the account a new concurrency stamp, so a request that loaded the account before a parallel attempt loses its own
   save of it. `AccountSaves.SaveAsync(user, change)` runs a change that ends in Identity's save and, when the save
@@ -1560,7 +1591,7 @@ when it was never activated, else the notice of the reset with its button; its w
 
 - **Images** (`MediaFile`): every upload goes through `MediaLibrary` → `IImageProcessor` (`VipsImageProcessor`: loader
   allow-list, EXIF orientation, sRGB, metadata stripped, AVIF with quality/size lowered until the main rendition fits
-  its budget — news 1600 px / 100 KB, avatars 320 px square; at most 50 MP for JPEG/WebP (shrink-on-load) and 25 MP
+  its budget — news 1600 px / 100 KB, avatars 320 px square; at most 64 MP for JPEG/WebP (shrink-on-load; the whole frame of a 50-megapixel phone camera, review R4-D04) and 25 MP
   for the formats decoded in full, at most 8 encodings, a 20 s deadline between the steps, its own queue for profile
   photos; a full queue answers 503 `image_busy`, a missed deadline 400 `image_too_complex`; `FairImageProcessor` in front
   of it gives one person at most half the shared slots (one profile photo) and a short line of their own — `ImageFairness`,
@@ -1683,7 +1714,11 @@ when it was never activated, else the notice of the reset with its button; its w
   `SmtpEmailSender.OldestInBatch` places of a batch for the longest waiting, so nothing starves (audit RATE-10) — (chosen in a `MATERIALIZED` query: under `IN (SELECT … LIMIT … SKIP LOCKED)` a plan may read the
   subquery again and claim the whole queue, review R4-A03), a failure tried again after a growing pause up to 10 times, so a restart or a mail server that is down loses nothing; the outcome of each message is saved as soon as the server
   answered it, a batch stops 5 minutes before its 15-minute lease runs out and what a stop or the lease left untried is
-  due again at once (`OutboxEmail.Release`, review R4-Q03). An SMTP refusal is classified by the command it answered
+  due again at once (`OutboxEmail.Release`, review R4-Q03). A batch is also cut short for a message more urgent than its
+  next one that became due since the claim (review R4-C06: a code queued in the middle of a batch waited for all fifty):
+  looked for between messages, at most once a second, and never for what the claim itself left behind (the oldest part
+  of a batch is those messages' share); the rest is given back and follows it in the next batch, and of two cuts in a row
+  the second first sends the `OldestInBatch` oldest of what it gives back, so codes that keep coming starve nothing. An SMTP refusal is classified by the command it answered
   first (MailKit names it: `SmtpCommandException.Command`; review R4-X01), then its reply and enhanced status code
   (`SmtpRefusals`, RFC 5321/3463; review R4-V03). Once the server accepted the sender, a refusal of `RCPT TO`, `DATA`
   or the message is that message's and never holds another: a code of the cabinet's own side there (authentication
@@ -1699,7 +1734,10 @@ when it was never activated, else the notice of the reset with its button; its w
   refuses outside recipients, a policy against its sender): logged as an error, its messages tried again after the
   growing pause, the session goes on for the others (review R4-V03). Nor is a refusal for good the recipient's when the
   server closed the session with it before the session delivered anything (review R4-A02: nothing shows whose it is, and
-  the queue died a message a minute): its message counts an attempt and is tried again. A full mailbox, the mail system or network (5.3.x,
+  the queue died a message a minute): its message counts an attempt and is tried again, the rest of the batch waits for
+  that attempt (review R4-B03: a fixed minute gave a server that refuses the cabinet altogether a session a minute), and
+  in this sender's batches such a message goes after the others until it is sent or dead — a server that takes another
+  one first shows the refusal to be the recipient's. A full mailbox, the mail system or network (5.3.x,
   5.4.x) and every 4xx to a transaction whose sender was accepted are tried again after the growing pause; a failure
   of the session before the server accepted the sender — the connection, TLS, the greeting or the sign-in, `MAIL FROM`
   refused for good or for now (a 4xx there is the session's, never one message's: review R4-Y03) or a sign-in demanded
@@ -1711,7 +1749,8 @@ when it was never activated, else the notice of the reset with its button; its w
   sender's memory and ends at its time or by the operator's sign alone (reviews R4-X05, R4-A01): every round the sender
   looks for an audit entry `email.resumed` or `email.retried` that was not there before its session
   (`EmailAdministration.SignsSinceAsync`: the identifiers decide, never the moments, so the machines' clocks do not
-  matter); no state of the rows ends it — a message another server put off looked like one brought back. The operator's
+  matter; a session reads the signs it knows before it claims its batch, so one given during the claim still ends the
+  pause: review R4-B03); no state of the rows ends it — a message another server put off looked like one brought back. The operator's
   `email resume` (`EmailAdministration.ResumeAsync`, always audited, also when no message waits; a message a server is
   sending now — claimed, no `last_error` — is left alone) makes every waiting message due with its attempts forgotten,
   once the cause is repaired: due at a moment past on every clock (`OutboxEmail.DueAtOnce`, like `email retry`; review
@@ -1725,7 +1764,7 @@ when it was never activated, else the notice of the reset with its button; its w
   queue): an address it cannot write (`ParseException`, `FormatException`) or its SMTPUTF8 check refuses makes that message dead at once and the session goes on
   (`IsUnsendable`); anything else unforeseen with the connection still up counts an attempt for that message alone
   and the session goes on once it answered a `NOOP` (review R4-Z04: it ended, so a failure that repeated cost a session a
-  message); only a broken connection holds the batch as above. Every
+  message) — with an error too, while the connection stands and the answer is no 421 (review R4-B03); only a broken connection holds the batch as above. Every
   address the cabinet keeps is ASCII (`EmailAddress.Normalize`: the mailbox before `@` only ASCII —
   `EmailAddress.Refusal` tells the person so —, a domain of another script kept in its IDNA ASCII form, `пошта.укр` →
   `xn--80a1acn3a.xn--j1amh`, an invalid `xn--` label refused, one mailbox to MimeKit), so no e-mail of the cabinet
@@ -1765,7 +1804,7 @@ when it was never activated, else the notice of the reset with its button; its w
   whoever a document stopped waiting for (signed by others, declined, withdrawn: `DocumentNotifications` after every
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
-  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Seals, contracts, rounds, resolutions, appeals, an annulment and steps taken over or left unfilled have kinds of their own too
+  every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03) — a chat message only for the chat's audience of that moment (`ICommunicationFacts.GetChatQuotationAsync`: `ChatAudience`), while whoever was taken out of the chat since keeps no quotation (review R4-D01); a suspended organization keeps its quotations as they were (a risk that remains: `docs/threat-model.md`); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Seals, contracts, rounds, resolutions, appeals, an annulment and steps taken over or left unfilled have kinds of their own too
   (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `Appeal*`, `DocumentAnnulled`, `DocumentTaskDone`, `DocumentStepUnfilled`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
@@ -1980,7 +2019,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   read as the stream says by pdf.js too, and accepted); and none of the structures **known** to send pdf.js to give up
   the cross-reference and rebuild it from the text of the file, where the bytes of a certificate may hold another object,
   in the signed version or after it
-  (reviews R6-Z01, R6-A01; found in its source, nothing proves the list complete): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
+  (reviews R6-Z01, R6-A01; found in its source, nothing proves the list complete; review R6-D02 takes three forms common
+  writers produce and every viewer reads alike: an object stream's `/Extends`, which nobody follows and whose reference
+  counts like any other; a classic table's row `0000000000 00000 n` in the signed version, a number reserved and never
+  written, which is free — never in an update or a hybrid file's table, nor for the number of the file's first object —;
+  and generation 65536 in the free row of object 0): an object stream has generation 0, a reference (a `/Length` too) names the generation of its object in
   use, object 0 is never in use, a table's subsection beginning at 1 does not begin with a free row before one in use,
   a hybrid file's `/XRefStm` names no other `/Prev` than its table, an object stream holds every number only where its
   entry says, every slot of an object stream an entry names is exactly one value, also a slot no entry names
@@ -2025,7 +2068,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   the trust list does not name. A time-stamp token is verified by the cabinet itself (`TimeStampTokens.Verify`), not by
   .NET's `Rfc3161TimestampToken`, which demands a critical usage: the authority's certificate must contain the
   time-stamping usage; one the trust list holds byte for byte (`ICertificateTrust.IsListed`) needs neither a single
-  usage nor a critical one, any other a critical one (review R3-C01). The reader
+  usage nor a critical one, any other a critical one (review R3-C01). A SHA-2 token that carries no certificate of its
+  service (RFC 3161 leaves it out unless asked) is verified with the one of the trust list it names
+  (`ICertificateTrust.AllListed`, `TimeStampTokens.IsBare`; review R3-D02), by the same rules. The reader
   is bounded (R3-T02, R3-Q01, R3-Q02: `PdfParser` without recursion, `PdfLimits`: depth 64, 100 000 items per array or
   dictionary, a million values, 64 MB of strings and names per check (by their tokens' length: R3-V01), 16 MB inflated per stream and 64 MB per check, 1024 sections, 500 000 object numbers
   per file in all its sections together — each section merged as it is read, an entry of 12 bytes per distinct
@@ -2129,7 +2174,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899) and their addresses counted as proven (they get a
   password from the settings instead of the activation). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
-  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; `CertificateStatus` when `Signing:CheckRevocation`: an OCSP request of our own per signature, its nonce and age checked, a CRL of the last day only without an OCSP server — .NET on Linux took a cached CRL first, audit SIG-05 —; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
+  the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; `CertificateStatus` when `Signing:CheckRevocation`: an OCSP request of our own per signature — only the good state of a certificate the trust list holds byte for byte, an authority's or a time-stamping service's, is remembered for an hour (`CertificateStatus.ListedKept`, review R3-C06) —, its nonce and age checked, a CRL of the last day only without an OCSP server — .NET on Linux took a cached CRL first, audit SIG-05 —; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
   list that brings a CA certificate or a server of a provider (`CAs.json`: the hosts the relay and the library
   contact) nobody trusted before — not in the shipped copy, the current list or the operator's approvals — is held in
   `App_Data/eusign/pending` until the operator approves it (review R3-T06): `TrustDecisions` keeps the approvals in the
@@ -2142,7 +2187,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   degraded; removals need no
   approval; the download uses HTTPS straight to the publisher, no system proxy, no redirect and public addresses only — the publisher signs neither file, so the channel and the approvals vouch for a list and a bundle that carries a signature is refused, review L14); the
   national algorithms (ДСТУ 4145, ГОСТ 34.311, ДСТУ 7564) by the IIT native library on the server
-  (`IitSignatureVerifier`, `Signing:Iit:*`; it runs offline and goes online only for a revocation check whose servers
+  (`IitSignatureVerifier`, `Signing:Iit:*`; it runs offline — but it asks the CA's OCSP server about a XAdES signature without
+  validation data whatever its settings say, before it compares the value: `MayBeAskedAsync` keeps it from internal addresses, and an
+  error of the status there verifies nothing, `ValueOutcome` — and goes online only for a revocation check whose servers
   are plain host names resolving to public addresses only, review R3-V04, `Native/iit/README.md`; `EU_SIGN_INFO` is read through the packed `IitSignInfo`, whose layout
   `IitSignInfoLayoutTests` pins). **The IIT library is pinned by SHA-256** (`src/ODC.Web/Native/iit/manifest.json`, a text
   file git diffs, embedded as `IitManifest`; groups `browser`, `linux-x64`, `windows-x64`; the `*.ini` settings and `*.cap` caches the native library writes (the caches removed before every load)
@@ -2199,7 +2246,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   (`AsicEntries`, SIG-07), and nothing unsigned in the container (`AsicMetadata`, `PackageManifest`): every signature
   file is read, holds signatures only and ends with them, every manifest belongs to a signature and names the data files
   exactly, `META-INF/manifest.xml` gives media types only, else 400 `signature_container` (an unreadable or incomplete
-  manifest: `signature_unreadable`; review R3-C02); keys and
+  manifest: `signature_unreadable`; review R3-C02); the ZIP file is nothing but the entries its directory lists
+  (`SafeZip.HoldsNothingElse`: no hidden entry, other local name, comment, folder or spare byte) and a XAdES signature in
+  it holds no `ds:Object` its references do not cover (`XadesSignature.CoversItsObjects`; review R3-D03), else 400
+  `signature_container`; a manifest names an entry as it is or percent-encoded (`AsicReference.Entry`, review R3-D01); keys and
   digests by `SignatureAlgorithms` (SIG-08); one signature per person under way (policy `document-signatures`) and a
   server-wide lane (`DocumentSignatureChecks`, `Signing:DocumentSignatures:*`), the turn checked before the upload is
   read, everything awaited (RATE-02). `SignatureSampleTests` holds every rule to the real samples. Error codes:
@@ -2209,10 +2259,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `tax_number_taken` (the number is bound to another account); administration: `tax_number_taken`.
 - Before signing a document the browser checks the file's SHA-256 against the registered one. A PDF is read in the cabinet
   (`src/ODC.Client/src/shared/pdf`, pdf.js in a worker) only from bytes that passed the same check — the signing window
-  shows the very buffer it signs —, and nothing in the file is active: no scripts, links or form fields. The viewer also
+  shows the registered bytes, whose checksum was compared: the first signer signs these, a later one the newest signed
+  version, which `previousVersion.ts` checked to hold the same document (review R6-C05) —, and nothing in the file is active: no scripts, links or form fields. The viewer also
   reads every opened file with the strict reader (`shared/pdf/pdfAgreement.ts`, `readsAlike`): pdf.js rebuilds a damaged
   cross-reference without a word and may show another sum than PDFium, so a file that reader refuses is shown under a
-  danger alert, on the card and in the signing window alike (review R6-C01).
+  danger alert, on the card and in the signing window alike (review R6-C01), and so is one whose page tree or stream
+  filters programs are known to read in two ways (R6-D03: a list of known disagreements, not a proof).
 - **Signature chain** (`SignatureChain`, `Document.AddSignature`): the author sets the route's signature
   (`Document.SetSignatureProfile`: format, packaging, level; only a cumulative format — XAdES and ASiC-S stay only
   where an earlier version chose them —, PAdES only for a PDF, packaging a choice of CAdES only) and every signer signs with it (the
@@ -2602,7 +2654,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   ("sign the latest version again"). A verified signature stands only under the file it was verified against
   (`SignedFileSha256`; else 409 `document_changed`), and after a reload access, turn and the bound number are checked
   again; while another person holds the turn the author neither withdraws the document nor replaces its file, and a turn
-  is renewed for 30 min at most (`SignatureChain.LongestTurn`; audit SIG-01).
+  is renewed for 30 min at most (`SignatureChain.LongestTurn`; audit SIG-01) — one turn, not one person: the same signer may
+  take a new one at once after it (review R3-C06).
 - 2FA is mandatory; TOTP codes are single-use (the marker is saved through `AccountSaves`: after a lost race the code
   is checked again on the stored marker); secrets are encrypted with Data Protection. Authentication is JWT access
   tokens + rotating refresh tokens (see "Identity tables and authentication"): only ES256, or RS256 of a
@@ -2640,9 +2693,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   organization the answer depends on is silent; read from the databases, never a cache) and holds the lock until it is
   saved. An import, whose change is whole in itself, takes the lock only right before the check and the saves, only when
   it touches a holder of `administration.all`, and gives it back before the invitations (review R2-C03); without the
-  lock it looks again right before it writes the positions. A new path of that kind does the same. A cabinet already
-  locked out: `grant-administrator`
-  (`AdministratorGrants`).
+  lock it looks again as the last statement of the accounts' transaction (whoever it blocks or gives other positions;
+  one who administers the platform by now rolls it back whole) and once more, the members read, right before it writes
+  the positions (review R2-D05). A new path of that kind does the same. A cabinet already locked out:
+  `grant-administrator` (`AdministratorGrants`): it always gives the account a new concurrency stamp, so a change that
+  read the account before loses its save, and unblocks one blocked while it worked (R2-D05).
 - **An address used elsewhere tells nothing more than that it cannot be used** (audit finding TEN-05;
   `AccountAddresses` of the platform: the card, the import and one's own profile, there only after the right code of the
   authenticator, review SF-1): looked up after everything else is valid; held by an account
@@ -2655,7 +2710,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 Serilog (`Logging/LoggingExtensions.cs`, `LoggingOptions`): console, daily rolling file `App_Data/logs/odc-YYYYMMDD.log`
 (31 days; a new file after 100 MB, at most 200 files: `Logs:RetainedDays`, `MaxFileMegabytes`, `RetainedFiles`; audit RATE-06), PostgreSQL table `logs` (Warning and above, `Logs:DatabaseMinimumLevel`; in `ConnectionStrings:Logs` when set,
 else the master as its owner, with a pool of its own; auto-created, 90-day retention). No e-mail addresses in logs. One line per request (`UseRequestLogging`): pages and
-API at Information (a refusal by the limit of an address at Debug), static files, images and the SignalR connection at Debug, >3 s Warning, failures Error. Levels in
+API at Information (a refusal by the limit of an address at Debug), static files, images and the SignalR connection at Debug, >3 s Warning, failures Error — but a 503 the server answered on purpose, with no exception reaching the log (`server_busy`, `image_busy`, `session_renewal_skipped`, `signing_unavailable`), is one Warning a minute for each code of the answer, with the number of answers it stands for in `Refusals`, and an ordinary line otherwise (`LoggingExtensions.LevelOf`, review R4-C06: an Error and a row of `logs` for each filled the log whenever a lane was full). Levels in
 `Serilog:MinimumLevel`. Use `[LoggerMessage]` partial methods for new log statements.
 With `Logs:FileFormat=Json` the file is CLEF, the template and the rendered text both (`CompactEventFormatter`); every
 event names its process in `Service` (`all`, `web`, `worker`: `ServiceNames`), and an empty `Logs:DatabaseTable` means
@@ -2759,7 +2814,10 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   `ApiExceptionHandler` turns into 400 `bad_request`.
 - **Record contracts**: validation attributes go on the primary constructor parameters (`[Required] string Body`), never
   `[property: Required]`. An enum of a request contract is nullable (`[Required]` where the request must name it): one left
-  out would arrive as its first value. `[MaxLength]`/`[MinLength]` only on a text or a list with a count
+  out would arrive as its first value. So is a flag: `false` for one left out switched things off without a word (review R4-B03);
+  the few that may stay `bool`, since leaving them out asks for less, stand with their reasons in `FlagsLeftOut` of
+  `ApiContractTests`. No review or audit reference in the XML comments of a contract: they are the public description of the
+  API (a `//` comment holds it). `[MaxLength]`/`[MinLength]` only on a text or a list with a count
   (`RequestContracts.Applies`; review R4-A02). `ApiContractTests` checks every contract.
 - **API JSON**: enums are serialized as names and numbers strictly as numbers, a property named twice is refused (400; audit WEB-09), for endpoints, SignalR and
   the OpenAPI document alike (`ConfigureJson` in `WebServiceCollectionExtensions`); otherwise the generated types say

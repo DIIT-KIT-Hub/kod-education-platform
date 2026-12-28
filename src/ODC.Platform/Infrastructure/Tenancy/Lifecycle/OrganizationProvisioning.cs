@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
@@ -60,6 +61,10 @@ namespace ODC.Platform.Infrastructure.Tenancy.Lifecycle;
 /// <param name="logger">The logger.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="stores">The stores of the files; without them the files are a folder of this machine.</param>
+/// <param name="ledger">The record of the erased accounts outside the master (null: a container without one, the master
+/// alone says who is erased).</param>
+/// <param name="trails">The chains of the audit trails (null: a container without them; the trail of a new organization then
+/// begins its chain with its first verification).</param>
 public sealed partial class OrganizationProvisioning(
     MasterDbContext master,
     OrganizationDatabases databases,
@@ -83,7 +88,9 @@ public sealed partial class OrganizationProvisioning(
     PlatformAdministrators administrators,
     ILogger<OrganizationProvisioning> logger,
     TimeProvider timeProvider,
-    BlobStores? stores = null) : IOrganizationProvisioning
+    BlobStores? stores = null,
+    ErasureLedger? ledger = null,
+    AuditTrails? trails = null) : IOrganizationProvisioning
 {
     /// <summary>
     /// The most characters of a failure's message the audit entry of a failed creation keeps.
@@ -202,6 +209,12 @@ public sealed partial class OrganizationProvisioning(
         await admin.CreateAsync(organization, cancellationToken);
         await StepAsync(organization, OrganizationCreationStep.Schema, cancellationToken);
         organization.Migrated(await admin.MigrateAsync(organization, cancellationToken), timeProvider.GetUtcNow());
+        if (trails is not null)
+        {
+            // Before the first entry: each one has its link from the save that writes it (review R5-C07).
+            await trails.TryBeginAsync(organization, cancellationToken);
+        }
+
         await StepAsync(organization, OrganizationCreationStep.Structure, cancellationToken);
         await scopes.RunAsync(organization, async services =>
         {
@@ -379,8 +392,9 @@ public sealed partial class OrganizationProvisioning(
         }
 
         // An account erased while a restore was under way was erased in the database that went (review R5-C03): the restored
-        // one follows before its positions make a member of the person again.
-        var erased = await ErasedAccounts.ReadAsync(master, cancellationToken);
+        // one follows before its positions make a member of the person again. The record outside the master names those the
+        // master does not hold as erased (review R5-D05).
+        var erased = await ErasedAccounts.ReadAsync(master, ledger, cancellationToken);
         await scopes.RunAsync(organization, services => ErasedAccounts.ApplyAsync(
             services.GetRequiredService<OrganizationDbContext>(),
             erased,

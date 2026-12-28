@@ -38,6 +38,14 @@ describe("SignOutPage", () => {
         expect(logout).toHaveLength(1);
     });
 
+    it("tells the person to close the other tabs, which still show the cabinet's data (review R6-D06)", async () => {
+        renderPage(<SignOutPage />, { path: unfinishedSignOutPath, state, user: null });
+
+        expect(
+            await screen.findByText(/інші вкладки кабінету ще показують їх: закрийте їх\. Цю вкладку не закривайте/),
+        ).toBeInTheDocument();
+    });
+
     it("finishes on its own when the connection comes back", async () => {
         // The sign-in ended meanwhile (it expired): there is nothing left to end.
         mockApi("get", "/api/v1/auth/context", makeAuthContext(null));

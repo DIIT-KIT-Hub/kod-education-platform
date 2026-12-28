@@ -195,6 +195,25 @@ public sealed class FileKeyRotationTests(PostgresDatabase database) : IClassFixt
     }
 
     [Fact]
+    public async Task A_file_that_cannot_be_read_is_named_with_the_reason_and_not_as_one_without_a_key()
+    {
+        // Review R5-D07: a failure of the disk or of the permissions was called a file no key opens.
+        var organization = await AddOrganizationAsync();
+        var saved = await Storage(organization).SaveAsync(new MemoryStream([1]), "documents", 10, Token);
+        var folder = FolderOf(organization);
+        var path = Path.GetFullPath(Path.Combine(folder, saved.StorageKey));
+        await using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var named = Assert.Single(await FileKeyRotation.FindUnreadableAsync(folder, Keys.RingOf(organization), Token));
+
+            Assert.Contains("(could not be read: ", named, StringComparison.Ordinal);
+            Assert.StartsWith(path, Path.GetFullPath(named[..named.IndexOf(" (could not", StringComparison.Ordinal)]), StringComparison.Ordinal);
+        }
+
+        Assert.Empty(await FileKeyRotation.FindUnreadableAsync(folder, Keys.RingOf(organization), Token));
+    }
+
+    [Fact]
     public async Task A_file_still_being_written_with_the_previous_key_keeps_it()
     {
         var organization = await AddOrganizationAsync();

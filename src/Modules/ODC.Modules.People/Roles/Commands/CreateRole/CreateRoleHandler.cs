@@ -42,7 +42,7 @@ internal sealed class CreateRoleHandler(MasterDbContext db, IAuditLogger audit) 
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var role = new Role(code, data.Name, data.Description, isSystem: false);
-            role.Update(data.Name, data.Description, data.IsLeadership);
+            role.Update(data.Name, data.Description, data.IsLeadership!.Value);
             role.SetPermissions(data.Permissions);
             db.Roles.Add(role);
             audit.Add(AuditActions.RoleChanged, nameof(Role), role.Id.ToString(), $"Створено роль «{role.Name}»: {string.Join(", ", data.Permissions)}");

@@ -164,6 +164,20 @@ public sealed class DeviceProofTests
     }
 
     [Theory]
+    [InlineData("""{"jti":"\ud800"}""")]
+    [InlineData("""{"jti":"a-challenge","aud":"\ud800"}""")]
+    [InlineData("""{"jti":"a-challenge","jwk":{"kty":"\ud800"}}""")]
+    [InlineData("""{"jti":"a-challenge","jwk":{"kty":"EC","crv":"P-256","x":"\udfff"}}""")]
+    public void Review13_R1_a_text_that_is_no_unicode_is_no_proof(string payload)
+    {
+        // R1-D05: an escape of a lone surrogate is valid JSON to the parser and threw when it was read as a text (500).
+        using var device = new SoftwareDevice();
+        var header = SoftwareDevice.Part(new JsonObject { ["typ"] = "dbsc+jwt", ["alg"] = "ES256" });
+
+        Assert.Null(DeviceProof.Read(device.Sign($"{header}.{Base64Url.EncodeToString(Encoding.UTF8.GetBytes(payload))}")));
+    }
+
+    [Theory]
     [InlineData(null, true)]
     [InlineData("the cabinet", true)]
     [InlineData("https://odc.test/api/v1/auth/session/binding", true)]

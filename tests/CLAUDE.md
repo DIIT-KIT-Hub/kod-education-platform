@@ -84,7 +84,9 @@ since nobody signs without it).
   requests, and the whole run must stay under the server's `max_connections` (100 by default; on Windows the server
   starts a process per connection, so opening many at once is slow).
 - `SignatureSampleTests` and `DstuSampleTests` never ask for a certificate's status (`CheckRevocation = false`): a sample
-  is checked at the moment it was signed, and no test depends on a provider's OCSP server.
+  is checked at the moment it was signed. The XAdES samples of the levels B-B and B-T still need the provider's OCSP server:
+  the IIT library asks it by itself, offline or not (`Native/iit/README.md`), and while it is silent they fail as
+  `signature_unverifiable` with the library's error 0x0051 in the message.
 - A slice test: `database.Reset()` and `new TwoOrganizations(database.MasterOptions, database.OrganizationOptions)` in
   the constructor. EF Core InMemory is left only where no query is under test: the Data Protection key ring of
   `FileStorageTests` and `PlatformKeyTests` and the organizations' databases of the work across organizations in `ResilienceTests` and

@@ -77,6 +77,13 @@ namespace ODC.Platform.Infrastructure.Identity.Authentication;
 /// the presented one does. Otherwise a stolen access cookie would renew itself by changing the language every few minutes,
 /// and never need the key.
 /// </para>
+/// <para>
+/// A signing key that makes no signature (<see cref="SigningKeyUnavailableException"/>: hardware that is busy or does not
+/// answer) ends no sign-in and undoes no change (reviews R1-D01, R1-D02). A renewal signs before it rotates, so it answers
+/// 503 <c>signing_unavailable</c> with the browser's cookies as they were. A new sign-in is taken back and answered 503, and
+/// the one the browser had stands. A continuation — its change is saved — is answered as usual without new tokens: the
+/// access cookie goes, and the next request has a token issued.
+/// </para>
 /// </remarks>
 /// <param name="options">The scheme options.</param>
 /// <param name="logger">The logger factory.</param>
@@ -356,6 +363,17 @@ public sealed partial class JwtAuthenticationHandler(
             await refreshTokens.RevokeAsync(family.SignIn!.Id);
             throw;
         }
+        catch (SigningKeyUnavailableException)
+        {
+            // A continuation (review R1-D02): the change of the request is saved and the sign-in is bound to it, so the
+            // request is answered as usual — a 503 here told the person that a new password or new recovery codes, shown
+            // this once only, were not there. The access token that does not know of the change goes, as in a process
+            // without the key, and the next request has one issued; a refresh token this request rotated still reaches
+            // the browser.
+            LogNotSigned(Logger, userId);
+            cookies.DropAccess(Context);
+            return;
+        }
 
         if (begins && currentSignIn is not null)
         {
@@ -443,6 +461,14 @@ public sealed partial class JwtAuthenticationHandler(
     /// <param name="userId">The account.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "The sign-in of account {UserId} changed since the request was authenticated: its tokens were not issued again")]
     private static partial void LogNotContinued(ILogger logger, Guid userId);
+
+    /// <summary>
+    /// Logs a change whose request got no new tokens because the signing key made no signature.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="userId">The account.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The signing key made no signature after a change of account {UserId} was saved: the request is answered as usual, its access token is taken back and the next request has one issued")]
+    private static partial void LogNotSigned(ILogger logger, Guid userId);
 
     /// <summary>
     /// Logs requests with the refresh token of a bound sign-in and no access token, once a minute: its browser renews before

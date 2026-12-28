@@ -406,12 +406,13 @@ public sealed class FileKeyRotation(
 
     /// <summary>
     /// The files of an owner that none of its keys opens (review R5-C04): the beginning of each is read, which only the
-    /// right key does.
+    /// right key does. One that cannot be read at all — its permissions, a failing disk — is named with the reason (review
+    /// R5-D07): it says nothing about the keys, and called a file without a key it sent the operator after the wrong cause.
     /// </summary>
     /// <param name="folder">The owner's folder (it may not exist).</param>
     /// <param name="ring">The owner's keys.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Their paths.</returns>
+    /// <returns>Their paths, each with the reason when it is not the key.</returns>
     internal static async Task<List<string>> FindUnreadableAsync(string folder, FileKeyRing ring, CancellationToken cancellationToken)
     {
         List<string> unreadable = [];
@@ -428,7 +429,7 @@ public sealed class FileKeyRotation(
                 // One deleted meanwhile is no failure.
                 if (File.Exists(path))
                 {
-                    unreadable.Add(path);
+                    unreadable.Add(exception is CryptographicException ? path : $"{path} (could not be read: {exception.Message})");
                 }
             }
         }

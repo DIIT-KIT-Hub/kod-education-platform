@@ -20,6 +20,13 @@ internal sealed class ListUserSignInLinksHandler(MasterDbContext db, UserDirecto
         var user = await directory.LoadForSecurityAsync(request.Id, cancellationToken);
         if (!user.IsSuccess)
         {
+            // An erased account is changed by nobody (review R5-D03), and its links went with the erasure: the card of one
+            // reads an empty list instead of the refusal of a change.
+            if (user.Error.Code == UserDirectory.ErasedAccountCode)
+            {
+                return Result<IReadOnlyList<UserSignInLinkDto>>.Success([]);
+            }
+
             return user.Error;
         }
 

@@ -164,7 +164,10 @@ internal sealed class UpdateDocumentHandler(
             return uninvited;
         }
 
-        if (command.Submit && submissions.Count(me, document.Id, prepared.Value.Decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId)) is { IsSuccess: false } tooOften)
+        // Whoever used up a budget of sending is told before any work on the file; the sending itself is counted only once
+        // the file passed its checks (review R2-D04: a save refused for its file is no sending).
+        List<Guid> asked = command.Submit ? [.. prepared.Value.Decision.Participants.Where(static p => p.IsPerson).Select(static p => p.UserId)] : [];
+        if (command.Submit && submissions.Check(me, document.Id, asked) is { IsSuccess: false } tooOften)
         {
             return tooOften;
         }
@@ -178,6 +181,7 @@ internal sealed class UpdateDocumentHandler(
 
         await using var space = reserved.Value;
         StoredFile? newFile = null;
+        (FileUpload Upload, string ContentType)? accepted = null;
         if (command.File is { } upload)
         {
             var contentType = DocumentFileRules.ResolveDocumentType(upload.FileName);
@@ -201,8 +205,20 @@ internal sealed class UpdateDocumentHandler(
                 return refused;
             }
 
-            var blob = await fileStorage.SaveAsync(upload.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
-            newFile = new StoredFile(upload.FileName, contentType, blob.Size, blob.Sha256, blob.StorageKey);
+            accepted = (upload, contentType);
+        }
+
+        // Nothing of the file refuses the save any more: the sending is counted, before the file is stored, so a sending
+        // refused after all (another request of the person took the last place meanwhile) leaves no file behind.
+        if (command.Submit && submissions.Count(me, document.Id, asked) is { IsSuccess: false } tooMany)
+        {
+            return tooMany;
+        }
+
+        if (accepted is { } checkedFile)
+        {
+            var blob = await fileStorage.SaveAsync(checkedFile.Upload.Content, DocumentFiles.Category, DocumentFileRules.MaxDocumentSize, cancellationToken);
+            newFile = new StoredFile(checkedFile.Upload.FileName, checkedFile.ContentType, blob.Size, blob.Sha256, blob.StorageKey);
         }
 
         // The seal of the former organization says nothing for another one the document is filed under now.

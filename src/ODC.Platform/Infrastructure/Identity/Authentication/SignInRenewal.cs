@@ -65,11 +65,14 @@ public sealed partial class SignInRenewal(
             return new RenewedSignIn(refreshed);
         }
 
-        // The refresh token is rotated already: whatever fails from here on, the new one goes to the browser with the answer, or
-        // the one it has would end the sign-in as a reuse. What is decided below takes its place.
+        // A refresh token that is rotated already goes to the browser with the answer whatever fails from here on, or the one
+        // it has would end the sign-in as a reuse. What is decided below takes its place.
         cookies.Keep(context, refreshed);
         if (outcome.KeyUnavailable)
         {
+            // The access token is signed before the rotation is saved (review R1-D01), so nothing was rotated for this
+            // request and the browser tries again with the cookies it has. Only the token another request rotated a moment
+            // ago comes with it (kept above), in case that request's answer was lost.
             throw new SigningKeyUnavailableException();
         }
 

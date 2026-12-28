@@ -10,4 +10,6 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// content (a deletion finished again: nothing was written; review R4-V04).</param>
 /// <param name="ReplacedDamaged">Whether an archive of a deleted organization's trail that an earlier attempt wrote was
 /// there but did not read whole (cut off or damaged on the disk) and was replaced by this export (review R4-W03).</param>
-public sealed record AuditArchive(string? File, long Count, string? Sha256, bool Reused = false, bool ReplacedDamaged = false);
+/// <param name="HeldBy">The entry that keeps older ones out of the operator's archive, or <see langword="null"/> when every
+/// entry older than its moment went into it (review R5-C07).</param>
+public sealed record AuditArchive(string? File, long Count, string? Sha256, bool Reused = false, bool ReplacedDamaged = false, AuditArchiveHold? HeldBy = null);

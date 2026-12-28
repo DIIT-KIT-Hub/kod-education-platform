@@ -115,21 +115,30 @@ internal static class TimeStampTokens
 
     /// <summary>
     /// Verifies a token of SHA-2 with an RSA or ECDSA key (RFC 3161 §2.4.2, RFC 5816): one signer with its certificate, which the
-    /// signed attributes name; the token's own signature; digests and a key the server accepts
+    /// signed attributes name; the token's own signature, made with the key of that certificate; digests and a key the server accepts
     /// (<see cref="SignatureAlgorithms"/>); a time within the validity of that certificate; and its imprint over the bytes it
     /// stamps. It does what <see cref="Rfc3161TimestampToken"/> does but for one thing: .NET also refuses a token whose
     /// authority's extended key usage is not marked critical, and so the time-stamps of providers whose certificates stand in the
     /// trust list exactly so (review R3-C01). Whether the certificate may issue time-stamps at all is
     /// <see cref="MayStamp"/>'s to tell, once the trust list is at hand.
+    /// <para>
+    /// A token need not carry the certificate of its service (review R3-D02): RFC 3161 §2.4.1 has the service leave it out
+    /// unless the request asks for it, and the provider's library does not ask. The certificate is then looked for among
+    /// those of the trust list, as for a token of the national algorithms (<see cref="Detach"/>): the one the token's
+    /// signer identifier names and its signed attributes name too. Everything else is asked of it as of a carried one,
+    /// and the token's signature is verified with that very certificate.
+    /// </para>
     /// </summary>
     /// <param name="token">The token.</param>
     /// <param name="covered">The bytes it must stamp, or <see langword="null"/> when the caller cannot rebuild them (an archive
     /// time-stamp): the token's own signature is verified then, not what it stamps.</param>
+    /// <param name="listed">The certificates of the trust list, among which the service's is looked for when the token
+    /// carries none; <see langword="null"/> where only a token with its certificate is taken.</param>
     /// <returns>The time-stamp, or <see langword="null"/> when the token is no valid one of those bytes.</returns>
-    public static TimeStamp? Verify(byte[] token, byte[]? covered)
+    public static TimeStamp? Verify(byte[] token, byte[]? covered, X509Certificate2Collection? listed = null)
     {
         ArgumentNullException.ThrowIfNull(token);
-        return Read(token, (oid, imprint) => covered is null || CryptographicOperations.FixedTimeEquals(ImprintOf(oid, covered), imprint.Span));
+        return Read(token, (oid, imprint) => covered is null || CryptographicOperations.FixedTimeEquals(ImprintOf(oid, covered), imprint.Span), listed);
     }
 
     /// <summary>
@@ -138,12 +147,65 @@ internal static class TimeStampTokens
     /// <param name="token">The token.</param>
     /// <param name="digestOid">The identifier of the digest's algorithm.</param>
     /// <param name="digest">The digest it must stamp.</param>
+    /// <param name="listed">The certificates of the trust list, among which the service's is looked for when the token
+    /// carries none; <see langword="null"/> where only a token with its certificate is taken.</param>
     /// <returns>The time-stamp, or <see langword="null"/> when the token is no valid one of that digest.</returns>
-    public static TimeStamp? VerifyImprint(byte[] token, string digestOid, byte[] digest)
+    public static TimeStamp? VerifyImprint(byte[] token, string digestOid, byte[] digest, X509Certificate2Collection? listed = null)
     {
         ArgumentNullException.ThrowIfNull(token);
         ArgumentNullException.ThrowIfNull(digest);
-        return Read(token, (oid, imprint) => string.Equals(oid, digestOid, StringComparison.Ordinal) && CryptographicOperations.FixedTimeEquals(digest, imprint.Span));
+        return Read(token, (oid, imprint) => string.Equals(oid, digestOid, StringComparison.Ordinal) && CryptographicOperations.FixedTimeEquals(digest, imprint.Span), listed);
+    }
+
+    /// <summary>
+    /// Tells whether a token of SHA-2 carries no certificate of the service that signed it (review R3-D02): one
+    /// <see cref="Verify"/> reads only with the trust list at hand.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <returns>Whether it is such a token.</returns>
+    public static bool IsBare(byte[] token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        if (IsNational(token) != false)
+        {
+            return false;
+        }
+
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            return cms.SignerInfos.Count == 1 && cms.SignerInfos[0].Certificate is null;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Tells whether a token that carries no certificate of its service (<see cref="IsBare"/>) is one of a service of the
+    /// trust list: one of its certificates is the one the token's signer identifier and signed attributes name. Nothing
+    /// is verified: it only tells a token of a service nobody knows, which signing again does not change, from one that
+    /// is broken.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
+    /// <returns>Whether it is.</returns>
+    public static bool IsOfListedService(byte[] token, X509Certificate2Collection listed)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(listed);
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            return cms.SignerInfos.Count == 1 && ListedAuthorityOf(cms.SignerInfos[0], listed) is not null;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -218,8 +280,10 @@ internal static class TimeStampTokens
     /// </summary>
     /// <param name="token">The token.</param>
     /// <param name="isExpected">Whether an imprint, with the identifier of its digest, is the one asked for.</param>
+    /// <param name="listed">The certificates of the trust list for a token that carries none of its service, or
+    /// <see langword="null"/>.</param>
     /// <returns>The time-stamp, or <see langword="null"/> when the token is not valid.</returns>
-    private static TimeStamp? Read(byte[] token, Func<string?, ReadOnlyMemory<byte>, bool> isExpected)
+    private static TimeStamp? Read(byte[] token, Func<string?, ReadOnlyMemory<byte>, bool> isExpected, X509Certificate2Collection? listed)
     {
         try
         {
@@ -231,8 +295,11 @@ internal static class TimeStampTokens
                 return null;
             }
 
+            // A token without the certificate of its service is one of the listed certificate its signer identifier and its
+            // signed attributes both name (review R3-D02); a certificate the token carries is never replaced by a listed one.
             var signer = cms.SignerInfos[0];
-            if (signer.Certificate is not { } authority
+            var authority = signer.Certificate ?? (listed is null ? null : ListedAuthorityOf(signer, listed));
+            if (authority is null
                 || info.Timestamp < new DateTimeOffset(authority.NotBefore) || info.Timestamp > new DateTimeOffset(authority.NotAfter)
                 || !SignatureAlgorithms.IsSha2(signer.DigestAlgorithm.Value) || !SignatureAlgorithms.IsSha2(info.HashAlgorithmId.Value)
                 || !SignatureAlgorithms.IsKey(authority)
@@ -242,7 +309,8 @@ internal static class TimeStampTokens
                 return null;
             }
 
-            signer.CheckSignature(verifySignatureOnly: true);
+            // The store holds that certificate alone: the signature is verified with its key, whichever way it was found.
+            signer.CheckSignature(new X509Certificate2Collection(authority), verifySignatureOnly: true);
             return new TimeStamp(info.Timestamp, authority, cms.Certificates);
         }
         catch (CryptographicException)
@@ -251,6 +319,16 @@ internal static class TimeStampTokens
             return null;
         }
     }
+
+    /// <summary>
+    /// The certificate of the trust list that a token without a certificate of its service names as that service's: by
+    /// its signer identifier and by its signed attributes, which the service signed.
+    /// </summary>
+    /// <param name="signer">The signer of the token.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
+    /// <returns>The certificate, or <see langword="null"/> when the list holds none.</returns>
+    private static X509Certificate2? ListedAuthorityOf(SignerInfo signer, X509Certificate2Collection listed)
+        => listed.Cast<X509Certificate2>().FirstOrDefault(c => Identifies(signer.SignerIdentifier, c) && CmsSignedAttributes.NameAuthority(signer, c));
 
     /// <summary>
     /// The extended key usages of a certificate.

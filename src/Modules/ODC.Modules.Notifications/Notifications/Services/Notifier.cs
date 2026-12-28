@@ -197,22 +197,52 @@ internal sealed partial class Notifier(
 
     /// <inheritdoc />
     public Task EraseContentAsync(Guid sourceId, CancellationToken cancellationToken)
-        => RequoteAsync(sourceId, null, cancellationToken);
+        => RequoteAsync(sourceId, null, null, cancellationToken);
 
     /// <inheritdoc />
-    public async Task RequoteAsync(Guid sourceId, string? preview, CancellationToken cancellationToken)
+    public async Task RequoteAsync(Guid sourceId, string? preview, IReadOnlyCollection<Guid>? readers, CancellationToken cancellationToken)
     {
-        // Only those that quote something else, so a second delivery changes and tells nothing.
+        // Only those that quote something else than they should, so a second delivery changes and tells nothing. Whoever
+        // may no longer read the source keeps no quotation at all (review R4-D01): the text they were told of is not the
+        // message's any more, and its new one is not written for them.
         var quotation = Notification.QuotationOf(preview);
+        var everybody = readers is null;
+        IReadOnlyCollection<Guid> people = readers ?? [];
+        Expression<Func<Notification, bool>> stale;
+        if (everybody)
+        {
+            stale = n => n.SourceId == sourceId && n.Preview != quotation;
+        }
+        else
+        {
+            stale = n => n.SourceId == sourceId
+                && ((people.Contains(n.UserId) && n.Preview != quotation) || (!people.Contains(n.UserId) && n.Preview != null));
+        }
+
         if (organization.Current is null)
         {
-            await ChangeEverywhereAsync(n => n.SourceId == sourceId && n.Preview != quotation, (_, quoting) => quoting.ForEach(n => n.Requote(quotation)), cancellationToken);
+            await ChangeEverywhereAsync(stale, (_, found) => QuoteAnew(found), cancellationToken);
             return;
         }
 
-        var quoting = await Db.Notifications.Where(n => n.SourceId == sourceId && n.Preview != quotation).ToListAsync(cancellationToken);
-        quoting.ForEach(n => n.Requote(quotation));
+        var quoting = await Db.Notifications.Where(stale).ToListAsync(cancellationToken);
+        QuoteAnew(quoting);
         await SaveForOwnersAsync(quoting, cancellationToken);
+
+        void QuoteAnew(List<Notification> found)
+        {
+            foreach (var notification in found)
+            {
+                if (everybody || people.Contains(notification.UserId))
+                {
+                    notification.Requote(quotation);
+                }
+                else
+                {
+                    notification.ErasePreview();
+                }
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -267,7 +297,11 @@ internal sealed partial class Notifier(
     /// <summary>
     /// Changes the notifications about something of the master database in every active organization and tells the pages
     /// of their owners. An organization that did not answer fails the call, so the outbox tries the message again (the
-    /// others have nothing left to change then).
+    /// others have nothing left to change then). A suspended organization is not visited (review R4-D04, a risk that
+    /// remains: docs/threat-model.md): the only walk that reaches one, <c>ReadEveryEvenSuspendedAsync</c>, reads as the
+    /// owner of its database for a decision and writes nothing — the organization is locked on purpose, a restore may be
+    /// replacing its database, and one that cannot be read would make every edit of a comment a dead message. Its
+    /// notifications keep what they quoted and are read by nobody until it is resumed.
     /// </summary>
     /// <param name="concerned">Which notifications.</param>
     /// <param name="change">Deletes or changes them.</param>

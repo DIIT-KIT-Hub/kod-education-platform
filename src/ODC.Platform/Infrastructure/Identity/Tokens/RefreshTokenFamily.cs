@@ -145,8 +145,8 @@ public sealed class RefreshTokenFamily : Entity
     public string? UserAgent { get; private set; }
 
     /// <summary>
-    /// Gets when an already rotated token was accepted from another network or browser (the owner is told once), or
-    /// <see langword="null"/>.
+    /// Gets when an already rotated token was accepted from another network or browser, or the cookie of a sign-in bound to
+    /// its device came from one without the key (the owner is told once), or <see langword="null"/>.
     /// </summary>
 #pragma warning disable S1144 // Entity Framework reads the column into it; it is written by one conditional statement.
     public DateTimeOffset? AnomalyReportedAt { get; private set; }

@@ -17,7 +17,7 @@ public sealed record DocumentFieldDefinitionInputDto(
     [Display(Name = "Ключ поля")][Required][MaxLength(DocumentFields.KeyMaxLength)] string Key,
     [Display(Name = "Назва поля")][Required][MaxLength(DocumentFields.LabelMaxLength)] string Label,
     [Display(Name = "Тип поля")][Required] DocumentFieldKind? Kind,
-    bool IsRequired,
+    [Display(Name = "Обов'язковість поля")][Required] bool? IsRequired,
     int? MaxLength,
     [Display(Name = "Варіанти поля")][MaxLength(DocumentFields.MaxOptions)] IReadOnlyList<string>? Options,
     DocumentFieldMeaning? Meaning = null)
@@ -28,5 +28,5 @@ public sealed record DocumentFieldDefinitionInputDto(
     /// <param name="fields">The fields as they were sent.</param>
     /// <returns>The definitions.</returns>
     public static IReadOnlyList<DocumentFieldDefinition> Read(IEnumerable<DocumentFieldDefinitionInputDto>? fields)
-        => [.. (fields ?? []).OfType<DocumentFieldDefinitionInputDto>().Select(static f => new DocumentFieldDefinition(f.Key, f.Label, f.Kind!.Value, f.IsRequired, f.MaxLength, f.Options ?? [], f.Meaning))];
+        => [.. (fields ?? []).OfType<DocumentFieldDefinitionInputDto>().Select(static f => new DocumentFieldDefinition(f.Key, f.Label, f.Kind!.Value, f.IsRequired!.Value, f.MaxLength, f.Options ?? [], f.Meaning))];
 }

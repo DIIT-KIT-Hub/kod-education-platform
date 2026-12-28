@@ -19,10 +19,10 @@ namespace ODC.Modules.Documents.SavedRoutes.Dtos;
 /// and, for a contract, of the amount.</param>
 public sealed record SavedRouteRequestDto(
     [Display(Name = "Назва")][Required][MaxLength(SavedRoute.NameMaxLength)] string Name,
-    bool IsShared,
+    [Display(Name = "Базовий маршрут")][Required] bool? IsShared,
     SignatureFormat? SignatureFormat,
     SignaturePackaging? SignaturePackaging,
     [Display(Name = "Рівень підпису")][MaxLength(SignatureChain.LevelMaxLength)] string? SignatureLevel,
     [Display(Name = "Етапи маршруту")][Required][MinLength(1)][MaxLength(Document.MaxSigners)] IReadOnlyList<RouteStageInputDto> Stages,
-    bool SignatureInternational = false,
+    [Display(Name = "Підпис для отримувачів у ЄС")][Required] bool? SignatureInternational,
     [Display(Name = "Вид документа")] Guid? ForTypeId = null);

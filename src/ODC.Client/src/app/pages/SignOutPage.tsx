@@ -17,6 +17,8 @@ const retryInterval = 15_000;
 /**
  * Shown when the server did not confirm a sign-out: this tab holds nothing of the person any more, but the sign-in still
  * stands on the server. The page repeats the sign-out when the connection comes back, every few seconds and on demand.
+ * The other tabs of the cabinet ask the server, find that sign-in and keep their data on the screen, so the page tells
+ * the person to close them (review R6-D06).
  * @returns The page.
  */
 export function SignOutPage() {
@@ -77,7 +79,7 @@ export function SignOutPage() {
                 page
                 icon={WifiOff}
                 title={t`Вихід не завершено`}
-                text={t`Сервер не відповів, тому Ваш сеанс у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано. Не закривайте її: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту.`}
+                text={t`Сервер не відповів, тому Ваш сеанс у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано, але інші вкладки кабінету ще показують їх: закрийте їх. Цю вкладку не закривайте: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту.`}
             >
                 <Button icon={LogOut} busy={busy} onClick={() => void attempt(true)}>
                     {t`Повторити вихід`}

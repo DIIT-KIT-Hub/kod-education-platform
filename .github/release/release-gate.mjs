@@ -92,7 +92,11 @@ async function judge(tag) {
 
     const run = passedRun((await answer.json()).workflow_runs, commit);
     if (run === null) {
-        throw refuse(`CI has not passed for ${commit} on ${releaseBranch}: wait for its run, or start one by hand on the branch.`);
+        // A run started by hand judges the head of the branch at that moment, never an older commit (review R7-C07).
+        throw refuse(
+            `CI has not passed for ${commit} on ${releaseBranch}: wait for its run. If it failed or was cancelled, run that very run again; ` +
+                `a run started by hand on the branch judges its head, so it lets this tag pass only while ${commit} is the head — else put the tag on the head.`,
+        );
     }
 
     console.log(`${tag} is ${commit}; CI passed: ${run.html_url}`);

@@ -8,6 +8,7 @@ using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -165,7 +166,20 @@ internal sealed class SignInHandler(
             _ = userManager.PasswordHasher.HashPassword(user, password);
         }
 
-        var result = await signInManager.PasswordSignInAsync(user, password, attempt.RememberMe, lockoutOnFailure: false);
+        Microsoft.AspNetCore.Identity.SignInResult result;
+        try
+        {
+            result = await signInManager.PasswordSignInAsync(user, password, attempt.RememberMe, lockoutOnFailure: false);
+        }
+        catch (SigningKeyUnavailableException)
+        {
+            // Only a right password comes as far as the token of the second step, and the key made no signature for it
+            // (review R1-D02): the attempt is no failure of the person, who is asked to try again, so it is taken back
+            // like any right one. A wrong password never reaches the key and stays counted.
+            await ReleaseAsync(attempt);
+            throw;
+        }
+
         if (result.RequiresTwoFactor || result.Succeeded)
         {
             await ReleaseAsync(attempt);

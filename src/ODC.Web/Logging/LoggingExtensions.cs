@@ -40,6 +40,16 @@ internal static partial class LoggingExtensions
     /// </summary>
     private const int MaxUserAgentLength = 256;
 
+    /// <summary>
+    /// The longest code of an answer the refusals with 503 are counted by.
+    /// </summary>
+    private const int MaxThrottledCodeLength = 64;
+
+    /// <summary>
+    /// The request item that holds how many answers the warning of a request answered 503 stands for.
+    /// </summary>
+    private static readonly object RefusalsItem = new();
+
     /// <param name="builder">The web application builder.</param>
     extension(WebApplicationBuilder builder)
     {
@@ -186,7 +196,8 @@ internal static partial class LoggingExtensions
         /// time it names the command or query that handled the request, the code of its error, how many database commands
         /// it sent and how long they took, the route, the organization, the person, the address and the user agent, and
         /// (as every event) its trace. Static files and the real-time connection are logged at the Debug level, so the
-        /// Information log shows pages and API calls; slow requests are warnings and failures errors.
+        /// Information log shows pages and API calls; slow requests are warnings and failures errors, while a 503 the
+        /// server answered on purpose is a warning once a minute for each code of the answer (<see cref="LevelOf"/>).
         /// </summary>
         /// <returns>The web application.</returns>
         public WebApplication UseRequestLogging()
@@ -218,6 +229,11 @@ internal static partial class LoggingExtensions
                     diagnostics.Set("Route", (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText);
                     diagnostics.Set("Organization", context.RequestServices.GetService<OrganizationContext>()?.Current?.Code);
                     diagnostics.Set("UserAgent", UserAgentOf(context));
+                    if (RefusalsOf(context) is { } refusals)
+                    {
+                        // The one warning a minute of a code answered with 503 says how many answers it stands for.
+                        diagnostics.Set("Refusals", refusals);
+                    }
                 };
             });
 
@@ -299,6 +315,63 @@ internal static partial class LoggingExtensions
             """;
 
     /// <summary>
+    /// Chooses the level of a request log line.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <param name="elapsed">The duration in milliseconds.</param>
+    /// <param name="exception">The unhandled exception, if any.</param>
+    /// <returns>The level.</returns>
+    internal static LogEventLevel LevelOf(HttpContext context, double elapsed, Exception? exception)
+    {
+        // A refusal of the maintenance is no failure: the gate tells of them once a minute, with their number.
+        if (exception is null && MaintenanceMiddleware.Refused(context))
+        {
+            return LogEventLevel.Debug;
+        }
+
+        // Nor is a 503 the server answered on purpose (server_busy, image_busy, session_renewal_skipped,
+        // signing_unavailable): as errors, one for each request, they filled the log and its table whenever a lane was
+        // full, and anybody can fill a lane (review R4-C06). An exception that reached the log stays an error.
+        if (exception is null && context.Response.StatusCode == StatusCodes.Status503ServiceUnavailable)
+        {
+            return LevelOfUnavailable(context);
+        }
+
+        if (exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
+        {
+            return LogEventLevel.Error;
+        }
+
+        // The limit of an address tells of its refusals once a minute (audit RATE-06).
+        if (AddressRateLimitMiddleware.Refused(context))
+        {
+            return LogEventLevel.Debug;
+        }
+
+        // The real-time connection (the client hub) stays open as long as its page: not slowness.
+        if (context.Request.Path.StartsWithSegments(LiveHub.Route, StringComparison.OrdinalIgnoreCase))
+        {
+            return LogEventLevel.Debug;
+        }
+
+        if (elapsed > 3000)
+        {
+            return LogEventLevel.Warning;
+        }
+
+        return IsInfrastructure(context.Request.Path) ? LogEventLevel.Debug : LogEventLevel.Information;
+    }
+
+    /// <summary>
+    /// Tells how many answers of one code the warning of a request answered 503 stands for: the answers since the warning
+    /// before it, this one among them.
+    /// </summary>
+    /// <param name="context">The HTTP context.</param>
+    /// <returns>The number, or <see langword="null"/> when the request's line is no such warning.</returns>
+    internal static int? RefusalsOf(HttpContext context)
+        => context.Items.TryGetValue(RefusalsItem, out var refusals) && refusals is int count ? count : null;
+
+    /// <summary>
     /// The user agent of a request, cut to a length a log line can carry.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
@@ -354,43 +427,31 @@ internal static partial class LoggingExtensions
     private static partial Regex TableName();
 
     /// <summary>
-    /// Chooses the level of a request log line.
+    /// Chooses the level of the line of a request the server answered 503 without an exception reaching the log: a
+    /// refusal it chose (a lane with no turn left, a service that is away), which whoever failed tells of by itself. One
+    /// such line a minute for each code of the answer is a warning and carries the number of the answers since the one
+    /// before (<see cref="RefusalsOf"/>); the others are ordinary lines, whatever time the refused request waited for its
+    /// turn.
     /// </summary>
     /// <param name="context">The HTTP context.</param>
-    /// <param name="elapsed">The duration in milliseconds.</param>
-    /// <param name="exception">The unhandled exception, if any.</param>
     /// <returns>The level.</returns>
-    private static LogEventLevel LevelOf(HttpContext context, double elapsed, Exception? exception)
+    private static LogEventLevel LevelOfUnavailable(HttpContext context)
     {
-        // A refusal of the maintenance is no failure: the gate tells of them once a minute, with their number.
-        if (exception is null && MaintenanceMiddleware.Refused(context))
-        {
-            return LogEventLevel.Debug;
-        }
-
-        if (exception is not null || context.Response.StatusCode >= StatusCodes.Status500InternalServerError)
-        {
-            return LogEventLevel.Error;
-        }
-
-        // The limit of an address tells of its refusals once a minute (audit RATE-06).
-        if (AddressRateLimitMiddleware.Refused(context))
-        {
-            return LogEventLevel.Debug;
-        }
-
-        // The real-time connection (the client hub) stays open as long as its page: not slowness.
-        if (context.Request.Path.StartsWithSegments(LiveHub.Route, StringComparison.OrdinalIgnoreCase))
-        {
-            return LogEventLevel.Debug;
-        }
-
-        if (elapsed > 3000)
+        // The code is a constant of the server (the throttle keeps every kind); one that is not short counts with the rest.
+        var code = RequestStatistics.Current?.ErrorCode is { Length: > 0 and <= MaxThrottledCodeLength } answered ? answered : "other";
+        if (context.RequestServices.GetService<LogThrottle>() is not { } throttle)
         {
             return LogEventLevel.Warning;
         }
 
-        return IsInfrastructure(context.Request.Path) ? LogEventLevel.Debug : LogEventLevel.Information;
+        if (throttle.Count("answered-503:" + code) is { } count)
+        {
+            context.Items[RefusalsItem] = count;
+            return LogEventLevel.Warning;
+        }
+
+        var quiet = IsInfrastructure(context.Request.Path) || context.Request.Path.StartsWithSegments(LiveHub.Route, StringComparison.OrdinalIgnoreCase);
+        return quiet ? LogEventLevel.Debug : LogEventLevel.Information;
     }
 
     /// <summary>

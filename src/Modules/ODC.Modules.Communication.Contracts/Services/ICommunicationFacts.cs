@@ -18,10 +18,12 @@ public interface ICommunicationFacts
     Task<ChatMessageFactsDto?> GetChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Reads the text of a chat message as it is now, for the notifications that quote it.
+    /// Reads the text of a chat message as it is now, for the notifications that quote it, with the people who may still
+    /// read it: an edited text is no word for whoever was taken out of the chat since they were told (review R4-D01).
     /// </summary>
+    /// <param name="chatId">The chat.</param>
     /// <param name="messageId">The message.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The visible text (empty of a deleted message or one of files alone), or <see langword="null"/> when the message is gone.</returns>
-    Task<string?> GetChatMessageTextAsync(Guid messageId, CancellationToken cancellationToken);
+    /// <returns>The text and its readers, or <see langword="null"/> when the message is gone or is not of that chat.</returns>
+    Task<ChatQuotationFactsDto?> GetChatQuotationAsync(Guid chatId, Guid messageId, CancellationToken cancellationToken);
 }

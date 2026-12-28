@@ -24,7 +24,8 @@ export function Content() {
             </Steps>
             <p>
                 The participants of the route get the corrected document. If it's too early to send it, click <Ui>Save changes</Ui>: the
-                document's status stays the same.
+                document's status stays the same. Until you send the document again, the participants keep seeing the version they received
+                before.
             </p>
             <p>
                 If the document was changed meanwhile in another tab or on another device, the cabinet doesn't save your changes but keeps

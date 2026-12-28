@@ -55,6 +55,16 @@ public sealed class RateLimitOptions
     public int AnonymousAccount { get; set; } = 120;
 
     /// <summary>
+    /// Gets or sets the renewals of sign-ins bound to their devices (<c>POST /api/v1/auth/session/renewal</c>) that carry
+    /// no refresh cookie of the cabinet, per client address in a minute. A renewal with such a cookie is counted for that
+    /// cookie at its address instead (<see cref="Account"/> a minute each), so neither a neighbour behind the same address nor
+    /// whoever holds an old copy of the cookie elsewhere uses up the renewals of the person's browser (reviews R1-D03, R1-D04,
+    /// R4-D03); a browser sends one without it at most once, after its sign-in ended.
+    /// </summary>
+    [Range(1, 100_000)]
+    public int AnonymousRenewals { get; set; } = 120;
+
+    /// <summary>
     /// Gets or sets the API requests per person (or client address before sign-in) in a minute: all of them at once at most,
     /// brought back a twelfth every five seconds. Fifty documents signed one after another in one window send about 800
     /// within some minutes, the messages to the providers among them.
@@ -121,6 +131,7 @@ public sealed class RateLimitOptions
         AddressBurst = RateLimitShare.Of(AddressBurst, servers);
         Account = RateLimitShare.Of(Account, servers);
         AnonymousAccount = RateLimitShare.Of(AnonymousAccount, servers);
+        AnonymousRenewals = RateLimitShare.Of(AnonymousRenewals, servers);
         Api = RateLimitShare.Of(Api, servers);
         ExpensiveReads = RateLimitShare.Of(ExpensiveReads, servers);
         Media = RateLimitShare.Of(Media, servers);

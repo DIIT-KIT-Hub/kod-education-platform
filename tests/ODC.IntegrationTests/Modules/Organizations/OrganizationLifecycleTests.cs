@@ -15,12 +15,15 @@ using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Lifecycle;
+using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Tenancy;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Paging;
 
@@ -669,8 +672,16 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         registry.Invalidate();
         var organization = (await registry.FindAsync(id, TestContext.Current.CancellationToken))!;
 
-        // The chain of a new organization's trail begins with its first verification, which the background work makes in its
-        // own time.
+        // The chain of a new organization's trail begins with its creation, so what was written there since is linked
+        // without waiting for the first verification (review R5-C07).
+        await using (var own = new NpgsqlConnection(app.Services.GetRequiredService<OrganizationDatabases>().ConnectionStringOf(organization)))
+        {
+            await own.OpenAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(1L, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_checkpoints WHERE kind = 'Genesis'"));
+            Assert.True(await ScalarAsync<long>(own, "SELECT count(*) FROM audit_links") > 0);
+            Assert.Equal(0L, await ScalarAsync<long>(own, "SELECT count(*) FROM audit_entries e WHERE NOT EXISTS (SELECT 1 FROM audit_links l WHERE l.entry_id = e.id)"));
+        }
+
         Assert.True((await app.Services.GetRequiredService<AuditTrails>().VerifyAsync(organization, full: true, byOperator: false, TestContext.Current.CancellationToken)).IsWhole);
         var backups = app.Services.GetRequiredService<OrganizationBackups>();
         var folder = await backups.BackupAsync(organization, scheduled: false, null, TestContext.Current.CancellationToken);
@@ -976,6 +987,86 @@ public sealed class OrganizationLifecycleTests(OdcApplication app)
         }
 
         await repair.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task A_restored_organization_forgets_whoever_was_erased_since_its_backup()
+    {
+        // Reviews R5-C03 and R5-D08: the restore of an organization calls the repeated erasure, and nothing else held it to.
+        app.RequireServer();
+        Required.SkipWhen(app.PostgresTools is null, "pg_dump and pg_restore were not found: set ODC_TEST_PG_TOOLS.");
+        var token = TestContext.Current.CancellationToken;
+        using var admin = await app.Accounts.AdminAsync();
+        var (id, code) = await CreateOrganizationAsync(admin);
+        var registry = app.Services.GetRequiredService<OrganizationRegistry>();
+        registry.Invalidate();
+        var organization = (await registry.FindAsync(id, token))!;
+        var email = $"gone-{code.ToLowerInvariant()}@odc.test";
+        var profile = await app.InScopeAsync(async services =>
+        {
+            var master = services.GetRequiredService<MasterDbContext>();
+            var user = new User(email, "Петренко", "Олена", null) { NormalizedEmail = email.ToUpperInvariant(), NormalizedUserName = email.ToUpperInvariant() };
+            user.SetActive(false);
+            master.Users.Add(user);
+            await master.SaveChangesAsync(token);
+            return MemberProfile.Of(user);
+        });
+        var scopes = app.Services.GetRequiredService<OrganizationScopes>();
+        await scopes.RunAsync(organization, async services =>
+        {
+            var db = services.GetRequiredService<OrganizationDbContext>();
+            db.Members.Add(new Member(profile));
+            await db.SaveChangesAsync(token);
+        });
+        var backups = app.Services.GetRequiredService<OrganizationBackups>();
+        var folder = await backups.BackupAsync(organization, scheduled: false, null, token);
+        Assert.Null((await app.Services.GetRequiredService<AccountAnonymization>().AnonymizeAsync(email, confirmed: true, token)).Refusal);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/suspend", null));
+        registry.Invalidate();
+        organization = (await registry.FindAsync(id, token))!;
+
+        var outcome = await backups.RestoreAsync(organization, folder, withoutTrail: false, null, token);
+
+        Assert.Equal(1, outcome.ErasedAgain);
+        await ExpectNoContentAsync(await admin.PostAsync($"/api/v1/organizations/{id}/resume", null));
+        registry.Invalidate();
+        organization = (await registry.FindAsync(id, token))!;
+        var restored = await scopes.RunAsync(organization, services => services.GetRequiredService<OrganizationDbContext>().Members.AsNoTracking().Where(m => m.Id == profile.Id).Select(static m => m.Email).SingleAsync(token));
+        Assert.EndsWith(User.AnonymizedDomain, restored, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_erased_account_is_not_put_to_use_again()
+    {
+        // Review R5-D03: the next restore of the platform from a backup of before the erasure would erase it without asking.
+        app.RequireServer();
+        var token = TestContext.Current.CancellationToken;
+        using var admin = await app.Accounts.AdminAsync();
+        var email = $"erased-{Guid.NewGuid():N}@odc.test";
+        var person = await app.InScopeAsync(async services =>
+        {
+            var master = services.GetRequiredService<MasterDbContext>();
+            var user = new User(email, "Петренко", "Олена", null) { NormalizedEmail = email.ToUpperInvariant(), NormalizedUserName = email.ToUpperInvariant() };
+            user.SetActive(false);
+            master.Users.Add(user);
+            await master.SaveChangesAsync(token);
+            return user.Id;
+        });
+        Assert.Null((await app.Services.GetRequiredService<AccountAnonymization>().AnonymizeAsync(email, confirmed: true, token)).Refusal);
+
+        using var unblocked = await admin.PutAsync($"/api/v1/users/{person}/status", new { isActive = true });
+        Assert.False(unblocked.IsSuccessStatusCode, "An erased account was unblocked.");
+        Assert.Equal("account_erased", await ApiClient.ProblemCodeAsync(unblocked));
+        using var reset = await admin.DeleteAsync($"/api/v1/users/{person}/lockout");
+        Assert.Equal("account_erased", await ApiClient.ProblemCodeAsync(reset));
+
+        // The operator's command gives it no power either, and the account stays as the erasure left it.
+        var grant = await app.Services.GetRequiredService<AdministratorGrants>().GrantAsync($"{person:N}{User.AnonymizedDomain}", confirmed: true, token);
+        Assert.NotNull(grant.Refusal);
+        var after = await app.InScopeAsync(services => services.GetRequiredService<MasterDbContext>().Users.AsNoTracking().SingleAsync(u => u.Id == person, token));
+        Assert.True(after.IsAnonymized);
+        Assert.False(after.IsActive);
+        Assert.Throws<DomainException>(() => after.SetActive(true));
     }
 
     /// <summary>

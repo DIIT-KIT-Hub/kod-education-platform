@@ -257,6 +257,65 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
     }
 
     [Fact]
+    public async Task Whoever_read_the_account_before_the_operator_made_it_an_administrator_cannot_block_it()
+    {
+        // Review R2-D05: an active account kept its concurrency stamp, so an import that had read it before the grant
+        // blocked the administrator just made.
+        var a = Ready("A");
+        await using var world = await WorldAsync(a);
+        await AddRoleAsync(world, SystemRoles.Administrator);
+        var id = await AddPersonAsync(world, a, "person@odc.test", [await AddRoleAsync(world, "employee")]);
+        await using var reader = world.CreateAsyncScope();
+        var import = reader.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var read = await import.Users.SingleAsync(u => u.Id == id, Token);
+
+        var done = await world.GetRequiredService<AdministratorGrants>().GrantAsync("person@odc.test", confirmed: true, Token);
+        Assert.Null(done.Refusal);
+        Assert.Single(done.Steps);
+
+        read.SetActive(false);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => import.SaveChangesAsync(Token));
+        await using var scope = world.CreateAsyncScope();
+        Assert.True((await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Users.SingleAsync(u => u.Id == id, Token)).IsActive);
+    }
+
+    [Fact]
+    public async Task An_account_blocked_while_the_operator_makes_it_an_administrator_ends_unblocked()
+    {
+        // Review R2-D05, the other order: the change that blocks the account is committed after the grant read it.
+        var a = Ready("A");
+        await using var world = await WorldAsync(a);
+        var role = await AddRoleAsync(world, SystemRoles.Administrator);
+        var id = await AddPersonAsync(world, a, "person@odc.test", [await AddRoleAsync(world, "employee")]);
+        AdministratorGrant done;
+        await using (var writer = world.CreateAsyncScope())
+        {
+            var import = writer.ServiceProvider.GetRequiredService<MasterDbContext>();
+            await using var transaction = await import.Database.BeginTransactionAsync(Token);
+            var user = await import.Users.SingleAsync(u => u.Id == id, Token);
+            user.SetActive(false);
+            user.ConcurrencyStamp = Guid.NewGuid().ToString();
+            await import.SaveChangesAsync(Token);
+
+            // The grant reads the account as it was; once its position is written, it only has the account left to save.
+            var granting = world.GetRequiredService<AdministratorGrants>().GrantAsync("person@odc.test", confirmed: true, Token);
+            await Eventually.UntilAsync(async () => (await RolesOfAsync(world, a, id)).Contains(role), TimeSpan.FromSeconds(30), "the position of the new administrator");
+            await transaction.CommitAsync(Token);
+            done = await granting;
+        }
+
+        Assert.Null(done.Refusal);
+        Assert.Equal(2, done.Steps.Count);
+        Assert.StartsWith("Another change blocked the account", done.Steps[1], StringComparison.Ordinal);
+        await using var scope = world.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        Assert.True((await master.Users.SingleAsync(u => u.Id == id, Token)).IsActive);
+
+        // The entries of the attempt that lost are written once, by the one that was saved.
+        Assert.Equal(2, await master.AuditEntries.CountAsync(static e => e.Action == AuditActions.AdministratorGranted, Token));
+    }
+
+    [Fact]
     public async Task The_operator_is_told_why_nobody_can_be_made_an_administrator()
     {
         var asleep = Ready("ASLEEP");

@@ -1,7 +1,7 @@
 // The real qualified signatures the tests verify with the IIT library (docs/signing-samples.md) name their signer and
 // the signer's taxpayer number, so they never go into git as they are. This tool keeps them in the repository as one
-// encrypted archive that only the build server (the repository secret SIGNING_SAMPLES_KEY) and the people who hold the
-// key can open:
+// encrypted archive that only the build server (the secret SIGNING_SAMPLES_KEY of the environment signing-samples, never
+// a secret of the repository: CONTRIBUTING.md, "Repository settings") and the people who hold the key can open:
 //
 //   node tools/SigningSamples/archive.mjs key                  a new random key (32 bytes, base64): the secret's value
 //   node tools/SigningSamples/archive.mjs pack                 Fixtures/signed/* and Fixtures/dstu-sample.* → the archive
@@ -114,7 +114,10 @@ function kindsOf(names) {
     return kinds;
 }
 
-/** Writes a new random key to the terminal: put it into the repository secret and into SIGNING_SAMPLES_KEY here. */
+/**
+ * Writes a new random key to the terminal: put it into the secret SIGNING_SAMPLES_KEY of the environment
+ * signing-samples and into the variable SIGNING_SAMPLES_KEY here.
+ */
 function makeKey() {
     console.log(randomBytes(32).toString("base64"));
 }

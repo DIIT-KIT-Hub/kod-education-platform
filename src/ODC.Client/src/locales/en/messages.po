@@ -8857,7 +8857,7 @@ msgstr "Files saved this month"
 msgid "Збережіть його в менеджері паролів або в налаштуваннях програми. Не надсилайте його поштою чи в чаті."
 msgstr "Keep it in a password manager or in the settings of the program. Do not send it by email or in a chat."
 
-#: src/features/profile/pages/SecurityPage.tsx
+#: src/features/profile/pages/NewRecoveryCodesPage.tsx
 msgid "Збережіть нові коди зараз: вдруге їх не буде показано."
 msgstr "Save the new codes now: they will not be shown again."
 
@@ -14007,6 +14007,7 @@ msgstr "Could not reach the server. Check your connection and try again."
 #: src/features/auth/pages/ChangePasswordPage.tsx
 #: src/features/auth/pages/LoginPage.tsx
 #: src/features/auth/pages/RecoveryPage.tsx
+#: src/features/profile/pages/NewRecoveryCodesPage.tsx
 msgid "Не вдалося зв'язатися з сервером. Спробуйте ще раз."
 msgstr "Could not reach the server. Try again."
 
@@ -15348,6 +15349,10 @@ msgstr "New messages, without their text"
 #: src/features/notifications/lib/display.ts
 msgid "Нові повідомлення: {0}"
 msgstr "New messages: {0}"
+
+#: src/features/profile/pages/NewRecoveryCodesPage.tsx
+msgid "Нові резервні коди"
+msgstr "New recovery codes"
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Нові учасники побачать усі попередні повідомлення та файли цього чату."
@@ -18980,6 +18985,10 @@ msgstr "Go back"
 msgid "Повернутися до кабінету"
 msgstr "Back to the cabinet"
 
+#: src/features/profile/pages/NewRecoveryCodesPage.tsx
+msgid "Повернутися до профілю"
+msgstr "Back to the profile"
+
 #: src/shared/i18n/display.ts
 msgctxt "appeal"
 msgid "Повернуто для виправлення"
@@ -19734,6 +19743,10 @@ msgstr "Previous photo"
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Попередні відмови"
 msgstr "Declined earlier"
+
+#: src/features/profile/pages/NewRecoveryCodesPage.tsx
+msgid "Попередні коди вже не діють. Нові залишаться на цій сторінці, доки Ви не повернетеся до профілю."
+msgstr "The previous codes no longer work. The new ones stay on this page until you go back to the profile."
 
 #: src/features/documents/lib/verification.ts
 msgid "Попередні підписи анульовано, нових зібрано ще не всі. Паперова копія може містити попередню версію."
@@ -21099,7 +21112,6 @@ msgstr "Key agreement protocols"
 msgid "Протоколів розбіжностей немає."
 msgstr "There are no protocols of disagreements."
 
-#: src/app/layout/navigation.ts
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentProtocolPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
@@ -21701,6 +21713,16 @@ msgctxt "contract-disagreements"
 msgid "Розбіжності не врегульовано"
 msgstr "Disagreements unsettled"
 
+#. placeholder {0}: report.activationCalls
+#: src/features/admin/pages/UsersImportPage.tsx
+msgid "Розблоковано тих, хто ще не активував обліковий запис: {0}. Їм надіслано лист із закликом активувати обліковий запис."
+msgstr "Unblocked people who have not activated their account yet: {0}. They were e-mailed a call to activate it."
+
+#. placeholder {0}: report.activationCalls
+#: src/features/admin/pages/UsersImportPage.tsx
+msgid "Розблоковано тих, хто ще не активував обліковий запис: {0}. Надсилання листів не налаштовано: повідомте їх, що обліковий запис потрібно активувати на сторінці входу."
+msgstr "Unblocked people who have not activated their account yet: {0}. Email is not configured: tell them to activate the account on the sign-in page."
+
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Розблокувати"
 msgstr "Unblock"
@@ -22137,8 +22159,8 @@ msgid "Сервер не відповів вчасно"
 msgstr "The server did not answer in time"
 
 #: src/app/pages/SignOutPage.tsx
-msgid "Сервер не відповів, тому Ваш сеанс у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано. Не закривайте її: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту."
-msgstr "The server did not answer, so your session in this browser is still active. This tab no longer holds the cabinet's data. Do not close it: the cabinet will sign you out again as soon as the connection is back. If this is not your computer and you cannot wait, delete this site's data in the browser settings."
+msgid "Сервер не відповів, тому Ваш сеанс у цьому браузері ще діє. З цієї вкладки дані кабінету вже прибрано, але інші вкладки кабінету ще показують їх: закрийте їх. Цю вкладку не закривайте: кабінет повторить вихід, щойно з'явиться зв'язок. Якщо комп'ютер не Ваш, а чекати не можна, видаліть у налаштуваннях браузера дані цього сайту."
+msgstr "The server did not answer, so your session in this browser is still active. This tab no longer holds the cabinet's data, but the cabinet's other tabs still show it: close them. Do not close this tab: the cabinet will sign you out again as soon as the connection is back. If this is not your computer and you cannot wait, delete this site's data in the browser settings."
 
 #: src/features/documents/lib/importVerdicts.ts
 msgid "Сервер не зміг перевірити сам підпис: його створено за старим алгоритмом або сертифікат видав невідомий надавач."
@@ -22582,7 +22604,6 @@ msgstr "Files copied: {copied}. Skipped: {skipped}, because they already exist o
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 #: src/features/integrations/components/SecretDialog.tsx
 #: src/features/profile/components/AuthenticatorCard.tsx
-#: src/features/profile/pages/SecurityPage.tsx
 msgid "Скопіювати"
 msgstr "Copy"
 
@@ -22593,6 +22614,7 @@ msgid "Скопіювати адресу"
 msgstr "Copy the address"
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
+#: src/features/profile/pages/NewRecoveryCodesPage.tsx
 msgid "Скопіювати коди"
 msgstr "Copy codes"
 
@@ -24756,6 +24778,10 @@ msgstr "In the file"
 msgid "У справі ще немає документів"
 msgstr "The file has no documents yet"
 
+#: src/shared/pdf/PdfViewer.tsx
+msgid "У файлі є вимкнені шари. Кабінет їх не показує, але інша програма може показати або надрукувати їх. Перед підписанням перевірте шари у своїй програмі."
+msgstr "This file has layers that are turned off. The cabinet doesn't show them, but another program may show or print them. Check the layers in your own program before signing."
+
 #: src/features/documents/components/CounterpartyCodeNote.tsx
 msgid "У файлі є код {code}. У довіднику контрагентів його не знайдено."
 msgstr "The file has the code {code}. It was not found in the directory of counterparties."
@@ -24803,6 +24829,10 @@ msgstr "In the file: {found}"
 #: src/features/documents/components/CounterpartyProposal.tsx
 msgid "У файлі: {name}. У довіднику контрагентів такої назви не знайдено."
 msgstr "In the file: {name}. This name was not found in the directory of counterparties."
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "У цей файл вкладено інші файли. Кабінет їх не показує, а підпис охоплює і їх. Щоб прочитати їх, завантажте файл і відкрийте у своїй програмі."
+msgstr "Other files are embedded in this file. The cabinet doesn't show them, but the signature covers them too. To read them, download the file and open it in your own program."
 
 #: src/shared/signing/client.ts
 msgid "У цьому PDF немає підписів. Якщо файл завантажено з картки документа, візьміть підписаний PDF у розділі «Підписи», а не оригінал документа."
@@ -26517,6 +26547,10 @@ msgstr "Some documents are left for next time"
 msgctxt "audit-field"
 msgid "Частина надсилання"
 msgstr "Sending batch"
+
+#: src/shared/pdf/PdfViewer.tsx
+msgid "Частину вмісту файлу видно лише на папері: кабінет її не показує. Перед підписанням завантажте файл і перегляньте його перед друком у своїй програмі."
+msgstr "Some of this file appears only on paper, and the cabinet doesn't show it. Before signing, download the file and open its print preview in your own program."
 
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "Частину документа вже підписано"

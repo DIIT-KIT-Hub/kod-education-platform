@@ -20,9 +20,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// of an end-entity certificate no older than <see cref="LongestAge"/>.</description></item>
 /// </list>
 /// Anything else — no answer, an error, an old or foreign one — leaves the state unknown, and the signature is refused
-/// for now. The state of the listed authorities themselves, which changes rarely, is remembered for
-/// <see cref="AuthorityKept"/> once it was good. The addresses come from certificates that chain to the trust list; the
-/// client connects to public addresses only and follows no redirect.
+/// for now. The state of the certificates the trust list itself holds, byte for byte — the authorities' and those of
+/// their time-stamping services and responders —, changes rarely and is remembered for <see cref="ListedKept"/> once it
+/// was good (review R3-C06: a time-stamping service was asked about for every signature, so while the server of the one
+/// authority that certifies the services was silent nobody could sign with a time-stamp). A signer's certificate is
+/// none of them. The addresses come from certificates that chain to the trust list; the client connects to public
+/// addresses only and follows no redirect.
 /// </summary>
 /// <param name="clients">The HTTP clients.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -51,9 +54,9 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     public static readonly TimeSpan LongestAgeUnproven = TimeSpan.FromHours(1);
 
     /// <summary>
-    /// How long the good state of a listed certification authority is remembered.
+    /// How long the good state of a certificate the trust list holds is remembered.
     /// </summary>
-    public static readonly TimeSpan AuthorityKept = TimeSpan.FromHours(1);
+    public static readonly TimeSpan ListedKept = TimeSpan.FromHours(1);
 
     /// <summary>
     /// The extended key usage of an OCSP responder.
@@ -81,9 +84,9 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
     private static readonly TimeSpan Skew = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Until when each authority's good state stands, by the authority's fingerprint.
+    /// Until when the good state of each listed certificate stands, by its fingerprint.
     /// </summary>
-    private readonly ConcurrentDictionary<string, DateTimeOffset> _authorities = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, DateTimeOffset> _listed = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Checks every certificate of a chain but its root.
@@ -97,8 +100,8 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         => CheckAsync(chain, listed, null, cancellationToken);
 
     /// <summary>
-    /// Checks every certificate of a chain but its root by the same rules and keeps the answers that decided it. An authority whose
-    /// good state is remembered is asked again then: the answer itself is wanted.
+    /// Checks every certificate of a chain but its root by the same rules and keeps the answers that decided it. A listed
+    /// certificate whose good state is remembered is asked about again then: the answer itself is wanted.
     /// </summary>
     /// <param name="chain">The chain, from the certificate to its root.</param>
     /// <param name="listed">The certificates of the trust list (the responders' among them).</param>
@@ -343,9 +346,10 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
         CertificateEvidence? evidence,
         CancellationToken cancellationToken)
     {
-        var authority = ListedCertificates.IsAuthority(certificate) && listed.Contains(certificate);
-        var fingerprint = authority ? certificate.GetCertHashString(HashAlgorithmName.SHA256) : string.Empty;
-        if (authority && evidence is null && _authorities.TryGetValue(fingerprint, out var until) && until > timeProvider.GetUtcNow())
+        var isListed = listed.Contains(certificate);
+        var authority = isListed && ListedCertificates.IsAuthority(certificate);
+        var fingerprint = isListed ? certificate.GetCertHashString(HashAlgorithmName.SHA256) : string.Empty;
+        if (isListed && evidence is null && _listed.TryGetValue(fingerprint, out var until) && until > timeProvider.GetUtcNow())
         {
             return CertificateTrustResult.Trusted;
         }
@@ -375,9 +379,9 @@ internal sealed partial class CertificateStatus(IHttpClientFactory clients, Time
             }
         }
 
-        if (authority && result == CertificateTrustResult.Trusted)
+        if (isListed && result == CertificateTrustResult.Trusted)
         {
-            _authorities[fingerprint] = timeProvider.GetUtcNow() + AuthorityKept;
+            _listed[fingerprint] = timeProvider.GetUtcNow() + ListedKept;
         }
 
         return result;

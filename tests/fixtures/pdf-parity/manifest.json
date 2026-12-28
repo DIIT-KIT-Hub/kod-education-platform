@@ -1222,6 +1222,162 @@
             ],
             "client": "unreadable",
             "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-d02-extends.pdf",
+            "review": "R6-D02",
+            "description": "the document's object stream names 40 in /Extends, as the Adobe PDF Library writes it: no viewer follows it",
+            "basisLength": 701,
+            "range": [
+                836,
+                858,
+                668
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-d02-extends-defined-later.pdf",
+            "review": "R6-D02",
+            "description": "the same document; validation data with a copy of the document information at 40, the number /Extends names: no new object",
+            "basisLength": 701,
+            "range": [
+                836,
+                858,
+                668
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-d02-reserved-row.pdf",
+            "review": "R6-D02",
+            "description": "the document's table lists 6 in use at offset 0 under generation 0, a number its writer reserved and never wrote (Quartz, Skia): free for every viewer",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                665
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-d02-reserved-row-generation-1.pdf",
+            "review": "R6-D02",
+            "description": "the same row under generation 1: an entry in use that names no object",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                665
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-d02-reserved-row-in-an-update.pdf",
+            "review": "R6-D02",
+            "description": "validation data whose table lists 6, which the document reserved, in use at offset 0: an update reserves nothing",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                665
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-d02-reserved-row-in-a-hybrid-table.pdf",
+            "review": "R6-D02",
+            "description": "a hybrid file whose table lists 30 in use at offset 0: pdf.js and PDFium keep the row over the stream's entry (the control: r6-a02-freed-control)",
+            "basisLength": 838,
+            "range": [
+                973,
+                995,
+                668
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-d02-reserved-row-over-a-definition.pdf",
+            "review": "R6-D02",
+            "description": "16 in use, then a table that lists it in use at offset 0; validation data defining it again: a change of the object PDFium may still show",
+            "basisLength": 980,
+            "range": [
+                1116,
+                1138,
+                620
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "r6-d02-reserved-row-over-a-definition-control.pdf",
+            "review": "R6-D02",
+            "description": "the same document with validation data alone (the control)",
+            "basisLength": 980,
+            "range": [
+                1116,
+                1138,
+                620
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-d02-generation-65536.pdf",
+            "review": "R6-D02",
+            "description": "the row of object 0, the head of the free list, under generation 65536, as MuPDF writes it",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "r6-d02-generation-65537.pdf",
+            "review": "R6-D02",
+            "description": "the row of object 0 under generation 65537",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-d02-generation-65536-of-another-number.pdf",
+            "review": "R6-D02",
+            "description": "the free row of 6 under generation 65536: only object 0 may carry it",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                665
+            ],
+            "client": "unreadable",
+            "server": "signature_unreadable"
+        },
+        {
+            "file": "r6-d02-generation-65535-of-another-number.pdf",
+            "review": "R6-D02",
+            "description": "the free row of 6 under generation 65535 (the control)",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                665
+            ],
+            "client": "signed",
+            "server": null
         }
     ]
 }

@@ -29,9 +29,11 @@ public sealed class DocumentRateLimitOptions
 
     /// <summary>
     /// Gets or sets how many times an hour one person asks the same signer to sign, whatever the documents (review R4-C04).
+    /// As many as <see cref="Submissions"/>: a records clerk sends every document of the hour to the one head of the
+    /// organization, and a lower number here was the limit they met first (review R4-D04).
     /// </summary>
     [Range(1, 100_000)]
-    public int SignatureRequests { get; set; } = 30;
+    public int SignatureRequests { get; set; } = 60;
 
     /// <summary>
     /// Gets or sets how many times a day one person asks the same signer to sign, whatever the documents.

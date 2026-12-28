@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { makeUser, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
+import { newRecoveryCodesPath } from "@/features/profile/lib/newRecoveryCodes";
+import { NewRecoveryCodesPage } from "./NewRecoveryCodesPage";
 import { SecurityPage } from "./SecurityPage";
 
 /**
@@ -49,7 +51,12 @@ function renderSecurity(profile: Schemas["ProfileDto"] = makeProfile(), links: S
     mockApi("get", "/api/v1/profile/passkeys", []);
     mockApi("get", "/api/v1/profile/sessions", []);
     mockApi("get", "/api/v1/profile/sign-in-links", links);
-    return renderPage(<SecurityPage />, { path: "/profile/security", user });
+    return renderPage(<SecurityPage />, {
+        path: "/profile/security",
+        user,
+        // New recovery codes are shown on a page of their own.
+        routes: [{ path: newRecoveryCodesPath, element: <NewRecoveryCodesPage /> }],
+    });
 }
 
 /**
@@ -71,6 +78,16 @@ async function confirmDialog(page: ReturnType<typeof renderSecurity>, title: str
 async function openCodesForm(page: ReturnType<typeof renderSecurity>): Promise<HTMLElement> {
     await page.user.click(await screen.findByRole("button", { name: "Створити нові коди" }));
     return screen.getByRole("textbox", { name: "Код із застосунку-автентифікатора" });
+}
+
+/**
+ * The codes the page of new recovery codes shows.
+ * @returns The codes in their order.
+ */
+function shownCodes(): (string | null)[] {
+    return within(screen.getByRole("main"))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent);
 }
 
 /** The answer to the proof of the former second factor. */
@@ -110,7 +127,7 @@ describe("SecurityPage: the password", () => {
 });
 
 describe("SecurityPage: a new authenticator (audit AUTH-01)", () => {
-    it("connects the new one after a recovery code and shows the new recovery codes once", async () => {
+    it("connects the new one after a recovery code and shows the new recovery codes once, on a page of their own", async () => {
         const proofs = mockApi("post", "/api/v1/profile/authenticator", draft);
         const replaced = mockApi("put", "/api/v1/profile/authenticator", { codes: ["AAAA-1111-22222", "BBBB-3333-44444"] });
         const page = renderSecurity();
@@ -121,12 +138,14 @@ describe("SecurityPage: a new authenticator (audit AUTH-01)", () => {
         await page.user.type(screen.getByLabelText("Код із нового застосунку"), "123456");
         await page.user.click(screen.getByRole("button", { name: "Підключити новий автентифікатор" }));
 
-        expect(await screen.findByText("AAAA-1111-22222")).toBeInTheDocument();
-        expect(screen.getByText("BBBB-3333-44444")).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Нові резервні коди" })).toBeInTheDocument();
+        expect(shownCodes()).toEqual(["AAAA-1111-22222", "BBBB-3333-44444"]);
+        expect(page.router.state.location.pathname).toBe(newRecoveryCodesPath);
         expect(proofs[0]?.body).toEqual({ code: "GGGG-5555-66666" });
         expect(replaced[0]?.body).toEqual({ token: "draft-token", code: "123456" });
+        // Nothing of the security page stands beside the codes (review R6-C05).
         expect(screen.queryByRole("img", { name: "QR-код для автентифікатора" })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Замінити автентифікатор" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Замінити автентифікатор" })).not.toBeInTheDocument();
     });
 
     it("takes a refused code away and waits for another at both steps", async () => {
@@ -222,7 +241,7 @@ describe("SecurityPage", () => {
         expect(calls).toHaveLength(0);
     });
 
-    it("generates new codes after confirmation and shows them once", async () => {
+    it("generates new codes after confirmation and shows them once, on a page of their own", async () => {
         const calls = mockApi("post", "/api/v1/profile/recovery-codes", { codes: ["AAAA-1111", "BBBB-2222"] });
         const page = renderSecurity();
 
@@ -230,13 +249,15 @@ describe("SecurityPage", () => {
         await page.user.click(screen.getByRole("button", { name: "Створити нові коди" }));
         await confirmDialog(page, "Створити нові коди?", "Створити коди");
 
-        expect(await screen.findByText("AAAA-1111")).toBeInTheDocument();
-        expect(screen.getByText("BBBB-2222")).toBeInTheDocument();
+        expect(await screen.findByRole("heading", { name: "Нові резервні коди" })).toBeInTheDocument();
+        expect(shownCodes()).toEqual(["AAAA-1111", "BBBB-2222"]);
         expect(screen.getByText("Збережіть нові коди зараз: вдруге їх не буде показано.")).toBeInTheDocument();
+        expect(page.router.state.location.pathname).toBe(newRecoveryCodesPath);
         expect(calls[0]?.body).toEqual({ code: "654321" });
         expect(calls[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
+        // Nothing of the security page stands beside the codes (review R6-C05).
         expect(screen.queryByRole("textbox", { name: "Код із застосунку-автентифікатора" })).not.toBeInTheDocument();
-        expect(await openCodesForm(page)).toHaveValue("");
+        expect(screen.queryByRole("button", { name: "Створити нові коди" })).not.toBeInTheDocument();
     });
 
     it("reports a wrong code and clears it", async () => {

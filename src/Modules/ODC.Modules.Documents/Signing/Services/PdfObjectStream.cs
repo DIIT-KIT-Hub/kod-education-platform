@@ -12,6 +12,13 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// stream an entry names, <see cref="PdfUpdate"/> every one of the update's, and only white space may stand between the
 /// header's last pair and the first object, which pdf.js reads ahead with the header.
 /// </para>
+/// <para>
+/// An <c>/Extends</c> entry decides nothing (review R6-D02: the Adobe PDF Library writes it, and the reader refused every
+/// such file): pdf.js, PDFium, poppler, MuPDF and qpdf never follow it, since an object is found only through the entry
+/// that names its stream and its index there. So the reader does not follow it either, and an object stream holds an
+/// object only where an entry says; the reference itself counts like any other of the stream's dictionary (its
+/// generation, and that no update adds the number it names as a new object).
+/// </para>
 /// </summary>
 internal sealed class PdfObjectStream
 {
@@ -84,7 +91,7 @@ internal sealed class PdfObjectStream
             throw PdfStructureException.Malformed("An object stream of a generation other than 0.");
         }
 
-        if (!container.IsStream || container.Type != "ObjStm" || container.Value["Extends"] is not null
+        if (!container.IsStream || container.Type != "ObjStm"
             || container.Value["N"] is not { } n || !n.TryInteger(out var count) || count < 0 || count > budget.Limits.MaxObjects
             || container.Value["First"] is not { } f || !f.TryInteger(out var first) || first < 0)
         {

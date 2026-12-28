@@ -1,4 +1,5 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import type { OptionalContentConfig } from "pdfjs-dist/types/src/display/optional_content_config";
 import type { PDFObjects } from "pdfjs-dist/types/src/display/pdf_objects";
 import { readsAlike } from "./pdfAgreement";
 
@@ -55,6 +56,12 @@ export interface PdfDocument {
     readonly scripted: boolean;
     /** Whether the file is an XFA form, whose content only some programs build. */
     readonly dynamicForm: boolean;
+    /** Whether the file has layers that are switched off: other programs can show or print them (review R3-C06). */
+    readonly layered: boolean;
+    /** Whether a page has something that is printed but not shown on a screen (review R3-C06). */
+    readonly printOnly: boolean;
+    /** Whether other files are embedded in the file (review R3-C06). */
+    readonly attached: boolean;
     /**
      * Whether nothing vouches that other programs read the same document in the file (`readsAlike`): its structure is
      * damaged, encrypted or beyond what the cabinet checks.
@@ -75,6 +82,13 @@ export const maxPages = 2000;
 
 /** The most pixels of one canvas: iOS draws nothing on a larger one. */
 const maxCanvasPixels = 16_777_216;
+
+/**
+ * The most pixels of one image of a file (review R6-D04): a few kilobytes may hold an image of 35 000 by 35 000 pixels, and
+ * decoding it closed the tab. pdf.js refuses a larger one before decoding it, like any other part of a page it cannot
+ * read: the page is shown without it and named as not whole.
+ */
+const maxImagePixels = 100_000_000;
 
 /** How many pages are asked for their size, or for their scripts, at once. */
 const pagesAtOnce = 50;
@@ -113,8 +127,45 @@ interface Drawn {
     content: boolean;
 }
 
-/** The flag of a form field that is printed but not shown on a screen, by any program. */
+/**
+ * What pdf.js calls with each part of a page's commands as the worker sends it.
+ */
+interface CommandReceiver {
+    _renderPageChunk?: (part: { readonly lastChunk: boolean }, state: unknown) => void;
+}
+
+/**
+ * The text a page with layers writes.
+ */
+interface LayeredText {
+    /** Its letters without the white space, in the order the page writes them. */
+    readonly letters: string;
+    /** Whether each of them stands on a layer that is not shown. */
+    readonly hidden: readonly boolean[];
+    /** Whether the page has anything, a text or not, that its layers do not show. */
+    readonly hides: boolean;
+}
+
+/** The text of a page, as pdf.js gives it. */
+type TextContent = Awaited<ReturnType<PDFPageProxy["getTextContent"]>>;
+
+/**
+ * How many letters ahead a piece of a page's text is looked for: far more than a page writes without giving them as text,
+ * and few enough for a page of many pieces that are not there.
+ */
+const lettersAhead = 10_000;
+
+/** The flag of an annotation nobody sees, on a screen or on paper. */
+const hiddenFlag = 2;
+
+/** The flag of an annotation that is printed. */
+const printFlag = 4;
+
+/** The flag of an annotation (a form field too) that is not shown on a screen, by any program. */
 const noView = 32;
+
+/** The pages whose commands came to the end ({@link watchEnd}). */
+const readToEnd = new WeakSet<PDFPageProxy>();
 
 /**
  * Opens a PDF with pdf.js. The file is parsed in a Web Worker of its own under a Content-Security-Policy that gives it no
@@ -126,7 +177,9 @@ const noView = 32;
  * strictly (`stopAtErrors`), and a page that fails so, or lacks something (`isComplete`), is drawn once more from a
  * tolerant reading, which shows what can be shown, and is reported as incomplete. Neither does pdf.js tell that it
  * rebuilt a damaged file, and may show another document than the programs others open it with: the structure is read by
- * the cabinet's strict reader too, once per file, and a file that one refuses is reported as doubtful (review R6-C01).
+ * the cabinet's strict reader too, once per file, and a file that one refuses is reported as doubtful (review R6-C01). What
+ * the file holds beside what a screen shows — scripts, layers that are off, parts only for printing, embedded files — is
+ * told too (reviews R6-C03, R3-C06).
  * @param bytes The file; the caller keeps its bytes (the worker gets a copy).
  * @param signal Closes the file: its worker is stopped and its memory is given back.
  * @returns The open file.
@@ -156,6 +209,7 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
             data: new Uint8Array(bytes.slice(0)),
             worker,
             stopAtErrors: strict,
+            maxImageSize: maxImagePixels,
             useWorkerFetch: false,
             cMapUrl: `${folder}cmaps/`,
             standardFontDataUrl: `${folder}standard_fonts/`,
@@ -176,8 +230,15 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
         throw new PdfError("long");
     }
 
-    const [pages, scripted, dynamicForm, alike] = await Promise.race([
-        Promise.all([sizesOf(file), isScripted(file), isDynamicForm(file), readsAlike(new Uint8Array(bytes))]),
+    const [pages, scripted, dynamicForm, layered, unseen, alike] = await Promise.race([
+        Promise.all([
+            sizesOf(file),
+            isScripted(file),
+            isDynamicForm(file),
+            file.getOptionalContentConfig().then(hasLayersOff, () => false),
+            findUnseen(pdfjs, file),
+            readsAlike(new Uint8Array(bytes)),
+        ]),
         died,
     ]);
     signal.throwIfAborted();
@@ -203,6 +264,8 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
         pages,
         scripted,
         dynamicForm,
+        layered,
+        ...unseen,
         doubtful: !alike,
         draw: (number, width, stop) => Promise.race([draw(number, width, stop), died]),
     };
@@ -299,6 +362,45 @@ function hasActions(actions: unknown): boolean {
 }
 
 /**
+ * Tells whether a layer of a file is switched off (review R3-C06).
+ * @param layers The layers, as they are when the file opens.
+ * @returns Whether one is.
+ */
+function hasLayersOff(layers: OptionalContentConfig): boolean {
+    return [...layers].some(([, layer]) => !(layer as { readonly visible: boolean }).visible);
+}
+
+/**
+ * Looks for what a file holds and no screen shows (review R3-C06): annotations that are only printed (a stamp or a field
+ * that comes out on paper alone) and embedded files, of the document or of an annotation. pdf.js leaves the first out of
+ * the annotations of a page unless it is asked for all of them.
+ * @param pdfjs The library.
+ * @param file The file.
+ * @returns What was found; a part that cannot be read counts for none.
+ */
+async function findUnseen(pdfjs: PdfJs, file: PDFDocumentProxy): Promise<Pick<PdfDocument, "printOnly" | "attached">> {
+    const embedded = await file.getAttachments().catch(() => null);
+    let attached = embedded !== null && embedded.size > 0;
+    let printOnly = false;
+    for (let from = 1; from <= file.numPages && !(attached && printOnly); from += pagesAtOnce) {
+        const found = await Promise.all(
+            pagesFrom(file, from).map(async (number) => {
+                try {
+                    return (await (await file.getPage(number)).getAnnotations({ intent: "any" })) as Annotation[];
+                } catch {
+                    return [];
+                }
+            }),
+        );
+        const annotations = found.flat();
+        attached ||= annotations.some(({ annotationType }) => annotationType === pdfjs.AnnotationType.FILEATTACHMENT);
+        printOnly ||= annotations.some((annotation) => isPrintOnly(pdfjs, annotation));
+    }
+
+    return { printOnly, attached };
+}
+
+/**
  * The numbers of the pages asked for together.
  * @param file The file.
  * @param from The first of them.
@@ -348,8 +450,12 @@ async function sizesOf(file: PDFDocumentProxy): Promise<PageSize[]> {
  */
 async function drawPage(pdfjs: PdfJs, file: PDFDocumentProxy, number: number, width: number, signal: AbortSignal): Promise<DrawnPage> {
     const page = await file.getPage(number);
+    watchEnd(page);
     const annotations = (await page.getAnnotations()) as Annotation[];
     keepFormValues(pdfjs, file, annotations);
+    const layers = await file.getOptionalContentConfig();
+    const layeredText = [...layers].length > 0 ? await readLayeredText(pdfjs, page, layers) : null;
+    const shown = layeredText?.hides ? await shownTextOf(page, layeredText) : null;
     signal.throwIfAborted();
 
     const viewport = page.getViewport({ scale: width / page.getViewport({ scale: 1 }).width });
@@ -365,7 +471,7 @@ async function drawPage(pdfjs: PdfJs, file: PDFDocumentProxy, number: number, wi
         transform: [density, 0, 0, density, 0, 0],
         annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE,
     });
-    const layer = new pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport });
+    const layer = new pdfjs.TextLayer({ textContentSource: shown ?? page.streamTextContent(), container: text, viewport });
     const stop = () => {
         picture.cancel();
         layer.cancel();
@@ -377,10 +483,112 @@ async function drawPage(pdfjs: PdfJs, file: PDFDocumentProxy, number: number, wi
         signal.removeEventListener("abort", stop);
     }
 
-    const complete = await isComplete(pdfjs, page, annotations);
+    // A rule may hide a part of the page while every layer is on: the file says nothing of it, so the page does.
+    const untold = layeredText?.hides === true && !hasLayersOff(layers);
+    const complete = !untold && (await isComplete(pdfjs, page, annotations));
     // The decoded images of the page are not needed any more: its canvas stays.
     page.cleanup();
     return { canvas, text, hasText: layer.textContentItemsStr.some((item) => item.trim() !== ""), complete };
+}
+
+/**
+ * Makes pdf.js tell whether the commands of a page came to the end (review R6-D01). A strict reading stops at the first
+ * error of a page, but pdf.js draws what came before it, reports nothing and gives the commands it has as if they were
+ * all: `/Nope sh` before a line left the line out without a word. The one thing that differs is that the last part, marked
+ * as such, never comes from the worker. (Comparing the number of commands with a tolerant reading misses an error in the
+ * last command of a page, when nothing after it is missing but what that very command draws.) The method is pdf.js's own
+ * and not in its documentation: were it gone after an update, no page would count as whole and every one be named to the
+ * person, which the end-to-end tests notice at once.
+ * @param page The page, before its commands are asked for.
+ */
+function watchEnd(page: PDFPageProxy): void {
+    const receiver = page as unknown as CommandReceiver;
+    const receive = receiver._renderPageChunk?.bind(page);
+    if (receive === undefined || Object.hasOwn(page, "_renderPageChunk")) {
+        return;
+    }
+
+    receiver._renderPageChunk = (part, state) => {
+        if (part.lastChunk) {
+            readToEnd.add(page);
+        }
+
+        receive(part, state);
+    };
+}
+
+/**
+ * Reads the text a page writes and which of it its layers do not show, from the commands that draw it.
+ * @param pdfjs The library.
+ * @param page The page.
+ * @param layers The layers of the file.
+ * @returns The text.
+ */
+async function readLayeredText(pdfjs: PdfJs, page: PDFPageProxy, layers: OptionalContentConfig): Promise<LayeredText> {
+    const { beginMarkedContent, beginMarkedContentProps, endMarkedContent, showText } = pdfjs.OPS;
+    const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE });
+    const sections: boolean[] = [];
+    const hidden: boolean[] = [];
+    let letters = "";
+    let hides = false;
+    fnArray.forEach((command, index) => {
+        const args = (argsArray as unknown[])[index];
+        if (command === beginMarkedContent) {
+            sections.push(true);
+        } else if (command === beginMarkedContentProps) {
+            const [tag, properties] = args as readonly [string, unknown];
+            const shown = tag !== "OC" || layers.isVisible(properties) === true;
+            sections.push(shown);
+            hides ||= !shown;
+        } else if (command === endMarkedContent) {
+            sections.pop();
+        } else if (command === showText) {
+            // Glyphs with numbers between them, which move the place of the next one.
+            const glyphs = (args as readonly [readonly (number | { readonly unicode?: string })[]])[0];
+            const text = withoutSpaces(glyphs.map((glyph) => (typeof glyph === "number" ? "" : (glyph.unicode ?? ""))).join(""));
+            const unseen = sections.includes(false);
+            letters += text;
+            for (let at = 0; at < text.length; at++) {
+                hidden.push(unseen);
+            }
+        }
+    });
+    return { letters, hidden, hides };
+}
+
+/**
+ * Reads the text of a page without what its layers do not show (review R3-C06): pdf.js gives the text of every layer, and a
+ * screen reader would read aloud what nobody sees. Each piece of the text is found among the letters the page writes, in
+ * their order; one that is not found there is left out, since nothing says that it is shown.
+ * @param page The page.
+ * @param written The letters the page writes.
+ * @returns The text for the layer over the picture.
+ */
+async function shownTextOf(page: PDFPageProxy, written: LayeredText): Promise<TextContent> {
+    // As the page writes it: the ligatures stay what they are among its letters.
+    const content = await page.getTextContent({ disableNormalization: true });
+    let at = 0;
+    const items = content.items.filter((item) => {
+        const letters = "str" in item ? withoutSpaces(item.str) : "";
+        const ahead = written.letters.slice(at, at + lettersAhead + letters.length).indexOf(letters);
+        if (letters === "" || ahead < 0) {
+            return letters === "";
+        }
+
+        const from = at + ahead;
+        at = from + letters.length;
+        return !written.hidden.slice(from, at).includes(true);
+    });
+    return { ...content, items };
+}
+
+/**
+ * Takes the white space out of a text: pdf.js adds some between the pieces of a text and leaves some out.
+ * @param text The text.
+ * @returns The rest.
+ */
+function withoutSpaces(text: string): string {
+    return text.replace(/\s+/g, "");
 }
 
 /**
@@ -407,15 +615,16 @@ function keepFormValues(pdfjs: PdfJs, file: PDFDocumentProxy, annotations: reado
 }
 
 /**
- * Tells whether a page just drawn shows everything it holds. Two things fail in pdf.js without an error, in a strict
- * reading too: an image or a font that cannot be decoded, which arrives empty, and the drawing of an annotation.
+ * Tells whether a page just drawn shows everything it holds. Three things fail in pdf.js without an error, in a strict
+ * reading too: the rest of a page after an error in its commands ({@link watchEnd}), an image or a font that cannot be
+ * decoded, which arrives empty, and the drawing of an annotation.
  * @param pdfjs The library.
  * @param page The page, before its cleanup.
  * @param annotations Its annotations.
  * @returns Whether nothing is missing.
  */
 async function isComplete(pdfjs: PdfJs, page: PDFPageProxy, annotations: readonly Annotation[]): Promise<boolean> {
-    if (failedObjects(page.objs).size > 0) {
+    if (!readToEnd.has(page) || failedObjects(page.objs).size > 0) {
         return false;
     }
 
@@ -456,6 +665,18 @@ function isVisible(pdfjs: PdfJs, { annotationType, annotationFlags = 0, rect = [
     const [left = 0, bottom = 0, right = 0, top = 0] = rect;
     const { LINK, POPUP } = pdfjs.AnnotationType;
     return right > left && top > bottom && (annotationFlags & noView) === 0 && annotationType !== LINK && annotationType !== POPUP;
+}
+
+/**
+ * Tells whether an annotation is one a reader sees on paper alone (review R3-C06).
+ * @param pdfjs The library.
+ * @param annotation The annotation.
+ * @returns Whether it is.
+ */
+function isPrintOnly(pdfjs: PdfJs, annotation: Annotation): boolean {
+    const { annotationFlags = 0 } = annotation;
+    const printed = (annotationFlags & (noView | printFlag | hiddenFlag)) === (noView | printFlag);
+    return printed && isVisible(pdfjs, { ...annotation, annotationFlags: 0 });
 }
 
 /**

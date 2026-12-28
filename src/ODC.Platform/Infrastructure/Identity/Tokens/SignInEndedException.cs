@@ -7,6 +7,10 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// request was let in. Nothing is saved; the API answers 401 <c>unauthenticated</c>, as it answers every request of an
 /// ended sign-in. The same exception refuses an access token to a sign-in in its last second (review R1-C03).
 /// </summary>
+/// <remarks>
+/// A change of the language or of the photo does not ask (a decision, review R1-B02): neither is security data, and such a
+/// request was let in while the sign-in stood, like every change.
+/// </remarks>
 public sealed class SignInEndedException : InvalidOperationException
 {
     /// <summary>

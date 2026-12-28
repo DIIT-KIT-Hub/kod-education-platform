@@ -12,8 +12,9 @@ namespace ODC.Platform.Infrastructure.Identity.Tokens;
 /// <param name="EndsAt">The end of its absolute lifetime (when refreshed): the cookie of the token is kept that long, since
 /// activity moves <paramref name="ExpiresAt"/> without a new cookie.</param>
 /// <param name="FromElsewhere">Whether an already rotated token looks like a copy in someone else's hands: it came from
-/// another network or browser than the one it was rotated for, or is older than the last rotation. Told once per sign-in
-/// while the token is still accepted (<see cref="RefreshStatus.Refreshed"/>).</param>
+/// another network or browser than the one it was rotated for, or is older than the last rotation; or the cookie of a
+/// sign-in that renews only with its device came alone from another network or browser (review R1-D06). Told once per
+/// sign-in while the sign-in goes on (<see cref="RefreshStatus.Refreshed"/>, <see cref="RefreshStatus.ProofRequired"/>).</param>
 /// <param name="RetryAfter">When to try again (when limited).</param>
 /// <param name="Generation">The current generation of the family (when refreshed, or when a proof is needed): what the next
 /// challenge is issued for.</param>

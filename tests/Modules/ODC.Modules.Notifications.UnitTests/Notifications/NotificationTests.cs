@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
+using ODC.Modules.Communication.Contracts.Events;
 using ODC.Modules.Communication.News.Commands.DeleteNewsArticle;
 using ODC.Modules.Communication.News.Discussion.Commands.CommentOnNews;
 using ODC.Modules.Communication.News.Discussion.Commands.DeleteNewsComment;
@@ -186,8 +187,48 @@ public sealed class NotificationTests : IClassFixture<PostgresDatabase>, IDispos
 
         // A second delivery finds nothing to change and tells nobody.
         var told = _world.NotificationEvents.Changed.Count;
-        await a.Get<INotifier>().RequoteAsync(secret.Id, " Пароль надішлю окремо ", TestContext.Current.CancellationToken);
+        await a.Get<INotifier>().RequoteAsync(secret.Id, " Пароль надішлю окремо ", [_world.EmployeeB.Id], TestContext.Current.CancellationToken);
+        await a.Get<INotifier>().RequoteAsync(secret.Id, " Пароль надішлю окремо ", null, TestContext.Current.CancellationToken);
         Assert.Equal(told, _world.NotificationEvents.Changed.Count);
+    }
+
+    [Fact]
+    public async Task Someone_taken_out_of_a_chat_does_not_read_what_is_written_into_it_later()
+    {
+        // Review R4-D01: an edit brought its new text to everybody who had been told of the message, members or not.
+        var owner = _world.As(_world.EmployeeA).Chats;
+        var chat = (await owner.CreateGroupAsync("Проєкт", [_world.EmployeeB.Id, _world.EmployeeS.Id], CancellationToken.None)).Ok();
+        var message = (await owner.SendAsync(chat, Text("Зустріч о десятій"), CancellationToken.None)).Ok();
+        Assert.Contains((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items, static n => n.Preview == "Зустріч о десятій");
+
+        Assert.True((await owner.RemoveMemberAsync(chat, _world.EmployeeB.Id, CancellationToken.None)).IsSuccess);
+        Assert.True((await owner.EditAsync(chat, message.Id, "Код дверей 4417", CancellationToken.None)).IsSuccess);
+
+        Assert.Contains((await _world.As(_world.EmployeeS).SendAsync(new ListNotificationsQuery())).Items, static n => n.Preview == "Код дверей 4417");
+        Assert.DoesNotContain((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items, static n => n.Preview == "Код дверей 4417");
+
+        // What they were told of stays (something did happen), without a text that is the message's no more.
+        Assert.All((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items, static n => Assert.Null(n.Preview));
+
+        // A second delivery of the edit changes nothing and tells nobody.
+        var told = _world.NotificationEvents.Changed.Count;
+        var reaction = _world.As(_world.EmployeeA).Get<IEnumerable<IDomainEventHandler<ChatMessageEdited>>>().OfType<ChatNotifications>().Single();
+        await reaction.HandleAsync(new ChatMessageEdited(chat, message.Id), TestContext.Current.CancellationToken);
+        Assert.Equal(told, _world.NotificationEvents.Changed.Count);
+    }
+
+    [Fact]
+    public async Task An_edit_of_a_message_of_another_chat_or_of_one_that_is_gone_quotes_nothing()
+    {
+        // The readers are those of the chat the event names: a message that is not of it, or is gone, has none.
+        var a = _world.As(_world.EmployeeA);
+        var chat = (await a.Chats.OpenDirectAsync(_world.EmployeeB.Id, CancellationToken.None)).Ok();
+        var message = (await a.Chats.SendAsync(chat, Text("Пароль 12345"), CancellationToken.None)).Ok();
+        var reaction = a.Get<IEnumerable<IDomainEventHandler<ChatMessageEdited>>>().OfType<ChatNotifications>().Single();
+
+        await reaction.HandleAsync(new ChatMessageEdited(Guid.NewGuid(), message.Id), TestContext.Current.CancellationToken);
+
+        Assert.Null(Assert.Single((await _world.As(_world.EmployeeB).SendAsync(new ListNotificationsQuery())).Items).Preview);
     }
 
     [Fact]

@@ -441,6 +441,33 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         Assert.Null(await _store.FindDeviceAsync(second.Token!, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData("127.0.0.1", "tests", false)]
+    [InlineData("::1", "tests", false)]
+    [InlineData("127.0.0.1", "another browser", true)]
+    [InlineData("203.0.113.7", "tests", true)]
+    public async Task Review13_R1_a_cookie_of_a_bound_sign_in_that_comes_alone_from_elsewhere_is_reported_once(string address, string userAgent, bool reported)
+    {
+        // R1-D06: a stolen cookie of a sign-in bound to its device was refused without a word to its owner.
+        using var device = new SoftwareDevice();
+        var first = await SignInAsync();
+        await BindAsync(first.SignIn!.Id, device);
+        var second = await ProveAsync(first.Token!, first.Generation);
+        _clock.Advance(TimeSpan.FromMinutes(5));
+
+        // The browser asks for its challenge at the address of the proofs, on a new network too: that is no alarm.
+        var asked = await _store.RefreshAsync(second.Token!, RefreshTokenStore.NoProof, address, userAgent, CancellationToken.None);
+        Assert.Equal((RefreshStatus.ProofRequired, false), (asked.Status, asked.FromElsewhere));
+
+        var copied = await _store.RefreshAsync(second.Token!, provenGeneration: null, address, userAgent, CancellationToken.None);
+        var again = await _store.RefreshAsync(second.Token!, provenGeneration: null, address, userAgent, CancellationToken.None);
+        Assert.Equal((RefreshStatus.ProofRequired, reported), (copied.Status, copied.FromElsewhere));
+        Assert.Equal((RefreshStatus.ProofRequired, false), (again.Status, again.FromElsewhere));
+
+        // The browser with the key goes on.
+        Assert.Equal(RefreshStatus.Refreshed, (await ProveAsync(second.Token!, second.Generation)).Status);
+    }
+
     [Fact]
     public async Task Only_an_authentic_token_finds_the_device_of_its_sign_in()
     {

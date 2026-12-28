@@ -227,8 +227,9 @@ interface ImportReportProps {
 }
 
 /**
- * The result of a check or an import: counts, errors by row (paged), how many new accounts got the invitation, and the
- * next step: the import of a file without errors, then the users.
+ * The result of a check or an import: counts, errors by row (paged), how many new accounts got the invitation, how many
+ * accounts that still await activation were unblocked (told apart from the new ones, and named also when the cabinet
+ * sends no e-mail: review R1-B03), and the next step: the import of a file without errors, then the users.
  * @param props The props.
  * @returns The card.
  */
@@ -289,11 +290,18 @@ function ImportReport({ report, busy, onImport }: ImportReportProps) {
                 )
             )}
 
-            {report.applied && (report.usersToCreate > 0 || report.invitationsSent > 0) && (
+            {report.applied && report.usersToCreate > 0 && (
                 <Alert tone="outline" icon={MailCheck}>
-                    {report.invitationsSent > 0
+                    {report.emailConfigured
                         ? t`Нових облікових записів: ${report.usersToCreate}. Запрошення надіслано: ${report.invitationsSent}. Користувачі активують облікові записи самі — паролі ніхто не передає.`
                         : t`Нових облікових записів: ${report.usersToCreate}. Надсилання листів не налаштовано: повідомте користувачів, що їм потрібно активувати обліковий запис на сторінці входу.`}
+                </Alert>
+            )}
+            {report.applied && report.activationCalls > 0 && (
+                <Alert tone="outline" icon={MailCheck}>
+                    {report.emailConfigured
+                        ? t`Розблоковано тих, хто ще не активував обліковий запис: ${report.activationCalls}. Їм надіслано лист із закликом активувати обліковий запис.`
+                        : t`Розблоковано тих, хто ще не активував обліковий запис: ${report.activationCalls}. Надсилання листів не налаштовано: повідомте їх, що обліковий запис потрібно активувати на сторінці входу.`}
                 </Alert>
             )}
             {report.applied && canView && (

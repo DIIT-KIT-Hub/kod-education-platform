@@ -21,7 +21,7 @@ internal sealed class CommunicationFacts(OrganizationDbContext db, ChatAudience 
     public async Task<ChatMessageFactsDto?> GetChatMessageAsync(Guid chatId, Guid authorId, Guid messageId, CancellationToken cancellationToken)
     {
         var chat = await db.Chats.Where(c => c.Id == chatId).Select(static c => new { c.Title }).FirstOrDefaultAsync(cancellationToken);
-        var text = await GetChatMessageTextAsync(messageId, cancellationToken);
+        var text = await FindTextAsync(chatId, messageId, cancellationToken);
         if (chat is null || text is null)
         {
             return null;
@@ -42,10 +42,29 @@ internal sealed class CommunicationFacts(OrganizationDbContext db, ChatAudience 
     }
 
     /// <inheritdoc />
-    public Task<string?> GetChatMessageTextAsync(Guid messageId, CancellationToken cancellationToken)
-        => db.ChatMessages.Where(m => m.Id == messageId).Select(static m => m.Text).FirstOrDefaultAsync(cancellationToken);
+    public async Task<ChatQuotationFactsDto?> GetChatQuotationAsync(Guid chatId, Guid messageId, CancellationToken cancellationToken)
+    {
+        if (await FindTextAsync(chatId, messageId, cancellationToken) is not { } text)
+        {
+            return null;
+        }
+
+        // The one rule of who hears of a chat: whoever it leaves out reads nothing written into the chat since.
+        return new ChatQuotationFactsDto(text, await audience.GetAsync(chatId, cancellationToken));
+    }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ContentCountDto>> CountAsync(CancellationToken cancellationToken)
         => [new ContentCountDto(ContentKind.Chats, await db.Chats.CountAsync(cancellationToken))];
+
+    /// <summary>
+    /// Reads the text of a message of a chat as it is now.
+    /// </summary>
+    /// <param name="chatId">The chat.</param>
+    /// <param name="messageId">The message.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The visible text (empty of a deleted message or one of files alone), or <see langword="null"/> when the
+    /// message is gone or is not of that chat.</returns>
+    private Task<string?> FindTextAsync(Guid chatId, Guid messageId, CancellationToken cancellationToken)
+        => db.ChatMessages.Where(m => m.Id == messageId && m.ChatId == chatId).Select(static m => m.Text).FirstOrDefaultAsync(cancellationToken);
 }

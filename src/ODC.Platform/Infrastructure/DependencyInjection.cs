@@ -118,7 +118,8 @@ public static class DependencyInjection
                 Path.Combine(AuditArchives.FolderOf(provider.GetRequiredService<IOptions<OrganizationOptions>>().Value, provider.GetRequiredService<IHostEnvironment>()), ErasureLedger.FileName),
                 provider.GetRequiredService<AuditChainKeys>(),
                 provider.GetRequiredService<IServiceScopeFactory>(),
-                provider.GetRequiredService<TimeProvider>()));
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<ILogger<ErasureLedger>>()));
             services.AddScoped<OrganizationContext>();
             services.AddScoped<Memberships>();
             services.AddScoped<ExternalParticipants>();
@@ -152,9 +153,11 @@ public static class DependencyInjection
 
             // The chains of the audit trails (tamper evidence): the key, the copies of their checkpoints outside the
             // databases, the links written by every commit that writes entries, and their verification.
-            services.AddSingleton(static provider => new AuditAnchors(AuditAnchors.FolderUnder(AuditArchives.FolderOf(
-                provider.GetRequiredService<IOptions<OrganizationOptions>>().Value,
-                provider.GetRequiredService<IHostEnvironment>()))));
+            services.AddSingleton(static provider => new AuditAnchors(
+                AuditAnchors.FolderUnder(AuditArchives.FolderOf(
+                    provider.GetRequiredService<IOptions<OrganizationOptions>>().Value,
+                    provider.GetRequiredService<IHostEnvironment>())),
+                provider.GetRequiredService<ILogger<AuditAnchors>>()));
             services.AddSingleton<AuditChainKeys>();
             services.AddScoped<AuditChainInterceptor>();
             services.Configure<AuditChainOptions>(configuration.GetSection(AuditChainOptions.SectionName));

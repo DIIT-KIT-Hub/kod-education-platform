@@ -457,6 +457,25 @@ public sealed class DocumentTests
     }
 
     [Fact]
+    public void A_renewed_turn_ends_after_its_longest_time_and_the_next_one_is_new_r3_c06()
+    {
+        var document = CreateDocument(RouteOf.Parallel(First, Second));
+        document.Submit(Now);
+        document.BeginSigning(First, Now);
+        document.BeginSigning(First, Now.AddMinutes(9));
+        document.BeginSigning(First, Now.AddMinutes(18));
+
+        var end = Now + SignatureChain.LongestTurn;
+        Assert.Equal(end, document.BeginSigning(First, Now.AddMinutes(27)));
+        Assert.Equal(end, document.BeginSigning(First, Now.AddMinutes(29)));
+        Assert.False(document.IsSigningTurnHeldByOther(Second, end));
+
+        // The limit is of one turn, not of the person: the same signer may take a new one.
+        Assert.Equal(end + SignatureChain.TurnDuration, document.BeginSigning(First, end));
+        Assert.True(document.IsSigningTurnHeldByOther(Second, end));
+    }
+
+    [Fact]
     public void Removing_a_signer_restarts_a_cumulative_chain()
     {
         var document = new Document("2026/000001", "Про затвердження графіка", null, BuiltInDocumentTypes.Order, Author, Guid.CreateVersion7(), DocumentFile());

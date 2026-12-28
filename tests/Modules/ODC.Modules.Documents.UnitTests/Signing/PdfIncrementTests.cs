@@ -898,6 +898,122 @@ public sealed class PdfIncrementTests
         Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: basis, entries: Row(0, 0)));
     }
 
+    [Theory]
+    [InlineData("control")]
+    [InlineData("compressed")]
+    [InlineData("reserved")] // Quartz (macOS, iOS), Skia (Google Docs)
+    [InlineData("extends")] // Adobe PDF Library (Acrobat, PDFMaker, InDesign)
+    [InlineData("mupdf")]
+    public void A_document_of_a_common_writer_can_be_signed_r6_d02(string writer)
+    {
+        // Review R6-D02: three forms pdf.js, PDFium and poppler read alike, which the reader refused, and with them most
+        // files of Acrobat, macOS, iOS and Google Docs: an object stream that names another in /Extends, the row
+        // "0000000000 00000 n" of a number reserved and never written, generation 65536 of object 0.
+        var basis = writer switch
+        {
+            "compressed" => WithObjectStream(string.Empty),
+            "extends" => WithObjectStream("/Extends 29 0 R "),
+            "reserved" => Reserving(30),
+            "mupdf" => Basis.Replace("0000000000 65535 f", "0000000000 65536 f", StringComparison.Ordinal),
+            _ => Basis,
+        };
+
+        Assert.True(writer == "control" || basis != Basis, "the form is written into the file");
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: basis));
+        Assert.Equal(PdfCheck.Accepted, Check(Signer, basis: basis));
+    }
+
+    [Fact]
+    public void A_reserved_number_is_free_wherever_the_reader_asks_r6_d02()
+    {
+        // The row "in use at offset 0, generation 0" is a free entry: no viewer reads an object there.
+        static PdfFile Sections(string pdf) => PdfFile.Read(Encoding.Latin1.GetBytes(pdf), pdf.Length, new PdfBudget(PdfLimits.Default));
+        var reserved = Sections(Reserving(30));
+        Assert.False(reserved.InUse(30));
+        Assert.False(reserved.EverUsed(30));
+        Assert.Null(reserved.LastDefinition(30));
+
+        // Only that very row. Object 0 in use sends pdf.js to rebuild the cross-reference (review R6-Z01); a generation
+        // above 0 PDFium would remember and pass over a later definition of the number; a subsection that begins at 1
+        // with a free row pdf.js counts from 0, so its rows in use name other numbers for it.
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Basis.Replace("0000000000 65535 f", "0000000000 00000 n", StringComparison.Ordinal)));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Reserving(30, "0000000000 00001 n ")));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: PdfFixture.Append(Basis, Trailer, [], entries: "1 2\n0000000000 00001 f \n0000000000 00000 n \n")));
+
+        // Not the number of the file's first object: poppler reads on from offset 0 past the header and takes that
+        // object, so the row stays an entry in use, read as it was before.
+        var first = BasisOf([], first: (30, "<< /Unused true >>"));
+        var taken = first.Replace(Entry(30, PdfFixture.OffsetOf(first, 30)), "30 1\n0000000000 00000 n \n", StringComparison.Ordinal);
+        Assert.NotEqual(first, taken);
+        Assert.True(Sections(taken).InUse(30));
+
+        // Under it an older definition is kept like under any free row (reviews R3-X01, R6-Z05: PDFium keeps one of a
+        // higher generation or in an object stream): the update defining the number again changes that object.
+        var basis = FormBasis();
+        var over = PdfFixture.Append(basis, Trailer, [], entries: "16 1\n0000000000 00000 n \n");
+        var kept = Sections(over);
+        Assert.False(kept.InUse(16));
+        Assert.True(kept.EverUsed(16));
+        Assert.NotNull(kept.LastDefinition(16));
+        Assert.Equal(PdfCheck.Accepted, Check(FormSigner, basis: over));
+        var (pdf, signedLength) = SignedThen(over, FormAttack);
+        Assert.Equal(PdfCheck.Changed, PdfIncrement.CheckValidationData(pdf, signedLength));
+        (pdf, signedLength) = SignedThen(over, LongTerm);
+        Assert.Equal(PdfCheck.Accepted, PdfIncrement.CheckValidationData(pdf, signedLength));
+
+        // Never in an update: there the row stays an entry in use that names no object, whether the number was ever
+        // used (it would end an object PDFium still shows) or not.
+        Assert.Equal(PdfCheck.Malformed, Check(FormSigner, basis: basis, entries: "16 1\n0000000000 00000 n \n"));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, entries: "30 1\n0000000000 00000 n \n"));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Reserving(30), entries: "30 1\n0000000000 00000 n \n"));
+
+        // Never in a hybrid file's table: pdf.js and PDFium keep the row over the stream's entry, while a free row
+        // would leave the number to the stream (the control: the same file with a true free row).
+        var unused = BasisOf([(16, "<< /Fm 5 0 R >>"), (15, "<< /Unused true >>")]);
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Hybrid(unused, table: null, stream: true)));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Hybrid(unused, table: 0, stream: true)));
+    }
+
+    [Fact]
+    public void Only_the_free_row_of_object_0_carries_generation_65536_r6_d02()
+    {
+        // MuPDF writes the head of the free list so; nothing refers to object 0, so no viewer reads that generation.
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Basis.Replace("0000000000 65535 f", "0000000000 65536 f", StringComparison.Ordinal)));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Basis.Replace("0000000000 65535 f", "0000000000 65537 f", StringComparison.Ordinal)));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Basis.Replace("0000000000 65535 f", "0000000000 65536 n", StringComparison.Ordinal)));
+
+        // Every other row keeps the limit, free or in use (the control: the same row with 65535).
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: Reserving(30, "0000000000 65535 f ")));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Reserving(30, "0000000000 65536 f ")));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: Reserving(30, "0000000000 65536 n ")));
+    }
+
+    [Fact]
+    public void An_object_stream_holds_nothing_through_what_it_extends_r6_d02()
+    {
+        // /Extends is followed by no viewer, so not by the reader either: the number it names counts like any other
+        // reference of the file. An update that defines it adds no new object (the control: another number).
+        static (int Number, string Body) Font(int number) => (number, "<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>");
+        var extending = WithObjectStream("/Extends 29 0 R ");
+        Assert.Equal(PdfCheck.Accepted, Check([Font(28), .. Signature], basis: extending));
+        Assert.Equal(PdfCheck.Changed, Check([Font(29), .. Signature], basis: extending));
+        Assert.Equal(PdfCheck.Accepted, Check([Font(29), .. Signature], basis: WithObjectStream(string.Empty)));
+
+        // The reference names the generation of its object like every other (review R6-Z01): the stream 30 itself here.
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: WithObjectStream("/Extends 30 0 R ")));
+        Assert.Equal(PdfCheck.Malformed, Check(Signature, basis: WithObjectStream("/Extends 30 1 R ")));
+
+        // What stands in the stream it names is held only where an entry says: the rules of every object stream stay
+        // (reviews R6-Z01, R6-A01), with the entry or without. 13 is in use in the stream 20; 14 stands there unnamed,
+        // and a second stream that extends 20 makes it no object of the file.
+        var basis = StreamRevision(Basis, [], [(13, "<< /A 1 >>"), (14, "<< /Type /Font /Subtype /Type1 /BaseFont /Symbol >>")], 20, unlisted: 14);
+        var extended = WithObjectStream("/Extends 20 0 R ", basis);
+        var file = PdfFile.Read(Encoding.Latin1.GetBytes(extended), extended.Length, new PdfBudget(PdfLimits.Default));
+        Assert.True(file.InUse(13));
+        Assert.False(file.EverUsed(14));
+        Assert.Equal(PdfCheck.Accepted, Check(Signature, basis: extended));
+    }
+
     [Fact]
     public void An_update_never_uses_the_number_of_its_object_stream_again()
     {
@@ -1681,6 +1797,42 @@ public sealed class PdfIncrementTests
     /// <param name="generation">The entry's generation.</param>
     /// <returns>The subsection.</returns>
     private static string Free(int number, int generation) => string.Create(CultureInfo.InvariantCulture, $"{number} 1\n0000000000 {generation:D5} f \n");
+
+    /// <summary>
+    /// The signed version whose table has one more subsection of a single row, as Quartz and Skia write the row of a
+    /// number they reserved and never wrote (review R6-D02), and a <c>/Size</c> above that number.
+    /// </summary>
+    /// <param name="number">The number of the row.</param>
+    /// <param name="row">The row.</param>
+    /// <returns>The file as text.</returns>
+    private static string Reserving(int number, string row = "0000000000 00000 n ") => Basis
+        .Replace("trailer\n", string.Create(CultureInfo.InvariantCulture, $"{number} 1\n{row}\ntrailer\n"), StringComparison.Ordinal)
+        .Replace("/Size 8 ", string.Create(CultureInfo.InvariantCulture, $"/Size {number + 1} "), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Appends a revision as newer writers save a file (review R6-D02): the object stream 30 holding the object 31 and
+    /// the cross-reference stream 32 listing the three.
+    /// </summary>
+    /// <param name="extends">More entries of the object stream's dictionary: its <c>/Extends</c>, or nothing.</param>
+    /// <param name="basis">The file so far; the signed version when left out.</param>
+    /// <returns>The file as text.</returns>
+    private static string WithObjectStream(string extends, string? basis = null)
+    {
+        basis ??= Basis;
+        var text = new StringBuilder(basis);
+        var container = text.Length;
+        text.Append("30 0 obj\n")
+            .Append(PdfFixture.Stream("/Type /ObjStm /N 1 /First 5 " + extends, "31 0 null"u8.ToArray()))
+            .Append("\nendobj\n");
+        var table = text.Length;
+        byte[] rows = [.. XrefRow(1, container, 0), .. XrefRow(2, 30, 0), .. XrefRow(1, table, 0)];
+        return text.Append("32 0 obj\n")
+            .Append(PdfFixture.Stream(
+                string.Create(CultureInfo.InvariantCulture, $"/Type /XRef /Size 33 /Prev {PdfFixture.StartXref(basis)} {Trailer} /W [1 4 2] /Index [30 3]"),
+                rows))
+            .Append(CultureInfo.InvariantCulture, $"\nendobj\nstartxref\n{table}\n%%EOF\n")
+            .ToString();
+    }
 
     /// <summary>
     /// Writes the last definition of an object of a file as generation 1, with its entry.

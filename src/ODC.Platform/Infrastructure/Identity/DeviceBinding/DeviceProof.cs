@@ -92,23 +92,21 @@ public sealed class DeviceProof
 
         using var header = ReadObject(head);
         using var payload = ReadObject(body);
-        if (header is null || payload is null
-            || header.RootElement.TryGetProperty("crit", out _)
-            || !string.Equals(ReadText(header.RootElement, "typ"), TokenType, StringComparison.OrdinalIgnoreCase)
-            || AlgorithmOf(ReadText(header.RootElement, "alg")) is not { } algorithm
-            || ReadText(payload.RootElement, "jti") is not { Length: > 0 } challenge)
+        if (header is null || payload is null)
         {
             return null;
         }
 
-        var jwk = FindKey(header.RootElement, payload.RootElement);
-        var key = jwk is { } carried ? DeviceKey.FromJwk(carried, algorithm) : null;
-        if (jwk is not null && key is null)
+        try
         {
+            return Read(header.RootElement, payload.RootElement, Encoding.ASCII.GetBytes($"{head}.{body}"), signature);
+        }
+        catch (InvalidOperationException)
+        {
+            // A text or a name with an escape that stands for no Unicode text (a lone surrogate, "\ud800") is valid JSON to
+            // the parser and cannot be read as a text (review R1-D05: the request was answered 500): it is no proof.
             return null;
         }
-
-        return new DeviceProof(algorithm, challenge, ReadText(payload.RootElement, "aud"), key, Encoding.ASCII.GetBytes($"{head}.{body}"), signature);
     }
 
     /// <summary>
@@ -132,6 +130,35 @@ public sealed class DeviceProof
         => !Uri.TryCreate(Audience, UriKind.Absolute, out var audience)
             || (audience.Scheme != Uri.UriSchemeHttps && audience.Scheme != Uri.UriSchemeHttp)
             || string.Equals(audience.Host, host, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Reads a proof from its two objects.
+    /// </summary>
+    /// <param name="header">The header.</param>
+    /// <param name="payload">The payload.</param>
+    /// <param name="signed">What the signature covers.</param>
+    /// <param name="signature">The signature.</param>
+    /// <returns>The proof, or <see langword="null"/> when it is none.</returns>
+    /// <exception cref="InvalidOperationException">A text or a name of it is no Unicode text.</exception>
+    private static DeviceProof? Read(JsonElement header, JsonElement payload, byte[] signed, byte[] signature)
+    {
+        if (header.TryGetProperty("crit", out _)
+            || !string.Equals(ReadText(header, "typ"), TokenType, StringComparison.OrdinalIgnoreCase)
+            || AlgorithmOf(ReadText(header, "alg")) is not { } algorithm
+            || ReadText(payload, "jti") is not { Length: > 0 } challenge)
+        {
+            return null;
+        }
+
+        var jwk = FindKey(header, payload);
+        var key = jwk is { } carried ? DeviceKey.FromJwk(carried, algorithm) : null;
+        if (jwk is not null && key is null)
+        {
+            return null;
+        }
+
+        return new DeviceProof(algorithm, challenge, ReadText(payload, "aud"), key, signed, signature);
+    }
 
     /// <summary>
     /// The algorithm a name stands for; <c>none</c> and every other one stand for nothing.

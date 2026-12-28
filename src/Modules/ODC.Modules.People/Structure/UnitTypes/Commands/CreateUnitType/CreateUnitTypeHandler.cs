@@ -35,8 +35,9 @@ internal sealed class CreateUnitTypeHandler(MasterDbContext db, ICurrentUser cur
 
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
-            var type = new UnitType(data.Code, data.Name, data.IsOrganization);
-            type.Update(data.Code, data.Name, data.Description, data.Icon, data.IsOrganization, data.SortOrder);
+            var isOrganization = data.IsOrganization!.Value;
+            var type = new UnitType(data.Code, data.Name, isOrganization);
+            type.Update(data.Code, data.Name, data.Description, data.Icon, isOrganization, data.SortOrder);
             db.UnitTypes.Add(type);
             audit.Add(AuditActions.UnitTypeChanged, nameof(UnitType), type.Id.ToString(), $"Створено тип {type.Code} «{type.Name}»");
             await db.SaveChangesAsync(cancellationToken);

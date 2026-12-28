@@ -8,11 +8,11 @@ namespace ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
 /// </summary>
 /// <param name="Subject">What the contract is about.</param>
 /// <param name="Prolongation">What becomes of it after the last day.</param>
+/// <param name="IncludesVat">Whether the amount includes VAT.</param>
 /// <param name="Number">The number the parties gave it.</param>
 /// <param name="SignedOn">The day it was concluded.</param>
 /// <param name="Amount">The amount, if it has one.</param>
 /// <param name="Currency">The currency of the amount: three capital Latin letters (ISO 4217).</param>
-/// <param name="IncludesVat">Whether the amount includes VAT.</param>
 /// <param name="StartsOn">The first day.</param>
 /// <param name="EndsOn">The last day (none: indefinite).</param>
 /// <param name="ProlongationMonths">The period of an automatic prolongation in months.</param>
@@ -27,11 +27,11 @@ namespace ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
 public sealed record ContractTermsRequestDto(
     [Display(Name = "Предмет договору")][Required][MaxLength(ContractTerms.SubjectMaxLength)] string Subject,
     [Display(Name = "Продовження")][Required] ContractProlongation? Prolongation,
+    [Display(Name = "ПДВ")][Required] bool? IncludesVat,
     [Display(Name = "Номер договору")][MaxLength(ContractTerms.NumberMaxLength)] string? Number = null,
     DateOnly? SignedOn = null,
     decimal? Amount = null,
     [Display(Name = "Валюта")][MaxLength(ContractTerms.CurrencyLength)] string? Currency = null,
-    bool IncludesVat = false,
     DateOnly? StartsOn = null,
     DateOnly? EndsOn = null,
     int? ProlongationMonths = null,
@@ -47,5 +47,5 @@ public sealed record ContractTermsRequestDto(
     /// </summary>
     /// <returns>The values, not checked yet.</returns>
     public ContractTermValues ToValues()
-        => new(Number, SignedOn, Subject, Amount, Currency, IncludesVat, StartsOn, EndsOn, Prolongation!.Value, ProlongationMonths, NoticeDays, ResponsibleId, UnitId, Notes);
+        => new(Number, SignedOn, Subject, Amount, Currency, IncludesVat!.Value, StartsOn, EndsOn, Prolongation!.Value, ProlongationMonths, NoticeDays, ResponsibleId, UnitId, Notes);
 }

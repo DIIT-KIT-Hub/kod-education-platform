@@ -68,6 +68,34 @@ public sealed class RequestContractTests(OdcApplication app)
         await RefusedAsync(await hr.PostAsync("/api/v1/user-exports", new { taxNumber = "1234567899" }), "Поле «Формат файлу» є обов'язковим.");
     }
 
+    /// <summary>
+    /// A change that leaves a flag out is refused before anything is looked up, never carried out with the flag switched off
+    /// or on (review R4-B03), whether the body is JSON or a form.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_flag_left_out_of_a_change_is_refused_never_switched()
+    {
+        using var admin = await app.Accounts.AdminAsync();
+        var nowhere = Guid.NewGuid();
+
+        await RefusedAsync(
+            await admin.PutAsync($"/api/v1/news/{nowhere}", new { title = "а", summary = "б", body = "<p>в</p>", category = "feature", isPinned = false, allowComments = true }),
+            "Поле «Опублікувати» є обов'язковим.");
+        await RefusedAsync(
+            await admin.PutAsync($"/api/v1/news/{nowhere}", new { title = "а", summary = "б", body = "<p>в</p>", category = "feature", isPinned = false, publish = true }),
+            "Поле «Дозволити коментарі» є обов'язковим.");
+        await RefusedAsync(
+            await admin.PutAsync($"/api/v1/documents/{nowhere}/contract", new { subject = "Послуги", prolongation = "None", amount = 100 }),
+            "Поле «ПДВ» є обов'язковим.");
+        await RefusedAsync(
+            await admin.PutAsync($"/api/v1/letterheads/{nowhere}", new { name = "Бланк", kind = "General", layout = "Centered", usesDocumentUnit = false }),
+            "Поле «Статус» є обов'язковим.");
+        await RefusedAsync(
+            await admin.SendFormAsync(HttpMethod.Put, $"/api/v1/document-templates/{nowhere}", [("name", "Шаблон")]),
+            "Поле «Статус» є обов'язковим.");
+    }
+
     [Fact]
     public async Task The_antiforgery_token_is_asked_for_before_the_contract()
     {

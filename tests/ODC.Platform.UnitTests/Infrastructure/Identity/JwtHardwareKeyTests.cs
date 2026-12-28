@@ -117,6 +117,64 @@ public sealed class JwtHardwareKeyTests : IDisposable
         Assert.NotEmpty(Issue(service));
     }
 
+    [Fact]
+    public async Task Review13_R1_hardware_that_stalled_is_asked_by_one_request_at_a_time()
+    {
+        SoftwareKeyStore.SkipWithoutSupport();
+        using var key = NewKey(new JwtOptions { HardwareKey = _store.Create("P-256") });
+        var service = NewService(key);
+        using var taken = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var refused = 0;
+        Task<string?>[] attempts = [];
+
+        var held = Task.Run(
+            () => JwtHardwareLane.Run(() =>
+            {
+                taken.Set();
+                release.Wait(TestContext.Current.CancellationToken);
+                return 0;
+            }),
+            TestContext.Current.CancellationToken);
+        taken.Wait(TestContext.Current.CancellationToken);
+        try
+        {
+            // The first request waits its whole turn and finds the device silent.
+            Assert.Throws<SigningKeyUnavailableException>(() => Issue(service));
+            Assert.True(JwtHardwareLane.IsStalled);
+
+            // From then on one request waits to find out whether the device answers again; the others are refused at
+            // once and hold no thread of the server for the whole wait (review R1-D07).
+            attempts = [.. Enumerable.Range(0, 4).Select(_ => Task.Run(Try, TestContext.Current.CancellationToken))];
+            await Eventually.UntilAsync(() => Volatile.Read(ref refused) == 3, TimeSpan.FromSeconds(5), "three of four requests refused without the wait");
+            _ = Assert.Single(attempts, static attempt => !attempt.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            await held;
+        }
+
+        // The device answered: the request that waited is served, and everybody after it.
+        var tokens = await Task.WhenAll(attempts);
+        Assert.Single(tokens, static token => token is not null);
+        Assert.False(JwtHardwareLane.IsStalled);
+        Assert.NotEmpty(Issue(service));
+
+        string? Try()
+        {
+            try
+            {
+                return Issue(service);
+            }
+            catch (SigningKeyUnavailableException)
+            {
+                Interlocked.Increment(ref refused);
+                return null;
+            }
+        }
+    }
+
     [Theory]
     [InlineData("P-256")]
     [InlineData("2048")]

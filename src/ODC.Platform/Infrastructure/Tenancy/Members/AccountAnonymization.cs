@@ -51,6 +51,13 @@ public sealed class AccountAnonymization(
     internal const string Operator = "anonymize-account";
 
     /// <summary>
+    /// The author of the entries of an erasure made again in a master restored from a backup (review R5-D07): the
+    /// restore, as in its other entries (<see cref="PlatformRestoreCompletion"/>), not the command that erased the
+    /// account the first time, which nobody ran now.
+    /// </summary>
+    internal const string Restore = "restore";
+
+    /// <summary>
     /// How long the command waits for a change of the administrators under way.
     /// </summary>
     private static readonly TimeSpan Wait = TimeSpan.FromMinutes(1);
@@ -133,7 +140,8 @@ public sealed class AccountAnonymization(
     /// <summary>
     /// Erases accounts again in a master restored from a backup of before their erasure (review R5-C03). Nothing is asked: the
     /// erasure was decided and done once. The copies in the organizations were erased then; a database restored from a
-    /// backup is erased by its own restore (<see cref="ErasedAccounts"/>).
+    /// backup is erased by its own restore (<see cref="ErasedAccounts"/>). The entry of each names the restore as its
+    /// author and says that the erasure was made again (review R5-D07).
     /// </summary>
     /// <param name="accounts">The erased accounts.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -148,7 +156,7 @@ public sealed class AccountAnonymization(
             var photo = user.PhotoId;
             user.Anonymize();
             user.SetActive(false);
-            await SaveAccountAsync(scope.ServiceProvider, user, photo, cancellationToken);
+            await SaveAccountAsync(scope.ServiceProvider, user, photo, again: true, cancellationToken);
         }
 
         return users.Count;
@@ -216,7 +224,7 @@ public sealed class AccountAnonymization(
             }
         }
 
-        await SaveAccountAsync(services, user, photo, cancellationToken);
+        await SaveAccountAsync(services, user, photo, again: false, cancellationToken);
     }
 
     /// <summary>
@@ -226,9 +234,10 @@ public sealed class AccountAnonymization(
     /// <param name="services">The scope of the master database.</param>
     /// <param name="user">The account (tracked, erased already).</param>
     /// <param name="photo">The photo it had.</param>
+    /// <param name="again">Whether a restore erases it again (else the operator's command erases it).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task SaveAccountAsync(IServiceProvider services, User user, Guid? photo, CancellationToken cancellationToken)
+    private async Task SaveAccountAsync(IServiceProvider services, User user, Guid? photo, bool again, CancellationToken cancellationToken)
     {
         var master = services.GetRequiredService<MasterDbContext>();
         foreach (var module in services.GetServices<IAccountTraces>())
@@ -244,7 +253,7 @@ public sealed class AccountAnonymization(
             master.MediaFiles.Remove(file);
         }
 
-        master.AuditEntries.Add(EntryOf(user));
+        master.AuditEntries.Add(again ? AgainEntryOf(user) : EntryOf(user));
         await master.SaveChangesAsync(cancellationToken);
 
         // The new security stamp has ended them already; the rows name the browsers of the person.
@@ -264,4 +273,13 @@ public sealed class AccountAnonymization(
     /// <returns>The entry.</returns>
     private AuditEntry EntryOf(User user)
         => new(time.GetUtcNow(), AuditActions.AccountAnonymized, null, Operator, nameof(User), user.Id.ToString(), $"Оператор сервера знеособив обліковий запис {user.Id}", null);
+
+    /// <summary>
+    /// The audit entry of an erasure made again by a restore (review R5-D07): its author is the restore, and it says why
+    /// the account is erased a second time.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <returns>The entry.</returns>
+    private AuditEntry AgainEntryOf(User user)
+        => new(time.GetUtcNow(), AuditActions.AccountAnonymized, null, Restore, nameof(User), user.Id.ToString(), $"Обліковий запис {user.Id} знеособлено повторно: головну базу відновлено з резервної копії, зробленої до його знеособлення", null);
 }

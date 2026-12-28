@@ -405,10 +405,11 @@ public sealed class MasterRoleTests
         await using var asAdministrator = new NpgsqlConnection(administration);
         await asAdministrator.OpenAsync(cancellationToken);
         var master = Master(account, OwnerPassword, database);
+        var log = new RecordingLogger<OrganizationDatabaseAdmin>();
 
         try
         {
-            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), administration), secrets);
+            var admin = new OrganizationDatabaseAdmin(new OrganizationDatabases(master.OwnerConnectionString, secrets, Options.Create(new OrganizationOptions()), administration), secrets, log);
             await using (var owner = master.OwnerContext(TimeSpan.FromMinutes(10)))
             {
                 await owner.Database.MigrateAsync(cancellationToken);
@@ -447,6 +448,32 @@ public sealed class MasterRoleTests
             await ExecuteAsync(asApp, remedy, cancellationToken);
             await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
             await PrepareAsync(admin, master, cancellationToken);
+
+            // What the role makes without any right and nothing runs — a large object, a default privilege — stops
+            // neither the start nor an operator's command (review R2-D02: one SELECT lo_create(0) of a session of the
+            // role stopped them all); each step warns of it with the statements, which run nothing of the role's.
+            const string Warned = "owns large objects or default privileges";
+            await ExecuteAsync(asApp, "SELECT lo_create(0); ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO PUBLIC", cancellationToken);
+            var logged = log.Messages.Count;
+            await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
+            await admin.SecureMasterAsync(master, onlyAdd: true, cancellationToken);
+            await admin.GrantMasterAsync(master, cancellationToken);
+            await admin.GrantMasterAsync(master, onlyAdd: true, cancellationToken);
+            var warnings = log.Messages.Skip(logged).Where(message => message.Contains(Warned, StringComparison.Ordinal)).ToList();
+            Assert.Equal(4, warnings.Count);
+            Assert.All(warnings, warning =>
+            {
+                Assert.Contains($"{app} {Warned} in the database {database} (2 in all", warning, StringComparison.Ordinal);
+                Assert.Contains("SET search_path = pg_catalog; ", warning, StringComparison.Ordinal);
+                Assert.Contains("SELECT pg_catalog.lo_unlink(", warning, StringComparison.Ordinal);
+                Assert.EndsWith(" RESET search_path;", warning, StringComparison.Ordinal);
+            });
+
+            const string Before = "let a superuser run in that database: ";
+            await ExecuteAsync(asApp, warnings[0][(warnings[0].IndexOf(Before, StringComparison.Ordinal) + Before.Length)..], cancellationToken);
+            logged = log.Messages.Count;
+            await admin.SecureMasterAsync(master, onlyAdd: false, cancellationToken);
+            Assert.DoesNotContain(log.Messages.Skip(logged), message => message.Contains(Warned, StringComparison.Ordinal));
 
             // Another schema open to PUBLIC: the start refuses it, an operator's repair refuses no privilege.
             await ExecuteAsync(asOwner, "CREATE SCHEMA odc_extra; GRANT CREATE ON SCHEMA odc_extra TO PUBLIC", cancellationToken);

@@ -25,11 +25,51 @@ internal static class ErasedAccounts
     }
 
     /// <summary>
+    /// The empty profiles of the erased accounts for an organization's database that comes back from a backup: those erased
+    /// in the master and, beside them, those only the record outside it names (review R5-D05) — an account the master does
+    /// not hold at all (it was created and erased after the platform's backup the master was restored from), or one a
+    /// master older than the record holds with its data again (review R5-D02). The backup of the organization may hold a
+    /// copy of either, and the master alone would leave it.
+    /// </summary>
+    /// <param name="master">The master database.</param>
+    /// <param name="ledger">The record of the erased accounts (null: a container without one, the master alone decides).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The profiles.</returns>
+    public static async Task<List<MemberProfile>> ReadAsync(MasterDbContext master, ErasureLedger? ledger, CancellationToken cancellationToken)
+    {
+        var erased = await ReadAsync(master, cancellationToken);
+        if (ledger is null)
+        {
+            return erased;
+        }
+
+        var known = erased.Select(static profile => profile.Id).ToHashSet();
+        erased.AddRange((await ledger.ReadAsync(cancellationToken)).Accounts.Where(account => !known.Contains(account)).Order().Select(ProfileOf));
+        return erased;
+    }
+
+    /// <summary>
+    /// The address an erased account has (<see cref="User.Anonymize"/>).
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <returns>The address.</returns>
+    public static string AddressOf(Guid account) => $"{account:N}{User.AnonymizedDomain}";
+
+    /// <summary>
+    /// The empty profile of an erased account the master does not hold as one: what <see cref="User.Anonymize"/> and a
+    /// blocked account without a password would give.
+    /// </summary>
+    /// <param name="account">The account.</param>
+    /// <returns>The profile.</returns>
+    public static MemberProfile ProfileOf(Guid account)
+        => new(account, AddressOf(account), User.AnonymizedLastName, User.AnonymizedFirstName, null, null, null, IsActive: false, AwaitsActivation: true, null);
+
+    /// <summary>
     /// Erases in an organization's database whoever is erased in the master: the profile, the positions (nobody with one is
     /// erased, so those of a backup are of before), the individual permissions and what the modules keep about the person.
     /// </summary>
     /// <param name="organization">The organization's database.</param>
-    /// <param name="erased">The empty profiles (<see cref="ReadAsync"/>).</param>
+    /// <param name="erased">The empty profiles (<see cref="ReadAsync(MasterDbContext, ErasureLedger, CancellationToken)"/>).</param>
     /// <param name="traces">What the modules keep about people there.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many copies held data.</returns>

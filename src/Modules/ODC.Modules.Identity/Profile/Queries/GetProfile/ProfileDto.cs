@@ -31,7 +31,7 @@ namespace ODC.Modules.Identity.Profile.Queries.GetProfile;
 /// (<c>PUT /api/v1/profile/tax-number</c>): a platform administrator; everyone else asks an administrator, who enters it
 /// in the employee's card.</param>
 /// <param name="EmailConfirmed">Whether the owner proved the address (the activation or the code e-mailed to a changed
-/// one, review R1-X01); until then the account's e-mails to it name nobody and the profile offers the code.</param>
+/// one); until then the account's e-mails to it name nobody and the profile offers the code.</param>
 public sealed record ProfileDto(
     Guid Id,
     string FullName,

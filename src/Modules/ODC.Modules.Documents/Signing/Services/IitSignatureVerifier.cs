@@ -25,9 +25,12 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// signatures of documents first (<see cref="IitGate"/>): the check and the status at the CA are two turns, so a signer
 /// of a document waiting behind a signature of the file signing tool gets the library between them.
 /// <para>
-/// The library never connects anywhere on its own (review R3-V04): it works offline, without OCSP, time-stamp, LDAP,
-/// CMP servers or a proxy, so nothing a signature or a certificate in it names (an OCSP responder, a policy, a
-/// reference's URI) can make it contact a host or wait for one. The one call that goes online is the status of a
+/// The library is kept from connecting anywhere on its own (review R3-V04): it works offline, without OCSP, time-stamp,
+/// LDAP, CMP servers or a proxy. It keeps to that but in one place, found on 2026-12-28: an XML signature (XAdES, in an ASiC
+/// container too) without validation data makes it ask the OCSP server of the signer's CA whatever the settings say, and
+/// before it compares the value. So such a check starts only when none of the servers it may ask leads to an internal
+/// address (<see cref="MayBeAskedAsync"/>), and one without an answer verifies nothing (<see cref="ValueOutcome"/>). The one
+/// call taken online on purpose is the status of a
 /// certificate the server checked itself (<see cref="StatusOfAsync"/>, with <see cref="SigningOptions.CheckRevocation"/>):
 /// only then is the library taken online, for that call, and only after every OCSP server it may ask for that
 /// certificate — the access point the trust list gives its CA (each one a plain host name and port,
@@ -176,6 +179,11 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Untrusted;
         }
 
+        if (!await MayBeAskedAsync(signer, list, cancellationToken))
+        {
+            return NationalSignatureResult.Unavailable;
+        }
+
         var checkedSignature = await InTurnAsync(
             priority,
             list,
@@ -198,6 +206,11 @@ internal sealed partial class IitSignatureVerifier(
         if (!IssuedByListed(signer, list) || !NamesProviderServers(signer, list) || carried.Any(certificate => !MayCarry(certificate, list)))
         {
             return NationalSignatureResult.Untrusted;
+        }
+
+        if (!await MayBeAskedAsync(signer, list, cancellationToken))
+        {
+            return NationalSignatureResult.Unavailable;
         }
 
         NationalSignatureResult Step(IitLibrary library)
@@ -331,6 +344,16 @@ internal sealed partial class IitSignatureVerifier(
     };
 
     /// <summary>
+    /// What an error of the check of a signature's value means. An error about the certificate's status there is no answer
+    /// about the value: the status is a question of its own, asked only once the value is verified, so the signature counts as
+    /// not verified, never as a verified one of an unknown status (an import would take that for a confirmed signature).
+    /// </summary>
+    /// <param name="error">The error code.</param>
+    /// <returns>The outcome.</returns>
+    internal static NationalSignatureResult ValueOutcome(int error) =>
+        Outcome(error) is var outcome && outcome == NationalSignatureResult.RevocationUnknown ? NationalSignatureResult.Unavailable : outcome;
+
+    /// <summary>
     /// The library's algorithm of a hash identifier of the national algorithms (ГОСТ 34.311, ДСТУ 7564 of 256, 384 and
     /// 512 bits).
     /// </summary>
@@ -452,6 +475,40 @@ internal sealed partial class IitSignatureVerifier(
             }
 
             if (addresses.Length == 0 || !Array.TrueForAll(addresses, PublicAddresses.IsPublic))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Whether no host leads to an internal address: unlike <see cref="ResolvesToPublicAsync"/>, a name that does not exist
+    /// is no obstacle, since nothing can be asked there (the provider of an old signature with validation data of its own may
+    /// be gone). A name server that does not answer leaves the question open, so nothing is asked then.
+    /// </summary>
+    /// <param name="hosts">The hosts.</param>
+    /// <param name="resolve">Resolves a host (within a time limit).</param>
+    /// <returns>Whether none does.</returns>
+    internal static async Task<bool> LeadsNowhereInsideAsync(IEnumerable<string> hosts, Func<string, Task<IPAddress[]>> resolve)
+    {
+        ArgumentNullException.ThrowIfNull(hosts);
+        ArgumentNullException.ThrowIfNull(resolve);
+        foreach (var host in hosts)
+        {
+            try
+            {
+                if (!Array.TrueForAll(await resolve(host), PublicAddresses.IsPublic))
+                {
+                    return false;
+                }
+            }
+            catch (SocketException exception) when (exception.SocketErrorCode is SocketError.HostNotFound or SocketError.NoData)
+            {
+                // No such name: the library finds nobody to ask either.
+            }
+            catch (Exception exception) when (exception is SocketException or OperationCanceledException or ArgumentException)
             {
                 return false;
             }
@@ -716,6 +773,15 @@ internal sealed partial class IitSignatureVerifier(
     private static partial void LogNotPublic(ILogger logger, string serial, string hosts);
 
     /// <summary>
+    /// Logs a signature that was not given to the library because a server it would ask has an internal address.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="serial">The certificate's serial number.</param>
+    /// <param name="hosts">The servers.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A signature with certificate {Serial} was not given to the IIT library: an OCSP server it would ask ({Hosts}) leads to an address that is not public, or its name could not be looked up")]
+    private static partial void LogMayNotBeAsked(ILogger logger, string serial, string hosts);
+
+    /// <summary>
     /// Logs a library that could not be taken offline again after a status: it is not used any more.
     /// </summary>
     /// <param name="logger">The logger.</param>
@@ -822,7 +888,7 @@ internal sealed partial class IitSignatureVerifier(
     {
         if (error != IitLibrary.ErrorNone)
         {
-            var result = Outcome(error);
+            var result = ValueOutcome(error);
             if (result == NationalSignatureResult.Unavailable)
             {
                 LogLibraryError(logger, "verify", library.Describe(error));
@@ -926,6 +992,36 @@ internal sealed partial class IitSignatureVerifier(
                 LogStayedOnline(logger, _problem);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether the library may be given an XML signature or a container of this signer: it asks the OCSP server of the
+    /// signer's CA by itself, offline or not, when the signature brings no validation data. Resolved before the turn, so a
+    /// slow name server never holds the library.
+    /// </summary>
+    /// <param name="signer">The signer's certificate (its addresses were checked to be the providers' servers).</param>
+    /// <param name="list">The trust list.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it may.</returns>
+    private async Task<bool> MayBeAskedAsync(X509Certificate2 signer, TrustList list, CancellationToken cancellationToken)
+    {
+        List<string>? hosts;
+        try
+        {
+            hosts = HostsAskedFor(signer, _accessPoints.GetValue(list, l => AccessPoints(l.Providers, logger)));
+        }
+        catch (JsonException)
+        {
+            hosts = null;
+        }
+
+        if (hosts is not null && await LeadsNowhereInsideAsync(hosts, host => ResolveAsync(host, cancellationToken)))
+        {
+            return true;
+        }
+
+        LogMayNotBeAsked(logger, signer.SerialNumber, hosts is null ? "unreadable" : string.Join(", ", hosts));
+        return false;
     }
 
     /// <summary>

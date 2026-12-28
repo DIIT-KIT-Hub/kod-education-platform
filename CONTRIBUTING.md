@@ -124,9 +124,12 @@ are not part of any file here). Each of them closes a gap a review found (round 
 A **release** is a git tag `v<major>.<minor>.<patch>` (the pattern `v*`, e.g. `v1.0.0`) on a commit of `develop`,
 created and pushed by the owner (`git tag -a v1.0.0 -m "…" <commit> && git push origin v1.0.0`). The tag starts
 `.github/workflows/release.yml` (audit OPS-01): it refuses a commit that is not on `develop` or whose CI run on `develop`
-did not succeed (`.github/release/release-gate.mjs`), builds the archive with locked packages in a job without any right to
+did not succeed (`.github/release/release-gate.mjs`; a run started by hand judges the head of the branch at that moment,
+so for an older commit run its own failed run again, or put the tag on the head: review R7-C07), builds the archive with
+locked packages in a job without any right to
 write, and in another job, after the owner's approval (setting 6), attests the archive's origin and its SBOM
-(`.github/release/sbom.mjs`), checks the attestation the way an operator does and publishes the release. Nobody uploads a
+(`.github/release/sbom.mjs`), compares the commit the tag names by then with the one the gate judged and the build
+packed, and refuses a tag moved meanwhile, checks the attestation the way an operator does and publishes the release. Nobody uploads a
 file to a release by hand, and only that archive is deployed (`docs/DEPLOYMENT.md`, «Публікація»). Tags `v*` mean nothing else: never tag anything but a release
 with them, and never move or delete one (setting 5 above).
 

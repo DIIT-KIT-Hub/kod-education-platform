@@ -23,7 +23,7 @@ namespace ODC.Platform.Endpoints;
 /// <para>
 /// A field is named by its <c>[Display]</c> (Ukrainian, translated here). <c>ApiContractTests</c> keeps the
 /// contracts to the attributes this class knows (<see cref="IsSupported"/>) on fields they fit (<see cref="Applies"/>), and
-/// every enum of a contract nullable, so one that was not sent is seen to be missing (review R4-A02).
+/// every enum and flag of a contract nullable, so one that was not sent is seen to be missing (reviews R4-A02, R4-B03).
 /// </para>
 /// </summary>
 public static class RequestContracts

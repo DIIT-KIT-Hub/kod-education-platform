@@ -1,9 +1,46 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { watchIdentity } from "@/shared/session/identity";
+import { sessionChannel } from "@/shared/session/sessionWatch";
 import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
 import { AuthenticatorCodeForm, LinkAuthenticator, RecoveryCodes } from "./AuthenticatorEnrollment";
+
+/** Somebody else, who signs in in another tab of this browser. */
+const stranger = makeUser({ id: "00000000-0000-7000-8000-0000000000ff" });
+
+/**
+ * Another tab of the browser in which somebody else signed in, and the watch that would load this page anew for them
+ * (`main.tsx` starts it in the application).
+ * @param queryClient The query client of the page.
+ * @returns The questions the watch asked the server, the departures, the message of the other tab and the end of both.
+ */
+function strangerElsewhere(queryClient: QueryClient) {
+    const questions = mockApi("get", "/api/v1/auth/context", makeAuthContext(stranger));
+    const leave = vi.fn();
+    const stop = watchIdentity(queryClient, leave);
+    const tab = new BroadcastChannel(sessionChannel);
+    return {
+        questions,
+        leave,
+        /**
+         * Tells the page whose sign-in the browser has now, and gives the watch the time to ask the server and to leave.
+         */
+        tell: async () => {
+            tab.postMessage({ userId: stranger.id });
+            await new Promise((resolve) => setTimeout(resolve, 300));
+        },
+        /**
+         * Ends the watch and closes the other tab.
+         */
+        end: () => {
+            stop();
+            tab.close();
+        },
+    };
+}
 
 /** The authenticator key the server returns. */
 const key: Schemas["AuthenticatorSetupResponseDto"] = {
@@ -151,6 +188,25 @@ describe("LinkAuthenticator", () => {
         expect(await navigatedTo()).toBe("/account/lockout");
         expect(onEnrolled).not.toHaveBeenCalled();
     });
+
+    it("holds the tab while somebody signs in in another one: the codes of this sign-in are still to be shown (review R6-C06)", async () => {
+        mockApi("get", "/api/v1/auth/login/authenticator", key);
+        const { queryClient, unmount } = renderLink();
+        await screen.findByRole("img", { name: "QR-код для автентифікатора" });
+        const elsewhere = strangerElsewhere(queryClient);
+
+        await elsewhere.tell();
+
+        expect(elsewhere.questions).toHaveLength(0);
+        expect(elsewhere.leave).not.toHaveBeenCalled();
+        expect(screen.getByRole("img", { name: "QR-код для автентифікатора" })).toBeInTheDocument();
+
+        // The step is what held the tab: without it the same message loads the page anew for whoever is signed in.
+        unmount();
+        await elsewhere.tell();
+        await waitFor(() => expect(elsewhere.leave).toHaveBeenCalledExactlyOnceWith(stranger.id));
+        elsewhere.end();
+    });
 });
 
 describe("RecoveryCodes", () => {
@@ -201,6 +257,27 @@ describe("RecoveryCodes", () => {
         await waitFor(() => expect(screen.getByRole("button", { name: "Далі" })).toBeEnabled());
         await user.click(screen.getByRole("button", { name: "Далі" }));
         await waitFor(() => expect(onContinue).toHaveBeenCalledOnce());
+    });
+
+    it("holds the tab while somebody signs in in another one: the codes are shown only once (review R6-C06)", async () => {
+        const { queryClient, unmount } = renderPage(
+            <RecoveryCodes codes={["AAAA-1111"]} continueText="Далі" onContinue={() => Promise.resolve()} />,
+            { user: null },
+        );
+        await screen.findByText("AAAA-1111");
+        const elsewhere = strangerElsewhere(queryClient);
+
+        await elsewhere.tell();
+
+        expect(elsewhere.questions).toHaveLength(0);
+        expect(elsewhere.leave).not.toHaveBeenCalled();
+        expect(screen.getByText("AAAA-1111")).toBeInTheDocument();
+
+        // The codes are what held the tab: without them the same message loads the page anew for whoever is signed in.
+        unmount();
+        await elsewhere.tell();
+        await waitFor(() => expect(elsewhere.leave).toHaveBeenCalledExactlyOnceWith(stranger.id));
+        elsewhere.end();
     });
 });
 

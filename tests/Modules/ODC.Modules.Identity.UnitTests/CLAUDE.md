@@ -45,7 +45,8 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
 - a code e-mailed to a former address opening nothing after the change, even one racing it, the sign-in throttle
   (`SignInThrottleTests`: parallel attempts of one source never pass the free failures, spellings counted together,
   saturating waits, the bound on sources and a clean-up that leaves a tenth of it free) and how many passwords are hashed
-  at once (`PasswordLaneTests`: RATE-09; turns kept for known devices, R1-C06);
+  at once (`PasswordLaneTests`: RATE-09; turns kept for known devices, R1-C06; a known device that
+  waits taking the first turn of either kind that comes free, losing none and holding none twice, R4-D02);
 - the sessions of a sign-in and of a request that re-issues its tokens (`SignInSessionTests`: a sign-in bound to its device is prolonged by no change of its own; the real sign-in manager,
   both token handlers and the second step's use cases on a browser of cookies; `AccountSaveHook` runs an administrator's
   reset, block or end of the sessions around the n-th save of the account — nothing is issued, no recovery code used, no
@@ -56,7 +57,9 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   made again — R1-A02 —; the cookies written as the response starts, by an exception's answer too and never for a
   sign-in that ended meanwhile — JWT-05 —, a read refused once its sign-in ended, a copied refresh token told to the
   owner, a tampered cookie counting as none, an address without an endpoint renewing nothing — PIPE-03; attempts whose
-  client hung up are audited — R1-C01 —, the last second of a sign-in — R1-C03);
+  client hung up are audited — R1-C01 —, the last second of a sign-in — R1-C03 —; a signing key in hardware that is silent
+  ends no sign-in, counts no right password and hides no saved change or recovery codes — R1-D01, R1-D02; these wait the ten
+  seconds of the lane in real time —, a stolen cookie of a bound sign-in told to the owner once — R1-D06);
 - `IdentityServiceTests` (an account found by every spelling of its domain, a real `UserManager` configured like the
   cabinet: password rules, lockout — parallel wrong codes all counted and no more than five checked, one try per
   lockout, every further lock twice as long up to a day, a password reset lifting the lock like an unlock, the owner's

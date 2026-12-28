@@ -42,15 +42,16 @@ internal sealed class UpdateUnitTypeHandler(MasterDbContext db, IAcrossOrganizat
             return invalid;
         }
 
-        if (type.IsOrganization != data.IsOrganization
-            && await UnitTypeCatalog.CheckOrganizationFlagAsync(db, across, request.Id, data.IsOrganization, cancellationToken) is { } used)
+        var isOrganization = data.IsOrganization!.Value;
+        if (type.IsOrganization != isOrganization
+            && await UnitTypeCatalog.CheckOrganizationFlagAsync(db, across, request.Id, isOrganization, cancellationToken) is { } used)
         {
             return used;
         }
 
         return await DomainErrors.RunGuardedAsync(async () =>
         {
-            type.Update(data.Code, data.Name, data.Description, data.Icon, data.IsOrganization, data.SortOrder);
+            type.Update(data.Code, data.Name, data.Description, data.Icon, isOrganization, data.SortOrder);
             audit.Add(AuditActions.UnitTypeChanged, nameof(UnitType), type.Id.ToString(), $"Змінено тип {type.Code} «{type.Name}»");
             await db.SaveChangesAsync(cancellationToken);
             return Result.Success();

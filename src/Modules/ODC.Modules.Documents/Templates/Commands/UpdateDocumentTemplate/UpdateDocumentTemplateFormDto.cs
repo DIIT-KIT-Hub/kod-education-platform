@@ -19,5 +19,7 @@ public sealed class UpdateDocumentTemplateFormDto
     /// <summary>
     /// Gets or sets a value indicating whether authors may choose the template.
     /// </summary>
-    public bool IsActive { get; set; }
+    [Display(Name = "Статус")]
+    [Required]
+    public bool? IsActive { get; set; }
 }

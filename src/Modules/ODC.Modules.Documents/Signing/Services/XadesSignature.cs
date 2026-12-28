@@ -373,6 +373,56 @@ internal sealed class XadesSignature
     }
 
     /// <summary>
+    /// Whether a signature holds no object nobody signed (review R3-D03): beside its <c>SignedInfo</c>, value and key
+    /// information it has only objects (<c>ds:Object</c>), and each is one a reference of the signature points at, or
+    /// holds the signature's XAdES properties and nothing else — the signed ones, which a reference points at, and the
+    /// unsigned ones (a time-stamp, validation data). Asked of every signature of an ASiC container, where another
+    /// object would travel under the signatures' name. What the references say of the elements is the signature's own
+    /// check (<see cref="Bind"/>, <see cref="Cover"/>).
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="element">The <c>ds:Signature</c> element.</param>
+    /// <returns>Whether it does.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public static bool CoversItsObjects(XadesDocument document, XmlElement element)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(element);
+        var budget = document.Budget;
+        var covered = new HashSet<XmlElement>();
+        List<XmlElement> references = Child(element, "SignedInfo", Ds) is { } signedInfo ? Children(signedInfo, "Reference", Ds) : [];
+        foreach (var reference in references)
+        {
+            budget.Step();
+            if (document.Target(reference.GetAttribute("URI")) is { } target)
+            {
+                covered.Add(target);
+            }
+        }
+
+        foreach (var node in element.ChildNodes.Cast<XmlNode>())
+        {
+            budget.Step();
+            if (IsSpace(node))
+            {
+                continue;
+            }
+
+            if (node is not XmlElement { NamespaceURI: Ds } child || child.LocalName is not ("SignedInfo" or "SignatureValue" or "KeyInfo" or "Object"))
+            {
+                return false;
+            }
+
+            if (child.LocalName == "Object" && !covered.Contains(child) && !HoldsOnlyProperties(child, covered, budget))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// Ties the signature's references to the signed files: every reference but those to its own signed properties and
     /// key information stands for one file — an outside URI for a file beside it (the only file, else the file of
     /// that name), a reference to an object of the signature for the file the object holds (its text, base64) — and
@@ -600,6 +650,16 @@ internal sealed class XadesSignature
         StampParts() is { } parts && TimeStampTokens.IsNational(parts.Token) == true ? parts : null;
 
     /// <summary>
+    /// The signature time-stamp of SHA-2 that carries no certificate of its service (review R3-D02: the provider's library
+    /// does not ask the service for it), with the bytes it must stamp (the canonical <c>ds:SignatureValue</c> element): it
+    /// is verified once the trust list is at hand, where its certificate is looked for.
+    /// </summary>
+    /// <returns>The token and the bytes it stamps; or <see langword="null"/> when there is no such token.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    public (byte[] Token, byte[] Covered)? BareStampHere() =>
+        StampParts() is { } parts && TimeStampTokens.IsBare(parts.Token) ? parts : null;
+
+    /// <summary>
     /// Reads the validation data of the signature: its certificate and revocation values and its archive time-stamps, which
     /// stand among its unsigned properties.
     /// </summary>
@@ -620,6 +680,73 @@ internal sealed class XadesSignature
             ArchiveStamps = Decoded(properties, "ArchiveTimeStamp", "EncapsulatedTimeStamp"),
         };
     }
+
+    /// <summary>
+    /// Whether an object of a signature holds the signature's XAdES properties and nothing else: one
+    /// <c>QualifyingProperties</c> element with the signed properties a reference points at and, at most, the unsigned ones.
+    /// </summary>
+    /// <param name="holder">The object.</param>
+    /// <param name="covered">The elements the references of the signature point at.</param>
+    /// <param name="budget">The budget of the check.</param>
+    /// <returns>Whether it does.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private static bool HoldsOnlyProperties(XmlElement holder, HashSet<XmlElement> covered, XadesBudget budget)
+    {
+        XmlElement? properties = null;
+        foreach (var node in holder.ChildNodes.Cast<XmlNode>())
+        {
+            budget.Step();
+            if (IsSpace(node))
+            {
+                continue;
+            }
+
+            if (properties is not null || node is not XmlElement { LocalName: "QualifyingProperties" } only || !only.NamespaceURI.StartsWith(Xades, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            properties = only;
+        }
+
+        if (properties is null)
+        {
+            return false;
+        }
+
+        var signed = false;
+        foreach (var node in properties.ChildNodes.Cast<XmlNode>())
+        {
+            budget.Step();
+            if (IsSpace(node))
+            {
+                continue;
+            }
+
+            if (node is not XmlElement child || !child.NamespaceURI.StartsWith(Xades, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            if (child.LocalName == "SignedProperties" && covered.Contains(child))
+            {
+                signed = true;
+            }
+            else if (child.LocalName != "UnsignedProperties")
+            {
+                return false;
+            }
+        }
+
+        return signed;
+    }
+
+    /// <summary>
+    /// Whether a node is white space between elements.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsSpace(XmlNode node) => node is XmlWhitespace or XmlSignificantWhitespace;
 
     /// <summary>
     /// The first child element of a name.

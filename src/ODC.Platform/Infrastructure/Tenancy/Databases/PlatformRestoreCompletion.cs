@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Npgsql;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -17,6 +18,14 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// before the dump goes in and removed last, says that this is still to be done, so a command cut off at any moment
 /// (review R5-C06) is finished by the next start, before it serves a request, or by the same command run again; every other
 /// command of the operator refuses meanwhile.
+/// <para>
+/// The marker alone never says that a copy is in the master (reviews R5-D01, R5-D06). It is written again with the moment
+/// the dump went in once <c>pg_restore</c> returned (<see cref="PlatformRestoreMarker.LoadedAt"/>), and a start or a
+/// <c>migrate</c> looks at it before the master's migration (<see cref="EnsureDumpWentInAsync"/>): beside a master without
+/// tables it stops — a migration would create empty tables, which the restore run again refuses —, and beside a master that
+/// holds tables while nothing records that the dump went in it stops too, since finishing would end every sign-in and
+/// record a restore that may never have happened. Nothing but a finished restore or the operator removes the marker.
+/// </para>
 /// <list type="number">
 /// <item>Every sign-in of the copy ends, and whatever else a module lets somebody in with (<see cref="ICredentialCopies"/>:
 /// the API keys): one revoked since would work again.</item>
@@ -38,6 +47,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 /// <param name="logger">The logger.</param>
 /// <param name="stores">Where the files are (null: the private folder); in an object storage the marker is an object
 /// beside the platform's files, so every server sees it.</param>
+/// <param name="configuration">The configuration (null: the defaults), for the name of the log's table, which may be in
+/// the master.</param>
 public sealed partial class PlatformRestoreCompletion(
     MasterDatabase master,
     IServiceScopeFactory scopes,
@@ -48,7 +59,8 @@ public sealed partial class PlatformRestoreCompletion(
     IHostEnvironment environment,
     TimeProvider timeProvider,
     ILogger<PlatformRestoreCompletion> logger,
-    BlobStores? stores = null)
+    BlobStores? stores = null,
+    IConfiguration? configuration = null)
 {
     /// <summary>
     /// The name of the marker in an object storage.
@@ -86,18 +98,55 @@ public sealed partial class PlatformRestoreCompletion(
         => stores?.Objects is { } objects ? await objects.FindAsync(MarkerObject, cancellationToken) is not null : IsPending();
 
     /// <summary>
-    /// Finishes a restore an ended process left, once the master is migrated and its application role prepared. A marker
-    /// beside a master the dump never got into only goes: there is nothing of a copy in it.
+    /// Stops a start or a <c>migrate</c> that meets the marker of an unfinished restore beside a master it must not touch
+    /// (reviews R5-D01, R5-D06), before the master's migration: a master without tables, which the dump never got into —
+    /// migrated, it would hold empty tables, the marker would mean nothing and the restore run again would refuse it,
+    /// while the backup is intact —, and a master that holds tables while the marker does not say that the dump went in.
+    /// Without a marker, or with one whose dump went in, nothing happens.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    /// <exception cref="InvalidOperationException">When the restore must be run again, or the marker removed, first.</exception>
+    public async Task EnsureDumpWentInAsync(CancellationToken cancellationToken)
+    {
+        if (await ReadAsync(cancellationToken) is not { } marker)
+        {
+            return;
+        }
+
+        if (!await HoldsTablesAsync(cancellationToken))
+        {
+            throw new InvalidOperationException(DescribeEmpty(marker));
+        }
+
+        if (marker.LoadedAt is null)
+        {
+            throw new InvalidOperationException(DescribeUnrecorded(marker));
+        }
+    }
+
+    /// <summary>
+    /// Finishes a restore an ended process left, once the master is migrated and its application role prepared. Only a
+    /// marker that records that the dump went in is finished (review R5-D06), and a marker is never removed without the
+    /// restore finished (review R5-D01): the start has looked at it before the migration
+    /// (<see cref="EnsureDumpWentInAsync"/>), and what it let pass is finished here or stops the start.
     /// </summary>
     /// <param name="start">The start's lock, which the caller holds.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>What was done, or <see langword="null"/> when nothing was left to finish.</returns>
+    /// <returns>What was done, or <see langword="null"/> when no restore was left to finish.</returns>
+    /// <exception cref="InvalidOperationException">When the marker does not record that the dump went in, or the master
+    /// holds no account (every copy has one).</exception>
     public async Task<PlatformRestoreOutcome?> SettleAsync(MasterLock start, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(start);
         if (await ReadAsync(cancellationToken) is not { } marker)
         {
             return null;
+        }
+
+        if (marker.LoadedAt is null)
+        {
+            throw new InvalidOperationException(DescribeUnrecorded(marker));
         }
 
         LogFinishing(logger, marker.BackupId, Place);
@@ -107,8 +156,23 @@ public sealed partial class PlatformRestoreCompletion(
             return outcome;
         }
 
-        await RemoveAsync(cancellationToken);
-        return null;
+        throw new InvalidOperationException(string.Create(CultureInfo.InvariantCulture, $"A restore of the platform from the backup {marker.BackupId:N} of {marker.BackupCreatedAt:u} is not finished ({Place}): its marker says that the dump went into the master database {master.DatabaseName}, yet that database holds no account, and every copy has one. If the restore is still wanted, drop the database and run it again with the same folder (restore platform FOLDER); if a new cabinet begins here, remove the marker (docs/ORGANIZATION-DATABASES.md)."));
+    }
+
+    /// <summary>
+    /// Whether the master holds anything but the log's table: the dump goes in whole or not at all, into a master that
+    /// held nothing, so tables there are the copy's — or those of a migration that ran on the empty master.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    internal async Task<bool> HoldsTablesAsync(CancellationToken cancellationToken)
+    {
+        // The connection string of the owner's contexts (MasterDatabase.OwnerContext), reloaded after the dump got in.
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(master.OwnerConnectionString) { Pooling = false }.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relname <> @log", connection);
+        command.Parameters.AddWithValue("log", configuration?["Logs:DatabaseTable"] is { Length: > 0 } table ? table : "logs");
+        return await command.ExecuteScalarAsync(cancellationToken) is not 0L;
     }
 
     /// <summary>
@@ -242,6 +306,23 @@ public sealed partial class PlatformRestoreCompletion(
     /// <param name="refused">How many of its lines were refused.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The restore of the platform is finished: every sign-in ended, {Cancelled} decided deletions of organizations cancelled, {Erased} accounts erased again (record of the erasures found: {Known}, lines refused: {Refused})")]
     private static partial void LogFinished(ILogger logger, int cancelled, int erased, bool known, int refused);
+
+    /// <summary>
+    /// What stops a start beside a marker and a master without tables (review R5-D01).
+    /// </summary>
+    /// <param name="marker">The marker.</param>
+    /// <returns>The message.</returns>
+    private string DescribeEmpty(PlatformRestoreMarker marker)
+        => string.Create(CultureInfo.InvariantCulture, $"A restore of the platform from the backup {marker.BackupId:N} of {marker.BackupCreatedAt:u} is not finished ({Place}), and the master database {master.DatabaseName} holds no tables: the dump is not in it. Nothing was migrated — a migration would create empty tables, and the restore refuses a database that holds tables. Run the restore again with the same folder (restore platform FOLDER). Only if that backup is given up and a new cabinet begins here, remove the marker first (docs/ORGANIZATION-DATABASES.md).");
+
+    /// <summary>
+    /// What stops a start beside a marker that does not record that the dump went in and a master that holds tables
+    /// (review R5-D06).
+    /// </summary>
+    /// <param name="marker">The marker.</param>
+    /// <returns>The message.</returns>
+    private string DescribeUnrecorded(PlatformRestoreMarker marker)
+        => string.Create(CultureInfo.InvariantCulture, $"A restore of the platform from the backup {marker.BackupId:N} of {marker.BackupCreatedAt:u} is not finished ({Place}), and nothing records that its dump went into the master database {master.DatabaseName}, which holds tables. Nothing was changed. If the restore was cut off, run it again with the same folder (restore platform FOLDER): it finishes it. If no restore was under way here — the marker came with copied files, or the database is another one — remove the marker (docs/ORGANIZATION-DATABASES.md).");
 
     /// <summary>
     /// Suspends again the organizations the copy holds as being deleted (nothing is saved yet).

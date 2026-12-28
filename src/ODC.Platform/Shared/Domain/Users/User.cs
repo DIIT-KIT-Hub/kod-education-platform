@@ -41,6 +41,16 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     public const string AnonymizedDomain = "@anonymized.invalid";
 
     /// <summary>
+    /// The last name of an erased account (<see cref="Anonymize"/>): with <see cref="AnonymizedFirstName"/> it names nobody.
+    /// </summary>
+    public const string AnonymizedLastName = "Знеособлений";
+
+    /// <summary>
+    /// The first name of an erased account (<see cref="Anonymize"/>).
+    /// </summary>
+    public const string AnonymizedFirstName = "користувач";
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="User"/> class.
     /// </summary>
     /// <param name="email">The e-mail address, also used as the login.</param>
@@ -267,10 +277,21 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     }
 
     /// <summary>
-    /// Activates or blocks the account.
+    /// Activates or blocks the account. An erased account (<see cref="Anonymize"/>) is never activated again, whoever
+    /// asks — the card, the import or a provisioning connection (review R5-D03): a restore of the platform from a backup
+    /// of before the erasure would erase it once more, with whatever was entered into it since.
     /// </summary>
     /// <param name="isActive">The new state.</param>
-    public void SetActive(bool isActive) => IsActive = isActive;
+    /// <exception cref="DomainException">An erased account is being activated.</exception>
+    public void SetActive(bool isActive)
+    {
+        if (isActive && IsAnonymized)
+        {
+            throw new DomainException(Texts.T("Цей обліковий запис знеособлено: його дані стерто, і ним більше не користуються. Якщо людина повернулася, створіть для неї новий обліковий запис."));
+        }
+
+        IsActive = isActive;
+    }
 
     /// <summary>
     /// Records a successful sign-in.
@@ -304,8 +325,8 @@ public sealed class User : IdentityUser<Guid>, IAuditable
     /// </summary>
     public void Anonymize()
     {
-        LastName = "Знеособлений";
-        FirstName = "користувач";
+        LastName = AnonymizedLastName;
+        FirstName = AnonymizedFirstName;
         MiddleName = null;
         PhoneNumber = null;
         PhoneNumberConfirmed = false;

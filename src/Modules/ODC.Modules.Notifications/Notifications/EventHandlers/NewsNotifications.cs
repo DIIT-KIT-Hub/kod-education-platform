@@ -39,6 +39,8 @@ internal sealed class NewsNotifications(INewsFacts facts, INotifier notifier) : 
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
         var reply = await facts.GetReplyAsync(domainEvent.ArticleId, domainEvent.CommentId, cancellationToken);
-        await notifier.RequoteAsync(domainEvent.CommentId, reply?.Body, cancellationToken);
+
+        // Every signed-in person reads the news and their discussions, so whoever was told of the reply may read it now.
+        await notifier.RequoteAsync(domainEvent.CommentId, reply?.Body, null, cancellationToken);
     }
 }

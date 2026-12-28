@@ -36,6 +36,65 @@ function utf16(text: string): string {
 }
 
 /**
+ * Writes a stream.
+ * @param content Its data.
+ * @param entries More entries of its dictionary.
+ * @returns The object's body.
+ */
+function streamOf(content: string, entries = ""): string {
+    return `<< ${entries}/Length ${content.length} >>\nstream\n${content}\nendstream`;
+}
+
+/**
+ * A PDF of four pages: a whole one; one whose commands break off at an error, before its last line (review R6-D01); one with
+ * nothing but the command that fails; and one with an image of 35 000 by 35 000 pixels, which closed the tab (review R6-D04).
+ * @returns The file.
+ */
+export function cutOffPdf(): Buffer {
+    const page = (contents: number) =>
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contents} 0 R ` +
+        "/Resources << /Font << /F1 3 0 R >> /XObject << /Huge 4 0 R >> >> >>";
+    const text = (line: string, y = 760) => `BT /F1 18 Tf 60 ${y} Td (${line}) Tj ET`;
+    return writePdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [5 0 R 6 0 R 7 0 R 8 0 R] /Count 4 >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        streamOf("x", "/Type /XObject /Subtype /Image /Width 35000 /Height 35000 /ColorSpace /DeviceGray /BitsPerComponent 1 "),
+        page(9),
+        page(10),
+        page(11),
+        page(12),
+        streamOf(text("Whole page")),
+        streamOf(`${text("Contract")} /Nope sh ${text("Penalty 900", 700)}`),
+        streamOf("/Nope sh"),
+        streamOf(`${text("Beside the image")} q 400 0 0 400 60 300 cm /Huge Do Q`),
+    ]);
+}
+
+/**
+ * A PDF of one page that holds more than a screen shows (review R3-C06): a line on a layer that is off, a stamp that is only
+ * printed and an embedded file.
+ * @returns The file.
+ */
+export function unseenPdf(): Buffer {
+    const text = (line: string, y: number) => `BT /F1 18 Tf 60 ${y} Td (${line}) Tj ET`;
+    return writePdf([
+        "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [6 0 R] /D << /OFF [6 0 R] >> >> " +
+            "/Names << /EmbeddedFiles << /Names [(note.txt) 8 0 R] >> >> >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Annots [7 0 R] " +
+            "/Resources << /Font << /F1 4 0 R >> /Properties << /Off 6 0 R >> >> >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        streamOf(`${text("Pay 100 UAH", 760)} /OC /Off BDC ${text("Penalty 900", 700)} EMC ${text("Signed in Kyiv", 640)}`),
+        "<< /Type /OCG /Name (Penalty) >>",
+        "<< /Type /Annot /Subtype /Stamp /F 36 /Rect [60 500 260 560] /P 3 0 R /AP << /N 10 0 R >> >>",
+        "<< /Type /Filespec /F (note.txt) /UF (note.txt) /EF << /F 9 0 R >> >>",
+        streamOf("note", "/Type /EmbeddedFile "),
+        streamOf("0 0 200 60 re f", "/Type /XObject /Subtype /Form /BBox [0 0 200 60] "),
+    ]);
+}
+
+/**
  * A PDF of three pages whose second one holds a scan (JPEG 2000) that cannot be decoded, beside a text that can be read.
  * @returns The file.
  */

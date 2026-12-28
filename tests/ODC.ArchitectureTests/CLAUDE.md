@@ -47,7 +47,8 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
   `ODC_UPDATE_DOCS=1`, below — and a new OpenAPI tag needs a Ukrainian title in `Sections`);
 - `ApiContractTests` (annotations on the constructor parameters of records; every annotated field of a contract named by
   `[Display]` and held only to annotations `RequestContracts` knows, a required one able to be missing, every enum of a
-  bound contract nullable and a length only on what has one — review R4-A02 —, none on an endpoint's own parameters);
+  bound contract nullable and a length only on what has one — review R4-A02 —, every flag nullable too but those of
+  `FlagsLeftOut` with their reasons — review R4-B03 —, none on an endpoint's own parameters);
 - `NamingConventionTests` (`…Command`/`…Query` in their use case folders, `…Handler` beside them, `…Dto` for every type
   the API reads or writes, `Async` on every method that returns a task);
 - `FolderLayoutTests` (a namespace is the assembly and its folders; a module's root holds its module class, features and

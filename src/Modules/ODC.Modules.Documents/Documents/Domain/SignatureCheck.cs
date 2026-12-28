@@ -2,7 +2,7 @@ namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
 /// Who checked a signature cryptographically when it was received. No member is zero, so a value nobody set (the
-/// default) never reads as verified (review R3-N05).
+/// default) never reads as verified.
 /// </summary>
 public enum SignatureCheck
 {

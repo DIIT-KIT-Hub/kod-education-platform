@@ -17,7 +17,8 @@ namespace ODC.Modules.Identity.Auth.Commands.RenewSession;
 /// Renews a bound sign-in by the refresh cookie and a proof of the device's key together. The rotation, its limits and what a
 /// reused token means are <see cref="SignInRenewal"/>'s, the same as for any sign-in; what is decided here is only which
 /// generation the proof answers for. Without a proof in force the browser gets a fresh challenge; a proof the key did not make
-/// is refused and audited, and the sign-in goes on: whoever sent it could not renew it.
+/// is refused and audited — only a few a minute, the rest answered 429 unaudited —, and the sign-in goes on: whoever sent it
+/// could not renew it, and the browser with the key renews as before (review R1-D03).
 /// </summary>
 /// <param name="refreshTokens">The refresh token store.</param>
 /// <param name="challenges">The challenges.</param>
@@ -53,24 +54,12 @@ internal sealed class RenewSessionHandler(
         var proven = RefreshTokenStore.NoProof;
         if (request.HasProof)
         {
-            if (refreshTokens.FindProofPause(signInId) is { } pause)
-            {
-                // Too many proofs of this sign-in were refused: no more are read, nor audited, for a while. The browser
-                // keeps its session and tries later (the draft: a 429 ends nothing).
-                return TooManyRequests(pause);
-            }
-
+            // Every proof is read and its signature checked, however many were refused before (review R1-D03): the limit
+            // of refused proofs bounds only what a wrong one costs, so whoever holds a cookie of the sign-in — one replaced
+            // long ago too — and sends wrong proofs never keeps the browser with the key from renewing.
             if (DeviceProof.Read(request.Proof) is not { Key: null } proof || !proof.IsMeantFor(context.Request.Host.Host) || !proof.IsSignedBy(key))
             {
-                refreshTokens.CountRefusedProof(signInId);
-                var owner = await userManager.FindByIdAsync(device.UserId.ToString());
-                await audit.WriteAsync(
-                    AuditActions.SessionAnomaly,
-                    device.UserId,
-                    owner?.FullName,
-                    "Продовження входу з доказом, якого не підписав ключ його пристрою; вхід не продовжено й не завершено",
-                    CancellationToken.None);
-                return Error.Validation(Texts.T("Доказ ключа пристрою не прийнято."), BindSessionHandler.InvalidCode);
+                return await RefuseProofAsync(signInId, device.UserId);
             }
 
             proven = ProvenGeneration(proof, signInId);
@@ -118,4 +107,32 @@ internal sealed class RenewSessionHandler(
         => challenges.Read(proof.Challenge) is { Kind: DeviceChallengeKind.Refresh } challenge && challenge.FamilyId == signInId
             ? challenge.Generation
             : RefreshTokenStore.NoProof;
+
+    /// <summary>
+    /// Answers a proof the key of the device did not make. Only the first few of a sign-in in a minute
+    /// (<see cref="RenewalLimiter.MaxRefusedProofs"/>) are counted, audited and told what was wrong; the further ones get a
+    /// 429 and leave no entry, so whoever only holds the cookie fills no audit trail. Nothing is renewed or ended either way,
+    /// and a right proof is not stopped by them (review R1-D03).
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <param name="userId">The account of the sign-in.</param>
+    /// <returns>The refusal.</returns>
+    private async Task<Error> RefuseProofAsync(Guid signInId, Guid userId)
+    {
+        if (refreshTokens.FindProofPause(signInId) is { } pause)
+        {
+            // The browser keeps its session and tries later (the draft: a 429 ends nothing).
+            return TooManyRequests(pause);
+        }
+
+        refreshTokens.CountRefusedProof(signInId);
+        var owner = await userManager.FindByIdAsync(userId.ToString());
+        await audit.WriteAsync(
+            AuditActions.SessionAnomaly,
+            userId,
+            owner?.FullName,
+            "Продовження входу з доказом, якого не підписав ключ його пристрою; вхід не продовжено й не завершено",
+            CancellationToken.None);
+        return Error.Validation(Texts.T("Доказ ключа пристрою не прийнято."), BindSessionHandler.InvalidCode);
+    }
 }

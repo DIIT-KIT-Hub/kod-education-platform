@@ -87,6 +87,12 @@ public sealed partial class DatabaseInitializer(
     public const int MinimumServerVersion = 190000;
 
     /// <summary>
+    /// How many of the accounts whose erased data came back the critical line of the start names (the operator's
+    /// <c>migrate</c> prints them all).
+    /// </summary>
+    private const int ReturnedErasuresNamed = 20;
+
+    /// <summary>
     /// How far the clocks of the application and of the PostgreSQL server may differ before the start warns.
     /// </summary>
     private static readonly TimeSpan ClockTolerance = TimeSpan.FromSeconds(5);
@@ -105,6 +111,20 @@ public sealed partial class DatabaseInitializer(
         ("TEAM", "Група / команда", false, "network", "Робоча або проєктна група."),
         ("BRANCH", "Філія / представництво", false, "map-pin", "Відокремлений підрозділ організації в іншому місці."),
     ];
+
+    /// <summary>
+    /// Gets what <see cref="InitializeAsync"/> did to finish a restore of the platform that was cut off (none: there was
+    /// none to finish), so the operator's <c>migrate</c> shows what was cancelled and erased (review R5-D07).
+    /// </summary>
+    public PlatformRestoreOutcome? FinishedRestore { get; private set; }
+
+    /// <summary>
+    /// Gets the accounts the record of the erased accounts names whose data <see cref="InitializeAsync"/> found in the
+    /// master again (review R5-D02): the databases are older than the record — the cluster was restored physically to an
+    /// earlier moment —, and nothing in them knows of what was erased, or decided, since. The start says so in a critical
+    /// line and the operator's <c>migrate</c> prints them; nobody is erased by it.
+    /// </summary>
+    public IReadOnlyList<Guid> ReturnedErasures { get; private set; } = [];
 
     /// <summary>
     /// Why a PostgreSQL server of this version cannot serve the cabinet (review R5-N10): nothing tests the cabinet on an
@@ -139,6 +159,15 @@ public sealed partial class DatabaseInitializer(
         // A server older than PostgreSQL 19 stops the start here, before anything is asked of it (reviews R5-N10, R5-A01).
         await using var startLock = await TakeStartLockAsync(cancellationToken);
 
+        // A restore of the platform cut off before its dump went in left a marker beside an empty master: migrated, the
+        // master would hold empty tables, which the restore run again refuses, while the backup is intact (review
+        // R5-D01). Nor is a master taken for a restored one by a marker that does not record that the dump went in
+        // (review R5-D06). Either stops the start here, before anything is created, saying what the operator does.
+        await using (var unfinished = scopeFactory.CreateAsyncScope())
+        {
+            await unfinished.ServiceProvider.GetRequiredService<PlatformRestoreCompletion>().EnsureDumpWentInAsync(cancellationToken);
+        }
+
         // The master is migrated by its owner, then its application role gets its password and privileges, and only then
         // does anything open the application's connection (review R5-Q05). What that role left in the master while it could
         // create there would run with the owner's rights: it is refused before the migration (review R2-B01).
@@ -157,7 +186,7 @@ public sealed partial class DatabaseInitializer(
         // accounts erased since go before anything reads or serves them (reviews R5-C02, R5-C03, R5-C06).
         await using (var restores = scopeFactory.CreateAsyncScope())
         {
-            await restores.ServiceProvider.GetRequiredService<PlatformRestoreCompletion>().SettleAsync(startLock, cancellationToken);
+            FinishedRestore = await restores.ServiceProvider.GetRequiredService<PlatformRestoreCompletion>().SettleAsync(startLock, cancellationToken);
         }
 
         await ReportServerVersionAsync(cancellationToken);
@@ -182,6 +211,20 @@ public sealed partial class DatabaseInitializer(
             // first time; a lost one is replaced and logged as critical: AuditChainKeys).
             await keys.ServiceProvider.GetRequiredService<AuditChainKeys>().GetAsync(cancellationToken);
         }
+
+        // A master older than the record of the erased accounts — the cluster restored physically to an earlier moment, a
+        // copy of the database put back by hand — holds the data of the people erased since, and nothing in it says so
+        // (review R5-D02; a restore of the platform's own backup erased them again above). The start tells, before the
+        // organizations are prepared and anything is served; it erases nobody by itself.
+        await TryInitializeAsync("comparison with the record of erased accounts", async () =>
+        {
+            await using var erasures = scopeFactory.CreateAsyncScope();
+            ReturnedErasures = await erasures.ServiceProvider.GetRequiredService<ErasureLedger>().FindReturnedAsync(cancellationToken);
+            if (ReturnedErasures.Count > 0)
+            {
+                LogErasuresReturned(logger, ReturnedErasures.Count, string.Join(", ", ReturnedErasures.Take(ReturnedErasuresNamed)));
+            }
+        });
 
         var roles = await SeedRolesAsync(cancellationToken);
         var types = await SeedUnitTypesAsync(cancellationToken);
@@ -630,6 +673,15 @@ public sealed partial class DatabaseInitializer(
     /// <param name="seconds">How long the start waited.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Another operation on the organization {Code} (a backup, a restore, a deletion…) held its lifecycle lock for more than {Seconds} s (Organizations:StartLockWaitSeconds): its preparation is put off and it is unavailable (503 organization_unavailable) until the lock is free; the background work prepares it then, within 30 s")]
     private static partial void LogPreparationDeferred(ILogger logger, string code, int seconds);
+
+    /// <summary>
+    /// Logs that the master holds again the data of accounts the record outside it names as erased (review R5-D02).
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many accounts.</param>
+    /// <param name="accounts">Their identifiers (the first of them), never an address.</param>
+    [LoggerMessage(Level = LogLevel.Critical, Message = "The master database holds the data of {Count} account(s) that the record of the erased accounts (Organizations:BackupRoot/audit/erasures.jsonl) names as erased: {Accounts}. The databases are older than the record — restored to an earlier moment —, so whatever was erased, deleted or cancelled since is not in them: erase these accounts again (anonymize-account), and check the organizations whose deletion was decided or cancelled since, before people work in the cabinet (docs/INCIDENT-RESPONSE.md)")]
+    private static partial void LogErasuresReturned(ILogger logger, int count, string accounts);
 
     /// <summary>
     /// Logs a seeding step that failed (the start goes on).

@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Data.Common;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
@@ -6,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -825,12 +827,14 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         Assert.Equal((1, "SmtpCommandException 550 5.7.1", (DateTimeOffset?)null), (left[0].Attempts, left[0].LastError, left[0].FailedAt));
         Assert.Equal((0, (DateTimeOffset?)null, clock.GetUtcNow() + TimeSpan.FromMinutes(1)), (left[1].Attempts, left[1].FailedAt, left[1].NextAttemptAt));
 
-        // The refused one is due with the other, refused again, and waits longer the second time: the other goes meanwhile.
+        // Review R4-B03: the refused one is due with the other and goes after it. The server takes the other, so the
+        // refusal, given again after a delivery, is this recipient's: the other waited for one pause and no longer.
         clock.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(2, await sender.SendDueAsync(Token));
-        clock.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal(1, await sender.SendDueAsync(Token));
         Assert.Equal(["b@example.com"], server.Delivered);
+        var dead = Assert.Single(await StoredAsync(services));
+        Assert.Equal((2, "SmtpCommandException 550 5.7.1", (DateTimeOffset?)clock.GetUtcNow()), (dead.Attempts, dead.LastError, dead.FailedAt));
+        Assert.Equal(0, await sender.SendDueAsync(Token));
     }
 
     [Fact]
@@ -854,10 +858,126 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         var kept = await StoredAsync(services);
         Assert.Equal(3, kept.Count);
         Assert.All(kept, static r => Assert.Null(r.FailedAt));
-        Assert.All(kept, static r => Assert.InRange(r.Attempts, 1, OutboxEmail.MaxAttempts - 1));
 
-        // No more than a session a minute, however many messages wait.
-        Assert.InRange(server.Commands.Count(static c => c.StartsWith("EHLO", StringComparison.Ordinal)), 3, 10);
+        // Review R4-B03: each message meets the server once, then the first of them again after its growing pauses, and
+        // the rest waits with the one refused: sessions at the minutes 0, 1, 2, 3 and 5 (formerly one every minute).
+        Assert.Equal([3, 1, 1], kept.Select(static r => r.Attempts));
+        Assert.Equal(5, server.Commands.Count(static c => c.StartsWith("EHLO", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task After_a_refusal_for_good_that_closed_the_session_the_rest_waits_for_the_refused_messages_next_attempt()
+    {
+        // Review R4-B03: the rest of the batch waited a fixed minute whatever the refused message's pause was, so a
+        // server that refuses the cabinet altogether and hangs up got a session a minute. The rest waits for the next
+        // attempt of the message refused, as after any other failure of a session that delivered nothing.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("dropped@one.example"), Message("dropped@two.example"), Message("dropped@three.example"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        // The first refusal: the first message counts an attempt, all wait a minute.
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+        var rows = await StoredAsync(services);
+        Assert.Equal([1, 0, 0], rows.Select(static r => r.Attempts));
+        Assert.All(rows, r => Assert.Equal(clock.GetUtcNow() + TimeSpan.FromMinutes(1), r.NextAttemptAt));
+
+        // The second and the third: the messages refused before go last, so another one meets the server each time —
+        // refused alike.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+        rows = await StoredAsync(services);
+        Assert.Equal([1, 1, 0], rows.Select(static r => r.Attempts));
+        Assert.All(rows, r => Assert.Equal(clock.GetUtcNow() + TimeSpan.FromMinutes(1), r.NextAttemptAt));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+        rows = await StoredAsync(services);
+        Assert.Equal([1, 1, 1], rows.Select(static r => r.Attempts));
+        Assert.All(rows, r => Assert.Equal(clock.GetUtcNow() + TimeSpan.FromMinutes(1), r.NextAttemptAt));
+
+        // The fourth: the first message again, whose second pause is two minutes — and so is everybody's.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+        rows = await StoredAsync(services);
+        Assert.Equal([2, 1, 1], rows.Select(static r => r.Attempts));
+        Assert.All(rows, r => Assert.Equal((clock.GetUtcNow() + TimeSpan.FromMinutes(2), (DateTimeOffset?)null), (r.NextAttemptAt, r.FailedAt)));
+
+        // No session a minute later; one when the pause is over.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(0, await sender.SendDueAsync(Token));
+        Assert.Equal(4, server.Commands.Count(static c => c.StartsWith("EHLO", StringComparison.Ordinal)));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+        Assert.Equal(5, server.Commands.Count(static c => c.StartsWith("EHLO", StringComparison.Ordinal)));
+        Assert.Empty(server.Delivered);
+    }
+
+    [Fact]
+    public async Task A_sign_given_while_a_batch_is_claimed_ends_the_pause_its_session_begins()
+    {
+        // Review R4-B03: the operator's signs were read after the batch was claimed, so an "email resume" between the
+        // two counted as known before the session, and the pause that session began slept through it.
+        database.Reset();
+        await using var server = new FakeSmtpServer { SenderRefusal = "550 5.1.0 Sender address rejected" };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        var hook = new ClaimHook();
+        await using var services = Services(interceptor: hook);
+        await QueueAsync(services, Smtp(server.Port), clock, Message("a@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+        hook.BeforeClaim = () => ResumeAsync(services, clock.GetUtcNow());
+
+        Assert.Equal(1, await sender.SendDueAsync(Token));
+        Assert.Null(hook.BeforeClaim);
+        Assert.Equal(1, Assert.Single(await StoredAsync(services)).Attempts);
+
+        // The session failed and paused the queue; the operator's sign, given as its batch was claimed, ends that pause.
+        server.SenderRefusal = null;
+        await QueueAsync(services, Smtp(server.Port), clock, Message("b@example.com"));
+        Assert.Equal(1, await sender.SendDueAsync(Token));
+        Assert.Equal(["b@example.com"], server.Delivered);
+    }
+
+    [Fact]
+    public async Task A_server_that_answers_the_probe_with_an_error_and_keeps_the_session_delays_nothing()
+    {
+        // Review R4-B03: after a failure of one message the session is asked whether it stands (NOOP). A server that
+        // answers the command with an error — one that does not know it — answered all the same: the connection is
+        // fine, and the rest of the batch waited a minute for nothing.
+        database.Reset();
+        await using var server = new FakeSmtpServer { ProbeAnswer = "502 5.5.1 Command not implemented" };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("bad@example.com") with { Subject = null! }, Message("a@example.com"), Message("b@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(3, await sender.SendDueAsync(Token));
+
+        Assert.Equal(["a@example.com", "b@example.com"], server.Delivered);
+        Assert.Single(server.Commands, static c => c.StartsWith("EHLO", StringComparison.Ordinal));
+        Assert.Single(server.Commands, static c => c == "NOOP");
+        var kept = Assert.Single(await StoredAsync(services));
+        Assert.Equal((1, "ArgumentNullException", (DateTimeOffset?)null), (kept.Attempts, kept.LastError, kept.FailedAt));
+    }
+
+    [Fact]
+    public async Task A_server_that_ends_the_session_at_the_probe_still_puts_the_rest_off()
+    {
+        // A 421 is the server closing the session (RFC 5321 §3.8): no answer that the session stands.
+        database.Reset();
+        await using var server = new FakeSmtpServer { ProbeAnswer = "421 4.3.2 Service shutting down" };
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, Smtp(server.Port), clock, Message("bad@example.com") with { Subject = null! }, Message("a@example.com"));
+        using var sender = Sender(services, Smtp(server.Port), clock);
+
+        Assert.Equal(2, await sender.SendDueAsync(Token));
+
+        Assert.Empty(server.Delivered);
+        var rows = await StoredAsync(services);
+        Assert.Equal([1, 0], rows.Select(static r => r.Attempts));
+        Assert.Equal(clock.GetUtcNow() + TimeSpan.FromMinutes(1), rows[1].NextAttemptAt);
     }
 
     [Fact]
@@ -956,6 +1076,110 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         var before = server.Delivered.Count(static to => to.StartsWith("notice", StringComparison.Ordinal));
         Assert.Equal(SmtpEmailSender.BatchSize, await sender.SendDueAsync(Token));
         Assert.Equal(before + SmtpEmailSender.OldestInBatch, server.Delivered.Count(static to => to.StartsWith("notice", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_code_queued_in_the_middle_of_a_batch_does_not_wait_for_the_rest_of_it()
+    {
+        // Review R4-C06: a batch is claimed whole, so a sign-in code queued while it was being sent waited for every
+        // message of it. The batch is cut short for it: the rest is given back, no attempt counted, and follows the code.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var options = Smtp(server.Port);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, options, clock, [.. Enumerable.Range(0, 20).Select(static i => Message($"notice{i}@example.com"))]);
+        using var sender = Sender(services, options, clock);
+        server.WhenRecipientAsync = async recipient =>
+        {
+            if (recipient == "notice2@example.com")
+            {
+                // Queued while the third notice is being sent (the clock moves a second with it).
+                await QueueAsync(services, options, clock, Message("code@example.com") with { Priority = EmailPriority.Security });
+            }
+        };
+
+        Assert.Equal(20, await sender.SendDueAsync(Token));
+
+        Assert.Equal(["notice0@example.com", "notice1@example.com", "notice2@example.com"], server.Delivered);
+        var left = await StoredAsync(services);
+        Assert.Equal(18, left.Count);
+        Assert.All(left, r => Assert.Equal((0, (string?)null, (DateTimeOffset?)null, true), (r.Attempts, r.LastError, r.FailedAt, r.NextAttemptAt <= clock.GetUtcNow())));
+
+        Assert.Equal(18, await sender.SendDueAsync(Token));
+        Assert.Equal("code@example.com", server.Delivered[3]);
+        Assert.Equal(21, server.Delivered.Count);
+        Assert.Empty(await StoredAsync(services));
+    }
+
+    [Fact]
+    public async Task Of_two_batches_cut_short_in_a_row_the_second_first_sends_the_oldest_of_its_rest()
+    {
+        // Review R4-C06 with audit RATE-10: while codes keep coming, every batch would be cut after its codes and the
+        // notices would never move. The second cut in a row gives back only what is left after the oldest of the rest.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var options = Smtp(server.Port);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, options, clock, [.. Enumerable.Range(0, 20).Select(static i => Message($"notice{i}@example.com"))]);
+        using var sender = Sender(services, options, clock);
+        server.WhenRecipientAsync = async recipient =>
+        {
+            var next = recipient switch
+            {
+                "notice1@example.com" => "code-a@example.com",
+                "code-a@example.com" => "code-b@example.com",
+                _ => null,
+            };
+            if (next is not null)
+            {
+                await QueueAsync(services, options, clock, Message(next) with { Priority = EmailPriority.Security });
+            }
+        };
+
+        // The first cut gives everything back.
+        Assert.Equal(20, await sender.SendDueAsync(Token));
+        Assert.Equal(["notice0@example.com", "notice1@example.com"], server.Delivered);
+
+        // The second code comes while the first is sent: the batch still sends the oldest of the notices.
+        Assert.Equal(19, await sender.SendDueAsync(Token));
+        Assert.Equal(["code-a@example.com", .. Enumerable.Range(2, SmtpEmailSender.OldestInBatch).Select(static i => $"notice{i}@example.com")], server.Delivered.Skip(2));
+
+        Assert.Equal(9, await sender.SendDueAsync(Token));
+        Assert.Equal("code-b@example.com", server.Delivered[3 + SmtpEmailSender.OldestInBatch]);
+        Assert.Equal(22, server.Delivered.Count);
+        Assert.Empty(await StoredAsync(services));
+    }
+
+    [Fact]
+    public async Task A_batch_is_not_cut_short_for_what_its_claim_had_no_room_for()
+    {
+        // Audit RATE-10 kept under review R4-C06: the invitations the urgent part of the batch had no room for are more
+        // urgent than its oldest part, the notices — which are their share of the batch, so they go.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var options = Smtp(server.Port);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 28, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, options, clock, [.. Enumerable.Range(0, SmtpEmailSender.OldestInBatch).Select(static i => Message($"notice{i}@example.com"))]);
+        await QueueAsync(services, options, clock, [.. Enumerable.Range(0, SmtpEmailSender.BatchSize).Select(static i => Message($"invitation{i}@example.com") with { Priority = EmailPriority.Invitation })]);
+        using var sender = Sender(services, options, clock);
+        server.OnRecipient = recipient =>
+        {
+            if (recipient == "notice0@example.com")
+            {
+                // Time passes, so the batch looks for a more urgent message before the next notice.
+                clock.Advance(TimeSpan.FromSeconds(2));
+            }
+        };
+
+        Assert.Equal(SmtpEmailSender.BatchSize, await sender.SendDueAsync(Token));
+
+        Assert.Equal(SmtpEmailSender.OldestInBatch, server.Delivered.Count(static to => to.StartsWith("notice", StringComparison.Ordinal)));
+        var left = await StoredAsync(services);
+        Assert.Equal(SmtpEmailSender.OldestInBatch, left.Count);
+        Assert.All(left, static r => Assert.Equal((int)EmailPriority.Invitation, r.Priority));
     }
 
     [Fact]
@@ -1312,12 +1536,18 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     /// The services of the outbox and the sender on the master test database.
     /// </summary>
     /// <param name="settings">Settings of PostgreSQL for the connections (<c>-c name=value</c>), if any.</param>
+    /// <param name="interceptor">An interceptor of every context (<see cref="ClaimHook"/>), if any.</param>
     /// <returns>The services.</returns>
-    private ServiceProvider Services(string? settings = null) => new ServiceCollection()
+    private ServiceProvider Services(string? settings = null, IInterceptor? interceptor = null) => new ServiceCollection()
         .AddDbContext<MasterDbContext>((provider, o) =>
         {
             database.UseMaster(o);
             o.AddInterceptors(provider.GetRequiredService<EmailWakeInterceptor>());
+            if (interceptor is not null)
+            {
+                o.AddInterceptors(interceptor);
+            }
+
             if (settings is not null)
             {
                 var connection = new NpgsqlConnectionStringBuilder(RelationalOptionsExtension.Extract(o.Options).ConnectionString);
@@ -1396,7 +1626,8 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     /// going down (421, and the connection closed), <c>dropped@…</c> for good with the connection closed (550 5.7.1), the
     /// others are accepted; a <see cref="SenderRefusal"/> of 421 closes the connection too;
     /// with <see cref="SenderRefusal"/> it refuses the sender of every message (once a connection delivered
-    /// <see cref="SenderRefusalAfter"/>). It accepts any sign-in unless <see cref="AuthRefusal"/> says otherwise and
+    /// <see cref="SenderRefusalAfter"/>). It accepts any sign-in unless <see cref="AuthRefusal"/> says otherwise, answers
+    /// a <c>NOOP</c> with <see cref="ProbeAnswer"/> (a 421 closes the connection) and
     /// remembers the commands and the recipients of the delivered messages.
     /// </summary>
     private sealed class FakeSmtpServer : IAsyncDisposable
@@ -1454,6 +1685,18 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
         /// Gets or sets what runs when a recipient is named (before the answer; <c>hang@…</c> is never answered).
         /// </summary>
         public Action<string>? OnRecipient { get; set; }
+
+        /// <summary>
+        /// Gets or sets what the server awaits when a recipient is named, before <see cref="OnRecipient"/> and the answer
+        /// (a message queued while another one is being sent).
+        /// </summary>
+        public Func<string, Task>? WhenRecipientAsync { get; set; }
+
+        /// <summary>
+        /// Gets or sets the answer to <c>NOOP</c>, by which the sender asks whether the session stands (<c>502 5.5.1
+        /// Command not implemented</c>; a 421 closes the connection); <see langword="null"/>: 250.
+        /// </summary>
+        public string? ProbeAnswer { get; set; }
 
         /// <summary>
         /// Gets or sets the answer refusing the sender of every message (<c>530 5.7.0 Authentication required</c>), as a
@@ -1564,6 +1807,11 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                         break;
                     case "RCPT":
                         recipient = line[(line.IndexOf('<', StringComparison.Ordinal) + 1)..line.IndexOf('>', StringComparison.Ordinal)];
+                        if (WhenRecipientAsync is { } named)
+                        {
+                            await named(recipient);
+                        }
+
                         OnRecipient?.Invoke(recipient);
                         if (recipient.StartsWith("hang@", StringComparison.Ordinal))
                         {
@@ -1599,6 +1847,15 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                         delivered++;
                         await writer.WriteLineAsync("250 2.0.0 Queued");
                         break;
+                    case "NOOP":
+                        var probe = ProbeAnswer ?? "250 2.0.0 OK";
+                        await writer.WriteLineAsync(probe);
+                        if (probe.StartsWith("421", StringComparison.Ordinal))
+                        {
+                            return;
+                        }
+
+                        break;
                     case "QUIT":
                         await writer.WriteLineAsync("221 2.0.0 Bye");
                         return;
@@ -1607,6 +1864,31 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
                         break;
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Runs something right before the sender claims its batch (the statement with <c>FOR UPDATE SKIP LOCKED</c>), once:
+    /// what happens between the sender's reads and its claim.
+    /// </summary>
+    private sealed class ClaimHook : DbCommandInterceptor
+    {
+        /// <summary>
+        /// Gets or sets what runs before the next claim; <see langword="null"/> once it ran.
+        /// </summary>
+        public Func<Task>? BeforeClaim { get; set; }
+
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            if (BeforeClaim is { } before && command.CommandText.Contains("SKIP LOCKED", StringComparison.Ordinal))
+            {
+                BeforeClaim = null;
+                await before();
+            }
+
+            return result;
         }
     }
 

@@ -16,7 +16,17 @@ clearToastsAfterEach();
  * @returns The report.
  */
 function makeReport(overrides: Partial<Schemas["UserImportReportDto"]> = {}): Schemas["UserImportReportDto"] {
-    return { totalRows: 12, usersToCreate: 3, usersToUpdate: 5, applied: false, errors: [], invitationsSent: 0, ...overrides };
+    return {
+        totalRows: 12,
+        usersToCreate: 3,
+        usersToUpdate: 5,
+        applied: false,
+        errors: [],
+        invitationsSent: 0,
+        activationCalls: 0,
+        emailConfigured: true,
+        ...overrides,
+    };
 }
 
 /**
@@ -174,23 +184,60 @@ describe("UsersImportPage", () => {
     });
 
     it("tells to warn the users when e-mail is not configured", async () => {
-        mockApi("post", "/api/v1/user-imports", makeReport({ applied: true, invitationsSent: 0 }));
+        mockApi("post", "/api/v1/user-imports", makeReport({ applied: true, invitationsSent: 0, emailConfigured: false }));
         const page = renderImport();
 
         pick(sheet);
         await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
 
         expect(await screen.findByText(/Надсилання листів не налаштовано: повідомте користувачів/)).toBeInTheDocument();
+        expect(screen.queryByText(/Розблоковано тих/)).not.toBeInTheDocument();
     });
 
-    it("tells of the owners called to the activation when the import only unblocked their accounts (review R1-A01)", async () => {
-        mockApi("post", "/api/v1/user-imports", makeReport({ applied: true, usersToCreate: 0, invitationsSent: 2 }));
+    it("tells of the owners called to the activation when the import only unblocked their accounts (reviews R1-A01, R1-B03)", async () => {
+        mockApi("post", "/api/v1/user-imports", makeReport({ applied: true, usersToCreate: 0, invitationsSent: 0, activationCalls: 2 }));
         const page = renderImport();
 
         pick(sheet);
         await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
 
-        expect(await screen.findByText(/Запрошення надіслано: 2\./)).toBeInTheDocument();
+        expect(
+            await screen.findByText(/Розблоковано тих, хто ще не активував обліковий запис: 2\. Їм надіслано лист із закликом/),
+        ).toBeInTheDocument();
+
+        // Nobody was created, so nothing is said of new accounts or of invitations.
+        expect(screen.queryByText(/Нових облікових записів/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Запрошення надіслано/)).not.toBeInTheDocument();
+    });
+
+    it("tells to call the unblocked owners when e-mail is not configured (review R1-B03)", async () => {
+        mockApi(
+            "post",
+            "/api/v1/user-imports",
+            makeReport({ applied: true, usersToCreate: 0, invitationsSent: 0, activationCalls: 2, emailConfigured: false }),
+        );
+        const page = renderImport();
+
+        pick(sheet);
+        await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
+
+        expect(
+            await screen.findByText(
+                /Розблоковано тих, хто ще не активував обліковий запис: 2\. Надсилання листів не налаштовано: повідомте їх/,
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/Нових облікових записів/)).not.toBeInTheDocument();
+    });
+
+    it("counts the new accounts and the unblocked ones apart (review R1-B03)", async () => {
+        mockApi("post", "/api/v1/user-imports", makeReport({ applied: true, usersToCreate: 3, invitationsSent: 3, activationCalls: 2 }));
+        const page = renderImport();
+
+        pick(sheet);
+        await page.user.click(await screen.findByRole("button", { name: "Перевірити" }));
+
+        expect(await screen.findByText(/Нових облікових записів: 3\. Запрошення надіслано: 3\./)).toBeInTheDocument();
+        expect(screen.getByText(/Розблоковано тих, хто ще не активував обліковий запис: 2\./)).toBeInTheDocument();
     });
 
     it("refuses a file over 5 MB", async () => {

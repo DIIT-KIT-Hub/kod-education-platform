@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readsAlike } from "@/shared/pdf/pdfAgreement";
 import { agreesWithLibrary, readPdfSignatures } from "./pdfSignatures";
 
 /**
@@ -8,7 +9,9 @@ import { agreesWithLibrary, readPdfSignatures } from "./pdfSignatures";
  * with a qualified key into `tests/Modules/ODC.Modules.Documents.UnitTests/Fixtures/signed` (git ignores them; the build server
  * unpacks them from `Fixtures/signing-samples.enc` with `node tools/SigningSamples/archive.mjs unpack`). The browser's
  * reading must take every one as the server does: readable, signed to its end but its long-term data, the signatures
- * and document time-stamps the name says — never «Будову PDF не вдалося перевірити» (`structureUnchecked`).
+ * and document time-stamps the name says — never «Будову PDF не вдалося перевірити» (`structureUnchecked`). Nor may the
+ * viewer warn that other programs show such a file differently (`readsAlike`, review R6-D03: the library copies the root
+ * of the page tree).
  *
  * Without the folder the tests are skipped, unless `ODC_SIGNING_SAMPLES` names the kind `signed` (as for the server's
  * `SignatureSampleTests`, `Required.SkipWithoutSigningSamples`): then a missing sample fails.
@@ -38,11 +41,13 @@ describe.skipIf(samples.length === 0 && !required)("the real PAdES signatures of
     });
 
     it.each(samples.map((name) => [name] as const))("%s is read as the server reads it", async (name) => {
-        const reading = await readPdfSignatures(new Uint8Array(readFileSync(join(folder, name))));
+        const pdf = new Uint8Array(readFileSync(join(folder, name)));
+        const reading = await readPdfSignatures(pdf);
         const signers = /\+(ДСТУ|ГОСТ)\.pdf$/i.test(name) ? 2 : 1;
 
         expect(reading.readable, "readable: no «Будову PDF не вдалося перевірити»").toBe(true);
         expect(reading.signedToTheEnd, "signed to its end but its long-term data").toBe(true);
+        expect(await readsAlike(pdf), "no warning in the viewer").toBe(true);
         expect(reading.signatures, "the signers").toBe(signers);
         expect(agreesWithLibrary(reading, signers), "the library's count without the time-stamps").toBe(true);
         expect(agreesWithLibrary(reading, signers + reading.timeStamps), "the library's count with them").toBe(true);

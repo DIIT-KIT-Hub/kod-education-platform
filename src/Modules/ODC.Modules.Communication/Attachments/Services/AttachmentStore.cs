@@ -95,7 +95,8 @@ internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files
                 }
                 catch (ImageProcessingException exception)
                 {
-                    return exception.ToError();
+                    // A message takes several files: the refusal says which of them it is (review R3-D04).
+                    return exception.ToError(upload.FileName);
                 }
 
                 if (photo is null)

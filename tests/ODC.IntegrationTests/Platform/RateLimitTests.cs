@@ -85,7 +85,7 @@ public sealed class RateLimitTests(OdcApplication app)
     {
         using var admin = await app.Accounts.AdminAsync();
         using var writer = await app.Accounts.SignInAsync(Demo.HeadOfFinance);
-        var article = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Обговорення без повені", "Анонс", "<p>Текст</p>", "feature", false, true, false));
+        var article = await admin.PostAsync<CreatedIdDto>("/api/v1/news", new NewsRequestDto("Обговорення без повені", "Анонс", "<p>Текст</p>", "feature", false, true, false, true));
 
         await LimitedAsync(LimitsOf<DiscussionRateLimitOptions>().NewsComments, () => writer.PostAsync($"/api/v1/news/{article.Id}/comments", new CommentRequestDto("Ще один")));
 

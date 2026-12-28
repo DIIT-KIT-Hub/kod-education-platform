@@ -75,6 +75,31 @@ internal sealed class SubmissionLimits(IOptions<DocumentRateLimitOptions> settin
     }
 
     /// <summary>
+    /// Tells whether one more sending of a document would be refused, counting nothing. A save that also sends asks it
+    /// before it works on the file — whoever used up a budget has no file scanned or stored — and counts the sending with
+    /// <see cref="Count"/> only once the file passed its checks (review R2-D04: a save refused for its file was counted as
+    /// a sending, so a few wrong files used up the budget of the document).
+    /// </summary>
+    /// <param name="person">Who sends it.</param>
+    /// <param name="document">The document, or <see langword="null"/> for one being created.</param>
+    /// <param name="signers">Everyone on its route (the author asks nothing of themselves).</param>
+    /// <returns>Success, or the refusal when too much was sent.</returns>
+    public Result Check(Guid person, Guid? document, IEnumerable<Guid> signers)
+    {
+        ArgumentNullException.ThrowIfNull(signers);
+        var asked = signers.Where(id => id != person).Distinct().ToList();
+        lock (_gate)
+        {
+            if (FindRefusal(person, document, asked) is { } refusal)
+            {
+                return refusal;
+            }
+
+            return Result.Success();
+        }
+    }
+
+    /// <summary>
     /// Counts one more sending of a document. A refused one is counted nowhere.
     /// </summary>
     /// <param name="person">Who sends it.</param>

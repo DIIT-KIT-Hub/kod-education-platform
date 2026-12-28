@@ -27,7 +27,11 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// Validates every row, then creates and updates the accounts in one transaction and sends the invitations. An account the
 /// import unblocks while it awaits activation is called to it by the save that unblocks it (review R1-A01). The lock of the
 /// platform's administrators is taken only when the file changes one of them, and only for the decision and the saves
-/// (review R2-C03): reading and checking a large file keeps no other change of rights waiting.
+/// (review R2-C03): reading and checking a large file keeps no other change of rights waiting. An import that works
+/// without the lock asks again whether anybody it changes administers the platform by now — as the last statement of the
+/// transaction of the accounts, which is rolled back whole then, and once more before the positions are written (review
+/// R2-D05); the operator's <c>grant-administrator</c> gives the account a new concurrency stamp besides, so the save of
+/// an account read before it fails.
 /// </summary>
 /// <param name="db">The master database (accounts, roles).</param>
 /// <param name="organization">The organization's database (units).</param>
@@ -315,7 +319,7 @@ internal sealed class ImportUsersHandler(
         var toUpdate = plans.Count - toCreate;
         if (errors.Count > 0 || request.DryRun)
         {
-            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0);
+            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0, 0, directory.CanSendEmail);
         }
 
         // The import replaces positions and blocks accounts, a platform administrator's too: such a change is decided and
@@ -403,10 +407,12 @@ internal sealed class ImportUsersHandler(
                             }
 
                             // Unblocked while it awaits activation: told by the save that unblocks it, as in the card
-                            // (review R1-A01).
-                            if (unblocked && directory.QueueActivationCall(user))
+                            // (review R1-A01). Counted whether or not the cabinet sends e-mail (review R1-B03): without
+                            // it the report tells the administrator to call these people themselves.
+                            if (unblocked && user.AwaitsActivation)
                             {
                                 called++;
+                                _ = directory.QueueActivationCall(user);
                             }
 
                             var updated = await identity.UpdateAsync(user);
@@ -433,6 +439,17 @@ internal sealed class ImportUsersHandler(
                     }
 
                     await db.SaveChangesAsync(ct);
+
+                    // The saves above took the whole transaction, not an instant: an account the file blocks, or whose
+                    // positions it replaces, may have been made an administrator since the import decided to work
+                    // without the lock (the operator's grant-administrator, another administrator's change). Asked
+                    // again as the last statement before the commit, so such an import is rolled back whole and blocks
+                    // nobody (review R2-D05).
+                    if (hold is null)
+                    {
+                        await EnsureNobodyAdministersAsync(touched, ct);
+                    }
+
                     return issued;
                 },
                 cancellationToken);
@@ -450,14 +467,23 @@ internal sealed class ImportUsersHandler(
             audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}", AuditTrail.Organization);
             try
             {
+                // The members are read before the last look at the rights (review R2-D05): a position given before it
+                // refuses the import, and one given after it is a row this unit of work never read, which its save
+                // therefore leaves in place.
+                var members = new List<(Member Member, IReadOnlyList<PositionInputDto> Positions)>(assigned.Count);
+                foreach (var (user, positions) in assigned)
+                {
+                    members.Add((await directory.GetMemberAsync(user, cancellationToken), positions));
+                }
+
                 if (hold is null)
                 {
                     await EnsureNobodyAdministersAsync([.. change.People.Keys], cancellationToken);
                 }
 
-                foreach (var (user, positions) in assigned)
+                foreach (var (member, positions) in members)
                 {
-                    (await directory.GetMemberAsync(user, cancellationToken)).SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary)));
+                    member.SetPositions(positions.Select(static p => (p.UnitId, p.RoleId, p.Title, p.IsPrimary!.Value)));
                 }
 
                 await directory.SaveMembersAsync(cancellationToken);
@@ -477,7 +503,17 @@ internal sealed class ImportUsersHandler(
             // The invitations go only after the transaction is committed, stored in one save before the answer.
             await directory.InviteAsync([.. invited.Where(static u => u.IsActive)], cancellationToken);
 
-            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: true, [], directory.CanSendEmail ? invited.Count(static u => u.IsActive) + called : 0);
+            // The invitations of the new accounts and the calls to the accounts unblocked are told apart (review R1-B03):
+            // an import that only unblocked people created nobody, and without e-mail it wrote to nobody.
+            return new UserImportReportDto(
+                rows.Count,
+                toCreate,
+                toUpdate,
+                Applied: true,
+                [],
+                directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0,
+                called,
+                directory.CanSendEmail);
         }
         catch (DomainException exception)
         {

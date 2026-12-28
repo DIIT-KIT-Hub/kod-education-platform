@@ -1,7 +1,7 @@
 namespace ODC.Modules.People.Users.Queries.GetUser;
 
 /// <summary>
-/// Another account holding the same taxpayer number as the one on the card (review R2-V03), shown to a platform
+/// Another account holding the same taxpayer number as the one on the card, shown to a platform
 /// administrator only.
 /// </summary>
 /// <param name="Id">The account.</param>

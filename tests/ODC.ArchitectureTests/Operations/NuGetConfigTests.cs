@@ -4,7 +4,9 @@ namespace ODC.ArchitectureTests.Operations;
 
 /// <summary>
 /// The packages come from nuget.org alone, whatever sources the machine of a build has configured (audit OPS-06:
-/// dependency confusion), and a version younger than three days is not chosen by a deliberate update.
+/// dependency confusion), and the commands that choose a version (<c>dotnet package add</c>, <c>dotnet package
+/// update</c>) choose none younger than three days. Only they wait: a version written by hand, and a restore, which
+/// takes what the lock file names, are not held back by that setting (review R7-C07).
 /// </summary>
 public sealed class NuGetConfigTests
 {
@@ -24,7 +26,7 @@ public sealed class NuGetConfigTests
     }
 
     [Fact]
-    public void A_version_younger_than_three_days_is_not_taken()
+    public void The_commands_choose_no_version_younger_than_three_days()
     {
         var configuration = Configuration();
 

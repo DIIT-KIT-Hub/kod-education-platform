@@ -642,6 +642,57 @@ public sealed class XadesSignatureTests : IDisposable
     }
 
     [Fact]
+    public void A_container_carries_no_object_its_signature_does_not_cover_r3_d03()
+    {
+        // Review R3-D03: an object no reference points at travelled in the container under the name of the signature.
+        const string End = "</ds:Signature>";
+        const string Properties = "</xades:QualifyingProperties>";
+        var signature = XadesFixture.Signature(_signer, [("наказ.txt", Document)]);
+        string? Refusal(string changed) => Code(Verifier().Verify(Evidence(Asic(("наказ.txt", Document), ("META-INF/signatures.xml", XadesFixture.SignaturesFile(changed))), SignatureFormat.AsicS)));
+
+        Assert.Null(Refusal(signature));
+        Assert.Null(Refusal(signature.Replace(End, "\n" + End, StringComparison.Ordinal)));
+        foreach (var (place, more) in new[]
+        {
+            (End, "<ds:Object>Звільнити</ds:Object>" + End),
+            (End, "<ds:Object/>" + End),
+            (End, "<!-- Звільнити -->" + End),
+            (End, "<note>Звільнити</note>" + End),
+            (Properties, Properties + "Звільнити"),
+            (Properties, Properties + "<note>Звільнити</note>"),
+            (Properties, "<note>Звільнити</note>" + Properties),
+            (Properties, "<xades:Note>Звільнити</xades:Note>" + Properties),
+        })
+        {
+            Assert.Equal("signature_container", Refusal(signature.Replace(place, more, StringComparison.Ordinal)));
+        }
+
+        // An earlier signature of the container is held to the same.
+        var earlier = signature.Replace(End, "<ds:Object>Звільнити</ds:Object>" + End, StringComparison.Ordinal);
+        (string, byte[])[] previous = [("наказ.txt", Document), ("META-INF/signatures001.xml", XadesFixture.SignaturesFile(earlier))];
+        var mine = XadesFixture.SignaturesFile(XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Id = "S2" }));
+        Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(Asic([.. previous, ("META-INF/signatures002.xml", mine)]), SignatureFormat.AsicE, Asic(previous)))));
+    }
+
+    [Fact]
+    public void An_object_a_reference_points_at_is_covered_r3_d03()
+    {
+        static bool Covers(string signature)
+        {
+            var document = XadesDocument.Load(XadesFixture.File(signature), Budget());
+            Assert.NotNull(document);
+            return XadesSignature.CoversItsObjects(document, document.Signatures[0]);
+        }
+
+        var enveloping = XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { Enveloping = true });
+        Assert.True(Covers(enveloping));
+
+        // The same object under an identifier no reference names, and signed properties no reference points at.
+        Assert.False(Covers(enveloping.Replace("Id=\"O0-S1\"", "Id=\"O1-S1\"", StringComparison.Ordinal)));
+        Assert.False(Covers(XadesFixture.Signature(_signer, [("наказ.txt", Document)], new XadesOptions { CoverProperties = false })));
+    }
+
+    [Fact]
     public void The_level_of_a_xades_signature_follows_what_it_carries()
     {
         using var service = TimeStamps.Service(_authority, Now);

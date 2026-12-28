@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.SharedKernel.Results;
 
@@ -62,6 +63,62 @@ public sealed class SubmissionLimitsTests(PostgresDatabase database) : DocumentT
     }
 
     [Fact]
+    public async Task A_save_refused_for_its_file_is_no_sending()
+    {
+        // Review R2-D04: the edit form counted the sending before it looked at the file, so one wrong file used up the
+        // document's budget of the hour.
+        World.RateLimits.DocumentSubmissions = 1;
+        var author = World.As(World.AuthorA);
+        var draft = await CreateAsync(submit: false, signers: [World.SignerA]);
+        var update = new UpdateDocumentCommand(draft, await RevisionAsync(draft), "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, null);
+
+        // A type that is not taken, a content that is not its type's, malware.
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(update with { File = Upload("run.exe") })).Failure());
+        Assert.Equal(ErrorType.Validation, (await author.SendAsync(update with { File = Upload("order.pdf", "no PDF at all") })).Failure());
+        World.Scanner.IsConfigured = true;
+        World.Scanner.Answer = ScanResult.Infected("Eicar-Signature");
+        Assert.Equal(UploadScan.InfectedCode, (await author.SendAsync(update with { File = Upload("v2.pdf", "%PDF-1.4 v2") })).Error?.Code);
+        World.Scanner.Answer = ScanResult.Clean;
+        Assert.Equal(DocumentStatus.Draft, (await GetAsync(World.AuthorA, draft)).Status);
+
+        // The one sending of the hour is still there.
+        Assert.True((await author.SendAsync(await SendingAsync(draft))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_new_document_refused_for_its_file_is_no_sending_and_a_used_up_budget_has_no_file_scanned()
+    {
+        World.RateLimits.Submissions = 1;
+        var author = World.As(World.AuthorA);
+        World.Scanner.IsConfigured = true;
+        World.Scanner.Answer = ScanResult.Infected("Eicar-Signature");
+        Assert.Equal(UploadScan.InfectedCode, (await author.SendAsync(Create([World.SignerA], submit: true))).Error?.Code);
+        World.Scanner.Answer = ScanResult.Clean;
+
+        // The refused file took nothing: the one sending of the hour goes, the next one is refused before its file is
+        // scanned or stored.
+        Assert.True((await author.SendAsync(Create([World.SignerA], submit: true))).IsSuccess);
+        var (scanned, stored) = (World.Scanner.Scanned.Count, World.Files.Stored.Count);
+        Assert.Equal(ErrorType.TooManyRequests, (await author.SendAsync(Create([World.SignerA], submit: true))).Failure());
+        Assert.Equal((scanned, stored), (World.Scanner.Scanned.Count, World.Files.Stored.Count));
+    }
+
+    [Fact]
+    public void A_check_takes_nothing_and_tells_what_a_sending_would_meet()
+    {
+        var (person, document, signer) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        using var limits = Limits(new DocumentRateLimitOptions { DocumentSubmissions = 1 });
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.True(limits.Check(person, document, [signer]).IsSuccess);
+        }
+
+        Assert.True(limits.Count(person, document, [signer]).IsSuccess);
+        Assert.Equal(ErrorType.TooManyRequests, limits.Check(person, document, [signer]).Failure());
+        Assert.Equal(ErrorType.TooManyRequests, limits.Count(person, document, [signer]).Failure());
+    }
+
+    [Fact]
     public void A_refused_sending_takes_nothing_from_any_budget()
     {
         var (person, asked) = (Guid.NewGuid(), Guid.NewGuid());
@@ -101,6 +158,25 @@ public sealed class SubmissionLimitsTests(PostgresDatabase database) : DocumentT
 
         Assert.True(limits.Count(person, null, [person]).IsSuccess);
         Assert.True(limits.Count(person, null, [person]).IsSuccess);
+    }
+
+    [Fact]
+    public void Whoever_sends_every_document_to_one_signer_meets_the_limit_of_sending_first()
+    {
+        // Review R4-D04: 30 requests to one signer an hour stopped a records clerk at half of the 60 documents an hour.
+        var defaults = new DocumentRateLimitOptions();
+        Assert.True(defaults.SignatureRequests >= defaults.Submissions);
+
+        var (person, head) = (Guid.NewGuid(), Guid.NewGuid());
+        using var limits = Limits(defaults);
+        for (var sent = 0; sent < defaults.Submissions; sent++)
+        {
+            Assert.True(limits.Count(person, null, [head]).IsSuccess);
+        }
+
+        var refused = limits.Count(person, null, [head]);
+        Assert.Equal(ErrorType.TooManyRequests, refused.Failure());
+        Assert.StartsWith("Ви надіслали на підпис забагато документів", refused.Error!.Message, StringComparison.Ordinal);
     }
 
     [Fact]

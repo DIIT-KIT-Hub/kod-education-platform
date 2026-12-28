@@ -1625,6 +1625,12 @@ export async function decode(
  * stream up when one of them cannot be read (review R6-A01). So {@link PdfFile} reads every slot of every object stream
  * an entry names, {@link PdfUpdate} every one of the update's, and only white space may stand between the header's last
  * pair and the first object, which pdf.js reads ahead with the header.
+ *
+ * An /Extends entry decides nothing (review R6-D02, the server's `PdfObjectStream`: the Adobe PDF Library writes it,
+ * and the reader refused every such file): pdf.js, PDFium, poppler, MuPDF and qpdf never follow it, since an object is
+ * found only through the entry that names its stream and its index there. So the reader does not follow it either, and
+ * an object stream holds an object only where an entry says; the reference itself counts like any other of the
+ * stream's dictionary (its generation, and that no update adds the number it names as a new object).
  */
 class PdfObjectStream {
     /**
@@ -1668,7 +1674,6 @@ class PdfObjectStream {
         if (
             !container.isStream ||
             typeOf(container) !== "ObjStm" ||
-            entryOf(container.value, "Extends") !== undefined ||
             count === null ||
             count < 0 ||
             count > budget.limits.maxObjects ||
@@ -1802,6 +1807,17 @@ function sameEntry(a: PdfXrefEntry, b: PdfXrefEntry | undefined): boolean {
  * subsection of a table begins at 1 with a free entry before one in use (review R6-Z01): pdf.js gives up a table with
  * the first and counts the entries of the second from 0 (a mistake of old writers it corrects), and either way rebuilds
  * the cross-reference from the text of the file.
+ *
+ * Two forms of a table that common writers produce and every viewer reads alike are taken as the viewers take them
+ * (review R6-D02, the server's `PdfXrefSection`). A row `0000000000 00000 n` is a number its writer reserved and never
+ * wrote (Quartz of macOS and iOS, Skia of Google Docs): pdf.js, PDFium, MuPDF and qpdf read no object at offset 0, so
+ * the number is free, and the row becomes a free entry — free, then, wherever the readers ask
+ * ({@link PdfFile.everUsed}, {@link PdfFile.lastDefinition}, the rules of an update). Only that very row: generation 0
+ * (PDFium remembers the generation of such a row and would pass over a later definition under a lower one), never
+ * object 0, never a subsection pdf.js counts from 0, and only where the caller takes such rows ({@link PdfFile} for the
+ * version that is signed; never an update, whose row would end an object PDFium still shows). And the head of the free
+ * list, object 0, may carry generation 65536 (MuPDF writes it): nothing refers to object 0, so no viewer reads that
+ * generation; every other row keeps the limit of 65535.
  */
 export interface PdfXrefSection {
     /** The offset of its `xref` keyword or of its stream's header. */
@@ -1814,6 +1830,11 @@ export interface PdfXrefSection {
     readonly streamNumber: number;
     /** The offset of a table's keyword `trailer`, or -1 for a cross-reference stream. */
     readonly trailerOffset: number;
+    /**
+     * Whether the table held a row of a number its writer reserved and never wrote (`0000000000 00000 n`), which became
+     * a free entry (review R6-D02).
+     */
+    readonly reserves: boolean;
 }
 
 /**
@@ -1843,6 +1864,7 @@ function previousOf(section: PdfXrefSection): number | null {
  * @param entries The entries in order.
  * @param trailerOffset The offset of a table's keyword `trailer`, or -1.
  * @param budget The budget of the reading.
+ * @param reserves Whether a row of a reserved number became one of the free entries.
  * @returns The section.
  */
 function sectionOf(
@@ -1852,6 +1874,7 @@ function sectionOf(
     entries: readonly (readonly [number, PdfXrefEntry])[],
     trailerOffset: number,
     budget: PdfBudget,
+    reserves = false,
 ): PdfXrefSection {
     if (entries.length > budget.limits.maxObjects) {
         throw limit("A cross-reference section lists too many objects.");
@@ -1870,18 +1893,25 @@ function sectionOf(
         map.set(number, entry);
     }
 
-    return { offset, trailer, entries: map, streamNumber, trailerOffset };
+    return { offset, trailer, entries: map, streamNumber, trailerOffset, reserves };
 }
+
+/** The generation MuPDF writes for object 0, the head of the free list: one above the highest a row may carry. */
+const headGeneration = 0x10000;
 
 /**
  * Reads a cross-reference table: the subsections after `xref`, then `trailer` and its dictionary.
  * @param parser The parser, right after the keyword `xref`.
  * @param offset The offset of the keyword.
  * @param budget The budget of the reading.
+ * @param reserves Tells whether a row "in use at offset 0, generation 0" of a number is taken as free, a number its
+ * writer reserved and never wrote (review R6-D02); left out where no such row is taken (an update), so the row stays an
+ * entry in use that names no object.
  * @returns The section.
  */
-function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXrefSection {
+function readTable(parser: PdfParser, offset: number, budget: PdfBudget, reserves?: (number: number) => boolean): PdfXrefSection {
     const entries: (readonly [number, PdfXrefEntry])[] = [];
+    let reserved = false;
     while (!parser.tryReadKeyword("trailer")) {
         const first = parser.readInteger();
         const count = parser.readInteger();
@@ -1896,27 +1926,41 @@ function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXre
                 throw limit("A cross-reference section lists too many objects.");
             }
 
+            const number = first + k;
             const position = parser.readInteger();
             const generation = parser.readInteger();
-            if (position < 0 || generation < 0 || generation > 0xffff) {
-                throw malformed("A cross-reference entry is out of range.");
-            }
-
-            let entry: PdfXrefEntry;
-            if (parser.tryReadKeyword("n")) {
-                entry = { type: 1, value: position, extra: generation };
-            } else if (parser.tryReadKeyword("f")) {
-                entry = { type: 0, value: position, extra: generation };
-            } else {
+            const inUse = parser.tryReadKeyword("n");
+            if (!inUse && !parser.tryReadKeyword("f")) {
                 throw malformed("A cross-reference entry is neither n nor f.");
             }
 
-            shifted ||= first === 1 && k === 0 && entry.type === 0;
-            if (shifted && entry.type !== 0) {
-                throw malformed("A cross-reference subsection begins at 1 with a free entry: viewers count its entries differently.");
+            // Only the free row of object 0 may carry the generation MuPDF gives it (review R6-D02).
+            const highest = number === 0 && !inUse ? headGeneration : 0xffff;
+            if (position < 0 || generation < 0 || generation > highest) {
+                throw malformed("A cross-reference entry is out of range.");
             }
 
-            entries.push([first + k, entry]);
+            // By the row's keyword, not by what the row is taken for: pdf.js counts a subsection from 0 only when its
+            // first row says f, and gives the table up when the row of object 0 says n.
+            shifted ||= first === 1 && k === 0 && !inUse;
+            if (inUse && (shifted || number === 0)) {
+                throw malformed(
+                    "A cross-reference table lists object 0 in use, or begins at 1 with a free entry: viewers count its entries differently.",
+                );
+            }
+
+            let entry: PdfXrefEntry;
+            if (!inUse) {
+                entry = { type: 0, value: position, extra: generation };
+            } else if (position === 0 && generation === 0 && reserves?.(number) === true) {
+                // A number reserved and never written: no viewer reads an object at offset 0, so it is free.
+                entry = { type: 0, value: 0, extra: 0 };
+                reserved = true;
+            } else {
+                entry = { type: 1, value: position, extra: generation };
+            }
+
+            entries.push([number, entry]);
         }
     }
 
@@ -1928,7 +1972,7 @@ function readTable(parser: PdfParser, offset: number, budget: PdfBudget): PdfXre
 
     // pdf.js reads two tokens after the dictionary with it (review R6-A01).
     parser.checkReadAhead(2);
-    return sectionOf(offset, trailer, -1, entries, trailerOffset, budget);
+    return sectionOf(offset, trailer, -1, entries, trailerOffset, budget, reserved);
 }
 
 /**
@@ -2146,6 +2190,17 @@ function checkGeneration(generation: number, current: PdfXrefEntry | undefined):
  * `PdfFile.LastEntry`); a hybrid file whose table and cross-reference stream place a number differently is refused,
  * and so is one whose table frees a number its stream places when anything refers to that number (review R6-A02).
  *
+ * Three forms common writers produce are read as every viewer reads them (review R6-D02, as on the server; the reader
+ * refused them, and with them most files of Acrobat, macOS, iOS and Google Docs). A table's row `0000000000 00000 n`
+ * is a number reserved and never written, so it is a free entry here ({@link readTable}): free for
+ * {@link PdfFile.entry} and {@link PdfFile.inUse}, and under it an older definition is kept like under any free row
+ * ({@link PdfFile.everUsed}, {@link PdfFile.lastDefinition}: PDFium keeps an older definition of a higher generation
+ * or in an object stream), so an update that defines the number changes that object or adds a new one by the usual
+ * rules. Not the number of the file's first object, which poppler would read for it ({@link PdfFile.isReserved}), and
+ * not in a hybrid file's table, where pdf.js and PDFium keep the row over the stream's entry. The free row of object 0
+ * may carry generation 65536 (MuPDF). And an object stream's /Extends is not followed, as no viewer follows it
+ * ({@link PdfObjectStream}): an object stands in an object stream only where an entry names it.
+ *
  * The structures known to send pdf.js to rebuild the cross-reference from the text of the file are refused too (reviews
  * R6-Z01, R6-A01, R6-A02, found in the source of pdf.js 6.5): the rebuilt file may show an object no entry names, which
  * refers to a number an update adds later, unseen by the check. Besides what the sections and streams refuse: a
@@ -2210,6 +2265,9 @@ export class PdfFile {
     /** The numbers of the /Length objects being resolved (review R3-W01). */
     private readonly resolvingLengths = new Set<number>();
 
+    /** The number the file's first object is written under, once asked for; -1 when the file begins with no integer. */
+    private firstNumber: number | null = null;
+
     /**
      * Creates the file.
      * @param pdf The whole file.
@@ -2259,6 +2317,13 @@ export class PdfFile {
                 const at = integerOf(stream);
                 if (at === null) {
                     throw malformed("/XRefStm is no integer.");
+                }
+
+                // A row "in use at offset 0" is an entry in use for pdf.js and PDFium, which keep it over whatever the
+                // stream says of the number; taken as free here, the stream would place the number (review R6-D02).
+                // No writer of hybrid files reserves numbers so.
+                if (section.reserves) {
+                    throw malformed("A hybrid file's table lists an object in use at offset 0.");
                 }
 
                 const hybrid = await file.sectionAt(at, visited, true);
@@ -2753,7 +2818,7 @@ export class PdfFile {
         const parser = this.at(at);
         const start = parser.position;
         if (!streamOnly && parser.tryReadKeyword("xref")) {
-            return readTable(parser, start, this.budget);
+            return readTable(parser, start, this.budget, (number) => this.isReserved(number));
         }
 
         const stream = readObject(parser, true, undefined, directLength);
@@ -2764,6 +2829,26 @@ export class PdfFile {
         parser.checkReadAhead(1);
         const data = await decode(this.pdf, stream.dataStart, stream.dataLength, stream.value, this.budget);
         return readXrefStream(start, stream.number, stream.value, data, this.budget);
+    }
+
+    /**
+     * Tells whether a table's row "in use at offset 0, generation 0" of a number is a number its writer reserved and
+     * never wrote, free for every viewer (review R6-D02, the server's `PdfFile.IsReserved`): any number but the one the
+     * file's first object is written under. pdf.js, PDFium, MuPDF and qpdf read nothing at offset 0, but poppler reads
+     * on from there past the header's comments and takes the first object of the file when it carries that number,
+     * whatever the entries say of it; no writer reserves the number of an object it wrote.
+     * @param number The object number.
+     * @returns Whether it is.
+     */
+    private isReserved(number: number): boolean {
+        if (this.firstNumber === null) {
+            const parser = new PdfParser(this.pdf, 0, this.length, this.budget);
+            parser.skipBlank();
+            const first = parser.tryReadInteger();
+            this.firstNumber = first !== null && first >= 0 ? first : -1;
+        }
+
+        return number !== this.firstNumber;
     }
 
     /**
@@ -3347,6 +3432,9 @@ export class PdfUpdate {
             budget.step();
             const at = parser.position;
             if (parser.tryReadKeyword("xref")) {
+                // A row "in use at offset 0" is not taken for a reserved number here, unlike in the version that is
+                // signed (review R6-D02): no writer of an update reserves numbers, and over a number the signed version
+                // freed such a row would end the object PDFium still shows. It stays an entry that names no object.
                 const table = readTable(parser, at, budget);
                 if (revision.section !== null || entryOf(table.trailer, "XRefStm") !== undefined) {
                     throw malformed("A revision of the update has two cross-reference sections.");

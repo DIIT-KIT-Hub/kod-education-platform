@@ -273,6 +273,11 @@ public sealed partial class AccountSaves(MasterDbContext db, SignInStandings sta
     /// locked before the account is read, so a parallel change of the same browser is seen whole, with the family it
     /// bound. Another person's account is not asked about.
     /// </summary>
+    /// <remarks>
+    /// The end of the family by time (<see cref="RefreshTokenFamily.ExpiresAt"/>) is deliberately not asked about (review
+    /// R1-B02), unlike in <see cref="RefreshTokenStore.FindStandingAsync"/>, which lets a request in: a sign-in that ran
+    /// out was ended by nobody, so a request let in while it stood finishes its change, and its answer continues nothing.
+    /// </remarks>
     /// <param name="userId">The account being changed.</param>
     /// <param name="locks">What stays locked until the end of the transaction.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

@@ -86,7 +86,7 @@ public static class SignatureChain
 
     /// <summary>
     /// The longest a signer holds one turn by renewing it: while it lasts the author can neither withdraw the document
-    /// nor replace its file.
+    /// nor replace its file. A new turn may follow at once (see <see cref="Document.BeginSigning"/>).
     /// </summary>
     public static readonly TimeSpan LongestTurn = TimeSpan.FromMinutes(30);
 

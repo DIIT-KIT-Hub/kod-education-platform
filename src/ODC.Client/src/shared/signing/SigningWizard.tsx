@@ -1023,7 +1023,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     fileName={target.fileName}
                     isPdf={target.isPdf}
                     downloadUrl={fileUrl}
-                    // The very bytes whose checksum was compared and which the key will sign.
+                    // The registered bytes, whose checksum was compared. The first signer signs these; a later one signs the
+                    // newest signed version, which `previousVersion.ts` checked to hold the same document (review R6-C05).
                     load={() => Promise.resolve(files[0]?.buffer ?? new ArrayBuffer(0))}
                 />
                 <div className={layout.stackSm} aria-live="polite">

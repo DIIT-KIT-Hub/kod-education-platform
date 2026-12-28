@@ -122,7 +122,8 @@ public sealed partial class RefreshTokenStore(
     /// revokes. A sign-in whose browser has renewed it with the key of its device is renewed by that key alone
     /// (<see cref="RefreshStatus.ProofRequired"/> otherwise): a proof is good for the one generation its challenge was issued
     /// for, and the rotation moves the generation on, so it works once. The first proof confirms the binding in the save of
-    /// the rotation. An invalidated token is a reuse with or without the key.
+    /// the rotation. A cookie of such a sign-in that comes alone from another network or browser is refused and reported once
+    /// per sign-in too: it looks copied (review R1-D06). An invalidated token is a reuse with or without the key.
     /// </summary>
     /// <param name="token">The refresh token from the cookie.</param>
     /// <param name="provenGeneration">The generation a verified proof of the device's key answers for, <see cref="NoProof"/>
@@ -131,7 +132,32 @@ public sealed partial class RefreshTokenStore(
     /// <param name="userAgent">The client user agent.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome.</returns>
-    public async Task<RefreshResult> RefreshAsync(string token, int? provenGeneration, string? ipAddress, string? userAgent, CancellationToken cancellationToken)
+    public Task<RefreshResult> RefreshAsync(string token, int? provenGeneration, string? ipAddress, string? userAgent, CancellationToken cancellationToken)
+        => RefreshAfterAsync(token, provenGeneration, ipAddress, userAgent, beforeRotation: null, cancellationToken);
+
+    /// <summary>
+    /// Uses a refresh token (<see cref="RefreshAsync"/>) and lets the caller do, right before a rotation is saved, what must
+    /// not fail after it — above all the signature of the new access token (review R1-D01: a key in hardware that answered
+    /// later than the reuse interval left the browser with a token already rotated, and its next request ended the sign-in as
+    /// a reuse).
+    /// </summary>
+    /// <param name="token">The refresh token from the cookie.</param>
+    /// <param name="provenGeneration">The generation a verified proof of the device's key answers for, <see cref="NoProof"/>
+    /// at the address that asks for one, or <see langword="null"/> for a request that knows of no proof.</param>
+    /// <param name="ipAddress">The client IP address.</param>
+    /// <param name="userAgent">The client user agent.</param>
+    /// <param name="beforeRotation">Called with the sign-in as it stands (no token) once the presented token proved to be the
+    /// current one and may be rotated, before anything is changed; what it throws is thrown on and nothing is rotated. It is
+    /// not called for a token that is answered without a rotation.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The outcome.</returns>
+    public async Task<RefreshResult> RefreshAfterAsync(
+        string token,
+        int? provenGeneration,
+        string? ipAddress,
+        string? userAgent,
+        Func<RefreshResult, CancellationToken, Task>? beforeRotation,
+        CancellationToken cancellationToken)
     {
         if (!RefreshToken.TryParse(token, out var familyId, out var generation))
         {
@@ -165,7 +191,7 @@ public sealed partial class RefreshTokenStore(
             {
                 if (LacksProof(family, provenGeneration))
                 {
-                    return ProofRequired(family);
+                    return ProofRequired(family) with { FromElsewhere = await LooksCopiedAsync(db, family, provenGeneration, ipAddress, userAgent, now) };
                 }
 
                 if (_renewals.FindPause(family.Id, rotates: true) is { } pause)
@@ -173,10 +199,19 @@ public sealed partial class RefreshTokenStore(
                     return new RefreshResult(RefreshStatus.Limited, family.UserId, RetryAfter: pause);
                 }
 
-                family.Rotate(now, ipAddress, userAgent);
+                if (beforeRotation is not null)
+                {
+                    await beforeRotation(Refreshed(family, token: null), cancellationToken);
+                }
+
+                // The rotation happens at the moment it is saved, not when the request came: the reuse interval of the token
+                // before counts from it, however long the caller's work took (review R1-D01). Whether this request's own
+                // token is a reuse is still judged below by the moment it came (now).
+                var rotatedAt = timeProvider.GetUtcNow();
+                family.Rotate(rotatedAt, ipAddress, userAgent);
                 if (provenGeneration is not null)
                 {
-                    family.ConfirmBinding(now);
+                    family.ConfirmBinding(rotatedAt);
                 }
 
                 try
@@ -201,7 +236,7 @@ public sealed partial class RefreshTokenStore(
             {
                 if (LacksProof(family, provenGeneration))
                 {
-                    return ProofRequired(family);
+                    return ProofRequired(family) with { FromElsewhere = await LooksCopiedAsync(db, family, provenGeneration, ipAddress, userAgent, now) };
                 }
 
                 if (_renewals.FindPause(family.Id, rotates: false) is { } pause)
@@ -233,10 +268,11 @@ public sealed partial class RefreshTokenStore(
 
     /// <summary>
     /// Tells how long a sign-in whose proofs of the device's key were refused too often
-    /// (<see cref="RenewalLimiter.MaxRefusedProofs"/> a minute, each server its share) waits before another one is read.
+    /// (<see cref="RenewalLimiter.MaxRefusedProofs"/> a minute, each server its share) waits before another wrong one is
+    /// audited and answered in full. Asked only for a proof that proved wrong: a right one never waits (review R1-D03).
     /// </summary>
     /// <param name="signInId">The sign-in.</param>
-    /// <returns>The pause, or <see langword="null"/> when a proof may be read.</returns>
+    /// <returns>The pause, or <see langword="null"/> when a wrong proof is still counted and audited.</returns>
     public TimeSpan? FindProofPause(Guid signInId) => _renewals.FindProofPause(signInId);
 
     /// <summary>
@@ -543,7 +579,23 @@ public sealed partial class RefreshTokenStore(
         => new(RefreshStatus.ProofRequired, family.UserId, SignInOf(family), Generation: family.Generation, NeedsDeviceProof: family.NeedsDeviceProof);
 
     /// <summary>
-    /// Claims the only report of a rotated token accepted from elsewhere: of parallel requests one gets it.
+    /// Whether the cookie of a sign-in that renews only with its device looks copied and nobody was told yet (review R1-D06):
+    /// it came without a word of the key, from another network or browser than the last renewal. The browser that keeps the
+    /// key renews by itself before it sends anything else. A request to the address that takes proofs is none: the browser
+    /// asks there for its challenge, on a new network too, and a wrong proof is audited by itself.
+    /// </summary>
+    /// <param name="db">The database context.</param>
+    /// <param name="family">The family.</param>
+    /// <param name="provenGeneration">The generation proved, or <see langword="null"/> for a request that knows of no proof.</param>
+    /// <param name="ipAddress">The client IP address.</param>
+    /// <param name="userAgent">The client user agent.</param>
+    /// <param name="now">The current moment.</param>
+    /// <returns>Whether this request reports it.</returns>
+    private static async Task<bool> LooksCopiedAsync(MasterDbContext db, RefreshTokenFamily family, int? provenGeneration, string? ipAddress, string? userAgent, DateTimeOffset now)
+        => provenGeneration is null && family.IsElsewhere(ipAddress, userAgent) && await ReportAnomalyAsync(db, family, now);
+
+    /// <summary>
+    /// Claims the only report of a sign-in whose token came from elsewhere: of parallel requests one gets it.
     /// </summary>
     /// <param name="db">The database context.</param>
     /// <param name="family">The family.</param>
