@@ -83,6 +83,7 @@
 | `Telemetry:*` | OpenTelemetry ([OBSERVABILITY.md](OBSERVABILITY.md)): `ServiceName` (`odc`, до 100 знаків; `OTEL_SERVICE_NAME` переважає), `TraceSamplingRatio` (1, 0–1: частка нових трасувань, які записуються), `TrustIncomingTraceContext` (`false`: чи продовжувати трасування з `traceparent` вхідного запиту — лише за шлюзом, який ставить його сам) |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | Стандартні змінні OpenTelemetry: адреса колектора (порожньо — нічого не надсилається), протокол (`grpc` типово або `http/protobuf`), заголовки (ключ колектора — секрет), назва служби й атрибути ресурсу. Окремі адреси сигналів — `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `…_METRICS_ENDPOINT`, `…_LOGS_ENDPOINT` (для логів також `…_LOGS_PROTOCOL` і `…_LOGS_HEADERS`). Поза Development колектор на іншій машині — лише `https`, інакше старт зупиняється з кодом 2 |
 | `ODC_ALLOW_ROOT`, `ODC_ALLOW_OTHER_ACCOUNT` | Лише змінні середовища (Linux, macOS), значення `true`: дозволити команди оператора від root; дозволити запуск і команди від облікового запису, якому не належать наявні теки даних ([DEPLOYMENT.md](DEPLOYMENT.md)) |
+| `ODC_ALLOW_MEMORY_DUMPS` | Лише змінна середовища (Linux), значення `true`: не забороняти системі знімати дамп пам'яті процесу кабінету чи служби обробки. Типово заборонено: у дампі були б секрети ([DEPLOYMENT.md](DEPLOYMENT.md)) |
 
 ## Логи
 

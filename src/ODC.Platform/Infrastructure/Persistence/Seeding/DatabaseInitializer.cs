@@ -54,6 +54,8 @@ namespace ODC.Platform.Infrastructure.Persistence.Seeding;
 /// <param name="environment">The host environment (demo accounts, no scheduled backups and no scanner are expected only in
 /// Development).</param>
 /// <param name="logger">The logger.</param>
+/// <param name="processRole">What this process does: each warning of a missing protection comes from the process it is about.
+/// Null (a container without a role, as of a test) is a process that does everything.</param>
 public sealed partial class DatabaseInitializer(
     MasterDbContext db,
     MasterDatabase master,
@@ -75,7 +77,8 @@ public sealed partial class DatabaseInitializer(
     TimeProvider timeProvider,
     IEnumerable<IModuleSeed> seeds,
     IHostEnvironment environment,
-    ILogger<DatabaseInitializer> logger)
+    ILogger<DatabaseInitializer> logger,
+    IProcessRole? processRole = null)
 {
     /// <summary>
     /// The oldest PostgreSQL server the cabinet runs on (<c>server_version_num</c> of 19.0; review R5-N10): the
@@ -824,12 +827,12 @@ public sealed partial class DatabaseInitializer(
             return;
         }
 
-        if (!backupOptions.Value.Schedule.Enabled)
+        if (MissingProtections.WarnsOfBackups(backupOptions.Value.Schedule.Enabled, processRole))
         {
             LogNoScheduledBackups(logger);
         }
 
-        if (!antivirusOptions.Value.IsConfigured)
+        if (MissingProtections.WarnsOfScan(antivirusOptions.Value.IsConfigured, processRole))
         {
             LogNoMalwareScan(logger);
         }

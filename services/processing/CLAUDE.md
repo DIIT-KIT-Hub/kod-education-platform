@@ -30,6 +30,8 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
   reaches it only when it has the exact form of a trace.
 - Files of a conversion or a recognition lie in a folder of its run under `Conversion:WorkFolder` or
   `Recognition:WorkFolder`, deleted after it; the start empties the service's folder there.
+- **Its memory is written to no file**: `Program` calls `MemoryDumps.Disable` first (`ODC.Processing.Core`), like the cabinet, so a
+  crash of a parser leaves no dump with the files of people under way (`ODC_ALLOW_MEMORY_DUMPS=true` turns that off).
 - **No network, no secret but its TLS key**: it calls nobody, and its container has an internal network alone. A setting
   that names another server or holds a password does not belong here.
 - Tests (`tests/ODC.Processing.Tests`) run the real service on a free port with certificates made in memory, and compare it

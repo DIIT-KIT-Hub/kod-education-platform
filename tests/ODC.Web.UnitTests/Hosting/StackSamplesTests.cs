@@ -268,8 +268,24 @@ public sealed partial class StackSamplesTests
         var ways = Networks.Values.SelectMany(static names => names).Where(static name => name.StartsWith("egress-", StringComparison.Ordinal)).ToList();
 
         Assert.Contains("egress-auth", ways);
-        Assert.All(ways, way => Assert.Contains($"allow {way} ", script, StringComparison.Ordinal));
         Assert.Contains("auth_ports=\"${ODC_EGRESS_AUTH_PORTS:-443,636,8443}\"", script, StringComparison.Ordinal);
+
+        // The ways out with ports are named one by one; whatever else is not internal — the proxy's network, a network that
+        // only publishes a port, a companion's — is found by the project's label and lets nothing leave its bridge
+        // (security test of 2026-12-28, W4A-06: "edge" and "egress-forward" had no rule, and without address translation a
+        // packet of theirs still left the machine).
+        string[] withPorts = ["egress-auth", "egress-web", "egress-worker", "egress-av"];
+        Assert.All(withPorts, way => Assert.Contains($"allow {way} \"$", script, StringComparison.Ordinal));
+        Assert.All(ways.Except(withPorts), way => Assert.DoesNotContain($"allow {way} ", script, StringComparison.Ordinal));
+        Assert.Contains("\"${project}_egress-auth\" | \"${project}_egress-web\" | \"${project}_egress-worker\" | \"${project}_egress-av\") return 0 ;;", script, StringComparison.Ordinal);
+        Assert.Contains("        if has_ports \"$network\" || is_internal \"$network\"; then\n            continue\n", script.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("iptables -w -A \"$into\" -i \"$bridge\" ! -o \"$bridge\" -j REJECT --reject-with icmp-admin-prohibited", script, StringComparison.Ordinal);
+        Assert.Contains("docker network inspect --format '{{.Internal}}' \"$1\"", script, StringComparison.Ordinal);
+
+        // The check asks every network that is not internal, not a list of names.
+        var check = script[script.IndexOf("check() {", StringComparison.Ordinal)..script.IndexOf("allow() {", StringComparison.Ordinal)];
+        Assert.Contains("if is_internal \"$network\"; then", check, StringComparison.Ordinal);
+        Assert.Contains("grep -q -e \"-i $bridge -j REJECT\" -e \"-i $bridge ! -o $bridge -j REJECT\"", check, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -301,8 +317,11 @@ public sealed partial class StackSamplesTests
         // The new chains are filled and put before the old ones, which go only then.
         var steps = new[]
         {
+            "        settle DOCKER-USER \"$chain\"\n",
+            "        settle INPUT \"$host_chain\"\n",
             "        into=\"$chain-NEW\"\n",
             "        iptables -w -N \"$into\"\n",
+            "        close_others\n",
             "        close_host\n",
             "        iptables -w -I DOCKER-USER 1 -j \"$into\"\n",
             "        iptables -w -I INPUT 1 -j \"$into_host\"\n",
@@ -314,6 +333,29 @@ public sealed partial class StackSamplesTests
         Assert.DoesNotContain(-1, places);
         Assert.Equal(places.Order(), places);
         Assert.DoesNotContain("        remove\n", apply, StringComparison.Ordinal);
+
+        // An "apply" cut off at one of its last steps left its new chains in force under their temporary names, and the
+        // next one took them away before it built anything: everything was open meanwhile (security test of 2026-12-28,
+        // W4A-03). Now it finishes what that run put in force, and takes away only a new chain nothing leads to.
+        Assert.DoesNotContain("drop \"$into\"", apply, StringComparison.Ordinal);
+        var settle = script[script.IndexOf("settle() {", StringComparison.Ordinal)..script.IndexOf("drop() {", StringComparison.Ordinal)];
+        var finishing = new[]
+        {
+            "    if iptables -w -C \"$1\" -j \"$2-NEW\" 2>/dev/null; then\n",
+            "        iptables -w -X \"$2\" 2>/dev/null || true\n",
+            "        iptables -w -E \"$2-NEW\" \"$2\"\n",
+            "    else\n",
+            "        iptables -w -X \"$2-NEW\" 2>/dev/null || true\n",
+        };
+        var order = finishing.Select(step => settle.IndexOf(step, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.Order(), order);
+
+        // A rule somebody put before the stack's decides first, so the check asks for the first place and not only for
+        // the jump (W4A-07: a foreign ACCEPT stood before the rules and the check said they were in force).
+        Assert.Contains("    [ \"$(iptables -w -S \"$1\" 1 2>/dev/null)\" = \"-A $1 -j $2\" ]\n", script, StringComparison.Ordinal);
+        Assert.Contains("    leads DOCKER-USER \"$chain\" || {", script, StringComparison.Ordinal);
+        Assert.Contains("    leads INPUT \"$host_chain\" || {", script, StringComparison.Ordinal);
 
         Assert.Contains("iptables -w -C DOCKER-USER -j \"$chain\"", script, StringComparison.Ordinal);
         Assert.Contains("iptables -w -C INPUT -j \"$host_chain\"", script, StringComparison.Ordinal);

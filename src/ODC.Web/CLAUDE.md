@@ -269,7 +269,10 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   (`ActivationOptions`, `SigningOptions`) — and an `IValidateOptions<T>` when a value is unsafe outside Development;
   `Program` runs the checks right after `Build()`, before migrations, seeding and operator commands. Whatever fails up to
   there is a setting: the start and a command alike name it and exit 2 (`OperatorCommands.DescribeRefusal`, review R4-W05), which
-  systemd does not repeat (`StartRefusalTests`); a later failure of the start throws and is repeated.
+  systemd does not repeat (`StartRefusalTests`); a later failure of the start (a database that does not answer) is logged as fatal and ends with exit 1, which is repeated — never an
+  exception nobody handles: that is an abort, and the system may write the memory of an aborted process to a file. The first
+  line of `Program` tells Linux not to dump the process at all (`MemoryDumps` of `ODC.Processing.Core`, which the processing
+  service calls too; `ODC_ALLOW_MEMORY_DUMPS=true` leaves the dumps on; security test W4A-02).
 - Cookies: `__Host-Http-` prefix (RFC 10017 §6.1.3.2: set only by the server; a browser that does not know it applies the
   rules of `__Host-`), `Secure`, `HttpOnly`, `Path=/` (written out: the default is `/o/{code}` there, which a browser
   refuses; review PIPE-01, `CookieTests`), `SameSite=Strict`, never `Lax` (the owner's

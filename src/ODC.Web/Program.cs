@@ -1,6 +1,7 @@
 using System.Globalization;
 using ODC.Platform.Infrastructure;
 using ODC.Platform.Modules;
+using ODC.Processing.Core.Security;
 using ODC.SharedKernel.Localization;
 using ODC.Web.BackChannel;
 using ODC.Web.Composition;
@@ -9,6 +10,10 @@ using ODC.Web.Logging;
 using ODC.Web.Realtime;
 using ODC.Web.Telemetry;
 using Serilog;
+
+// Before a secret is read: the system is told not to write this process's memory to a file, whatever ends it (security
+// test of 2026-12-28, W4A-02).
+MemoryDumps.Disable(Environment.GetEnvironmentVariable(MemoryDumps.AllowVariable));
 
 // Ukrainian outside of requests too (background services, startup), whatever the server OS language is.
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.GetCultureInfo(Languages.CultureOf(Languages.Ukrainian));
@@ -119,12 +124,13 @@ catch (Exception exception) when ((command is not null || !configured) && except
     await Console.Error.WriteLineAsync(OperatorCommands.DescribeRefusal(exception, start: command is null));
     return 2;
 }
-#pragma warning disable S2139 // Logged for the operator, and thrown on: the process must end as a failed one.
 catch (Exception exception) when (exception is not HostAbortedException)
-#pragma warning restore S2139
 {
+    // Logged for the operator and ended as a failed start, which a service manager repeats (any code but 2). Never thrown
+    // on: an exception nobody handles ends the process with an abort, and the system may then write its memory, with
+    // every secret in it, to a file (security test of 2026-12-28, W4A-02).
     Log.Fatal(exception, "The application failed to start");
-    throw;
+    return 1;
 }
 finally
 {

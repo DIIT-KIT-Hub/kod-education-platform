@@ -21,7 +21,8 @@ dotnet test tests/ODC.Web.UnitTests -c Lead --no-build
   `JwtKeyHealthCheckTests`: degraded while a signing key in hardware makes no signature; `BackupHealthCheckTests`: a failed or old
   scheduled backup);
 - the messages between servers (`BackplaneTests`: the settings, the readiness);
-- a start with wrong settings, as a process of its own: exit 2 and the settings named (`StartRefusalTests`);
+- a start that cannot go on, as a process of its own (`StartRefusalTests`: wrong settings are named and exit 2; a database
+  that does not answer is a fatal line and exit 1, never an exception nobody handles — security test W4A-02);
 - settings validation (`SettingsValidationTests`: what outside Development stops the start, the first administrator's
   address by the rule of every account — R4-Z03 —, a sender address with a name refused naming `Email:FromName` — R4-X06
   —, `Organizations:SeparateRoles=false` with the master's application role or an administration account refused in

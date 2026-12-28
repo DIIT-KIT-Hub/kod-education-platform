@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
+using ODC.Processing.Core.Security;
 using ODC.Processing.Hosting;
 
 namespace ODC.Processing;
@@ -21,6 +22,10 @@ internal static class Program
     /// <returns>The exit code.</returns>
     private static async Task<int> Main(string[] args)
     {
+        // Before the key is read: the memory of this process, with the files of people under way, is written to no file
+        // (security test of 2026-12-28, W4A-02).
+        MemoryDumps.Disable(Environment.GetEnvironmentVariable(MemoryDumps.AllowVariable));
+
         try
         {
             await using var app = ProcessingApplication.Build(args);

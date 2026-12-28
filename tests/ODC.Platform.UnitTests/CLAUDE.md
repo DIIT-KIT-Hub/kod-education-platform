@@ -142,6 +142,9 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   (`TestRunTests`);
 - the request log (`RequestLoggingTests`: the scope, no text of a request, the level of each outcome) and the lines anybody
   can cause (`LogThrottleTests`: RATE-06);
+- which process warns of a protection nobody set (`MissingProtectionsTests`: backups the worker, the scan the web process);
+- the refusal of memory dumps (`MemoryDumpsTests`: on Linux the process is not dumped unless `ODC_ALLOW_MEMORY_DUMPS=true`,
+  elsewhere nothing is done: security test W4A-02);
 - the addresses the server may call (`Infrastructure/Net/PublicAddressesTests`: only public ones, also after the name is
   resolved);
 - the maintenance (`Shared/MaintenanceWindowTests`: the phases of a window by the clock, an end that comes by itself or waits for a

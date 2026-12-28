@@ -379,7 +379,10 @@ One process that does everything is the default and stays supported; everything 
   `odc-worker`. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
   several networks, and Docker answers a name with an address of any of them (found live: the renewals were refused). A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
   of the containers' ways out and closes the machine itself to every network of the project, the internal ones too (the
-  gateway of each is an address of the machine: security test S11-01).
+  gateway of each is an address of the machine: security test S11-01). A network that is not internal and has no ports of
+  its own (`edge`, one that only publishes a port, a companion's) lets nothing leave its bridge; an `apply` first finishes
+  one that was cut off, so rules in force never go before the new ones stand; `check` also fails while a rule stands
+  before the stack's (W4A-03, W4A-06, W4A-07).
 
 ### Maintenance mode
 
@@ -1052,7 +1055,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
   `OrganizationMiddleware`). Every 429 and 503 names when to try again in `Retry-After` (`Error.RetryAfter`, else 10 s:
   `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s; the proxy's
-  own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`). Strict CSP
+  own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`), and while the
+  application does not answer at all the proxy says 503 `unavailable` with `Retry-After: 15` itself, a page for a person
+  and the problem for a program, instead of nginx's 502 and 504 (security test W4A-01). Strict CSP
   (`SecurityHeadersMiddleware`, one
   constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
   'unsafe-inline'` for the sanitized news HTML — the Tiptap editors run with `injectCSS: false` and their base styles
@@ -1109,9 +1114,12 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   Development, not refusals (a trial needs both; security test S11-04, S11-05): active accounts at `@odc.local` with a
   password (`DatabaseInitializer.ReportDemoAccountsAsync`: demo accounts share one password) and `Email:PickupDirectory`
   (`SmtpEmailSender`: the codes lie in a folder, which the sender creates for its account alone).
+  **No memory dump, no abort** (security test W4A-02): the first line of `Program` tells Linux not to dump the process
+  (`MemoryDumps` of `ODC.Processing.Core`, the processing service too; `ODC_ALLOW_MEMORY_DUMPS=true` leaves the dumps on),
+  and a start that fails after its settings were accepted is logged as fatal and returns 1, never thrown on.
   Three more warnings of such a start name what protects the cabinet and is missing (security review of 2026-12-28, R1, R8, R9;
   `DatabaseInitializer.ReportMissingProtections`, `ReportClocksAsync`): no scheduled backups
-  (`Organizations:Backups:Schedule:Enabled`), no malware scan (`Storage:Antivirus:Host`), and clocks of the application and the
+  (`Organizations:Backups:Schedule:Enabled`; told by the process that does the background work), no malware scan (`Storage:Antivirus:Host`; told by the process that takes files from people: `MissingProtections`), and clocks of the application and the
   PostgreSQL server more than 5 s apart. Under systemd the secrets are encrypted credentials (`ServiceCredentials`: a file per setting in
   `$CREDENTIALS_DIRECTORY`, above every source but the command line; audit OPS-04). The first administrator is seeded only into a master without other accounts. Before the
   settings, `Hosting/RuntimeVersion` checks the runtime (review R7-V03): outside Development the start and every

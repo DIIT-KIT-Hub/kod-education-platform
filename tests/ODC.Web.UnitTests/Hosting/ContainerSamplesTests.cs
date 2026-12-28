@@ -150,7 +150,7 @@ public sealed class ContainerSamplesTests
         Assert.Contains("        add_header Retry-After 5 always;", sample);
 
         // The application never sees this answer, so its header of the transport security is named here (RFC 6797 §7.1).
-        Assert.Equal(3, sample.Count(static line => line == "        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"));
+        Assert.Equal(5, sample.Count(static line => line == "        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"));
         Assert.Contains(sample, static line => line.StartsWith("        return 429 '{", StringComparison.Ordinal) && line.Contains("\"code\":\"too_many_requests\"", StringComparison.Ordinal));
     }
 
@@ -162,6 +162,24 @@ public sealed class ContainerSamplesTests
         // Said once, outside every server: the default server, which answers a request for another name than its TLS
         // session asked for, has no place of its own to say it (security test of 2026-12-28, S1-01).
         Assert.Equal(["server_tokens off;"], sample.Where(static line => line.Contains("server_tokens", StringComparison.Ordinal) && !line.TrimStart().StartsWith('#')));
+    }
+
+    [Fact]
+    public void A_silent_connection_is_given_up_after_the_same_time_whatever_its_name()
+    {
+        // Security test of 2026-12-28, W4A-08: the wait for the first request of a connection is timed by the default
+        // server of its port, which named no time, so the cabinet's 15 s held only from the second request on.
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+        var servers = sample
+            .Select(static (line, index) => (line, index))
+            .Where(static pair => pair.line == "server {")
+            .Select(pair => sample.Skip(pair.index + 1).TakeWhile(static line => line != "}").ToList())
+            .ToList();
+        var defaults = servers.Where(static server => server.Any(static line => line.EndsWith(" default_server;", StringComparison.Ordinal))).ToList();
+
+        Assert.Equal(2, defaults.Count);
+        Assert.All(defaults, static server => Assert.Contains("    client_header_timeout 15s;", server));
+        Assert.Contains(servers, static server => server.Contains("    http2 on;") && server.Contains("    client_header_timeout 15s;"));
     }
 
     [Fact]
@@ -207,6 +225,68 @@ public sealed class ContainerSamplesTests
 
         // The proxy knows neither the mode nor the planned end, and says nothing of them.
         Assert.False(problem.RootElement.TryGetProperty("maintenance", out _));
+    }
+
+    [Fact]
+    public void An_application_that_does_not_answer_is_a_503_of_the_proxy_with_the_moment_to_try_again()
+    {
+        // Security test of 2026-12-28, W4A-01: with the web process or the authentication server stopped, starting or
+        // silent, nginx answered its own 502 or 504: a page in HTML for a program too, with no moment to try again and
+        // none of the headers.
+        const string Before = "        return 503 '";
+        const string After = "';";
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+
+        Assert.Contains("    error_page 502 504 $odc_unavailable;", sample);
+
+        // A page for a person and the problem for a program, divided exactly as during the maintenance.
+        var map = sample.IndexOf("map \"$request_method:$uri\" $odc_unavailable {");
+        var maintenance = sample.IndexOf("map \"$request_method:$uri\" $odc_maintenance {");
+        Assert.True(map >= 0, "The answers are not told apart.");
+        Assert.Equal("    default @odc_unavailable_problem;", sample[map + 1]);
+        Assert.Equal(sample[maintenance + 2].Replace("@odc_maintenance_page", "@odc_unavailable_page", StringComparison.Ordinal), sample[map + 2]);
+
+        Assert.All(
+            ["@odc_unavailable_problem", "@odc_unavailable_page"],
+            name =>
+            {
+                var answer = LocationOf(sample, name);
+
+                // Longer than the client waits by itself: a request that was sent on may have been carried out.
+                Assert.Contains("        add_header Retry-After 15 always;", answer);
+                Assert.Contains("        add_header Cache-Control no-store always;", answer);
+                Assert.Contains("        add_header X-Content-Type-Options nosniff always;", answer);
+                Assert.Contains("        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;", answer);
+                Assert.Contains(answer, static line => line.StartsWith("        add_header Content-Security-Policy \"default-src 'none'; style-src 'unsafe-inline';", StringComparison.Ordinal) && line.EndsWith(" always;", StringComparison.Ordinal));
+
+                // No type by the address asked for, and nothing read from a file that may be missing.
+                Assert.Contains("        types { }", answer);
+                Assert.DoesNotContain(answer, static line => line.Contains("try_files", StringComparison.Ordinal) || line.Contains("root ", StringComparison.Ordinal));
+                var returned = Assert.Single(answer, static line => line.TrimStart().StartsWith("return ", StringComparison.Ordinal));
+                Assert.StartsWith(Before, returned, StringComparison.Ordinal);
+                Assert.EndsWith(After, returned, StringComparison.Ordinal);
+            });
+
+        var problemAnswer = LocationOf(sample, "@odc_unavailable_problem");
+        var text = problemAnswer.Single(static line => line.StartsWith(Before, StringComparison.Ordinal));
+        using var problem = JsonDocument.Parse(text[Before.Length..^After.Length]);
+        Assert.Contains("        default_type application/problem+json;", problemAnswer);
+        Assert.Equal(503, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal("unavailable", problem.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("detail").GetString()));
+
+        var pageAnswer = LocationOf(sample, "@odc_unavailable_page");
+        var page = pageAnswer.Single(static line => line.StartsWith(Before, StringComparison.Ordinal))[Before.Length..^After.Length];
+        Assert.Contains("        default_type text/html;", pageAnswer);
+        Assert.Contains("        charset utf-8;", pageAnswer);
+        Assert.Contains("<html lang=\"uk\">", page, StringComparison.Ordinal);
+        Assert.Contains("<section lang=\"en\">", page, StringComparison.Ordinal);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex\">", page, StringComparison.Ordinal);
+
+        // The text stands between apostrophes of nginx, and the page needs nothing but itself.
+        Assert.All(
+            ["'", "<script", "http://", "https://", "@import", "url(", "src=", "href=", "mailto:"],
+            outside => Assert.DoesNotContain(outside, page, StringComparison.OrdinalIgnoreCase));
     }
 
     [Theory]
