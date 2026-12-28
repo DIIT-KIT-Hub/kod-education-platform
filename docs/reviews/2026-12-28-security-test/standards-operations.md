@@ -790,9 +790,11 @@ The ETSI documents serve here only as technical baselines. Nothing below says, o
 qualified in the European Union. Signatures made with file keys are advanced signatures based on a qualified certificate
 (УЕП), and the interface says so in its main places.
 
-A limit for the whole section: no genuine signature was used live. s9 sent self-signed and broken files, and all of its live
-work went through the import of documents, not through signing in a route. What concerns genuine signatures is therefore by reading,
-supported by the repository's tests on real samples (`SignatureSampleTests`, run in CI, not by me).
+A limit for the whole section: nobody signed in a route, since that needs a qualified key. s9 sent self-signed and broken files; the
+second pass, s9b, sent the repository's genuine samples (198 files, all ДСТУ 4145) and altered copies of them, but only through the
+import of documents, which runs the verifier's readers and the manufacturer's library and not the rules of a route. What concerns a
+signature added to a route is therefore by reading, supported by the repository's tests on real samples (`SignatureSampleTests`, run in
+CI, not by me).
 
 ### 5.1 ETSI EN 319 102-1 (validation)
 
@@ -947,7 +949,9 @@ scope repeats the exception of art. 2 of the law.
 | 798 п. 3–4 | When a public body may use the advanced signature | **Operator's duty** | Its lawyer |  |
 
 **National algorithms.** ДСТУ 4145 (signature) and ДСТУ 7564 (hash) are supported through the manufacturer's library, pinned by SHA-256. By
-reading and by the repository's tests; not tried live, since that needs a real key (R17).
+reading and by the repository's tests, and live through the import of genuine samples and of altered copies of them (s9b: every
+genuine one verified, no altered one reached the line of its original); signing with them was not tried, since that needs a real key
+(R17).
 
 ## 6. Records management
 
@@ -1245,7 +1249,7 @@ of the Docker benchmark (4.9, 5.8, 5.15) and nothing else are accepted as they a
 | R14 | Long-term proof was never tried with a real authority or an independent verifier; copies cover PDF and CAdES only; no end dates of algorithms | Try a real time-stamp authority and an independent RFC 4998 verifier before anybody relies on it; verify the archive imprint of every form; keep a dated table of algorithms | medium | ETSI/RFC: Algorithms; ETSI/RFC: Long-term data; ETSI/RFC: Archive time-stamps; ETSI/RFC: CAdES B-LT; ETSI/RFC: CAdES B-LTA (not met); ETSI/RFC: XAdES B-LTA; ETSI/RFC: RFC 3161, asking; ETSI/RFC: RFC 4998, exchange (not met); ETSI/RFC: Extending signatures; ETSI/RFC: Watching algorithms; 5.6: Formats |
 | R15 | A few texts call a signature made with a file key, or its key, "qualified" | Correct `StartAcquaintanceDialog.tsx:125`, `Identification.tsx:157`, `SignPage.tsx:132`, `documents-external.tsx:12`, `docs/SIGNING.md:3`; check what name of the tool the signature files carry | small | 5.6: 1 ч. 1 п. 27, 59; 5.6: 5 |
 | R16 | Open questions of law: days off, forms, requisites, renewal of stamps, refusals, statistics | Put the 14 questions of `docs/OPEN-QUESTIONS.md` and those named here to a lawyer; then change terms and texts | small (code), a lawyer's work | 5.6: 26 ч. 4; 5.6: 5; 6: 101–128; 6: 162–173; 6: ДСТУ 4163:2020, layout of documents; 6: Statistics (not met); 6: 21–23 |
-| R17 | Genuine and altered genuine signatures, ДСТУ and shadow documents were never tried live | A person with a real key signs samples of every form; run the known attack files against them; warn when a PDF to be signed holds hidden layers | small to medium | attack: Shadow: hide |
+| R17 | Genuine and altered genuine signatures were tried live only through the import (s9b), never in a route (shadow updates of a genuine signed PDF among them); no genuine ECDSA or RSA sample exists to try | A person with a real key signs samples of every form; run the known attack files against them; warn when a PDF to be signed holds hidden layers | small to medium | attack: Shadow: hide |
 | R18 | PostgreSQL in the stack logs neither connections nor changes of structure; checksums are not named | Set `log_connections`, `log_disconnections`, `log_statement=ddl` and a line prefix in `compose.yaml`; confirm checksums; consider pgAudit | small | AU-12; CIS PostgreSQL 1.4; CIS PostgreSQL 3.1.20 (not met); CIS PostgreSQL 3.1.21 (not met); CIS PostgreSQL 3.1.22; CIS PostgreSQL 3.1.24; CIS PostgreSQL 3.1.25 (not met); CIS PostgreSQL 3.2 (not met); CIS PostgreSQL 4.8 (not met); 800-92: 5.1.1; A.8.15 Logging |
 | R19 | Signals without ready rules: alerts, boards, growth of the audit trail, telling installations of a flaw | Ship sample alert rules and one board; report the size of the trail; name a channel for security notices | medium | AU-4; AU-6(1); IR-4(1); IR-6(1); IR-6(3); SI-4(2); SI-4(5); MS-SS-5; 800-92: 4.4; 800-92: 5.3; DE.CM-03; DE.AE-06; A.8.6 Capacity; A.8.16 Monitoring |
 | R20 | One machine, one database, one storage; an update stops the cabinet | Describe and try a replica of PostgreSQL and a second machine; make migrations compatible with the version before | large | SA-24; 800-190: 4.3.4 Mixing of sensitivity levels; MS-SS-9; A.8.14 Redundancy; GDPR 32(1)(b); 8: Availability; 9.2: Single database; 9.2: Single machine; 9.2: Update without a stop (not met) |

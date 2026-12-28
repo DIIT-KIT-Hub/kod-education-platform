@@ -1,6 +1,6 @@
 #!/bin/bash
 # Uploads cut by the client, and by a crash of web in the middle of the body and shortly after it; then the same request again.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
 O=/root/pen-state/w4a/out; until_file(){ for i in $(seq 1500); do [ -f $O/$1 ] && return; sleep 0.02; done; }
 left(){ if [ $1 = doc ]; then echo "   saved: $(q odc_org_org "select count(*) from documents where title='W4A cut $(cat $O/id)'") reservations $(q odc_org_org "select count(*) from storage_reservations") files $(docker compose exec -T worker sh -c 'find /var/lib/odc/storage -type f | wc -l') tmp $(docker compose exec -T worker sh -c 'find /var/lib/odc/storage -name "*.tmp*" | wc -l')"
   else echo "   saved: $(q odc_org_org "select count(*) from chat_messages where client_id='$(cat $O/id)'") reservations $(q odc_org_org "select count(*) from storage_reservations") files $(docker compose exec -T worker sh -c 'find /var/lib/odc/storage -type f | wc -l') tmp $(docker compose exec -T worker sh -c 'find /var/lib/odc/storage -name "*.tmp*" | wc -l')"; fi; }

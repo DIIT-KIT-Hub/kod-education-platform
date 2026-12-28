@@ -1,6 +1,6 @@
 #!/bin/bash
 # The proposed correction of W4A-03 on a copy of the script (the repository's and the stack's stay as they are).
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
 cat > $T/finish <<'X'
 # Finishes what an "apply" cut off after its new rules were in force left undone: they take the names of the old ones.
 # A chain a table leads to is whole, because its jump is put only once it is filled.

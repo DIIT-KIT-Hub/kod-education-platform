@@ -1,6 +1,6 @@
 #!/bin/bash
 # clamd and the processing service away: one attempt per kind, several at once, what stays behind, readiness, return.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
 [ -f /root/pen-state/w4a/out/jar-c.json ] || n session.mjs login c clerk@odc.local
 n session.mjs login a s.tkachuk@odc.local; n session.mjs login b t.petrenko@odc.local
 echo "== whole"; for k in doc chat image; do n upload.mjs $([ $k = doc ] && echo c || echo a) $k 1 whole; done

@@ -501,7 +501,7 @@ top10.owasp.org/2025. A category is Partly when any requirement under it is open
 | A02 | Security misconfiguration | Partly | live S1, S4, S11 | Headers, methods, debug pages, default accounts held (S1). Open: firewall applied by hand (S4-F1), development settings and symbols in the image, proxy answers without HSTS, no `security.txt` **Remedy:** small each: ASVS 13.2.4, 15.2.3, 3.4.1. |
 | A03 | Software supply chain failures | Partly | live S11 | Locked packages, pinned actions and images, attested releases, SBOM, daily advisories. Open: the stack is built from a branch without attestation, system packages are not scanned (S11-03) **Remedy:** small: ASVS 15.2.1. |
 | A04 | Cryptographic failures | Partly | live S1, S4 | TLS, storage and tokens are sound (section 8). Open: no pepper, RSA PKCS#1 v1.5 in the wrap of the key ring, plain HTTP behind the proxy, no inventory **Remedy:** medium: ASVS 11.3.1, 12.3.1, 11.1.2. |
-| A05 | Injection | Met | live S3/S3b, S5, S9 | SQL, search, formulas, HTML, XML and headers held. Script did not run in a real browser from chats; other places are still being tried (S3c) |
+| A05 | Injection | Met | live S3/S3b, S5, S9 | SQL, search, formulas, HTML, XML and headers held. Script did not run in a real browser from chats, news, titles, tags or file names (S3c) |
 | A06 | Insecure design | Met | live S8 | Threat model, limits, state machines; no finding in S8. Races S5-01 fixed, S5-S1 withdrawn (already locked) |
 | A07 | Authentication failures | Partly | live S2/S2b | Throttles, one-time codes, passkeys, rotation, time-outs held live. Open: no end after 100 failures, a small embedded list, passkeys not required of administrators **Remedy:** small to medium: N19, ASVS 6.2.4, 6.3.3. |
 | A08 | Software or data integrity failures | Met | live S2/S2b, S9, S11 | Signed releases, checked signing library, no unsafe deserialization, keyed audit chain. S9-01 fixed in the working tree |
@@ -530,11 +530,11 @@ owasp.org/API-Security/editions/2023.
 ## 3. OWASP Web Security Testing Guide: what was tested
 
 The latest tagged release is 4.2; version 5.0 is in development. The numbering below is that of the development branch's
-checklist, read on the day of this report, since 4.2 lacks many of today's subjects. 133 rows: 80 live, 9 partly live, 25 by reading only, 2 not tested, 17 not applicable.
+checklist, read on the day of this report, since 4.2 lacks many of today's subjects. 133 rows: 86 live, 4 partly live, 24 by reading only, 2 not tested, 17 not applicable.
 
 The table shows coverage and not success: "live" means that a stream sent real requests for the subject, not that every case of
-the guide was run. S3c, the pass in a real browser, was still running when this was written; what it had not finished is
-marked as pending.
+the guide was run. S3c, the pass in a real browser, finished after the first version of this table; its rows were
+brought up to date from its report.
 
 | Category | Test | Coverage | Where, or why not |
 | --- | --- | --- | --- |
@@ -570,7 +570,7 @@ marked as pending.
 | ATHN | 02 lock-out | live | S2, S2b |
 | ATHN | 03 bypass | live | S1, S2, S6 |
 | ATHN | 04 remembered password | not applicable | No such function; the known device is S2b |
-| ATHN | 05 browser cache | partly live | Headers in S1; back button in S3c still pending |
+| ATHN | 05 browser cache | live | Headers in S1; the back button and the page cache after a sign-out in a real browser (S3c, item 6) |
 | ATHN | 06 weak methods | live | S2 |
 | ATHN | 07 security questions | not applicable | None |
 | ATHN | 08 change and reset | live | S2, S2b |
@@ -637,14 +637,14 @@ marked as pending.
 | BUSL | 09 malicious files | live | S3b, S9 |
 | BUSL | 10 payment | not applicable | None |
 | BUSL | 11 denial of inventory | not applicable | None |
-| CLNT | 01 script injection | partly live | Chats held in a real browser; other places pending in S3c |
+| CLNT | 01 script injection | live | Chats, the news body, titles, tags, names and file names held in a real browser (S3c, items 2–3) |
 | CLNT | 02 JavaScript execution | by reading only | S10 |
-| CLNT | 03 HTML injection | partly live | As CLNT-01 |
+| CLNT | 03 HTML injection | live | As CLNT-01 |
 | CLNT | 04 redirect | live | S1; S10 read |
-| CLNT | 05 CSS injection | partly live | Sanitizer in S3; overlay pending in S3c |
+| CLNT | 05 CSS injection | live | Sanitizer in S3; a stored style cannot draw an overlay in a real browser (S3c, items 3 and 8) |
 | CLNT | 06 resource manipulation | by reading only | S10 |
 | CLNT | 07 CORS | live | S1 |
-| CLNT | 08 clickjacking | partly live | Headers in S1; a real frame pending |
+| CLNT | 08 clickjacking | live | Headers in S1; framed from another origin the document was opaque (S3c, item 8) |
 | CLNT | 09 WebSockets | live | S1 |
 | CLNT | 10 messaging | by reading only | S10 |
 | CLNT | 11 browser storage | by reading only | S10 |
@@ -654,7 +654,7 @@ marked as pending.
 | CLNT | 15 DOM clobbering | by reading only | S10 |
 | CLNT | 16 cross-site leaks | by reading only | Headers only |
 | CLNT | 17 client path traversal | by reading only | S10 |
-| CLNT | 18 service workers | by reading only | S10; pending in S3c |
+| CLNT | 18 service workers | live | S10; none registered, the workers' own policies read live (S3c, item 6) |
 | CLNT | 19 DNS rebinding | by reading only | `AllowedHosts`; unknown names refused by the proxy in S1 |
 | CLNT | 20 server-sent events | not applicable | None |
 | APIT | 01 reconnaissance | live | S1, S6 |
@@ -1097,7 +1097,8 @@ gain, how likely it is, and the effort; it is a judgement and not a score.
 - **The fixes made after the tests.** They were read in the working tree and not tried on the stack, and no build or test was run.
 - **Real devices and providers**: sign-in through an OpenID provider or a directory, push, Telegram, delivery of a webhook to a
   receiver, storage in S3, a passkey of a real device, device-bound sessions in a real browser. No stream had them.
-- **The browser pass S3c** was unfinished: news and other stored content, the PDF viewer, framing, the back button, service workers.
+- **The browser pass S3c** left one thing untried: a PDF near the strict reader's limits in the signing window (S10-06), which needs a
+  qualified key to open.
 - **A public deployment**: its certificate, DNS, mail signing, host hardening, clocks, alerts and who receives them.
 - **Port 80**: the redirect was read in the configuration and not tried.
 - **Request smuggling of the CL.0 kind** was not excluded by S1.

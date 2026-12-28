@@ -1,6 +1,6 @@
 #!/bin/bash
 # Do packets of the networks without a rule of their way out leave the machine? Counted at the outer interface, one name-reserved target.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
 OUT=$(ip route show default | awk '{print $5}'); echo "outer interface $OUT"
 for x in odc-stack_egress-forward odc-stack_edge odc-stack_egress-dashboards; do docker network inspect $x --format '{{.Name}} internal={{.Internal}} {{json .Options}} containers={{len .Containers}}'
   S=$(docker network inspect $x --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}')

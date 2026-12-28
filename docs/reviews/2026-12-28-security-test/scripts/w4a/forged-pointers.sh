@@ -1,8 +1,8 @@
 #!/bin/bash
 # Valid-looking forged pointers (with "v":1), sent as odc_web while real rows wait:
 # each waiting row named 10 times more, processed rows replayed, unknown rows and databases, 1000 in all or more.
-W=/mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a
-RUN=/mnt/c/Users/hlib.shpuryk/AppData/Local/Temp/claude/s/952842406238/scratchpad/pentest/tools/run.sh
+W=/mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a
+RUN=/mnt/c/Users/USER/AppData/Local/Temp/claude/s/952842406238/scratchpad/pentest/tools/run.sh
 TO="${1:?recipient}"; N=20; L=/root/pen-state/w4a/out/bodies.txt
 cd /root/odc/deploy/stack || exit 1
 q(){ bash $W/sql.sh "$1" "$2"; }

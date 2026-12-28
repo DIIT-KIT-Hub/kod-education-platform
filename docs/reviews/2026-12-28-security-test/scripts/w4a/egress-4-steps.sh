@@ -1,6 +1,6 @@
 #!/bin/bash
 # Deterministic: after every call of iptables that "apply" makes, is a whole pair of chains in force?
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
 mkdir -p $T/step; cat > $T/step/iptables <<'X'
 #!/bin/bash
 /usr/sbin/iptables "$@"; r=$?

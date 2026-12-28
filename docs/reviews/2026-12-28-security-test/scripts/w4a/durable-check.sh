@@ -1,6 +1,6 @@
 #!/bin/bash
 # Compares what durable.mjs was told with what the database and the storage hold. usage: durable-check.sh OUT
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
 J=/root/pen-state/w4a/out/$1; T=/root/pen-state/w4a/out/check.sql
 python3 - "$J" > $T <<'PY'
 import json,sys

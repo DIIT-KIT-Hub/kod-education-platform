@@ -1,6 +1,6 @@
 #!/bin/bash
 # Two services away at once.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
 off(){ echo "== $* away"; docker compose stop "$@" >/dev/null 2>&1; }; on(){ docker compose start "$@" >/dev/null 2>&1; healthy "$@"; }
 notes(){ q odc_org_org "select coalesce(sum(count),0) from notifications where kind='ChatMessage' and entity_id='$1' and user_id=(select id from members where email='$2')"; }
 off auth valkey; n session.mjs read b; n session.mjs renew a; n negotiate.mjs b; ready web worker; on auth valkey; n session.mjs renew a; n negotiate.mjs b

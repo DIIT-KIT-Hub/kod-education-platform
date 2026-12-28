@@ -1,5 +1,5 @@
 # Shared by the firewall scripts.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
 SH=${SH:-/root/odc/deploy/stack/stack-egress.sh}; IMG=node:24-bookworm-slim; T=/root/pen-state/w4a/fw; mkdir -p $T/bin
 nets(){ docker network ls --filter label=com.docker.compose.project=odc-stack --format '{{.Name}}' | sort; }
 gw(){ docker network inspect "$1" --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}'; }

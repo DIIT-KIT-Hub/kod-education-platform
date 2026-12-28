@@ -1,6 +1,6 @@
 #!/bin/bash
 # "apply" again and again, cut off at each step, a network made later, a chain of Docker emptied, "remove". Ends applied.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
 listen; E=odc-stack_edge; A=odc-stack_egress-av; GE=$(gw $E):18999; GA=$(gw $A):18999
 sh $SH apply >/dev/null; chk
 echo "== 20 times apply under a loop"; watch; t=$(date +%s); for i in $(seq 20); do sh $SH apply >/dev/null || echo "apply $i failed"; done; echo "   20 applies in $(( $(date +%s)-t ))s"; unwatch; chk
@@ -13,4 +13,4 @@ echo "== a network made after apply"; docker network create --label com.docker.c
 echo "== DOCKER-USER emptied, as a restart of Docker may do"; iptables -F DOCKER-USER; chk; reach $A example.com:80; sh $SH apply >/dev/null; chk
 echo "== an ACCEPT put before the rules"; iptables -I INPUT 1 -i "$(ip -o -4 addr | grep -F " $(gw $E)/" | awk '{print $2}')" -j ACCEPT; reach $E $GE; chk; iptables -D INPUT 1; reach $E $GE
 echo "== remove"; sh $SH remove; echo "   left: $(iptables -S | grep -c ODC-EGRESS)"; chk; sh $SH apply >/dev/null; chk; jumps
-ps -p 1 -o comm=; systemd-analyze verify /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/deploy/stack/odc-stack-egress.service 2>&1 | tail -5
+ps -p 1 -o comm=; systemd-analyze verify /mnt/c/Users/USER/Documents/kod-education-platform/deploy/stack/odc-stack-egress.service 2>&1 | tail -5

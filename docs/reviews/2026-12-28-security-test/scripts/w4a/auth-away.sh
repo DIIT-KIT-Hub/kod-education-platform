@@ -1,6 +1,6 @@
 #!/bin/bash
 # The authentication server paused, crashed, restarted and cut off from web: other people meanwhile, the same session afterwards.
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/lib.sh
 n session.mjs login a s.tkachuk@odc.local; n session.mjs login b t.petrenko@odc.local
 echo "== pause"; docker compose pause auth >/dev/null 2>&1
 n session.mjs hang a b 15; n session.mjs hang a b 45

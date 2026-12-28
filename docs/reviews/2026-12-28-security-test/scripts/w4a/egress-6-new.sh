@@ -1,7 +1,7 @@
 #!/bin/bash
 # The corrected script of the repository: whole after every step also after a cut at any late step; edge without a way out; a foreign ACCEPT.
-export SH=/mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/deploy/stack/stack-egress.sh
-. /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
+export SH=/mnt/c/Users/USER/Documents/kod-education-platform/deploy/stack/stack-egress.sh
+. /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/egress-lib.sh
 sha256sum $SH | cut -c1-12; sh $SH apply | tail -4; chk; mkdir -p $T/step
 cat > $T/step/iptables <<'X'
 #!/bin/bash

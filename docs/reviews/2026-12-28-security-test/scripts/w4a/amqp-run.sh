@@ -6,5 +6,5 @@ docker run --rm --network odc-stack_bus --memory 256m \
   -e BODY="${BODY:-}" -e BIG="${BIG:-}" \
   -v /root/odc-state/ca/ca.crt:/ca/ca.crt:ro \
   -v "/root/odc-state/secrets/$ROLE/Broker__Password:/pw:ro" \
-  -v /mnt/c/Users/hlib.shpuryk/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/amqp.mjs:/amqp.mjs:ro \
+  -v /mnt/c/Users/USER/Documents/kod-education-platform/docs/reviews/2026-12-28-security-test/scripts/w4a/amqp.mjs:/amqp.mjs:ro \
   node:24-bookworm-slim node /amqp.mjs "$U" /pw "$@"
