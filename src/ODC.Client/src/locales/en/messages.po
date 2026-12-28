@@ -26937,10 +26937,6 @@ msgstr "Document templates"
 msgid "Шаблонів ще немає"
 msgstr "No templates yet"
 
-#: src/app/layout/AppShell.tsx
-msgid "Швидка навігація"
-msgstr "Quick navigation"
-
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Ширина"

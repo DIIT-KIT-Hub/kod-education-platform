@@ -1,7 +1,6 @@
 /*
  * The layout of the signed-in pages. Mobile-first:
- *   < 768   phones: top bar + bottom tab bar (like the Diia mobile app)
- *   768+    tablets: top bar + drawer menu
+ *   < 1024  phones and tablets: a top bar whose burger opens the menu as a drawer; nothing stands at the bottom
  *   1024+   laptops and desktops: persistent sidebar, collapsible to an icon rail (<html data-sidebar="collapsed">)
  */
 
@@ -33,7 +32,7 @@
 
 .main {
     min-width: 0;
-    padding: var(--ds-space-5) var(--ds-gutter) calc(6.5rem + env(safe-area-inset-bottom));
+    padding: var(--ds-space-5) var(--ds-gutter) calc(var(--ds-space-8) + env(safe-area-inset-bottom));
     outline: none;
 }
 
@@ -59,7 +58,7 @@
    height, so its last line stays in sight. */
 .page:has(> [data-fill]) {
     /* The top bar with its hairline and the padding of the page. */
-    --_around: calc(12rem + 1px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+    --_around: calc(var(--ds-topbar-height) + 4.25rem + env(safe-area-inset-top) + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     height: calc(100dvh - var(--_around) - var(--ds-strip-height, 0px));
@@ -67,8 +66,11 @@
 }
 
 @media (min-width: 768px) {
+    .main {
+        padding-bottom: calc(var(--ds-space-12) + env(safe-area-inset-bottom));
+    }
     .page:has(> [data-fill]) {
-        --_around: calc(var(--ds-topbar-height) + 5.25rem + env(safe-area-inset-top));
+        --_around: calc(var(--ds-topbar-height) + 5.25rem + env(safe-area-inset-top) + env(safe-area-inset-bottom));
     }
 }
 
@@ -127,6 +129,42 @@
 /* Fingers need 44 px (WCAG 2.5.5); the mark itself is smaller. */
 .topbar .brand {
     min-height: 2.75rem;
+}
+
+/* The burger and the mark: the menu opens from the side its button stands at. */
+.topbarStart {
+    display: flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    min-width: 0;
+    /* The button's own padding: its icon stands on the edge of the page's text. */
+    margin-inline-start: -0.5rem;
+}
+
+.menuButton {
+    position: relative;
+    display: inline-flex;
+}
+
+/* Unread chats: the folded menu would hide their number. */
+.menuButton[data-unread]::after {
+    content: "";
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: var(--ds-radius-pill);
+    background: var(--ds-color-inverse);
+    box-shadow: 0 0 0 2px var(--ds-color-bg);
+    pointer-events: none;
+    animation: var(--ds-anim-pop-fast);
+}
+
+@media (forced-colors: active) {
+    .menuButton[data-unread]::after {
+        background: Highlight;
+    }
 }
 
 /* Sidebar (desktop) */
@@ -361,114 +399,11 @@
     gap: 0;
 }
 
-/* Bottom tab bar (phones) */
-.tabbar {
-    position: fixed;
-    z-index: var(--ds-z-header);
-    left: var(--ds-space-3);
-    right: var(--ds-space-3);
-    bottom: calc(var(--ds-space-3) + env(safe-area-inset-bottom));
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: 1fr;
-    gap: 0.25rem;
-    padding: 0.375rem;
-    border-radius: var(--ds-radius-xl);
-    background: color-mix(in srgb, var(--ds-color-surface) 88%, transparent);
-    backdrop-filter: saturate(1.4) blur(16px);
-    border: 1px solid var(--ds-color-border);
-    box-shadow: var(--ds-shadow-lg);
-    animation: var(--ds-anim-slide-up);
-}
-
-.tab {
-    display: grid;
-    justify-items: center;
-    gap: 0.15rem;
-    padding: 0.45rem 0.25rem;
-    border-radius: var(--ds-radius-lg);
-    color: var(--ds-color-text-muted);
-    font-size: var(--ds-fs-2xs);
-    font-weight: 700;
-    text-decoration: none;
-    transition:
-        background-color var(--ds-duration-base) var(--ds-ease-out),
-        color var(--ds-duration-base);
-}
-
-/* The narrowest phones: a short name («Чати») gave its button 34 px while the long ones took the rest. */
-@media (max-width: 359.98px) {
-    /* Equal columns are narrower than the longest name («Документи»): each button is as wide as its name and they share
-       what is left, so no name leaves its button. */
-    .tabbar {
-        display: flex;
-        gap: 0;
-        padding-inline: 0.25rem;
-    }
-    .tab {
-        flex: 1 1 auto;
-        min-width: 2.75rem;
-        padding-inline: 0;
-    }
-}
-
-.tab.active {
-    background: var(--ds-color-surface-3);
-    color: var(--ds-color-text);
-}
-
 /* A fill is not drawn in forced colours. */
 @media (forced-colors: active) {
-    .navLink.active,
-    .tab.active {
+    .navLink.active {
         outline: 2px solid Highlight;
         outline-offset: -2px;
-    }
-}
-
-.tab {
-    position: relative;
-}
-
-.tab .count {
-    position: absolute;
-    top: 0.15rem;
-    right: 18%;
-    min-width: 1rem;
-    margin: 0;
-    padding: 0 0.3rem;
-    font-size: var(--ds-fs-2xs);
-}
-
-@media (min-width: 768px) {
-    .tabbar {
-        display: none;
-    }
-    .main {
-        padding-bottom: var(--ds-space-12);
-    }
-}
-
-/* A small phone on its side (568 × 320, 667 × 375): the name stands beside its icon, so the bar takes one line of the
-   little height there is. */
-@media (min-width: 540px) and (max-width: 767.98px) and (max-height: 479.98px) {
-    .tabbar {
-        bottom: calc(var(--ds-space-1) + env(safe-area-inset-bottom));
-        padding: 0.125rem;
-    }
-    .tab {
-        grid-auto-flow: column;
-        place-content: center;
-        align-items: center;
-        gap: 0.375rem;
-        min-height: 2.75rem;
-        padding-block: 0;
-    }
-    .main {
-        padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-    }
-    .page:has(> [data-fill]) {
-        --_around: calc(9rem + 1px + env(safe-area-inset-top) + env(safe-area-inset-bottom));
     }
 }
 
@@ -760,8 +695,7 @@
 @media print {
     .topbar,
     .sidebar,
-    .sidebarToggle,
-    .tabbar {
+    .sidebarToggle {
         display: none !important;
     }
     .shell {

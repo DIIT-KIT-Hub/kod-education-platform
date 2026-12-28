@@ -8,8 +8,8 @@ export function Content() {
     return (
         <>
             <p>
-                To open your profile, click your name at the bottom of the side menu. On a phone, tap <Ui>Profile</Ui> in the bar at the
-                bottom of the screen.
+                To open your profile, click your name at the bottom of the main menu. On a phone or tablet, open the menu with the{" "}
+                <Ui>Menu</Ui> button first.
             </p>
             <p>
                 Your data and the look of the cabinet are on the <Ui>Profile</Ui> tab. The password and other ways to sign in are on the{" "}

@@ -46,9 +46,9 @@ function tipBeside(row: HTMLElement, text: string): RailTip {
 }
 
 /**
- * The layout of the signed-in pages. Mobile-first: phones get a top bar and a bottom tab bar, tablets a top bar and a
- * drawer, desktops (1024px+) a sidebar that collapses to an icon rail. The menu folds into sections (one open at a
- * time); the bell opens the notification panel.
+ * The layout of the signed-in pages. Mobile-first: phones and tablets get a top bar whose burger opens the menu as a
+ * drawer (there is no bar at the bottom), desktops (1024px+) a sidebar that collapses to an icon rail. The menu is the
+ * same everywhere and folds into sections (one open at a time); the bell opens the notification panel.
  * @returns The layout.
  */
 export function AppShell() {
@@ -185,16 +185,20 @@ export function AppShell() {
                 </button>
 
                 <header className={styles.topbar}>
-                    <Link className={styles.brand} to="/">
-                        <BrandMark compact className={styles.brandMark} />
-                        <strong>{t`КОД`}</strong>
-                    </Link>
-                    <div className={layout.row}>
-                        <NotificationTrigger variant="icon" />
-                        <Button variant="ghost" size="sm" iconOnly icon={Menu} popoverTarget="app-drawer">
-                            {t`Меню`}
-                        </Button>
+                    <div className={styles.topbarStart}>
+                        {/* The burger: the only way to the menu below 1024 px. The dot tells of unread chats, which the
+                            folded menu would hide. */}
+                        <span className={styles.menuButton} data-unread={counts["/chats"] > 0 ? "" : undefined}>
+                            <Button variant="ghost" size="sm" iconOnly icon={Menu} popoverTarget="app-drawer">
+                                {t`Меню`}
+                            </Button>
+                        </span>
+                        <Link className={styles.brand} to="/">
+                            <BrandMark compact className={styles.brandMark} />
+                            <strong>{t`КОД`}</strong>
+                        </Link>
                     </div>
+                    <NotificationTrigger variant="icon" />
                 </header>
 
                 <div id="app-drawer" ref={drawer} className={styles.drawer} popover="auto">
@@ -228,16 +232,6 @@ export function AppShell() {
                         <Outlet />
                     </div>
                 </main>
-
-                <nav className={styles.tabbar} aria-label={t`Швидка навігація`}>
-                    <NavLinks
-                        items={navigation.items.filter((item) => item.tabBar)}
-                        limit={5}
-                        counts={counts}
-                        linkClassName={styles.tab}
-                        activeClassName={styles.active}
-                    />
-                </nav>
             </div>
 
             <MaintenanceLive />

@@ -44,9 +44,8 @@ export function Content() {
             </p>
             <h2>The menu on a phone or tablet</h2>
             <p>
-                On a phone, a bar at the bottom of the screen has what you need most: home, documents, chats, news and profile. The{" "}
-                <Ui>Menu</Ui> button in the top bar opens the other sections. On a tablet, all sections are in this menu. The{" "}
-                <Ui>Notifications</Ui> button is in the top bar too.
+                On a phone or tablet the menu is folded away. The <Ui>Menu</Ui> button in the top bar opens it: the same sections and your
+                card as on a computer. The menu closes when you choose a page. The <Ui>Notifications</Ui> button is in the top bar too.
             </p>
             <h2>The current organization</h2>
             <p>

@@ -241,18 +241,29 @@ test.describe("experience", () => {
     test.describe("on a phone", () => {
         test.use({ viewport: { width: 375, height: 812 } });
 
-        test("the tab bar and the drawer navigate and nothing scrolls sideways", async ({ page, problems }) => {
+        test("the burger opens the whole menu, nothing stands at the bottom and nothing scrolls sideways", async ({ page, problems }) => {
             void problems;
             await signInPage(page, accounts.lviv);
-            const tabs = page.getByRole("navigation", { name: "Швидка навігація" });
-            await expect(tabs).toBeVisible();
             await expect(page.getByRole("complementary", { name: "Головне меню" })).toBeHidden();
-
-            await tabs.getByRole("link", { name: "Новини" }).click();
-            await expect(page).toHaveURL(/\/news$/);
-
-            await page.getByRole("button", { name: "Меню", exact: true }).click();
+            // The burger is the only way to the menu: no bar of quick links at the bottom.
+            await expect(page.getByRole("navigation", { name: "Швидка навігація" })).toHaveCount(0);
+            const burger = page.getByRole("button", { name: "Меню", exact: true });
             const drawer = page.locator("#app-drawer");
+
+            await burger.click();
+            await expect(drawer).toBeVisible();
+            await drawer.getByRole("button", { name: "Спілкування" }).click();
+            await drawer.getByRole("link", { name: "Новини" }).click();
+            await expect(page).toHaveURL(/\/news$/);
+            await expect(drawer).toBeHidden();
+
+            // The profile has no entry: the user's card at the bottom of the drawer leads there.
+            await burger.click();
+            await drawer.getByRole("link", { name: /Мій профіль/ }).click();
+            await expect(page).toHaveURL(/\/profile$/);
+            await expect(drawer).toBeHidden();
+
+            await burger.click();
             await expect(drawer).toBeVisible();
             await drawer.getByRole("button", { name: "Документообіг" }).click();
             await drawer.getByRole("link", { name: "Документи" }).click();

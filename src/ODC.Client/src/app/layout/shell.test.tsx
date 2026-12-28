@@ -23,8 +23,8 @@ function menuOf(...permissions: string[]): string[] {
 }
 
 describe("navigationFor", () => {
-    it("gives everyone the home page, the news, requests, profile and the manual", () => {
-        expect(menuOf()).toEqual(["/", "/news", "/requests", "/help", "/profile"]);
+    it("gives everyone the home page, the news, requests and the manual, and leaves the profile to the user's card", () => {
+        expect(menuOf()).toEqual(["/", "/news", "/requests", "/help"]);
     });
 
     it("adds the sections the user's permissions open", () => {
@@ -38,7 +38,6 @@ describe("navigationFor", () => {
             "/requests",
             "/structure",
             "/help",
-            "/profile",
         ]);
     });
 
@@ -103,14 +102,6 @@ describe("navigationFor", () => {
         expect(groups).toContain("personal");
     });
 
-    it("keeps only some items for the phone tab bar", () => {
-        const tabs = navigationFor(makeUser())
-            .items.filter((item) => item.tabBar)
-            .map((item) => item.to);
-
-        expect(tabs).toEqual(["/", "/documents", "/chats", "/news", "/profile"]);
-    });
-
     it.each([
         ["/", "/", true],
         ["/", "/documents", false],
@@ -160,6 +151,24 @@ describe("AppShell", () => {
         expect(within(menu).getByRole("link", { name: /Новини/ })).toBeInTheDocument();
         expect(within(menu).queryByRole("link", { name: /Документи/ })).not.toBeInTheDocument();
         expect(within(menu).queryByRole("link", { name: /Адміністрування/ })).not.toBeInTheDocument();
+    });
+
+    it("leads phones and tablets to the same menu through the burger, with no bar at the bottom", async () => {
+        renderShell("/", [Permissions.documentsView, Permissions.chatsUse]);
+        await screen.findByRole("complementary", { name: "Головне меню" });
+
+        const burger = screen.getByRole("button", { name: "Меню" });
+        expect(burger).toHaveAttribute("popovertarget", "app-drawer");
+        const drawer = document.getElementById("app-drawer");
+        expect(drawer).toHaveAttribute("popover", "auto");
+        // The drawer holds the whole menu, the user's card included; nothing else names a part of it.
+        const menu = within(drawer as HTMLElement);
+        expect(menu.getByRole("link", { name: "Головна", hidden: true })).toHaveAttribute("href", "/");
+        expect(menu.getByRole("link", { name: /Документи/, hidden: true })).toHaveAttribute("href", "/documents");
+        expect(menu.getByRole("link", { name: /Мій профіль/, hidden: true })).toHaveAttribute("href", "/profile");
+        expect(screen.queryByRole("navigation", { name: "Швидка навігація", hidden: true })).not.toBeInTheDocument();
+        // Unread chats, which the folded menu hides, mark the burger.
+        await waitFor(() => expect(burger.parentElement).toHaveAttribute("data-unread"));
     });
 
     it("shows the citizens' appeals as soon as the person gets one to carry out", async () => {

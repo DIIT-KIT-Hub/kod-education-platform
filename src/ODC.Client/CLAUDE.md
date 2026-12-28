@@ -348,7 +348,11 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Main menu** (`app/layout/navigation.ts`): `home` + sections (`NavigationGroup`) rendered by `NavGroups` as an
   accordion — the section of the current page (on the home page the first one) is open until the user opens another (the
   choice is kept per pathname, no effects); a one-item section renders as a plain link (the manual); the profile has no entry:
-  the user's card (`UserMenu`) leads there, and only the tab bar of phones names it; folded sections are `inert`. The tab bar of phones takes `navigation.items` with `tabBar`.
+  the user's card (`UserMenu`) leads there; folded sections are `inert`. **Below 1024 px the burger is the only way to
+  the menu** (the owner's decision of 2026-12-28: no bar at the bottom of phones, the same on tablets): the button «Меню»
+  at the start of the top bar opens the drawer (`#app-drawer`, `popover="auto"`) with the same home link, sections and
+  user's card as the sidebar, and a dot on it tells of unread chats, which the folded menu hides. So nothing of the shell
+  stands at the bottom of the window: pages, toasts and scroll paddings leave no room for a bar.
 - **The desktop sidebar and its icon rail are one layout** (`AppShell.module.css`; `toggleSidebar` only switches
   `data-sidebar` on `<html>`): the rail is the same accordion without labels, so collapsing moves no icon and switches
   nothing at the end. Everything moves by CSS transitions of one token (`--_sidebar-move`): the width of the contained
@@ -553,7 +557,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   test) too, and a ready set in `features/profile/lib/palettes.ts` (its test checks the contrast).
 - Contrast: `--ds-color-text-subtle` keeps at least 4.5:1 on the background and surfaces, `--ds-color-border-field`
   (text fields, code boxes) at least 3:1 — check a new token in both themes.
-- Text sizes come from `--ds-fs-*` (the smallest is `--ds-fs-2xs`, 11 px, only for the tab bar and counters), layers from
+- Text sizes come from `--ds-fs-*` (the smallest is `--ds-fs-2xs`, 11 px, only for counters), layers from
   `--ds-z-*`, text on a danger fill from `--ds-color-on-danger`. Small controls (`--ds-control-height-sm`) grow to 44 px on
   touch screens below 1024 px; nothing clickable is smaller than 24 px (WCAG 2.2).
 - `SearchInput` reports a typed text after a pause, but never while a navigation is under way (`useNavigation`), and waits

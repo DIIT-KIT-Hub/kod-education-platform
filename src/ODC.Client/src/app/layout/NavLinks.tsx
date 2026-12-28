@@ -15,8 +15,6 @@ export interface NavLinksProps {
     readonly linkClassName: string | undefined;
     /** The class of the active link. */
     readonly activeClassName: string | undefined;
-    /** How many entries to show. */
-    readonly limit?: number;
     /** Called when a link is chosen (closes the drawer). */
     readonly onNavigate?: () => void;
     /** Numbers shown on entries by their route (unread chat messages). */
@@ -31,12 +29,12 @@ export interface NavLinksProps {
  * @param props The props.
  * @returns The links.
  */
-export function NavLinks({ items, linkClassName, activeClassName, limit, counts, onNavigate, onHint }: NavLinksProps) {
+export function NavLinks({ items, linkClassName, activeClassName, counts, onNavigate, onHint }: NavLinksProps) {
     const { t } = useLingui();
     const { pathname } = useLocation();
     // A page with an entry of its own marks that entry alone, not the one it stands under as well.
     const hasOwnEntry = (to: string) => items.some((other) => other.to.startsWith(`${to}/`) && isCurrent(other.to, pathname));
-    return items.slice(0, limit).map((item) => {
+    return items.map((item) => {
         const text = t(item.text);
         const count = counts?.[item.to] ?? 0;
         const content = (

@@ -77,7 +77,7 @@
 
     --ds-font: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --ds-font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
-    /* Only for the labels of the tab bar and the numbers on icons. */
+    /* Only for the numbers on icons and other counters. */
     --ds-fs-2xs: 0.6875rem;
     --ds-fs-xs: 0.75rem;
     --ds-fs-sm: 0.875rem;
@@ -298,13 +298,6 @@
 /* The page of a maintenance covers everything instead of darkening it. */
 :global(html:has(dialog[data-maintenance-cover]:modal)) {
     background: var(--ds-color-bg);
-}
-
-@media (max-width: 767.98px) {
-    /* The tab bar of phones covers the bottom of the page. */
-    :global(html) {
-        scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
-    }
 }
 
 :global(body) {

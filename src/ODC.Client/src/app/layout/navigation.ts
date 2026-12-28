@@ -21,7 +21,6 @@ import {
     ScrollText,
     Shield,
     Signature,
-    User,
     Webhook,
     type LucideIcon,
 } from "lucide-react";
@@ -41,8 +40,6 @@ export interface NavigationItem {
     readonly permissions: readonly string[];
     /** The duty that reveals the entry to somebody without any of these permissions. */
     readonly duty?: string;
-    /** Whether the entry is in the bottom tab bar of phones. */
-    readonly tabBar: boolean;
 }
 
 /**
@@ -67,7 +64,7 @@ export interface Navigation {
     readonly home: NavigationItem;
     /** The sections with at least one entry, in their order. */
     readonly groups: readonly NavigationGroup[];
-    /** Every entry in the menu order and the profile (the tab bar of phones takes its entries from here). */
+    /** Every entry in the menu order (the profile has none: the user's card leads there). */
     readonly items: readonly NavigationItem[];
 }
 
@@ -92,12 +89,7 @@ export const adminPermissions: readonly string[] = [
 /**
  * The home page.
  */
-const home: NavigationItem = { to: "/", text: msg`Головна`, icon: House, permissions: [], tabBar: true };
-
-/**
- * The profile: the user's card under the menu leads there, so only the tab bar of phones has an entry for it.
- */
-const profile: NavigationItem = { to: "/profile", text: msg`Профіль`, icon: User, permissions: [], tabBar: true };
+const home: NavigationItem = { to: "/", text: msg`Головна`, icon: House, permissions: [] };
 
 /**
  * The sections of the main menu in their order. The last one holds the manual alone, so it shows as a plain link.
@@ -111,49 +103,43 @@ const groups: readonly NavigationGroup[] = [
         text: msg`Документообіг`,
         icon: Briefcase,
         items: [
-            { to: "/documents", text: msg`Документи`, icon: FileText, permissions: [Permissions.documentsView], tabBar: true },
+            { to: "/documents", text: msg`Документи`, icon: FileText, permissions: [Permissions.documentsView] },
             {
                 to: "/documents/resolutions",
                 text: msg`Доручення`,
                 icon: ClipboardList,
                 permissions: [Permissions.documentsView],
-                tabBar: false,
             },
             {
                 to: "/documents/control",
                 text: msg({ message: "Контроль", context: "menu" }),
                 icon: ClipboardCheck,
                 permissions: [Permissions.documentsControl, Permissions.documentsManage],
-                tabBar: false,
             },
             {
                 to: "/documents/overview",
                 text: msg({ message: "Огляд", context: "menu" }),
                 icon: ChartNoAxesColumn,
                 permissions: [Permissions.documentsManage],
-                tabBar: false,
             },
-            { to: "/contracts", text: msg`Договори`, icon: ScrollText, permissions: [Permissions.documentsView], tabBar: false },
+            { to: "/contracts", text: msg`Договори`, icon: ScrollText, permissions: [Permissions.documentsView] },
             {
                 to: "/documents/journals",
                 text: msg({ message: "Журнали", context: "menu" }),
                 icon: BookMarked,
                 permissions: [Permissions.documentsRegister, Permissions.documentsManage],
-                tabBar: false,
             },
             {
                 to: "/counterparties",
                 text: msg`Контрагенти`,
                 icon: Handshake,
                 permissions: [Permissions.documentsCreate, Permissions.counterpartiesManage],
-                tabBar: false,
             },
             {
                 to: "/case-files",
                 text: msg`Справи`,
                 icon: FolderArchive,
                 permissions: [Permissions.documentsCaseFiles, Permissions.documentsDestroy],
-                tabBar: false,
             },
             {
                 to: "/appeals",
@@ -161,9 +147,8 @@ const groups: readonly NavigationGroup[] = [
                 icon: Mailbox,
                 permissions: [Permissions.appealsView, Permissions.appealsManage],
                 duty: Duties.appeals,
-                tabBar: false,
             },
-            { to: "/signing", text: msg`Підписати файл`, icon: Signature, permissions: [Permissions.signingUse], tabBar: false },
+            { to: "/signing", text: msg`Підписати файл`, icon: Signature, permissions: [Permissions.signingUse] },
         ],
     },
     {
@@ -171,9 +156,9 @@ const groups: readonly NavigationGroup[] = [
         text: msg`Спілкування`,
         icon: MessageCircle,
         items: [
-            { to: "/chats", text: msg`Чати`, icon: MessagesSquare, permissions: [Permissions.chatsUse], tabBar: true },
-            { to: "/news", text: msg`Новини`, icon: Newspaper, permissions: [], tabBar: true },
-            { to: "/requests", text: msg`Підтримка`, icon: LifeBuoy, permissions: [], tabBar: false },
+            { to: "/chats", text: msg`Чати`, icon: MessagesSquare, permissions: [Permissions.chatsUse] },
+            { to: "/news", text: msg`Новини`, icon: Newspaper, permissions: [] },
+            { to: "/requests", text: msg`Підтримка`, icon: LifeBuoy, permissions: [] },
         ],
     },
     {
@@ -181,22 +166,21 @@ const groups: readonly NavigationGroup[] = [
         text: msg`Організація`,
         icon: Building2,
         items: [
-            { to: "/structure", text: msg`Структура`, icon: Network, permissions: [Permissions.structureView], tabBar: false },
+            { to: "/structure", text: msg`Структура`, icon: Network, permissions: [Permissions.structureView] },
             {
                 to: "/integrations",
                 text: msg`Інтеграції`,
                 icon: Webhook,
                 permissions: [Permissions.integrationsUse, Permissions.integrationsManage, Permissions.usersManage],
-                tabBar: false,
             },
-            { to: "/admin", text: msg`Адміністрування`, icon: Shield, permissions: adminPermissions, tabBar: false },
+            { to: "/admin", text: msg`Адміністрування`, icon: Shield, permissions: adminPermissions },
         ],
     },
     {
         id: "personal",
         text: msg`Особисте`,
         icon: BookOpen,
-        items: [{ to: "/help", text: msg`Довідка`, icon: BookOpen, permissions: [], tabBar: false }],
+        items: [{ to: "/help", text: msg`Довідка`, icon: BookOpen, permissions: [] }],
     },
 ];
 
@@ -222,5 +206,5 @@ export function navigationFor(user: CurrentUser, duties: string[] = []): Navigat
         item.permissions.some((permission) => hasPermission(user, permission)) ||
         (item.duty !== undefined && hasDuty({ duties }, item.duty));
     const visible = groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);
-    return { home, groups: visible, items: [home, ...visible.flatMap((group) => group.items), profile] };
+    return { home, groups: visible, items: [home, ...visible.flatMap((group) => group.items)] };
 }

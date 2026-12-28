@@ -19,12 +19,6 @@
     gap: var(--ds-space-2);
 }
 
-@media (max-width: 767.98px) {
-    .region {
-        inset-block-end: calc(5.5rem + env(safe-area-inset-bottom));
-    }
-}
-
 /*
  * A monochrome card on the inverse surface (black in the light theme, white in the dark one); only the icon takes the
  * colour of the tone. A thin line runs out while the notification stays.
