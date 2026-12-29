@@ -99,7 +99,7 @@ function WithAnnexes({ chosen, ...signing }: WithAnnexesProps) {
                 <div className={layout.stack}>
                     <p>{loadErrorMessage(list.error)}</p>
                     <div className={layout.cluster}>
-                        <Button variant="secondary" size="sm" icon={RotateCw} busy={list.isFetching} onClick={() => void list.refetch()}>
+                        <Button variant="secondary" icon={RotateCw} busy={list.isFetching} onClick={() => void list.refetch()}>
                             {t`Спробувати ще раз`}
                         </Button>
                     </div>

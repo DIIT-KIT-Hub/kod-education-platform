@@ -143,7 +143,7 @@ export function DocumentComments({ documentId }: { readonly documentId: string }
                     : t`Нові коментарі можна писати лише до надісланого документа, який не в архіві.`
             }
             actions={
-                <Button variant="ghost" size="sm" icon={RotateCw} busy={comments.isFetching} onClick={() => void reload()}>
+                <Button variant="ghost" icon={RotateCw} busy={comments.isFetching} onClick={() => void reload()}>
                     {t`Оновити`}
                 </Button>
             }
@@ -246,12 +246,12 @@ function CommentItem({ comment, editing, onEditing, onEdit, onRemove }: CommentI
                 {!editing && (comment.canEdit || comment.canDelete) && (
                     <div className={styles.actions}>
                         {comment.canEdit && (
-                            <Button variant="ghost" size="sm" icon={Pencil} onClick={() => onEditing(true)}>
+                            <Button variant="ghost" icon={Pencil} onClick={() => onEditing(true)}>
                                 {t`Змінити`}
                             </Button>
                         )}
                         {comment.canDelete && (
-                            <Button variant="ghost" size="sm" icon={Trash2} onClick={onRemove}>
+                            <Button variant="ghost" icon={Trash2} onClick={onRemove}>
                                 {t`Видалити`}
                             </Button>
                         )}
@@ -373,11 +373,11 @@ function CommentForm({ label, submitText, text, onText, busy, onSubmit, onCancel
             <div className={styles.formActions}>
                 <span className={styles.counter}>{t`${length} із ${bodyMaxLength} символів`}</span>
                 {onCancel && (
-                    <Button variant="ghost" size="sm" onClick={onCancel}>
+                    <Button variant="ghost" onClick={onCancel}>
                         {t`Скасувати`}
                     </Button>
                 )}
-                <Button type="submit" size="sm" icon={Send} busy={busy} disabled={!text.trim()}>
+                <Button type="submit" icon={Send} busy={busy} disabled={!text.trim()}>
                     {submitText}
                 </Button>
             </div>

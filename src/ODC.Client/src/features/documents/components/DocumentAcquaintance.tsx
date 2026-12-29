@@ -56,7 +56,7 @@ export function DocumentAcquaintance({ document }: { readonly document: Document
                     title={t`Ознайомлення працівників`}
                     actions={
                         canStart && (
-                            <Button variant="secondary" size="sm" icon={BookOpenCheck} onClick={() => setStarting(true)}>
+                            <Button variant="secondary" icon={BookOpenCheck} onClick={() => setStarting(true)}>
                                 {t`Ознайомити`}
                             </Button>
                         )
@@ -226,7 +226,7 @@ function Round({ documentId, round }: RoundProps) {
                 <span className={[layout.textSm, layout.muted].join(" ")}>{t`Розпочато ${day}, ${starter}`}</span>
                 <span className={layout.cluster}>
                     <RoundBadges round={round} />
-                    <ButtonLink to={`/documents/${documentId}/acquaintance/${round.id}`} variant="secondary" size="sm" icon={ClipboardList}>
+                    <ButtonLink to={`/documents/${documentId}/acquaintance/${round.id}`} variant="secondary" icon={ClipboardList}>
                         {t`Лист ознайомлення`}
                     </ButtonLink>
                 </span>

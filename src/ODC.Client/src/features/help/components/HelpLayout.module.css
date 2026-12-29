@@ -80,10 +80,10 @@
     gap: var(--ds-space-3);
     justify-self: center;
     width: min(100%, 30rem);
-    height: 2.5rem;
+    height: var(--ds-control-height);
     padding: 0 var(--ds-space-3);
     border: 1px solid var(--ds-color-border-field);
-    border-radius: var(--ds-radius-md);
+    border-radius: var(--ds-control-radius);
     background: var(--ds-color-surface-2);
     color: var(--ds-color-text-muted);
     font: inherit;
@@ -182,10 +182,6 @@
 }
 .drawer[open] {
     animation: var(--ds-anim-slide-in-left);
-}
-.drawer::backdrop {
-    background: var(--ds-color-overlay);
-    animation: var(--ds-anim-fade-in);
 }
 /* The page behind the drawer stands still. */
 :global(html):has(.drawer[open]) {

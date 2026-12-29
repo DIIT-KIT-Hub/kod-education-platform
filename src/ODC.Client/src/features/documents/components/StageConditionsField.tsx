@@ -76,13 +76,7 @@ export function StageConditionsField({ number, conditions, choices, checked, onC
                 />
             ))}
             {conditions.length < maxConditions && (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={Plus}
-                    className={styles.add}
-                    onClick={() => onChange([...conditions, emptyCondition])}
-                >
+                <Button variant="ghost" icon={Plus} className={styles.add} onClick={() => onChange([...conditions, emptyCondition])}>
                     {t`Додати умову до етапу ${number}`}
                 </Button>
             )}
@@ -190,7 +184,7 @@ function ConditionRow({ number, condition, choices, checked, onChange, onRemove 
                     onChange={onChange}
                 />
             )}
-            <Button variant="ghost" size="sm" icon={X} className={styles.add} onClick={onRemove}>
+            <Button variant="ghost" icon={X} className={styles.add} onClick={onRemove}>
                 {t`Прибрати умову ${number}`}
             </Button>
         </div>
@@ -278,7 +272,6 @@ function ConditionValues({ condition, options, error, onChange }: ConditionValue
                             <li key={value}>
                                 <Button
                                     variant="secondary"
-                                    size="sm"
                                     iconEnd={X}
                                     aria-label={t`Прибрати значення «${name}»`}
                                     onClick={() => choose(condition.values.filter((item) => item !== value))}

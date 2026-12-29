@@ -119,7 +119,6 @@ export function RegisterFilters({ filters, inTexts, filtered, found, actions, on
         <FilterBar
             search={
                 <SearchInput
-                    compact
                     value={filters.search ?? ""}
                     placeholder={inTexts ? t`Текст, назва або номер` : t`Назва або номер`}
                     onSearch={(value) => onFilter("search", value)}
@@ -129,10 +128,10 @@ export function RegisterFilters({ filters, inTexts, filtered, found, actions, on
                 <>
                     {!guest && <ContentSearchSwitch on={inTexts} onChange={(on) => onFilter("content", on ? "true" : "")} />}
                     {quick.includes("status") && (
-                        <StatusFilter compact aria-label={t`Статус`} value={status ?? ""} onChange={(value) => onFilter("status", value)} />
+                        <StatusFilter fit aria-label={t`Статус`} value={status ?? ""} onChange={(value) => onFilter("status", value)} />
                     )}
                     <Select
-                        compact
+                        fit
                         aria-label={t`Вид документа`}
                         value={filters.typeId ?? ""}
                         onChange={(value) => onFilter("type", value)}
@@ -140,7 +139,7 @@ export function RegisterFilters({ filters, inTexts, filtered, found, actions, on
                     />
                     {quick.includes("signed") && (
                         <Select
-                            compact
+                            fit
                             aria-label={t`Коли підписано`}
                             value={filters.signedThisMonth ? "month" : ""}
                             onChange={(value) => onFilter("signed", value)}

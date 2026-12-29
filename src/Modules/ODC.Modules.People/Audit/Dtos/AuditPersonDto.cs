@@ -1,4 +1,4 @@
-namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
+namespace ODC.Modules.People.Audit.Dtos;
 
 /// <summary>
 /// A person of the audit trail as they are now: who acted, or whose data an action changed.

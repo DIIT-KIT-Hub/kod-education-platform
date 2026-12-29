@@ -5,7 +5,7 @@
     overflow-x: auto;
     scroll-behavior: smooth;
     scrollbar-width: none;
-    padding: 0.25rem;
+    padding: 0.125rem; /* With its frame the strip is as high as the controls. */
     margin: 0 0 var(--ds-space-5);
     border-radius: var(--ds-radius-pill);
     background: var(--ds-color-surface-3);
@@ -70,11 +70,11 @@
     display: inline-flex;
     align-items: center;
     gap: var(--ds-space-2);
-    min-height: 2.5rem;
+    min-height: calc(var(--ds-control-height) - 0.25rem);
     padding: 0 var(--ds-space-4);
     border-radius: var(--ds-radius-pill);
     font-weight: 650;
-    font-size: var(--ds-fs-sm);
+    font-size: var(--ds-fs-md);
     color: var(--ds-color-text-muted);
     text-decoration: none;
     white-space: nowrap;

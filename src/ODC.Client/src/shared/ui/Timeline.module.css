@@ -8,7 +8,7 @@
 .item {
     position: relative;
     display: grid;
-    grid-template-columns: 2.5rem minmax(0, 1fr);
+    grid-template-columns: 2.25rem minmax(0, 1fr);
     gap: var(--ds-space-2) var(--ds-space-3);
     padding-bottom: var(--ds-space-5);
 }
@@ -16,8 +16,8 @@
 .item:not(:last-child)::before {
     content: "";
     position: absolute;
-    left: 1.25rem;
-    top: 2.5rem;
+    left: 1.125rem;
+    top: 2.25rem;
     /* Under the next circle, which may stand lower beside a tall first line. */
     bottom: -0.75rem;
     width: 2px;
@@ -40,8 +40,8 @@
     align-self: center;
     display: grid;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: 50%;
     border: 2px solid var(--ds-color-border-field);
     background: var(--ds-color-surface);

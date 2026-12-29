@@ -7,7 +7,7 @@ import { annulmentReasonNames, packagingNames, signatureCheckNames } from "@/sha
 import { formatDateTime } from "@/shared/i18n/format";
 import { matchesWords } from "@/shared/lib/pagedList";
 import { momentOf } from "@/shared/lib/sorting";
-import { pageSizes, useViewParams } from "@/shared/lib/viewParams";
+import { defaultPageSize, useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import layout from "@/shared/styles/layout.module.css";
@@ -69,7 +69,7 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
     const user = useCurrentUser();
     const [params, setParams] = useViewParams();
     const { signatures } = document;
-    const long = signatures.length > Math.min(...pageSizes);
+    const long = signatures.length > defaultPageSize;
     const term = long ? (params.get(signaturesSearch) ?? "") : "";
     const numbered = signatures.map((signature, index): NumberedSignature => ({ number: index + 1, signature }));
     const found = numbered.filter(({ signature: { certificate, userName, organizationName, organizationCode } }) =>
@@ -170,7 +170,6 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
                     href={apiUrl(`/api/v1/documents/${document.id}/signatures/${signature.id}/file`)}
                     download=""
                     variant="secondary"
-                    size="sm"
                     icon={Download}
                     iconOnly
                 >
@@ -198,7 +197,7 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
             <div>
                 {long && (
                     <FilterBar
-                        search={<SearchInput compact value={term} onSearch={find} placeholder={t`Прізвище, ім'я або РНОКПП`} />}
+                        search={<SearchInput value={term} onSearch={find} placeholder={t`Прізвище, ім'я або РНОКПП`} />}
                         filtered={term !== ""}
                         found={found.length}
                         onReset={() => find("")}
@@ -291,10 +290,10 @@ export function AnnulledSignatures({ document }: { readonly document: DocumentDe
                 const address = `/api/v1/documents/${document.id}/annulled-signatures/${signature.id}`;
                 return (
                     <span className={styles.actions}>
-                        <ButtonLink href={apiUrl(`${address}/document`)} download="" variant="secondary" size="sm" icon={Download}>
+                        <ButtonLink href={apiUrl(`${address}/document`)} download="" variant="secondary" icon={Download}>
                             {t`Підписана версія`}
                         </ButtonLink>
-                        <ButtonLink href={apiUrl(`${address}/file`)} download="" variant="secondary" size="sm" icon={Download}>
+                        <ButtonLink href={apiUrl(`${address}/file`)} download="" variant="secondary" icon={Download}>
                             {t`Файл підпису`}
                         </ButtonLink>
                     </span>

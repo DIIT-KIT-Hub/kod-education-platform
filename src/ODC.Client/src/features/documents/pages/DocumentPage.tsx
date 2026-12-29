@@ -631,7 +631,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             </span>
                             <span className={styles.fileActions}>
                                 {viewable && (
-                                    <Button variant="secondary" size="sm" icon={Eye} onClick={() => setReading(true)}>
+                                    <Button variant="secondary" icon={Eye} onClick={() => setReading(true)}>
                                         {t`Переглянути`}
                                     </Button>
                                 )}
@@ -639,7 +639,6 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                     href={fileUrl}
                                     download=""
                                     variant="secondary"
-                                    size="sm"
                                     icon={Download}
                                     onFollow={() => markOpened(user.id, document.id, document.file.sha256)}
                                 >
@@ -673,7 +672,6 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                                 <ButtonLink
                                     href={apiUrl(`/api/v1/documents/${document.id}/signatures/${document.combinedSignatureId}/file`)}
                                     download=""
-                                    size="sm"
                                     icon={Download}
                                 >
                                     {t`Завантажити`}

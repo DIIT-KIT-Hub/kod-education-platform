@@ -102,7 +102,7 @@ export function LinkDocumentDialog({ appeal, isAnswer, open, onClose }: LinkDocu
                 {chosen ? (
                     <div className={styles.document}>
                         <FoundDocument document={chosen} />
-                        <Button variant="ghost" size="sm" iconOnly icon={X} disabled={saving} onClick={() => choose(null)}>
+                        <Button variant="ghost" iconOnly icon={X} disabled={saving} onClick={() => choose(null)}>
                             {t`Обрати інший документ`}
                         </Button>
                     </div>

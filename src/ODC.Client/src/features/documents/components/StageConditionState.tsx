@@ -33,7 +33,7 @@ export function StageConditionState({ conditions, outlook, onAlways }: StageCond
                 {outlook === "included" && <Badge tone="success">{t`Етап буде в маршруті`}</Badge>}
                 {outlook === "skipped" && <Badge tone="dashed">{t`Етап буде пропущено`}</Badge>}
                 {outlook === "unknown" && <Badge>{t`Залежить від даних документа`}</Badge>}
-                <Button variant="ghost" size="sm" onClick={onAlways}>
+                <Button variant="ghost" onClick={onAlways}>
                     {t`Завжди включати`}
                 </Button>
             </div>

@@ -117,7 +117,6 @@ export function NotificationItem({ notification, actions, onOpen }: Notification
                     {unread && (
                         <Button
                             variant="ghost"
-                            size="sm"
                             iconOnly
                             icon={Check}
                             onClick={() => void run(() => notificationApi.markRead(notification.id, keptIn))}
@@ -127,7 +126,6 @@ export function NotificationItem({ notification, actions, onOpen }: Notification
                     )}
                     <Button
                         variant="ghost"
-                        size="sm"
                         iconOnly
                         icon={Trash2}
                         onClick={() => void run(() => notificationApi.remove(notification.id, keptIn))}

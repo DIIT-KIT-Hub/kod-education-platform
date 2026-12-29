@@ -178,7 +178,6 @@ export function CounterpartiesPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Назва або ЄДРПОУ`}
                         onSearch={(value) => filter("search", value)}
@@ -187,7 +186,7 @@ export function CounterpartiesPage() {
                 quick={
                     <>
                         <Select
-                            compact
+                            fit
                             aria-label={t`Вид контрагента`}
                             value={filters.kind ?? ""}
                             onChange={(value) => filter("kind", value)}
@@ -198,7 +197,6 @@ export function CounterpartiesPage() {
                         />
                         <Button
                             variant="secondary"
-                            size="sm"
                             icon={CircleOff}
                             pressed={inactive}
                             onClick={() => filter("inactive", inactive ? "" : "true")}

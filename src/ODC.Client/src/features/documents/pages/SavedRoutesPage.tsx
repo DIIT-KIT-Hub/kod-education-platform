@@ -185,7 +185,7 @@ export function SavedRoutesPage() {
                         // One block of the stack: the bar keeps its own distance from the list.
                         <div>
                             <FilterBar
-                                search={<SearchInput compact value={search} placeholder={t`Назва або прізвище`} onSearch={find} />}
+                                search={<SearchInput value={search} placeholder={t`Назва або прізвище`} onSearch={find} />}
                                 filtered={search !== ""}
                                 found={shown.length}
                                 onReset={() => find("")}
@@ -271,14 +271,14 @@ function RouteActions({ route }: { readonly route: SavedRouteDto }) {
 
     return (
         <div className={styles.tools}>
-            <ButtonLink to={`/documents/new?route=${route.id}`} variant="secondary" size="sm" icon={FilePlus}>
+            <ButtonLink to={`/documents/new?route=${route.id}`} variant="secondary" icon={FilePlus}>
                 {t`Створити документ`}
             </ButtonLink>
-            <ButtonLink to={`/documents/routes/new?copy=${route.id}`} variant="ghost" size="sm" icon={Copy} iconOnly>
+            <ButtonLink to={`/documents/routes/new?copy=${route.id}`} variant="ghost" icon={Copy} iconOnly>
                 {t`Створити копію`}
             </ButtonLink>
             {route.canEdit && (
-                <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
+                <Button variant="ghost" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
                     {t`Видалити`}
                 </Button>
             )}

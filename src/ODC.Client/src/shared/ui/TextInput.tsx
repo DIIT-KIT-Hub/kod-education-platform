@@ -7,8 +7,6 @@ import styles from "./TextInput.module.css";
 export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
     /** The input element (react-hook-form registers it). */
     readonly ref?: Ref<HTMLInputElement>;
-    /** The compact size. */
-    readonly compact?: boolean;
 }
 
 /**
@@ -16,6 +14,6 @@ export interface TextInputProps extends InputHTMLAttributes<HTMLInputElement> {
  * @param props The props.
  * @returns The input.
  */
-export function TextInput({ compact, className, ...rest }: TextInputProps) {
-    return <input {...rest} className={[styles.input, compact && styles.compact, className].filter(Boolean).join(" ")} />;
+export function TextInput({ className, ...rest }: TextInputProps) {
+    return <input {...rest} className={[styles.input, className].filter(Boolean).join(" ")} />;
 }

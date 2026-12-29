@@ -44,7 +44,6 @@ export function ResolutionExport({ filters }: { readonly filters: ResolutionFilt
                     <Button
                         key={format}
                         variant="secondary"
-                        size="sm"
                         icon={Download}
                         busy={running === format}
                         disabled={running !== null}

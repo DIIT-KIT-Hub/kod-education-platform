@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Routing;

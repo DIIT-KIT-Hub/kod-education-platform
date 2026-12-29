@@ -2,7 +2,7 @@
     display: flex;
     gap: var(--ds-space-3);
     align-items: flex-start;
-    padding: var(--ds-space-4) var(--ds-space-5);
+    padding: var(--ds-space-3) var(--ds-space-4);
     border-radius: var(--ds-radius-md);
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text);

@@ -698,7 +698,6 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                 canEditPositions && (
                                     <Button
                                         variant="secondary"
-                                        size="sm"
                                         icon={Plus}
                                         onClick={() => setPositions((rows) => [...rows, emptyPosition(!rows.some((row) => row.isPrimary))])}
                                     >
@@ -799,7 +798,6 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
                                                     <Button
                                                         className={styles.positionRemove}
                                                         variant="ghost"
-                                                        size="sm"
                                                         iconOnly
                                                         icon={Trash2}
                                                         onClick={() => setPositions((rows) => withoutPosition(rows, position.key))}

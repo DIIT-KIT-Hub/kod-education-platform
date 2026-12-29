@@ -99,7 +99,7 @@ function Deliveries({ webhook }: { readonly webhook: WebhookDto }) {
     return (
         <div className={layout.stack}>
             <div>
-                <Button variant="ghost" size="sm" icon={RefreshCw} busy={deliveries.isFetching} onClick={() => void deliveries.refetch()}>
+                <Button variant="ghost" icon={RefreshCw} busy={deliveries.isFetching} onClick={() => void deliveries.refetch()}>
                     {t`Оновити`}
                 </Button>
             </div>
@@ -172,7 +172,7 @@ function RetryButton({ webhookId, delivery }: { readonly webhookId: string; read
         onError: (failure) => toast(describeError(failure, t`Не вдалося надіслати подію ще раз.`), { tone: "error" }),
     });
     return (
-        <Button variant="ghost" size="sm" icon={RotateCcw} iconOnly busy={retry.isPending} onClick={() => retry.mutate()}>
+        <Button variant="ghost" icon={RotateCcw} iconOnly busy={retry.isPending} onClick={() => retry.mutate()}>
             {t`Надіслати ще раз`}
         </Button>
     );

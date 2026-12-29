@@ -69,7 +69,7 @@ export function HelpDrawer({ onClose }: HelpDrawerProps) {
             <div className={styles.drawerInner}>
                 <div className={styles.drawerHeader}>
                     <strong>{t`Зміст довідки`}</strong>
-                    <Button variant="ghost" size="sm" iconOnly icon={X} onClick={close}>
+                    <Button variant="ghost" iconOnly icon={X} onClick={close}>
                         {t`Закрити`}
                     </Button>
                 </div>

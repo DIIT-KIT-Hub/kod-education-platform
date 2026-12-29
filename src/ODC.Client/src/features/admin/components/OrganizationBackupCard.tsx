@@ -42,12 +42,11 @@ export function OrganizationBackupCard({ organization }: OrganizationBackupCardP
             title={t`Резервна копія`}
             actions={
                 <>
-                    <ButtonLink to={`/admin/backups?target=${organization.id}`} variant="ghost" size="sm" iconEnd={History}>
+                    <ButtonLink to={`/admin/backups?target=${organization.id}`} variant="ghost" iconEnd={History}>
                         {t`Усі копії`}
                     </ButtonLink>
                     <Button
                         variant="secondary"
-                        size="sm"
                         icon={DatabaseBackup}
                         busy={busy !== null}
                         disabled={!target || isUnderWay(target.newest)}

@@ -25,10 +25,10 @@ function Harness() {
 
     return (
         <FilterBar
-            search={<SearchInput compact value={search} onSearch={setSearch} placeholder="Назва або номер" />}
+            search={<SearchInput value={search} onSearch={setSearch} placeholder="Назва або номер" />}
             quick={
                 <Select
-                    compact
+                    fit
                     aria-label="Статус"
                     value={status}
                     onChange={setStatus}
@@ -146,7 +146,7 @@ describe("FilterBar", () => {
     });
 
     it("needs no button of further filters when the list has none", () => {
-        renderPage(<FilterBar search={<SearchInput compact value="" onSearch={() => undefined} placeholder="Назва" />} />);
+        renderPage(<FilterBar search={<SearchInput value="" onSearch={() => undefined} placeholder="Назва" />} />);
 
         expect(screen.getByRole("searchbox", { name: "Назва" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Фільтри" })).not.toBeInTheDocument();

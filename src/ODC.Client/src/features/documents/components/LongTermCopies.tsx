@@ -89,7 +89,7 @@ function CopyFiles({ documentId, copy }: CopyFilesProps) {
                         {failure === "OriginalDamaged" ? t`Оригінал з підписами` : t`Оригінал з підписами — не змінювався`}
                     </span>
                 </span>
-                <ButtonLink href={apiUrl(`${address}/file`)} download="" variant="secondary" size="sm" icon={Download}>
+                <ButtonLink href={apiUrl(`${address}/file`)} download="" variant="secondary" icon={Download}>
                     {t`Завантажити оригінал`}
                 </ButtonLink>
             </div>
@@ -103,7 +103,7 @@ function CopyFiles({ documentId, copy }: CopyFilesProps) {
                         <span className={[layout.textXs, layout.muted, layout.mono].join(" ")}>{`SHA-256: ${sha256}`}</span>
                     </span>
                     {copy.isAvailable && (
-                        <ButtonLink href={apiUrl(`${address}/long-term-copy`)} download="" size="sm" icon={Download}>
+                        <ButtonLink href={apiUrl(`${address}/long-term-copy`)} download="" icon={Download}>
                             {t`Завантажити копію`}
                         </ButtonLink>
                     )}

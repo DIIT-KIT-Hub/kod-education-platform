@@ -14,11 +14,11 @@
 }
 .stackLg {
     composes: stack;
-    gap: var(--ds-space-6);
+    gap: var(--ds-space-5);
 }
 .stackXl {
     composes: stack;
-    gap: var(--ds-space-8);
+    gap: var(--ds-space-6);
 }
 .row {
     display: flex;
@@ -56,14 +56,14 @@
 
 .split {
     display: grid;
-    gap: var(--ds-space-6);
+    gap: var(--ds-space-5);
     align-items: start;
 }
 
 /* Side-by-side only from desktop widths: below that the sidebar leaves too little room for two columns. */
 @media (min-width: 1280px) {
     .split {
-        grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
     }
 }
 

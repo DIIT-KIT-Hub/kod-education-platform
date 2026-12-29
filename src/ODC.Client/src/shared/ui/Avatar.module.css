@@ -2,8 +2,8 @@
     display: inline-grid;
     place-items: center;
     flex: none;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border-radius: 50%;
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);
@@ -17,13 +17,13 @@
     --_size: md;
 }
 .sm {
-    width: 2rem;
-    height: 2rem;
-    font-size: var(--ds-fs-xs);
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: var(--ds-fs-2xs);
 }
 .lg {
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 4rem;
+    height: 4rem;
     font-size: var(--ds-fs-xl);
 }
 

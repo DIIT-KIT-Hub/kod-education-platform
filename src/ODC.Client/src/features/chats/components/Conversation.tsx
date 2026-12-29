@@ -100,7 +100,7 @@ export function Conversation({ chatId }: ConversationProps) {
         <div className={styles.conversation}>
             <DocumentTitle>{title}</DocumentTitle>
             <header className={styles.conversationHeader}>
-                <ButtonLink to="/chats" variant="ghost" size="sm" iconOnly icon={ArrowLeft} className={styles.back}>
+                <ButtonLink to="/chats" variant="ghost" iconOnly icon={ArrowLeft} className={styles.back}>
                     {t`До чатів`}
                 </ButtonLink>
                 <ChatAvatar kind={chat.kind} others={others.map((m) => m.user)} />
@@ -109,14 +109,7 @@ export function Conversation({ chatId }: ConversationProps) {
                     {subtitle && <p>{subtitle}</p>}
                 </div>
                 {/* Phones show only the icon: the width belongs to the name of the chat. */}
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    icon={Users}
-                    title={aboutLabel}
-                    className={styles.about}
-                    onClick={() => setMembersOpen(true)}
-                >
+                <Button variant="ghost" icon={Users} title={aboutLabel} className={styles.about} onClick={() => setMembersOpen(true)}>
                     <span className={styles.aboutLabel}>{aboutLabel}</span>
                 </Button>
             </header>

@@ -43,7 +43,7 @@ export function DownloadButton({ url, fileName, children }: DownloadButtonProps)
     }
 
     return (
-        <Button variant="secondary" size="sm" icon={Download} busy={busy} onClick={() => void run()}>
+        <Button variant="secondary" icon={Download} busy={busy} onClick={() => void run()}>
             {children}
         </Button>
     );

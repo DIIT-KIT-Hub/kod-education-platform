@@ -9,7 +9,7 @@ using ODC.Modules.Identity.Auth.Sso.Dtos;
 using ODC.Modules.Identity.Auth.Sso.Queries.ListSignInProviders;
 using ODC.Modules.Identity.Auth.Sso.Queries.ListSsoProviders;
 using ODC.Modules.Identity.Profile.Queries.ListSignInLinks;
-using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.SharedKernel.Paging;

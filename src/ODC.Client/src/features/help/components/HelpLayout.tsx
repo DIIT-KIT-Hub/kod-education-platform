@@ -94,7 +94,6 @@ export function HelpLayout() {
                     <div className={styles.headerStart}>
                         <Button
                             variant="ghost"
-                            size="sm"
                             iconOnly
                             icon={Menu}
                             className={styles.menuButton}
@@ -129,7 +128,7 @@ export function HelpLayout() {
                         <SearchKey />
                     </button>
                     <div className={styles.headerEnd}>
-                        <Button variant="secondary" size="sm" icon={ArrowLeft} onClick={backToCabinet}>
+                        <Button variant="secondary" icon={ArrowLeft} onClick={backToCabinet}>
                             <span className={styles.backText}>{t`Повернутися до кабінету`}</span>
                         </Button>
                     </div>

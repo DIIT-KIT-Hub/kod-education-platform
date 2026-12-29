@@ -145,7 +145,7 @@ function PasskeyRow({ passkey }: { readonly passkey: PasskeyDto }) {
             end={
                 <span className={layout.cluster}>
                     {passkey.isSynced && <Badge>{t`Синхронізується`}</Badge>}
-                    <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={busy} onClick={() => void remove()}>
+                    <Button variant="ghost" icon={Trash2} iconOnly busy={busy} onClick={() => void remove()}>
                         {t`Видалити ключ доступу «${name}»`}
                     </Button>
                 </span>

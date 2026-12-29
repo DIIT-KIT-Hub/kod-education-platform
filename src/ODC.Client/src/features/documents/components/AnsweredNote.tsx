@@ -35,7 +35,6 @@ export function AnsweredNote({ reading }: { readonly reading: CaptureReading }) 
                 <span className={styles.tools}>
                     <Button
                         variant="ghost"
-                        size="sm"
                         aria-label={t`Прибрати підказку про відповідь на документ ${number}`}
                         onClick={() => {
                             focusControlOf(root.current);

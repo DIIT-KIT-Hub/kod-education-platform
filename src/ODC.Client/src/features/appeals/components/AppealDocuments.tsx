@@ -56,7 +56,7 @@ export function AppealAnswer({ appeal, onChoose }: AppealDocumentsProps) {
             actions={
                 rights.canAnswer &&
                 answer === null && (
-                    <Button variant="secondary" size="sm" icon={FileSymlink} onClick={onChoose}>
+                    <Button variant="secondary" icon={FileSymlink} onClick={onChoose}>
                         {t`Обрати документ`}
                     </Button>
                 )
@@ -115,7 +115,7 @@ export function AppealFiles({ appeal, onChoose }: AppealDocumentsProps) {
             actions={
                 rights.canLinkFiles &&
                 files.length < maxFiles && (
-                    <Button variant="secondary" size="sm" icon={FilePlus2} onClick={onChoose}>
+                    <Button variant="secondary" icon={FilePlus2} onClick={onChoose}>
                         {t`Додати документ`}
                     </Button>
                 )
@@ -177,7 +177,7 @@ function AppealDocument({ document, busy, onRemove }: AppealDocumentProps) {
             </span>
             <Badge>{t(documentStatusNames[document.status])}</Badge>
             {onRemove && (
-                <Button variant="ghost" size="sm" iconOnly icon={X} busy={busy} onClick={onRemove}>
+                <Button variant="ghost" iconOnly icon={X} busy={busy} onClick={onRemove}>
                     {t`Прибрати документ «${name}»`}
                 </Button>
             )}

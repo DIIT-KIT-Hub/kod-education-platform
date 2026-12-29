@@ -4,7 +4,7 @@
     gap: var(--ds-space-2) var(--ds-space-3);
     align-items: center;
     align-content: start;
-    padding: var(--ds-space-5);
+    padding: var(--ds-space-4);
     border-radius: var(--ds-radius-lg);
     background: var(--ds-color-surface);
     border: 1px solid var(--ds-color-border);
@@ -14,7 +14,7 @@
 
 @media (min-width: 768px) {
     .card {
-        padding: var(--ds-space-6);
+        padding: var(--ds-space-5);
     }
 }
 

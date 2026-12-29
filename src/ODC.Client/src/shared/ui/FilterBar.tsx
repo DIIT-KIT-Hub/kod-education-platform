@@ -23,9 +23,9 @@ export interface AppliedFilter {
  * Props of {@link FilterBar}.
  */
 export interface FilterBarProps {
-    /** The search field: a compact `SearchInput`. */
+    /** The search field: a `SearchInput`. */
     readonly search?: ReactNode;
-    /** The filters people change most, at most three: compact selects and toggles that stand in the row. */
+    /** The filters people change most, at most three: selects as wide as their choice (`fit`) and toggles that stand in the row. */
     readonly quick?: ReactNode;
     /** What the list offers beside filtering — the export, the way it is shown —, at the far end of the row. */
     readonly actions?: ReactNode;
@@ -50,7 +50,8 @@ export interface FilterBarProps {
  * the «Фільтри» button with the further ones in named groups, and what the list offers beside filtering at the far
  * end. Under it stand the filters that are on, each a chip that takes it off, and «Скинути все». Every control of the
  * row has one height. A filter works as soon as it is changed: the list is the answer, the address keeps the state. On
- * a phone the further filters open as a sheet over the page, whose button tells how many rows there are.
+ * a wide screen the further filters unfold under the row and move the list down with them; on
+ * a phone they open as a sheet over the page, whose button tells how many rows there are.
  * @param props The props.
  * @returns The toolbar.
  */
@@ -74,7 +75,6 @@ export function FilterBar({ search, quick, actions, children, applied = [], filt
                 {children !== undefined && (
                     <Button
                         variant="secondary"
-                        size="sm"
                         icon={SlidersHorizontal}
                         aria-expanded={open}
                         aria-controls={narrow ? undefined : panel}
@@ -91,8 +91,9 @@ export function FilterBar({ search, quick, actions, children, applied = [], filt
             </div>
 
             {children !== undefined && !narrow && (
-                <div id={panel} hidden={!open}>
-                    {opened && <div className={styles.panel}>{children}</div>}
+                // Folded, it is out of reach of the keyboard and of screen readers, and its fields keep what was typed.
+                <div id={panel} className={styles.fold} data-open={open || undefined} inert={!open} aria-hidden={!open || undefined}>
+                    <div className={styles.foldInner}>{opened && <div className={styles.panel}>{children}</div>}</div>
                 </div>
             )}
             {children !== undefined && narrow && (
@@ -140,7 +141,7 @@ export function FilterBar({ search, quick, actions, children, applied = [], filt
                         </ul>
                     )}
                     {onReset && (
-                        <Button variant="ghost" size="sm" onClick={onReset}>
+                        <Button variant="ghost" onClick={onReset}>
                             {t`Скинути все`}
                         </Button>
                     )}

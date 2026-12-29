@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Services;
 using ODC.Modules.People.Roles.Commands.CreateRole;
 using ODC.Modules.People.Roles.Commands.DeleteRole;
 using ODC.Modules.People.Roles.Commands.UpdateRole;
@@ -350,7 +352,7 @@ public sealed class RoleAndAuditTests : IClassFixture<PostgresDatabase>, IDispos
 
         // Every trail and the platform's own: only the platform's trail records the reads.
         (await administrator.SendAsync(new ListAuditEntriesQuery())).Ok();
-        (await administrator.SendAsync(new ListAuditEntriesQuery { Trail = ListAuditEntriesHandler.PlatformTrail })).Ok();
+        (await administrator.SendAsync(new ListAuditEntriesQuery { Trail = AuditLog.PlatformTrail })).Ok();
         Assert.Empty(ReadsInOrganizations());
 
         // One organization's trail: that trail records the read too, naming the reader, the trail and no searched text.

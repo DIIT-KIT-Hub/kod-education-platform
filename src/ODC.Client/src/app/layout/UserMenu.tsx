@@ -55,7 +55,7 @@ export function UserMenu({ onNavigate }: UserMenuProps) {
                 </span>
             </NavLink>
             <div className={[layout.row, styles.userActions].join(" ")}>
-                <Button variant="ghost" size="sm" iconOnly icon={LogOut} onClick={() => void leave()}>
+                <Button variant="ghost" iconOnly icon={LogOut} onClick={() => void leave()}>
                     {t`Вийти`}
                 </Button>
             </div>

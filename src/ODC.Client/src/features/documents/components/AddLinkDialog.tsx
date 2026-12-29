@@ -124,7 +124,7 @@ export function AddLinkDialog({ documentId, open, onClose }: AddLinkDialogProps)
                 {chosen ? (
                     <div className={styles.chosen}>
                         <FoundDocument document={chosen} />
-                        <Button variant="ghost" size="sm" iconOnly icon={X} disabled={saving} onClick={() => setChosen(null)}>
+                        <Button variant="ghost" iconOnly icon={X} disabled={saving} onClick={() => setChosen(null)}>
                             {t`Обрати інший документ`}
                         </Button>
                     </div>

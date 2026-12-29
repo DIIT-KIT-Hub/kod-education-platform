@@ -290,7 +290,7 @@ function Approval({ title, hint, name, moment, can, action, busy, disabled, onAp
                 <>
                     <p className={layout.muted}>{hint}</p>
                     {can ? (
-                        <Button size="sm" icon={Stamp} busy={busy} disabled={disabled} onClick={onApprove}>
+                        <Button icon={Stamp} busy={busy} disabled={disabled} onClick={onApprove}>
                             {action}
                         </Button>
                     ) : (

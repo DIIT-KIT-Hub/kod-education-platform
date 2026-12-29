@@ -20,10 +20,10 @@
     align-items: center;
     gap: var(--ds-space-2);
     max-width: 100%;
-    min-height: var(--ds-control-height-sm);
+    min-height: var(--ds-control-height);
     padding: var(--ds-space-1) var(--ds-space-3);
     border: 1px solid var(--ds-color-border-strong);
-    border-radius: var(--ds-radius-md);
+    border-radius: var(--ds-control-radius);
     background: var(--ds-color-surface);
     color: var(--ds-color-text);
     font-size: var(--ds-fs-sm);

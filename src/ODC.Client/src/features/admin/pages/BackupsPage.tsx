@@ -137,7 +137,6 @@ function Summary({ status }: SummaryProps) {
                 return (
                     <Button
                         variant="secondary"
-                        size="sm"
                         icon={DatabaseBackup}
                         aria-label={t`Створити зараз: ${name}`}
                         busy={busy === (target.organizationId ?? platformTarget)}
@@ -266,7 +265,7 @@ function Runs({ targets }: RunsProps) {
                 <FilterBar
                     quick={
                         <Select
-                            compact
+                            fit
                             aria-label={t`Чиї копії показати`}
                             value={target ?? ""}
                             onChange={(value) => setFilter("target", value)}

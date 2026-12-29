@@ -68,7 +68,6 @@ function SignedStatements({ userId }: { readonly userId: string }) {
                                     }
                                     fileName="tax-number-statement.p7s"
                                     variant="secondary"
-                                    size="sm"
                                     messages={{
                                         started: t`Завантажуємо підпис заяви…`,
                                         done: (name) => t`Підпис заяви збережено: ${name}`,
@@ -97,7 +96,7 @@ function ReadStatementsButton({ busy = false, onClick }: { readonly busy?: boole
     const { t } = useLingui();
     return (
         <div>
-            <Button variant="secondary" size="sm" icon={FileSignature} busy={busy} onClick={onClick}>
+            <Button variant="secondary" icon={FileSignature} busy={busy} onClick={onClick}>
                 {t`Показати підписані заяви`}
             </Button>
         </div>

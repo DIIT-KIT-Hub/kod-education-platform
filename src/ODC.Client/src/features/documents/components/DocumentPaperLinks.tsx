@@ -32,7 +32,7 @@ export function SignatureSheetLink({ document }: { readonly document: DocumentDe
 export function VerificationProtocolLink({ documentId }: { readonly documentId: string }) {
     const { t } = useLingui();
     return (
-        <ButtonLink to={`/documents/${documentId}/protocol`} variant="secondary" size="sm" icon={FileCheck}>
+        <ButtonLink to={`/documents/${documentId}/protocol`} variant="secondary" icon={FileCheck}>
             {t`Протокол перевірки`}
         </ButtonLink>
     );

@@ -32,7 +32,7 @@ export function HomeLink() {
     const { t } = useLingui();
     const signedIn = Boolean(useQuery(authContextQuery).data?.user);
     return (
-        <ButtonLink to="/" variant="secondary" size="sm" icon={ArrowLeft}>
+        <ButtonLink to="/" variant="secondary" icon={ArrowLeft}>
             {signedIn ? t`На головну` : t`До сторінки входу`}
         </ButtonLink>
     );

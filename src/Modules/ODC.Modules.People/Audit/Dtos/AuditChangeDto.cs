@@ -1,6 +1,6 @@
 using ODC.Platform.Shared.Auditing;
 
-namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
+namespace ODC.Modules.People.Audit.Dtos;
 
 /// <summary>
 /// One entity an audited action added, changed or removed, with the entity before and after.

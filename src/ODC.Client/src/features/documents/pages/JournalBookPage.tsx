@@ -239,7 +239,6 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Індекс, назва або зміст`}
                         onSearch={(value) => filter("search", value)}

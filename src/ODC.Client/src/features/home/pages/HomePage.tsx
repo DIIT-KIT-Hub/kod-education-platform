@@ -165,7 +165,7 @@ export function HomePage() {
                                 title={t`Очікують на мене`}
                                 subtitle={t`Документи, де зараз Ваша черга`}
                                 actions={
-                                    <ButtonLink {...awaitingTarget} variant="ghost" size="sm" iconEnd={ArrowRight}>
+                                    <ButtonLink {...awaitingTarget} variant="ghost" iconEnd={ArrowRight}>
                                         {t`Усі документи`}
                                     </ButtonLink>
                                 }
@@ -212,7 +212,7 @@ export function HomePage() {
                         <Card
                             title={t`Останні новини`}
                             actions={
-                                <ButtonLink to="/news" variant="ghost" size="sm" iconEnd={ArrowRight}>
+                                <ButtonLink to="/news" variant="ghost" iconEnd={ArrowRight}>
                                     {t`Усі новини`}
                                 </ButtonLink>
                             }

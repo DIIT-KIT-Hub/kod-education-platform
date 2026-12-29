@@ -84,7 +84,7 @@ export function ChangePasswordPage() {
                 <Field label={t`Повторіть новий пароль`} error={formState.errors.confirmPassword?.message}>
                     {(control) => <PasswordInput {...control} {...register("confirmPassword")} autoComplete="new-password" />}
                 </Field>
-                <Button type="submit" size="lg" block busy={formState.isSubmitting}>
+                <Button type="submit" block busy={formState.isSubmitting}>
                     {t`Зберегти пароль`}
                 </Button>
             </form>

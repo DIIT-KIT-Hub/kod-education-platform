@@ -51,21 +51,65 @@
     }
 }
 
-/* The further filters under the row: as many columns of groups as fit, each at least 17rem wide. */
+/*
+ * The further filters unfold under the row and fold back: the height follows them both ways, so the list slides instead of
+ * jumping, and the filters come down with it. Folded, the box takes no room (the margin gives back the gap of the bar).
+ */
+.fold {
+    display: grid;
+    grid-template-rows: 0fr;
+    margin-top: calc(-1 * var(--ds-space-3));
+    visibility: hidden;
+    opacity: 0;
+    transition:
+        grid-template-rows var(--ds-duration-base) var(--ds-ease-in-out),
+        margin-top var(--ds-duration-base) var(--ds-ease-in-out),
+        opacity var(--ds-duration-fast) var(--ds-ease-out),
+        visibility 0s var(--ds-duration-base);
+}
+
+.fold[data-open] {
+    grid-template-rows: 1fr;
+    margin-top: 0;
+    visibility: visible;
+    opacity: 1;
+    transition:
+        grid-template-rows var(--ds-duration-base) var(--ds-ease-out),
+        margin-top var(--ds-duration-base) var(--ds-ease-out),
+        opacity var(--ds-duration-base) var(--ds-ease-out) 60ms,
+        visibility 0s;
+}
+
+.foldInner {
+    min-width: 0;
+    min-height: 0;
+    overflow: clip;
+}
+
+.fold .panel {
+    transform: translateY(-0.75rem);
+    transition: transform var(--ds-duration-base) var(--ds-ease-in-out);
+}
+
+.fold[data-open] .panel {
+    transform: none;
+    transition: transform var(--ds-duration-base) var(--ds-ease-out);
+}
+
+/* As many columns of groups as fit, each at least 15rem wide. */
 .panel,
 .sheet {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     gap: var(--ds-space-6);
     align-items: start;
 }
 
 .panel {
-    padding: var(--ds-space-5);
+    padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-5);
     border: 1px solid var(--ds-color-border);
-    border-radius: var(--ds-radius-md);
+    border-radius: var(--ds-radius-lg);
     background: var(--ds-color-surface);
-    animation: var(--ds-anim-fade-in);
 }
 
 .group,
@@ -111,7 +155,7 @@
     gap: var(--ds-space-2);
 }
 
-/* The fields keep their own least width (the date picker's 10.5rem): two of them, the dash and the gaps need 22.5rem. */
+/* The fields keep their own least width (the date picker's 9.25rem): two of them, the dash and the gaps need 20rem. */
 .rangeFields > * {
     flex: 1 1 0;
 }
@@ -128,7 +172,7 @@
 }
 
 /* Too narrow for two dates in a line: one under the other, each after its word. */
-@container (max-width: 22.5rem) {
+@container (max-width: 20rem) {
     .rangeFields {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
@@ -174,7 +218,7 @@
     align-items: center;
     gap: var(--ds-space-2);
     max-width: 100%;
-    min-height: var(--ds-control-height-sm);
+    min-height: var(--ds-control-height);
     padding: 0 var(--ds-space-3);
     border: 1px solid var(--ds-color-border-strong);
     border-radius: var(--ds-radius-pill);

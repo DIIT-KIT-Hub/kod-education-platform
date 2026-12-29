@@ -40,7 +40,7 @@ export function OrganizationSwitcher() {
             {organizations.length > 1 ? (
                 <div className={styles.switch}>
                     <Select
-                        compact
+                        fit
                         aria-label={t`Перейти до іншої організації`}
                         value={organization.code}
                         options={organizations.map((o) => ({ value: o.code, label: label(o.code, o.name, o.shortName, o.access) }))}
@@ -60,7 +60,7 @@ export function OrganizationSwitcher() {
                 <div className={styles.actions}>
                     {accessNames[organization.access] && <Badge tone="inverse">{accessNames[organization.access]}</Badge>}
                     {platform && (
-                        <ButtonLink to="/admin/organizations" variant="secondary" size="sm" iconEnd={ArrowRight}>
+                        <ButtonLink to="/admin/organizations" variant="secondary" iconEnd={ArrowRight}>
                             {t`Усі організації`}
                         </ButtonLink>
                     )}

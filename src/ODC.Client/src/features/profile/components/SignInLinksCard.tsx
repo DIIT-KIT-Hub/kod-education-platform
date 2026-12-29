@@ -91,7 +91,7 @@ function LinkRow({ link }: { readonly link: SignInLinkDto }) {
             start={<Icon icon={Building2} />}
             title={link.name}
             end={
-                <Button variant="ghost" size="sm" icon={Unlink} iconOnly busy={busy} onClick={() => void unlink()}>
+                <Button variant="ghost" icon={Unlink} iconOnly busy={busy} onClick={() => void unlink()}>
                     {t`Від'єднати «${name}»`}
                 </Button>
             }

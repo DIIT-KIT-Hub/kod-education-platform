@@ -31,8 +31,6 @@ export interface DatePickerProps {
     readonly max?: string | undefined;
     /** The placeholder of the empty field. */
     readonly placeholder?: string;
-    /** A small field for toolbars. */
-    readonly compact?: boolean;
     /** Whether the date cannot be changed. */
     readonly disabled?: boolean | undefined;
     /** The text field (react-hook-form focuses it). */
@@ -154,7 +152,7 @@ function today(): Date {
  * @param props The props.
  * @returns The field.
  */
-export function DatePicker({ value, onChange, min, max, placeholder, compact, disabled, ref, className, id, ...aria }: DatePickerProps) {
+export function DatePicker({ value, onChange, min, max, placeholder, disabled, ref, className, id, ...aria }: DatePickerProps) {
     const { i18n, t } = useLingui();
     const locale = i18n.locale;
     const selected = fromIsoDate(value);
@@ -216,7 +214,7 @@ export function DatePicker({ value, onChange, min, max, placeholder, compact, di
 
     return (
         <div
-            className={[styles.picker, compact ? styles.compact : undefined, className].filter(Boolean).join(" ")}
+            className={[styles.picker, className].filter(Boolean).join(" ")}
             onBlur={(event) => {
                 // The focus went on to the next control: an open calendar would stay above the page.
                 if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
@@ -226,8 +224,6 @@ export function DatePicker({ value, onChange, min, max, placeholder, compact, di
         >
             <InputShell
                 ref={field}
-                compact={compact}
-                pill={compact}
                 className={rejected ? styles.rejected : undefined}
                 data-rejected={rejected || undefined}
                 trailing={
@@ -548,10 +544,10 @@ function Calendar({ anchor, selected, start, outOfRange, onPick, onClose }: Cale
                 ))}
             </div>
             <div className={styles.footer}>
-                <Button variant="ghost" size="sm" disabled={outOfRange(now)} onClick={() => onPick(now)}>
+                <Button variant="ghost" disabled={outOfRange(now)} onClick={() => onPick(now)}>
                     {t`Сьогодні`}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => onPick(null)}>
+                <Button variant="ghost" onClick={() => onPick(null)}>
                     {t`Очистити`}
                 </Button>
             </div>

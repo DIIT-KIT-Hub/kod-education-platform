@@ -4,11 +4,6 @@
  */
 .picker {
     width: 100%;
-    min-width: min(100%, 10.5rem);
-    max-width: 13rem;
-}
-
-.compact {
     min-width: min(100%, 9.25rem);
     max-width: 11rem;
 }

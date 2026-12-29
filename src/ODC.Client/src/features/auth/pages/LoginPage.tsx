@@ -133,13 +133,12 @@ export function LoginPage() {
                 <Checkbox {...register("rememberMe")} hint={t`Не використовуйте на спільних комп'ютерах.`}>
                     {t`Запам'ятати мене на цьому пристрої`}
                 </Checkbox>
-                <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting} disabled={askingPasskey}>
+                <Button type="submit" block iconEnd={ArrowRight} busy={formState.isSubmitting} disabled={askingPasskey}>
                     {t`Продовжити`}
                 </Button>
                 {supportsPasskeys() && (
                     <Button
                         variant="secondary"
-                        size="lg"
                         block
                         icon={Fingerprint}
                         busy={askingPasskey}
@@ -161,7 +160,7 @@ export function LoginPage() {
                     <strong>{t`Вперше в КОД або пароль скинуто?`}</strong>
                     <p>{t`Підтвердьте пошту й задайте пароль.`}</p>
                 </div>
-                <ButtonLink to="/account/activate" variant="secondary" size="sm" icon={UserCheck}>
+                <ButtonLink to="/account/activate" variant="secondary" icon={UserCheck}>
                     {t`Активувати`}
                 </ButtonLink>
             </div>

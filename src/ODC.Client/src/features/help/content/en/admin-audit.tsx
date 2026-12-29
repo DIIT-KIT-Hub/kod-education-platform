@@ -32,8 +32,9 @@ export function Content() {
             </p>
             <h2>What exactly changed</h2>
             <p>
-                Click <Ui>Changes</Ui> under an event. The cabinet shows every record that was added, modified, or deleted, with two
-                columns: “Before” and “After”. Changed fields come first.
+                Click the row of an event. Its page opens: who took the action, when, and from where, then every record that was added,
+                modified, or deleted, with two columns: “Before” and “After”. Of a modified record you see only the changed fields at first.
+                <Ui>Show all fields</Ui> opens the rest.
             </p>
             <p>
                 Three asterisks <Code>***</Code> instead of a value mean that it is secret or private: a password, a key, or the text of a
@@ -41,8 +42,8 @@ export function Content() {
             </p>
             <h2>Events of one request</h2>
             <p>
-                One action can leave several entries. They share a request code, shown under the IP address. Click it to see all the related
-                events.
+                One action can leave several entries. They share a request code, shown on the page of an event. Click{" "}
+                <Ui>All events of the request</Ui> there to see all the related events.
             </p>
             <p>
                 A user who ran into an error can send you the “Request code for support” from the message. Paste the whole code into the

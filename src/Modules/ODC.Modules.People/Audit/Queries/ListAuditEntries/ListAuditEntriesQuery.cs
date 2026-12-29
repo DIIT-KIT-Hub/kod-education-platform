@@ -1,3 +1,4 @@
+using ODC.Modules.People.Audit.Dtos;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Paging;

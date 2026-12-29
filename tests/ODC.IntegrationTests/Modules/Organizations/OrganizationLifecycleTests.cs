@@ -8,7 +8,7 @@ using Microsoft.Extensions.Options;
 using Npgsql;
 using ODC.Modules.Organizations.Organizations.Queries.GetOrganization;
 using ODC.Modules.Organizations.Organizations.Queries.ListOrganizations;
-using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;

@@ -259,7 +259,6 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                             {isGroup && owner && member.user.id !== me && (
                                 <Button
                                     variant="ghost"
-                                    size="sm"
                                     iconOnly
                                     icon={UserMinus}
                                     disabled={busy}

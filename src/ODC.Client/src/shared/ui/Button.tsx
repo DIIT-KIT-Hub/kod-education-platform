@@ -12,18 +12,11 @@ import { Icon } from "./Icon";
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerQuiet";
 
 /**
- * Button sizes.
- */
-export type ButtonSize = "sm" | "md" | "lg";
-
-/**
  * Props shared by buttons and button links.
  */
 interface CommonProps {
     /** The look. */
     readonly variant?: ButtonVariant | undefined;
-    /** The size. */
-    readonly size?: ButtonSize | undefined;
     /** Stretches the button to the full width. */
     readonly block?: boolean | undefined;
     /** An icon before the label. */
@@ -78,10 +71,8 @@ export interface ButtonLinkProps extends CommonProps {
  * @param props The props.
  * @returns The class names.
  */
-function classes({ variant = "primary", size = "md", block, iconOnly, className }: CommonProps): string {
-    return [styles.button, styles[variant], styles[size], block && styles.block, iconOnly && styles.iconOnly, className]
-        .filter(Boolean)
-        .join(" ");
+function classes({ variant = "primary", block, iconOnly, className }: CommonProps): string {
+    return [styles.button, styles[variant], block && styles.block, iconOnly && styles.iconOnly, className].filter(Boolean).join(" ");
 }
 
 /**
@@ -108,7 +99,7 @@ function ignorePress(event: MouseEvent<HTMLButtonElement>): void {
 }
 
 /**
- * A pill-shaped button. Hover floods it with the theme's contrast colour from the point where the pointer entered.
+ * A pill-shaped button, of the one size every control has. Hover floods it with the theme's contrast colour from the point where the pointer entered.
  * A busy button keeps the focus: it is announced as unavailable (`aria-disabled`) and ignores presses, since the
  * `disabled` attribute would take the focus away from whoever pressed it with the keyboard.
  * @param props The props.
@@ -116,7 +107,6 @@ function ignorePress(event: MouseEvent<HTMLButtonElement>): void {
  */
 export function Button({
     variant,
-    size,
     block,
     icon,
     iconEnd,
@@ -143,7 +133,7 @@ export function Button({
             data-ghost={variant === "ghost" || undefined}
             data-primary={(variant ?? "primary") === "primary" || undefined}
             title={iconOnly && typeof children === "string" ? children : rest.title}
-            className={classes({ variant, size, block, iconOnly, className, children })}
+            className={classes({ variant, block, iconOnly, className, children })}
         >
             <Content icon={pressed && icon ? Check : icon} iconEnd={iconEnd} iconOnly={iconOnly}>
                 {children}
@@ -165,7 +155,6 @@ export function ButtonLink({
     newTab,
     onFollow,
     variant,
-    size,
     block,
     icon,
     iconEnd,
@@ -180,7 +169,7 @@ export function ButtonLink({
         </Content>
     );
     const props = {
-        className: classes({ variant, size, block, iconOnly, className, children }),
+        className: classes({ variant, block, iconOnly, className, children }),
         title: iconOnly && typeof children === "string" ? children : undefined,
         "data-ghost": variant === "ghost" || undefined,
         "data-primary": (variant ?? "primary") === "primary" || undefined,

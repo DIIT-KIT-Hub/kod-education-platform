@@ -75,13 +75,12 @@ export function TypeProposal({ reading, offered, current, isChosen, onTake }: Ty
                 {only && <CaptureLevelBadge level={only.level} />}
                 <span className={styles.tools}>
                     {only && (
-                        <Button variant="secondary" size="sm" aria-label={t`Взяти: ${label}, ${names}`} onClick={() => take(only.typeId)}>
+                        <Button variant="secondary" aria-label={t`Взяти: ${label}, ${names}`} onClick={() => take(only.typeId)}>
                             {t`Взяти`}
                         </Button>
                     )}
                     <Button
                         variant="ghost"
-                        size="sm"
                         aria-label={t`Прибрати пропозицію: ${label}`}
                         onClick={() => {
                             focusControlOf(root.current);
@@ -100,7 +99,6 @@ export function TypeProposal({ reading, offered, current, isChosen, onTake }: Ty
                             <Button
                                 key={type.typeId}
                                 variant="secondary"
-                                size="sm"
                                 aria-label={t`Взяти: ${label}, ${name}`}
                                 onClick={() => take(type.typeId)}
                             >

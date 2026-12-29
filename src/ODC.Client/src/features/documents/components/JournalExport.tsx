@@ -51,7 +51,6 @@ export function JournalExport({ journalId, filters }: JournalExportProps) {
             <Button
                 key={format}
                 variant="secondary"
-                size="sm"
                 icon={Download}
                 busy={running === format}
                 disabled={running !== null}

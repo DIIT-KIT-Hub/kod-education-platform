@@ -85,7 +85,7 @@ export function DocumentLinks({ documentId }: { readonly documentId: string }) {
             title={t`Пов'язані документи`}
             actions={
                 canEdit && (
-                    <Button variant="secondary" size="sm" icon={Link2} onClick={() => setAdding(true)}>
+                    <Button variant="secondary" icon={Link2} onClick={() => setAdding(true)}>
                         {t`Пов'язати документ`}
                     </Button>
                 )
@@ -155,15 +155,7 @@ function LinkedDocument({ link, canRemove, removing, onRemove }: LinkedDocumentP
             </span>
             <DocumentStatusBadge status={link.status} />
             {canRemove && (
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    iconOnly
-                    icon={Trash2}
-                    busy={removing === link.id}
-                    disabled={removing !== null}
-                    onClick={onRemove}
-                >
+                <Button variant="ghost" iconOnly icon={Trash2} busy={removing === link.id} disabled={removing !== null} onClick={onRemove}>
                     {t`Прибрати зв'язок: ${title}`}
                 </Button>
             )}

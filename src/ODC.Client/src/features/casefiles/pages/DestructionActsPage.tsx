@@ -94,7 +94,7 @@ export function DestructionActsPage() {
             <CaseSections current="acts" />
             <FilterBar
                 quick={
-                    <Button variant="secondary" size="sm" icon={Inbox} pressed={mine} onClick={toggleMine}>
+                    <Button variant="secondary" icon={Inbox} pressed={mine} onClick={toggleMine}>
                         {t`Очікують на мене`}
                     </Button>
                 }

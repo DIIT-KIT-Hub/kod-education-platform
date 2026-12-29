@@ -27,7 +27,7 @@ export function OverdueFilter({ on, onChange, inPanel }: OverdueFilterProps) {
     }
 
     return (
-        <Button variant="secondary" size="sm" icon={TriangleAlert} pressed={on} onClick={() => onChange(!on)}>
+        <Button variant="secondary" icon={TriangleAlert} pressed={on} onClick={() => onChange(!on)}>
             {t`Прострочені`}
         </Button>
     );

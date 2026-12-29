@@ -212,7 +212,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
             actions: true,
             render: (item) =>
                 item.userId === user.id ? null : (
-                    <ButtonLink to={`/chats?with=${item.userId}`} state={startsChat} variant="ghost" size="sm" icon={MessageCircle}>
+                    <ButtonLink to={`/chats?with=${item.userId}`} state={startsChat} variant="ghost" icon={MessageCircle}>
                         {t`Написати`}
                     </ButtonLink>
                 ),
@@ -224,7 +224,7 @@ function Staff({ unitId }: { readonly unitId: string }) {
             {/* Where nobody works there is nobody to search for. */}
             {(search !== undefined || staff.data?.totalCount !== 0) && (
                 <FilterBar
-                    search={<SearchInput compact value={search ?? ""} placeholder={t`Пошук працівника`} onSearch={find} />}
+                    search={<SearchInput value={search ?? ""} placeholder={t`Пошук працівника`} onSearch={find} />}
                     filtered={search !== undefined}
                     found={staff.data?.totalCount}
                 />

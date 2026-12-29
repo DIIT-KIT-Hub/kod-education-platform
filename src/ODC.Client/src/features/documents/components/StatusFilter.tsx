@@ -4,7 +4,7 @@ import { Select, type SelectProps } from "@/shared/ui/Select";
 import { registerStatuses } from "@/features/documents/lib/registerFilters";
 
 /**
- * The filter of the register by the state of a document: compact in the row, of the usual size in the panel.
+ * The filter of the register by the state of a document: as wide as its choice in the row (`fit`), as wide as its field in the panel.
  * @param props The props of the select but its options.
  * @returns The select.
  */

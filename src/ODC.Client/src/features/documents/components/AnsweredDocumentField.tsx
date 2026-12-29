@@ -56,7 +56,7 @@ export function AnsweredDocumentField({ documentId, document, onChange }: Answer
                 <span>
                     {t`Відповідь на документ:`} {document.title} · {t(numberLabel(document.registrationNumber))}
                 </span>
-                <Button variant="ghost" size="sm" iconOnly icon={X} onClick={() => onChange(null)}>
+                <Button variant="ghost" iconOnly icon={X} onClick={() => onChange(null)}>
                     {t`Прибрати документ`}
                 </Button>
             </div>

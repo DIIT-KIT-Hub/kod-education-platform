@@ -111,13 +111,7 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
                 session.isCurrent ? (
                     <Badge>{t`Цей пристрій`}</Badge>
                 ) : (
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        busy={busy}
-                        aria-label={t`Завершити сеанс «${device}»`}
-                        onClick={() => void end()}
-                    >
+                    <Button variant="secondary" busy={busy} aria-label={t`Завершити сеанс «${device}»`} onClick={() => void end()}>
                         {t`Завершити`}
                     </Button>
                 )

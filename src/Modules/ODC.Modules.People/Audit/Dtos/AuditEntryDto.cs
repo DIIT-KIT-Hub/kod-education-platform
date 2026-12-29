@@ -1,4 +1,4 @@
-namespace ODC.Modules.People.Audit.Queries.ListAuditEntries;
+namespace ODC.Modules.People.Audit.Dtos;
 
 /// <summary>
 /// A row of the audit trail.

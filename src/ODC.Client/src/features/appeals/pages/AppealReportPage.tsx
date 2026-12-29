@@ -154,7 +154,6 @@ function ReportExport({ from, to }: { readonly from: string; readonly to: string
                     <Button
                         key={format}
                         variant="secondary"
-                        size="sm"
                         icon={Download}
                         busy={running === format}
                         disabled={running !== null}

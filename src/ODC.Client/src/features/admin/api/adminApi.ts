@@ -66,6 +66,7 @@ export const adminKeys = {
     permissions: ["admin", "permissions"] as const,
     importRoles: ["admin", "import-roles"] as const,
     audit: (filters: AuditFilters) => ["admin", "audit", filters] as const,
+    auditEntry: (trail: string, id: string) => ["admin", "audit-entry", trail, id] as const,
     auditTotal: (filters: AuditTotalFilters) => ["admin", "audit-total", filters] as const,
     organizations: ["admin", "organizations"] as const,
     organizationDetails: ["admin", "organization"] as const,
@@ -327,6 +328,21 @@ export const importRolesQuery = queryOptions({
     queryKey: adminKeys.importRoles,
     queryFn: ({ signal }) => unwrap(api.GET("/api/v1/user-imports/roles", { signal })),
 });
+
+/**
+ * One entry of the audit log. The server audits every reading, and an entry never changes: it is read once.
+ * @param trail The trail that holds it: `platform` or an organization's code.
+ * @param id The entry.
+ * @returns The query.
+ */
+export function auditEntryQuery(trail: string, id: string) {
+    return queryOptions({
+        queryKey: adminKeys.auditEntry(trail, id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/audit-entries/{trail}/{id}", { signal, params: { path: { trail, id } } })),
+        staleTime: Infinity,
+        meta: { loadErrors: "refusal-is-content" },
+    });
+}
 
 /**
  * A page of the audit log. The server counts the entries of every trail for the first page; a later page sends the

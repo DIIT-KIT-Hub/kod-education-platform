@@ -66,7 +66,7 @@ export function CaseEvidence({ id }: CaseEvidenceProps) {
             title={t`Свідчення збереження`}
             actions={
                 firstStampedAt && (
-                    <Button variant="secondary" size="sm" icon={ShieldCheck} busy={checking} onClick={() => void verify()}>
+                    <Button variant="secondary" icon={ShieldCheck} busy={checking} onClick={() => void verify()}>
                         {t`Перевірити свідчення`}
                     </Button>
                 )

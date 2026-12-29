@@ -226,17 +226,12 @@ export function CaseFilesPage() {
 
             <FilterBar
                 search={
-                    <SearchInput
-                        compact
-                        value={search ?? ""}
-                        placeholder={t`Індекс або заголовок`}
-                        onSearch={(value) => filter("search", value)}
-                    />
+                    <SearchInput value={search ?? ""} placeholder={t`Індекс або заголовок`} onSearch={(value) => filter("search", value)} />
                 }
                 quick={
                     <>
                         <Select
-                            compact
+                            fit
                             aria-label={t`Рік номенклатури`}
                             value={everyYear ? "all" : String(year ?? "all")}
                             onChange={(value) => filter("year", value)}
@@ -244,7 +239,7 @@ export function CaseFilesPage() {
                         />
                         {!expired && (
                             <Select
-                                compact
+                                fit
                                 aria-label={t`Статус справи`}
                                 value={state ?? ""}
                                 onChange={(value) => filter("state", value)}
@@ -258,7 +253,7 @@ export function CaseFilesPage() {
                 }
                 actions={
                     canKeep && !expired && year !== undefined && !isEmpty ? (
-                        <Button variant="secondary" size="sm" icon={CopyPlus} busy={copying} onClick={() => void rollOver(year)}>
+                        <Button variant="secondary" icon={CopyPlus} busy={copying} onClick={() => void rollOver(year)}>
                             {t`Скопіювати на наступний рік`}
                         </Button>
                     ) : undefined

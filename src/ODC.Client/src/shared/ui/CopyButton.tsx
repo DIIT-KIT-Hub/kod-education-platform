@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Copy } from "lucide-react";
-import { Button, type ButtonSize, type ButtonVariant } from "./Button";
+import { Button, type ButtonVariant } from "./Button";
 import { toast } from "./Toast";
 
 /**
@@ -13,8 +13,6 @@ export interface CopyButtonProps {
     readonly children: string;
     /** The look. */
     readonly variant?: ButtonVariant;
-    /** The size. */
-    readonly size?: ButtonSize | undefined;
 }
 
 /**
@@ -22,12 +20,11 @@ export interface CopyButtonProps {
  * @param props The props.
  * @returns The button.
  */
-export function CopyButton({ value, children, variant = "secondary", size }: CopyButtonProps) {
+export function CopyButton({ value, children, variant = "secondary" }: CopyButtonProps) {
     const { t } = useLingui();
     return (
         <Button
             variant={variant}
-            size={size}
             icon={Copy}
             onClick={async () => {
                 try {

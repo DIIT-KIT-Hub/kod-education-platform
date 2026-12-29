@@ -94,7 +94,7 @@ export function TicketThread({ messages, description, hasEarlier, loading, onLoa
             {description && entry(description, true)}
             {hasEarlier && (
                 <li className={styles.note}>
-                    <Button variant="ghost" size="sm" icon={History} busy={loading} onClick={onLoadEarlier}>
+                    <Button variant="ghost" icon={History} busy={loading} onClick={onLoadEarlier}>
                         {t`Показати раніші повідомлення`}
                     </Button>
                 </li>

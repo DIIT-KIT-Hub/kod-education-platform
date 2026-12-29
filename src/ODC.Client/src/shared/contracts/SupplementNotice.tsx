@@ -31,9 +31,7 @@ export function SupplementNotice({ supplementId, contractId }: SupplementNoticeP
     return (
         <Alert tone="outline" icon={RefreshCw} title={t`Чи змінює угода умови договору?`}>
             <p>{t`Перенесіть нову суму, строк або інші зміни до картки договору: кабінет не робить цього сам.`}</p>
-            <ButtonLink size="sm" to={`/documents/${contractId}#contract`}>
-                {t`Оновити умови договору`}
-            </ButtonLink>
+            <ButtonLink to={`/documents/${contractId}#contract`}>{t`Оновити умови договору`}</ButtonLink>
         </Alert>
     );
 }

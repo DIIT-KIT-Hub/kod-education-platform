@@ -315,7 +315,7 @@ function EmailStep({ onSent }: EmailStepProps) {
                         />
                     )}
                 </Field>
-                <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
+                <Button type="submit" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
                     {t`Надіслати код`}
                 </Button>
             </form>
@@ -483,7 +483,7 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                             />
                         )}
                     </Field>
-                    <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
+                    <Button type="submit" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
                         {t`Підтвердити`}
                     </Button>
                 </form>
@@ -502,11 +502,11 @@ function CodeStep({ email, resendAt, expired: expiredAtStart, onResent, onVerifi
                 </Button>
                 <div className={styles.others}>
                     {!expired && !longCode && (
-                        <Button variant="ghost" size="sm" onClick={() => setLongCode(true)}>
+                        <Button variant="ghost" onClick={() => setLongCode(true)}>
                             {t`У листі код із 12 символів`}
                         </Button>
                     )}
-                    <Button variant="ghost" size="sm" icon={PencilLine} onClick={() => void onRestart()}>
+                    <Button variant="ghost" icon={PencilLine} onClick={() => void onRestart()}>
                         {t`Вказати іншу пошту`}
                     </Button>
                 </div>
@@ -573,7 +573,7 @@ function LongCodeForm({ onCheck, onShortCode }: LongCodeFormProps) {
                     />
                 )}
             </Field>
-            <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
+            <Button type="submit" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
                 {t`Підтвердити`}
             </Button>
             <Button variant="ghost" onClick={onShortCode}>
@@ -668,7 +668,7 @@ function PasswordStep({ email, account, onSaved, onExpired }: PasswordStepProps)
                 <Field label={t`Повторіть пароль`} error={formState.errors.confirmPassword?.message}>
                     {(control) => <PasswordInput {...control} {...register("confirmPassword")} autoComplete="new-password" />}
                 </Field>
-                <Button type="submit" size="lg" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
+                <Button type="submit" block iconEnd={ArrowRight} busy={formState.isSubmitting}>
                     {t`Зберегти пароль`}
                 </Button>
             </form>

@@ -22,20 +22,13 @@
 
 .page {
     display: inline-grid;
-    place-items: center;
-    min-width: 2.5rem;
-    height: 2.5rem;
+    place-items: center; /* On a touch screen taller, not wider: the row of a middle page still fits a phone. */
+    min-width: 2.25rem;
+    height: var(--ds-control-height);
     padding: 0 var(--ds-space-2);
     border-radius: var(--ds-radius-pill);
     font-weight: 700;
     text-decoration: none;
-}
-
-/* Fingers: taller, not wider, so the row of a middle page still fits a phone. */
-@media (pointer: coarse) {
-    .page {
-        height: 2.75rem;
-    }
 }
 
 .page:active {
@@ -75,7 +68,6 @@
 
 .size button {
     min-width: 5.5rem;
-    min-height: var(--ds-control-height-sm);
 }
 
 @media (max-width: 479.98px) {

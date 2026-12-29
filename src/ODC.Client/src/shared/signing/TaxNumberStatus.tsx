@@ -143,7 +143,7 @@ export function TaxNumberStatus({ target }: TaxNumberStatusProps) {
                 <p className={styles.text}>{explanation()}</p>
             </div>
             {(addressUnproven || (state === "missing" && profile.canEditTaxNumber)) && (
-                <ButtonLink to="/profile" variant="secondary" size="sm" className={styles.action}>
+                <ButtonLink to="/profile" variant="secondary" className={styles.action}>
                     {addressUnproven ? t`Підтвердити пошту` : t`Вказати РНОКПП`}
                 </ButtonLink>
             )}

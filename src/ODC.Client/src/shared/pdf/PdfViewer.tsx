@@ -214,30 +214,16 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
         <div className={styles.viewer}>
             <div className={styles.toolbar} role="group" aria-label={t`Перегляд файлу`}>
                 <div className={styles.group}>
-                    <Button variant="ghost" size="sm" iconOnly icon={ChevronUp} disabled={current <= 1} onClick={() => turn(current - 1)}>
+                    <Button variant="ghost" iconOnly icon={ChevronUp} disabled={current <= 1} onClick={() => turn(current - 1)}>
                         {t`Попередня сторінка`}
                     </Button>
                     <PageNumber current={current} count={count} onGo={go} />
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        icon={ChevronDown}
-                        disabled={current >= count}
-                        onClick={() => turn(current + 1)}
-                    >
+                    <Button variant="ghost" iconOnly icon={ChevronDown} disabled={current >= count} onClick={() => turn(current + 1)}>
                         {t`Наступна сторінка`}
                     </Button>
                 </div>
                 <div className={styles.group}>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        icon={ZoomOut}
-                        disabled={!file || level <= 0}
-                        onClick={() => magnify(level - 1)}
-                    >
+                    <Button variant="ghost" iconOnly icon={ZoomOut} disabled={!file || level <= 0} onClick={() => magnify(level - 1)}>
                         {t`Зменшити`}
                     </Button>
                     <span className={styles.zoom} role="status">
@@ -245,7 +231,6 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
                     </span>
                     <Button
                         variant="ghost"
-                        size="sm"
                         iconOnly
                         icon={ZoomIn}
                         disabled={!file || level >= zooms.length - 1}
@@ -254,7 +239,7 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
                         {t`Збільшити`}
                     </Button>
                 </div>
-                <ButtonLink className={styles.download} href={downloadUrl} download="" variant="secondary" size="sm" icon={Download}>
+                <ButtonLink className={styles.download} href={downloadUrl} download="" variant="secondary" icon={Download}>
                     {t`Завантажити`}
                 </ButtonLink>
             </div>
@@ -440,7 +425,6 @@ function PageNumber({ current, count, onGo }: PageNumberProps) {
     return (
         <span className={styles.number}>
             <TextInput
-                compact
                 className={styles.input}
                 inputMode="numeric"
                 enterKeyHint="go"

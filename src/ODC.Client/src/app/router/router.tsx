@@ -883,6 +883,13 @@ const routes: RouteObject[] = [
                                                     Component: (await import("@/features/admin/pages/AuditPage")).AuditPage,
                                                 }),
                                             },
+                                            {
+                                                path: "audit/:trail/:id",
+                                                loader: requirePermission(Permissions.auditView),
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/admin/pages/AuditEventPage")).AuditEventPage,
+                                                }),
+                                            },
                                         ],
                                     },
                                     { path: "*", Component: NotFoundPage },

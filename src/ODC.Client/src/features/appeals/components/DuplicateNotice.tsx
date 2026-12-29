@@ -49,7 +49,7 @@ export function DuplicateNotice({ applicantName, subject, previousId, onPrevious
                             </Link>{" "}
                             {t`від ${day}, статус: ${state}`}{" "}
                             {item.id !== previousId && (
-                                <Button variant="ghost" size="sm" onClick={() => onPrevious(item)}>
+                                <Button variant="ghost" onClick={() => onPrevious(item)}>
                                     {t`Вказати як попереднє`}
                                 </Button>
                             )}

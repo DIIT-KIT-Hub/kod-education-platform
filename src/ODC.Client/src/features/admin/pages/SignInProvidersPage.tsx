@@ -103,9 +103,7 @@ export function SignInProvidersPage() {
                     >
                         <div>
                             <span className={styles.address}>{providers.data.redirectUri}</span>
-                            <CopyButton value={providers.data.redirectUri} size="sm">
-                                {t`Скопіювати адресу`}
-                            </CopyButton>
+                            <CopyButton value={providers.data.redirectUri}>{t`Скопіювати адресу`}</CopyButton>
                         </div>
                     </Card>
                     {hosts.length === 0 && (
@@ -181,10 +179,10 @@ function ProviderCard({ provider, onEdit }: { readonly provider: SignInProviderD
                     ]}
                 />
                 <div className={layout.cluster}>
-                    <Button variant="ghost" size="sm" icon={Pencil} iconOnly onClick={onEdit}>
+                    <Button variant="ghost" icon={Pencil} iconOnly onClick={onEdit}>
                         {t`Змінити провайдера «${name}»`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
+                    <Button variant="ghost" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
                         {t`Видалити провайдера «${name}»`}
                     </Button>
                 </div>

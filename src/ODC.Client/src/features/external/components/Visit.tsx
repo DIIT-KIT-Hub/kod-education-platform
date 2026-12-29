@@ -104,14 +104,10 @@ export function Visit({ visit, onEnd }: VisitProps) {
             {proven ? (
                 <InvitedDocument {...step} onRefused={() => onEnd("refused")} />
             ) : (
-                <Identification
-                    {...step}
-                    visit={visit}
-                    onProven={() => readVisitAgain(queryClient)}
-                />
+                <Identification {...step} visit={visit} onProven={() => readVisitAgain(queryClient)} />
             )}
             <div>
-                <Button variant="ghost" size="sm" icon={LogOut} busy={leaving} onClick={() => void leave()}>
+                <Button variant="ghost" icon={LogOut} busy={leaving} onClick={() => void leave()}>
                     {t`Завершити роботу із запрошенням`}
                 </Button>
             </div>

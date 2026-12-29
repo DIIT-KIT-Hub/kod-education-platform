@@ -57,7 +57,7 @@ export function UserSignInLinks({ userId }: { readonly userId: string }) {
                 shown.map((link) => (
                     <div key={link.provider} className={layout.rowBetween}>
                         <span>{t`Вхід через: ${link.name}`}</span>
-                        <Button variant="secondary" size="sm" icon={Unlink} disabled={busy} onClick={() => void unlink(link)}>
+                        <Button variant="secondary" icon={Unlink} disabled={busy} onClick={() => void unlink(link)}>
                             {t`Від'єднати`}
                         </Button>
                     </div>

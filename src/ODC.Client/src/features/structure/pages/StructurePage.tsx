@@ -66,7 +66,7 @@ export function StructurePage() {
             />
 
             {tree.data && tree.data.length > 0 && (
-                <FilterBar search={<SearchInput compact value={search} placeholder={t`Назва, абревіатура, код`} onSearch={find} />} />
+                <FilterBar search={<SearchInput value={search} placeholder={t`Назва, абревіатура, код`} onSearch={find} />} />
             )}
 
             {tree.isPending && <SkeletonList rows={10} media="icon" lines={1} nested framed />}

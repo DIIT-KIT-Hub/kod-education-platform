@@ -96,7 +96,7 @@
     /* Separate borders belong to their cells and move with a column that stays in sight; collapsed ones stay behind. */
     border-collapse: separate;
     border-spacing: 0;
-    font-size: var(--ds-fs-sm);
+    font-size: var(--ds-fs-md);
 }
 
 /* The person resized a column: every column has the width they chose, the table is as wide as its columns together. */
@@ -142,7 +142,7 @@
 
 /* The inside of a heading: it cuts a title longer than its column, while the handle reaches over the edge. */
 .head {
-    padding: var(--ds-space-3) var(--ds-space-4);
+    padding: var(--ds-space-2) var(--ds-space-4);
     overflow: hidden;
 }
 
@@ -179,7 +179,7 @@
     .sorter {
         min-height: 2.75rem;
         min-width: 2.75rem;
-        margin-block: -0.625rem;
+        margin-block: -0.5rem;
     }
 }
 
@@ -250,11 +250,13 @@
     outline: none;
 }
 
+/* The line between two rows is the top one of the lower row: at a fraction of a pixel a cell that stays in sight, painted
+   in its own layer, would cover the bottom line of the row above it. */
 .table > tbody > tr > td {
     padding: 0;
     /* How far a column grows by its content; a longer text is cut. Nothing once the person chose the widths. */
     max-width: 22rem;
-    border-bottom: 1px solid var(--ds-color-border);
+    border-top: 1px solid var(--ds-color-border);
     vertical-align: middle;
 }
 
@@ -268,7 +270,7 @@
  * the focus ring of a button in the cell is not cut.
  */
 .cell {
-    padding: var(--ds-space-4);
+    padding: var(--ds-space-3) var(--ds-space-4);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -327,8 +329,9 @@
     box-shadow: inset 0 0 0 2px var(--ds-color-focus);
 }
 
-.table > tbody > tr:last-child > td {
-    border-bottom: 0;
+/* The heading has a line of its own. */
+.table > tbody > tr:first-child > td {
+    border-top: 0;
 }
 
 .table > * > tr > .actions {

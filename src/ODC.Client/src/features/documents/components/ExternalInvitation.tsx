@@ -128,7 +128,6 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
                     {invitation.canResend && (
                         <Button
                             variant="secondary"
-                            size="sm"
                             icon={MailPlus}
                             busy={busy === "resend"}
                             disabled={busy !== null}
@@ -140,7 +139,6 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
                     {invitation.canRevoke && (
                         <Button
                             variant="ghost"
-                            size="sm"
                             icon={Ban}
                             busy={busy === "revoke"}
                             disabled={busy !== null}

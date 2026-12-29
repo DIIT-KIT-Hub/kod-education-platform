@@ -117,8 +117,8 @@
     .compact .chip,
     .compact .add {
         justify-content: center;
-        min-width: var(--ds-control-height-sm);
-        height: var(--ds-control-height-sm);
+        min-width: var(--ds-control-height);
+        height: var(--ds-control-height);
     }
 
     .menu {
@@ -127,7 +127,7 @@
     }
 
     .option {
-        width: var(--ds-control-height-sm);
-        height: var(--ds-control-height-sm);
+        width: var(--ds-control-height);
+        height: var(--ds-control-height);
     }
 }

@@ -102,6 +102,7 @@ using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
@@ -995,6 +996,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var family = route.StartsWith("/media/", StringComparison.Ordinal) ? "media" : route.Split('/')[3];
         return (family, parameter) switch
         {
+            ("audit-entries", "trail") => "FUND",
+            ("audit-entries", "id") => fund.AuditEntryId.ToString(),
             ("documents", "id") => fund.DocumentId.ToString(),
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
             ("documents", "commentId") => Guid.NewGuid().ToString(),
@@ -1296,7 +1299,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <summary>
     /// Creates the fund's work: a document of its head for its employee to sign (and with it the employee's
     /// notification), a resolution on it, a shared signing route, a document type of the fund's own, a counterparty, a case of the nomenclature, a citizen's appeal, a link between two documents, a chat of the two with a message, an
-    /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit and the employee.
+    /// image of a news editor in no article yet, a request of the employee to the support, and finds a unit, the employee and an entry of the fund's audit trail.
     /// </summary>
     /// <returns>The identifiers.</returns>
     private async Task<FundWork> FundWorkAsync()
@@ -1390,6 +1393,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             null,
             null));
 
+        var trail = await admin.GetAsync<PagedResult<AuditEntryDto>>("/api/v1/audit-entries?trail=FUND&Action=documents&PageSize=1");
+        var auditEntry = Assert.Single(trail.Items);
+        Assert.Equal("FUND", auditEntry.OrganizationCode);
+
         return new FundWork(
             document,
             chat.Id,
@@ -1418,7 +1425,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             caseFile.Id,
             invitation,
             appeal.Id,
-            letterhead.Id);
+            letterhead.Id,
+            auditEntry.Id);
     }
 
     /// <summary>
@@ -1506,6 +1514,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="InvitationId">An invitation of a person without an account to sign for the fund.</param>
     /// <param name="AppealId">A citizen's appeal registered in the unit.</param>
     /// <param name="LetterheadId">A letterhead of the fund.</param>
+    /// <param name="AuditEntryId">An entry of the fund's own audit trail.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1534,5 +1543,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid CaseFileId,
         Guid InvitationId,
         Guid AppealId,
-        Guid LetterheadId);
+        Guid LetterheadId,
+        Guid AuditEntryId);
 }

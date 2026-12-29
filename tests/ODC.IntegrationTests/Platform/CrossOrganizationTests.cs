@@ -7,7 +7,7 @@ using ODC.Modules.Communication.Chats.Queries.ListChats;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
-using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Auditing;
 using ODC.SharedKernel.Dtos;
@@ -214,6 +214,9 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     [Fact]
     public async Task The_log_shows_who_acted_and_whose_data_changed_with_their_place_of_work()
     {
+        // The first sign-in of an account connects its authenticator, and everything it saves stands under that action; only a
+        // later one leaves a change without a name of its own, whichever tests ran before.
+        (await app.Accounts.SignInAsync(Demo.Engineer)).Dispose();
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
         using var admin = await app.Accounts.AdminAsync();
 

@@ -340,12 +340,7 @@ function PeopleCard({ organization }: PartProps) {
             }
             actions={
                 all && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        iconEnd={ArrowUpRight}
-                        onClick={() => openInOrganization(organization.code, "/admin/users")}
-                    >
+                    <Button variant="ghost" iconEnd={ArrowUpRight} onClick={() => openInOrganization(organization.code, "/admin/users")}>
                         {t`Керувати користувачами`}
                     </Button>
                 )
@@ -355,7 +350,6 @@ function PeopleCard({ organization }: PartProps) {
                 <FilterBar
                     search={
                         <SearchInput
-                            compact
                             value={list.search ?? ""}
                             onSearch={(value) => setFilter("search", value)}
                             placeholder={t`Прізвище або посада`}
@@ -490,7 +484,7 @@ function EventsCard({ organization }: PartProps) {
             title={t`Останні події`}
             subtitle={t`Журнал аудиту організації та записи журналу платформи про неї.`}
             actions={
-                <ButtonLink to={`/admin/audit?trail=${organization.code}`} variant="ghost" size="sm" iconEnd={History}>
+                <ButtonLink to={`/admin/audit?trail=${organization.code}`} variant="ghost" iconEnd={History}>
                     {t`Увесь журнал`}
                 </ButtonLink>
             }

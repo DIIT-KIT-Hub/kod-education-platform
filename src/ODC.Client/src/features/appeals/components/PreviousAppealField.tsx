@@ -74,7 +74,7 @@ export function PreviousAppealField({ appeal, onAppeal, hint, closedOnly, except
                     <span className={layout.strong}>{t`Попереднє звернення`}</span>
                     <div className={styles.document}>
                         <FoundAppeal appeal={appeal} />
-                        <Button variant="ghost" size="sm" iconOnly icon={X} onClick={() => choose(null)}>
+                        <Button variant="ghost" iconOnly icon={X} onClick={() => choose(null)}>
                             {t`Обрати інше звернення`}
                         </Button>
                     </div>

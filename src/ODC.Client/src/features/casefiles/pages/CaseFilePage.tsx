@@ -198,7 +198,7 @@ function CaseView({ caseFile }: CaseProps) {
                     title={t`Відомості`}
                     actions={
                         state !== "Destroyed" && (
-                            <ButtonLink to={`/documents?scope=Accessible&case=${id}`} variant="secondary" size="sm" icon={FileText}>
+                            <ButtonLink to={`/documents?scope=Accessible&case=${id}`} variant="secondary" icon={FileText}>
                                 {t`Документи в реєстрі`}
                             </ButtonLink>
                         )

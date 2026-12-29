@@ -51,11 +51,11 @@ export function ComposedFile({ documentId, file, outdated, showAtOnce }: Compose
                 </span>
                 <span className={styles.fileActions}>
                     {file.isPdf && (
-                        <Button variant="secondary" size="sm" icon={Eye} onClick={() => setReading(true)}>
+                        <Button variant="secondary" icon={Eye} onClick={() => setReading(true)}>
                             {t`Переглянути`}
                         </Button>
                     )}
-                    <ButtonLink href={url} download="" variant="secondary" size="sm" icon={Download}>
+                    <ButtonLink href={url} download="" variant="secondary" icon={Download}>
                         {t`Завантажити`}
                     </ButtonLink>
                 </span>

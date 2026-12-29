@@ -264,7 +264,7 @@ function ConnectForm({ draft, onConnected, onExpired, onCancel }: ConnectFormPro
             </div>
             <div className={layout.cluster}>
                 <code className={styles.key}>{draft.setup.formattedKey}</code>
-                <CopyButton value={draft.setup.sharedKey} variant="ghost" size="sm">
+                <CopyButton value={draft.setup.sharedKey} variant="ghost">
                     {t`Скопіювати`}
                 </CopyButton>
             </div>

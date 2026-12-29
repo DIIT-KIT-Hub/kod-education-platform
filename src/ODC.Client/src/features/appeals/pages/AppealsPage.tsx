@@ -232,7 +232,6 @@ export function AppealsPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Індекс, зміст, заявник`}
                         onSearch={(value) => filter("search", value)}
@@ -241,7 +240,7 @@ export function AppealsPage() {
                 quick={
                     <>
                         <Select
-                            compact
+                            fit
                             aria-label={t`Вид звернення`}
                             value={filters.kind ?? ""}
                             onChange={(value) => filter("kind", value)}
@@ -251,7 +250,7 @@ export function AppealsPage() {
                             ]}
                         />
                         <Select
-                            compact
+                            fit
                             aria-label={t`Статус звернення`}
                             value={filters.state ?? ""}
                             onChange={(value) => filter("state", value)}
@@ -263,7 +262,6 @@ export function AppealsPage() {
                         {readsOthers && (
                             <Button
                                 variant="secondary"
-                                size="sm"
                                 icon={UserCheck}
                                 pressed={filters.isMine === true}
                                 onClick={() => filter("mine", filters.isMine ? "" : "true")}

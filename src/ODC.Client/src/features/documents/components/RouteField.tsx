@@ -244,13 +244,7 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                         sealFits && (
                             <Field label={t`Знайти учасника`}>
                                 {(ids) => (
-                                    <SearchInput
-                                        {...ids}
-                                        labelled
-                                        value={term}
-                                        placeholder={t`Прізвище або пошта`}
-                                        onSearch={setTerm}
-                                    />
+                                    <SearchInput {...ids} labelled value={term} placeholder={t`Прізвище або пошта`} onSearch={setTerm} />
                                 )}
                             </Field>
                         )
@@ -296,7 +290,6 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                             <>
                                                 <Button
                                                     variant="ghost"
-                                                    size="sm"
                                                     iconOnly
                                                     icon={ChevronUp}
                                                     data-mover={`stage-${index}`}
@@ -308,7 +301,6 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
-                                                    size="sm"
                                                     iconOnly
                                                     icon={ChevronDown}
                                                     data-mover={`stage-${index}`}
@@ -321,7 +313,7 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                             </>
                                         )}
                                         {!full && (
-                                            <Button variant="ghost" size="sm" iconOnly icon={UserPlus} onClick={() => addTo(index)}>
+                                            <Button variant="ghost" iconOnly icon={UserPlus} onClick={() => addTo(index)}>
                                                 {t`Додати учасника до етапу ${number}`}
                                             </Button>
                                         )}
@@ -357,7 +349,6 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                     </span>
                                                     <Button
                                                         variant="ghost"
-                                                        size="sm"
                                                         iconOnly
                                                         icon={X}
                                                         data-remover=""
@@ -381,7 +372,6 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                         <span className={styles.tools}>
                                                             <Button
                                                                 variant="ghost"
-                                                                size="sm"
                                                                 iconOnly
                                                                 icon={ChevronUp}
                                                                 data-mover={person.id}
@@ -394,7 +384,6 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                             </Button>
                                                             <Button
                                                                 variant="ghost"
-                                                                size="sm"
                                                                 iconOnly
                                                                 icon={ChevronDown}
                                                                 data-mover={person.id}

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ODC.Modules.People.Audit.Queries.GetAuditEntry;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Services;
 using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Users.Commands.ImportUsers;
@@ -95,7 +97,7 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
         var services = _world.As(auditor);
 
         var own = (await services.SendAsync(new ListAuditEntriesQuery())).Ok();
-        var platform = await services.SendAsync(new ListAuditEntriesQuery { Trail = ListAuditEntriesHandler.PlatformTrail });
+        var platform = await services.SendAsync(new ListAuditEntriesQuery { Trail = AuditLog.PlatformTrail });
         var other = await services.SendAsync(new ListAuditEntriesQuery { Trail = _world.B.Code });
 
         Assert.Equal("Документ A", Assert.Single(own.Items).Details);
@@ -132,6 +134,12 @@ public sealed class OrganizationBoundaryTests : IClassFixture<PostgresDatabase>,
             Assert.Contains(own.Items, static e => e.Details == "Документ A");
             Assert.DoesNotContain(own.Items, static e => e.Details == "Вхід платформного адміністратора");
         }
+
+        // One entry alike: the word opens the organization's own, never another entry of the platform's.
+        var ownEntry = await _world.Db.AuditEntries.AsNoTracking().SingleAsync(static e => e.Details == "Документ A", TestContext.Current.CancellationToken);
+        var platformEntry = await _world.Master.AuditEntries.AsNoTracking().SingleAsync(static e => e.Details == "Вхід платформного адміністратора", TestContext.Current.CancellationToken);
+        Assert.Equal("Документ A", (await services.SendAsync(new GetAuditEntryQuery("platform", ownEntry.Id))).Ok().Details);
+        Assert.Equal(ErrorType.NotFound, (await services.SendAsync(new GetAuditEntryQuery("platform", platformEntry.Id))).Failure());
 
         // For a platform administrator the word still selects the platform's trail.
         var platform = (await _world.As(_world.Admin).SendAsync(new ListAuditEntriesQuery { Trail = "platform" })).Ok();

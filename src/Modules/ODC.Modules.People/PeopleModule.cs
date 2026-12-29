@@ -37,6 +37,7 @@ public sealed class PeopleModule : IModule
     public void AddServices(IServiceCollection services)
     {
         services.AddScoped<AuditPeople>();
+        services.AddScoped<AuditLog>();
         services.AddScoped<UserDirectory>();
         services.AddScoped<ProvisioningRules>();
         services.AddScoped<IAccountProvisioning, AccountProvisioning>();

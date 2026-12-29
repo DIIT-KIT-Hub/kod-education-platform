@@ -169,7 +169,7 @@ export function Pagination({ page, pageSize, totalCount, pageParam = "page", pag
                     </label>
                     <Select
                         id={sizeId}
-                        compact
+                        fit
                         options={pageSizes.map((size) => ({ value: String(size), label: String(size) }))}
                         value={String(pageSize)}
                         onChange={(value) => {

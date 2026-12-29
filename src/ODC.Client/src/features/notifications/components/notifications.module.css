@@ -155,8 +155,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: 50%;
     background: var(--ds-color-surface-3);
 }
@@ -261,7 +261,7 @@
     .itemActions {
         position: absolute;
         right: 0;
-        bottom: calc(var(--ds-space-3) + 1.125rem - var(--ds-control-height-sm) / 2);
+        bottom: calc(var(--ds-space-3) + 1.125rem - var(--ds-control-height) / 2);
         padding-right: var(--ds-space-1);
     }
     .item:has(.itemActions) .itemTime {

@@ -232,16 +232,15 @@ function TemplateActions({ template, deleting, onEdit, onRemove }: TemplateActio
     const { name } = template;
     return (
         <>
-            <ButtonLink href={templateFileUrl(template.id)} download="" variant="ghost" size="sm" iconOnly icon={Download}>
+            <ButtonLink href={templateFileUrl(template.id)} download="" variant="ghost" iconOnly icon={Download}>
                 {t`Завантажити шаблон «${name}»`}
             </ButtonLink>
-            <Button variant="ghost" size="sm" iconOnly icon={Pencil} disabled={deleting !== null} onClick={onEdit}>
+            <Button variant="ghost" iconOnly icon={Pencil} disabled={deleting !== null} onClick={onEdit}>
                 {t`Змінити шаблон «${name}»`}
             </Button>
             {template.canDelete && (
                 <Button
                     variant="ghost"
-                    size="sm"
                     iconOnly
                     icon={Trash2}
                     busy={deleting === template.id}

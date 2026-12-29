@@ -1,17 +1,18 @@
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { FileDiff } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { AuditChangeDto, AuditEntryDto } from "@/shared/api/schema";
-import { auditEntityNames, auditFieldName } from "@/shared/i18n/auditNames";
+import { auditFieldName } from "@/shared/i18n/auditNames";
+import { formatExactMoment } from "@/shared/i18n/format";
 import { useGridState } from "@/shared/lib/gridView";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { DataGrid, type ListColumn } from "@/shared/ui/DataGrid";
-import { Dialog } from "@/shared/ui/Dialog";
 import { PersonName } from "@/shared/ui/PersonName";
 import layout from "@/shared/styles/layout.module.css";
 import { PagedItems } from "@/shared/ui/PagedItems";
+import { auditEntityName } from "@/features/admin/lib/auditEvents";
 import styles from "./AuditChanges.module.css";
 
 /**
@@ -29,60 +30,39 @@ const stateNames = {
 const changedMark = msg({ message: "змінено", context: "audit" });
 
 /**
- * Props of {@link AuditChanges}.
+ * How many properties of one entity stand on a page of its table: nearly every entity fits whole.
  */
-interface AuditChangesProps {
-    /** The audit entry whose record is shown. */
-    readonly entry: AuditEntryDto;
-    /** The name of the event, for the dialog's title. */
-    readonly eventName: string;
-}
+const fieldsOnPage = 25;
 
 /**
- * The button of an audit entry that opens what the action changed: every entity before and after, the changed
- * properties marked. Nothing when the entry has no record.
+ * What an action changed: every entity before and after. An entry without a record says so.
  * @param props The props.
- * @returns The button with its dialog, or nothing.
+ * @param props.entry The audit entry whose record is shown.
+ * @returns The section of the page.
  */
-export function AuditChanges({ entry, eventName }: AuditChangesProps) {
+export function AuditChanges({ entry }: { readonly entry: AuditEntryDto }) {
     const { t } = useLingui();
-    const [open, setOpen] = useState(false);
-    const changes = entry.changes;
-    if (changes.length === 0) {
-        return null;
-    }
+    const heading = useId();
+    const { changes } = entry;
 
     return (
-        <>
-            <span className={styles.open}>
-                <Button variant="ghost" size="sm" icon={FileDiff} onClick={() => setOpen(true)}>
-                    {t`Зміни`} ({changes.length})
-                </Button>
-            </span>
-            {/* The dialog stands in a cell of the log: its texts wrap although the cell is one line. */}
-            <span className={styles.wrapping}>
-                <Dialog open={open} onClose={() => setOpen(false)} title={t`Зміни: ${eventName}`} wide>
-                    {/* Every row of the log has such a dialog: its tables are built only when it opens. */}
-                    {open && (
-                        <div className={styles.changes}>
-                            {entry.action === "data.changed" && entry.details && (
-                                <p className={styles.note}>{t`Команда сервера: ${entry.details}`}</p>
-                            )}
-                            <PagedItems bare items={changes}>
-                                {(shown) =>
-                                    shown.map((change) => (
-                                        <Change
-                                            key={`${change.entity}/${change.key ?? ""}/${String(changes.indexOf(change))}`}
-                                            change={change}
-                                        />
-                                    ))
-                                }
-                            </PagedItems>
-                        </div>
-                    )}
-                </Dialog>
-            </span>
-        </>
+        <section className={styles.changes} aria-labelledby={heading}>
+            <h2 id={heading} className={styles.heading}>
+                {t`Зміни`}
+                {changes.length > 0 && <span className={layout.muted}> ({changes.length})</span>}
+            </h2>
+            {changes.length === 0 ? (
+                <p className={styles.note}>{t`Подія нічого не змінила в даних кабінету.`}</p>
+            ) : (
+                <PagedItems bare items={changes}>
+                    {(shown) =>
+                        shown.map((change) => (
+                            <Change key={`${change.entity}/${change.key ?? ""}/${String(changes.indexOf(change))}`} change={change} />
+                        ))
+                    }
+                </PagedItems>
+            )}
+        </section>
     );
 }
 
@@ -117,16 +97,18 @@ function Change({ change }: { readonly change: AuditChangeDto }) {
 
 /**
  * One entity's change: its name and state, the person whose data it is (their photo, name and place of work) or else its
- * key, then a row per property with the value before and after: the changed ones first and marked, until a column sorts them.
+ * key, then a row per property with the value before and after. Of a changed entity only the changed properties stand
+ * there until the reader asks for the others, which then follow them (the changed ones first and marked, until a column
+ * sorts them).
  * @param props The props.
  * @param props.change The change.
  * @returns The table.
  */
 function ChangeTable({ change }: { readonly change: StatedChange }) {
     const { t } = useLingui();
-    const grid = useGridState();
-    const entity = Object.hasOwn(auditEntityNames, change.entity) ? auditEntityNames[change.entity] : undefined;
-    const entityName = entity ? t(entity) : change.entity;
+    const grid = useGridState(fieldsOnPage);
+    const [whole, setWhole] = useState(false);
+    const entityName = auditEntityName(change.entity, t);
     const fieldName = (name: string) => auditFieldName(name, t);
     const changed = new Set(change.changed ?? []);
     const names = [...new Set([...Object.keys(change.before ?? {}), ...Object.keys(change.after ?? {})])].sort((a, b) => {
@@ -134,6 +116,7 @@ function ChangeTable({ change }: { readonly change: StatedChange }) {
         const order = Number(changed.has(b)) - Number(changed.has(a));
         return order === 0 ? fieldName(a).localeCompare(fieldName(b)) : order;
     });
+    const unchanged = changed.size === 0 ? 0 : names.filter((name) => !changed.has(name)).length;
 
     const columns: ListColumn<string>[] = [
         {
@@ -171,16 +154,30 @@ function ChangeTable({ change }: { readonly change: StatedChange }) {
     return (
         <section className={styles.change} aria-label={`${entityName} ${change.person?.fullName ?? change.key ?? ""}`.trim()}>
             <header className={styles.title}>
-                <strong>{entityName}</strong>
-                {change.key && !change.person && <code className={styles.key}>{change.key}</code>}
+                <h3 className={styles.entity}>{entityName}</h3>
                 <Badge tone={change.state === "Deleted" ? "danger" : change.state === "Added" ? "inverse" : "outline"}>
                     {t(stateNames[change.state])}
                 </Badge>
+                {change.key && !change.person && <code className={styles.key}>{change.key}</code>}
+                {unchanged > 0 && (
+                    <span className={styles.toggle}>
+                        <Button
+                            variant="ghost"
+                            aria-expanded={whole}
+                            onClick={() => {
+                                setWhole(!whole);
+                                grid.change({ ...grid.view, page: 1 });
+                            }}
+                        >
+                            {whole ? t`Лише змінені поля` : t`Показати всі поля (+${unchanged})`}
+                        </Button>
+                    </span>
+                )}
             </header>
             {change.person && <PersonName name={change.person.fullName} photoId={change.person.photoId} meta={change.person.workplace} />}
             <DataGrid
                 columns={columns}
-                rows={names}
+                rows={whole || unchanged === 0 ? names : names.filter((name) => changed.has(name))}
                 state={grid}
                 rowKey={(name) => name}
                 caption={entityName}
@@ -192,11 +189,20 @@ function ChangeTable({ change }: { readonly change: StatedChange }) {
 }
 
 /**
- * A recorded value: empty values are marked, so a value that became empty is visible.
+ * How the server writes a moment into a record.
+ */
+const recordedMoment = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * A recorded value: empty values are marked, so a value that became empty is visible, and a moment is written in Kyiv time.
  * @param props The props.
  * @param props.value The value.
  * @returns The value.
  */
 function Value({ value }: { readonly value: string | null | undefined }) {
-    return value ?? <span className={styles.empty}>null</span>;
+    if (value === null || value === undefined) {
+        return <span className={styles.empty}>null</span>;
+    }
+
+    return recordedMoment.test(value) ? formatExactMoment(value) : value;
 }

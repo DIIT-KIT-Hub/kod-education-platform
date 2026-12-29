@@ -108,7 +108,6 @@ function LoadedContract({ documentId, contract }: { readonly documentId: string;
                         {canEdit && (
                             <Button
                                 variant="secondary"
-                                size="sm"
                                 icon={terms ? Pencil : FilePlus}
                                 onClick={() => setOpen({ kind: "terms", basis: null })}
                             >
@@ -119,7 +118,6 @@ function LoadedContract({ documentId, contract }: { readonly documentId: string;
                             <>
                                 <Button
                                     variant="secondary"
-                                    size="sm"
                                     icon={CircleCheck}
                                     onClick={() => setOpen({ kind: "close", closure: "Completed" })}
                                 >
@@ -127,7 +125,6 @@ function LoadedContract({ documentId, contract }: { readonly documentId: string;
                                 </Button>
                                 <Button
                                     variant="dangerQuiet"
-                                    size="sm"
                                     icon={CircleX}
                                     onClick={() => setOpen({ kind: "close", closure: "Terminated" })}
                                 >
@@ -194,9 +191,7 @@ function SupplementOffer({ supplement, onUpdate }: { readonly supplement: Contra
         <Alert tone="outline" icon={RefreshCw} title={t`Додаткову угоду № ${number} укладено`}>
             <p>{t`Якщо вона змінює суму, строк або інші умови, перенесіть зміни до картки договору.`}</p>
             <div className={layout.cluster}>
-                <Button size="sm" onClick={onUpdate}>
-                    {t`Оновити умови договору`}
-                </Button>
+                <Button onClick={onUpdate}>{t`Оновити умови договору`}</Button>
                 <Link className={layout.link} to={`/documents/${supplement.id}`}>
                     {supplement.title}
                 </Link>

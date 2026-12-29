@@ -580,6 +580,7 @@
 | Адреса | Методи |
 | --- | --- |
 | `/audit-entries` | `GET` |
+| `/audit-entries/{trail}/{id}` | `GET` |
 
 ## Ключі доступу до API
 

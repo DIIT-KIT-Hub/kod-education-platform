@@ -145,7 +145,7 @@
     display: inline-flex;
     align-items: center;
     gap: var(--ds-space-2);
-    min-height: var(--ds-control-height-sm);
+    min-height: var(--ds-control-height);
     padding: 0 var(--ds-space-4);
     border: 1px dashed var(--ds-color-border-field);
     border-radius: var(--ds-radius-pill);
@@ -232,8 +232,8 @@
 
 @media (pointer: coarse) {
     .chipRemove {
-        width: var(--ds-control-height-sm);
-        height: var(--ds-control-height-sm);
+        width: var(--ds-control-height);
+        height: var(--ds-control-height);
     }
 }
 

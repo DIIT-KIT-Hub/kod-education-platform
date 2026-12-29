@@ -10,14 +10,13 @@ import type { TextInputProps } from "./TextInput";
  * @param props The input props.
  * @returns The input.
  */
-export function PasswordInput({ compact, className, ...rest }: Omit<TextInputProps, "type">) {
+export function PasswordInput({ className, ...rest }: Omit<TextInputProps, "type">) {
     const { t } = useLingui();
     const [visible, setVisible] = useState(false);
 
     return (
         <InputShell
             className={styles.password}
-            compact={compact}
             trailing={
                 <ShellAction
                     icon={visible ? EyeOff : Eye}

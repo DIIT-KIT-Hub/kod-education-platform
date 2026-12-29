@@ -72,7 +72,6 @@ export function MaintenanceBanner() {
                 </div>
                 <Button
                     variant="ghost"
-                    size="sm"
                     iconOnly
                     icon={X}
                     onClick={() => {

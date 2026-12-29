@@ -397,7 +397,7 @@ export function DocumentsPage() {
                 found={result.data?.totalCount}
                 actions={
                     canFile ? (
-                        <Button variant="secondary" size="sm" icon={FolderInput} pressed={filing.on} onClick={filing.toggle}>
+                        <Button variant="secondary" icon={FolderInput} pressed={filing.on} onClick={filing.toggle}>
                             {t`Розкласти по справах`}
                         </Button>
                     ) : undefined

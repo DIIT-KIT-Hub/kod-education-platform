@@ -128,7 +128,7 @@ export function Dialog({ open, onClose, title, children, actions, wide, full, de
                             </p>
                         )}
                     </div>
-                    <Button variant="ghost" size="sm" iconOnly icon={X} disabled={locked} onClick={close}>
+                    <Button variant="ghost" iconOnly icon={X} disabled={locked} onClick={close}>
                         {t`Закрити`}
                     </Button>
                 </header>

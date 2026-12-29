@@ -109,7 +109,7 @@ export function SigningReview({ documents, agreed, onAgree, onRemove, seal = fal
                                 )}
                             </div>
                             {removable && (
-                                <Button variant="ghost" size="sm" icon={X} iconOnly onClick={() => onRemove(item.chosenId)}>
+                                <Button variant="ghost" icon={X} iconOnly onClick={() => onRemove(item.chosenId)}>
                                     {t`Прибрати ${title}`}
                                 </Button>
                             )}
@@ -118,9 +118,7 @@ export function SigningReview({ documents, agreed, onAgree, onRemove, seal = fal
                 })}
             </ul>
             <Checkbox checked={agreed} disabled={!loaded} onChange={(event) => onAgree(event.currentTarget.checked)}>
-                {seal
-                    ? t`Перелік переглянуто, накладаю печатку на ці документи`
-                    : t`Перелік переглянуто, підписую ці документи`}
+                {seal ? t`Перелік переглянуто, накладаю печатку на ці документи` : t`Перелік переглянуто, підписую ці документи`}
             </Checkbox>
         </div>
     );

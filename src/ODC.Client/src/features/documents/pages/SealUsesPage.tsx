@@ -120,7 +120,7 @@ export function SealUsesPage() {
             <FilterBar
                 quick={
                     <Select
-                        compact
+                        fit
                         aria-label={t`Хто наклав печатку`}
                         value={filters.userId ?? ""}
                         onChange={(value) => filter("person", value)}
@@ -238,7 +238,6 @@ function JournalExport({ filters, disabled }: JournalExportProps) {
                     <Button
                         key={format}
                         variant="secondary"
-                        size="sm"
                         icon={Download}
                         busy={running === format}
                         disabled={disabled || running !== null}

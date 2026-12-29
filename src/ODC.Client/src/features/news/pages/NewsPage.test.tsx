@@ -205,7 +205,7 @@ describe("NewsPage", () => {
         expect(calls.at(-1)?.query.get("Page")).toBe("2");
 
         await user.click(screen.getByRole("combobox", { name: "На сторінці" }));
-        expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["10", "20", "50", "100"]);
+        expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["5", "10", "15", "20", "25", "50", "75", "100"]);
         await user.click(screen.getByRole("option", { name: "20" }));
 
         await waitFor(() => expect(calls.at(-1)?.query.get("PageSize")).toBe("20"));

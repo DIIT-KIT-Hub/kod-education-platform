@@ -87,7 +87,7 @@ export function DocumentResolutions({ documentId }: { readonly documentId: strin
             subtitle={items.length > 0 ? t`Доручення за цим документом і їх виконання.` : undefined}
             actions={
                 canCreate && (
-                    <Button variant="secondary" size="sm" icon={ClipboardList} onClick={() => begin({ kind: "create" })}>
+                    <Button variant="secondary" icon={ClipboardList} onClick={() => begin({ kind: "create" })}>
                         {t`Дати доручення`}
                     </Button>
                 )

@@ -362,17 +362,14 @@ export function Composer({ chatId, editing }: ComposerProps) {
                     }}
                 >
                     <TextInput
-                        compact
                         autoFocus
                         value={link}
                         placeholder="https://"
                         aria-label={t`Адреса посилання`}
                         onChange={(event) => setLink(event.target.value)}
                     />
-                    <Button type="submit" size="sm">
-                        {t`Додати`}
-                    </Button>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setLinkOpen(false)}>
+                    <Button type="submit">{t`Додати`}</Button>
+                    <Button type="button" variant="ghost" onClick={() => setLinkOpen(false)}>
                         {t`Скасувати`}
                     </Button>
                 </form>
@@ -428,15 +425,15 @@ export function Composer({ chatId, editing }: ComposerProps) {
                     )}
                     {editing ? (
                         <>
-                            <Button type="button" variant="ghost" size="sm" onClick={editing.cancel}>
+                            <Button type="button" variant="ghost" onClick={editing.cancel}>
                                 {t`Скасувати`}
                             </Button>
-                            <Button type="button" size="sm" busy={saving} disabled={state.empty} onClick={submit}>
+                            <Button type="button" busy={saving} disabled={state.empty} onClick={submit}>
                                 {t`Зберегти`}
                             </Button>
                         </>
                     ) : (
-                        <Button type="button" size="sm" iconOnly icon={Send} disabled={state.empty && files.length === 0} onClick={submit}>
+                        <Button type="button" iconOnly icon={Send} disabled={state.empty && files.length === 0} onClick={submit}>
                             {t`Надіслати`}
                         </Button>
                     )}

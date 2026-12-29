@@ -1,6 +1,6 @@
 .check {
     display: inline-flex;
-    gap: var(--ds-space-3);
+    gap: 0.625rem;
     align-items: flex-start;
     cursor: pointer;
     line-height: 1.4;
@@ -9,11 +9,11 @@
 .input {
     appearance: none;
     flex: none;
-    width: 1.5rem; /* The smallest target of WCAG 2.2, also where the label is only read out. */
-    height: 1.5rem;
+    width: 1.25rem;
+    height: 1.25rem;
     margin: 0;
     border: 1.5px solid var(--ds-color-text-muted);
-    border-radius: 0.4rem;
+    border-radius: 0.35rem;
     background: var(--ds-color-surface);
     display: grid;
     place-content: center;
@@ -29,8 +29,8 @@
 
 .input::before {
     content: "";
-    width: 0.8125rem;
-    height: 0.8125rem;
+    width: 0.6875rem;
+    height: 0.6875rem;
     transform: scale(0);
     transition: transform var(--ds-duration-fast) var(--ds-ease-spring);
     background: var(--ds-color-on-primary);
@@ -39,8 +39,8 @@
 
 .input[type="radio"]::before {
     clip-path: circle(50%);
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 0.5rem;
+    height: 0.5rem;
 }
 .input:checked {
     background: var(--ds-color-primary);
@@ -62,7 +62,7 @@
     gap: 0.125rem;
     min-width: 0;
     /* The first line stands level with the middle of the square, whatever the size of the text. */
-    padding-block-start: max(0px, (1.5rem - 1lh) / 2);
+    padding-block-start: max(0px, (1.25rem - 1lh) / 2);
     overflow-wrap: break-word;
 }
 .hint {

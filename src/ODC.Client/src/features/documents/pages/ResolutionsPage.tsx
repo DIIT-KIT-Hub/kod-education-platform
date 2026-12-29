@@ -191,7 +191,6 @@ export function ResolutionsPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Текст, назва або номер`}
                         onSearch={(value) => filter("search", value)}
@@ -199,7 +198,7 @@ export function ResolutionsPage() {
                 }
                 quick={
                     <Select
-                        compact
+                        fit
                         aria-label={t`Статус доручення`}
                         value={filters.state ?? ""}
                         onChange={(value) => filter("state", value)}

@@ -23,7 +23,6 @@ export function ContentSearchSwitch({ on, onChange }: ContentSearchSwitchProps) 
     return (
         <Button
             variant="secondary"
-            size="sm"
             icon={TextSearch}
             pressed={on}
             title={t`Шукати ще й у тексті документів, а не лише в назві та номері`}

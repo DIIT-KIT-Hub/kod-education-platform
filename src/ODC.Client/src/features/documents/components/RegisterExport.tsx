@@ -46,7 +46,6 @@ export function RegisterExport({ filters }: { readonly filters: DocumentFilters 
                     <Button
                         key={format}
                         variant="secondary"
-                        size="sm"
                         icon={Download}
                         busy={running === format}
                         disabled={running !== null}

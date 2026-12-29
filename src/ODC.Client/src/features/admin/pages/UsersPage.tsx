@@ -196,7 +196,6 @@ export function UsersPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={list.search ?? ""}
                         placeholder={t`Прізвище або пошта`}
                         onSearch={(value) => setFilter("search", value)}
@@ -204,14 +203,14 @@ export function UsersPage() {
                 }
                 quick={
                     <Select
-                        compact
+                        fit
                         aria-label={t`Статус`}
                         value={filters.status}
                         onChange={(value) => setFilter("status", value === "All" ? undefined : value)}
                         options={statuses.map((status) => ({ value: status, label: t(userStatusNames[status]) }))}
                     />
                 }
-                actions={canExport ? <UserExportButtons filters={filters} named size="sm" /> : undefined}
+                actions={canExport ? <UserExportButtons filters={filters} named /> : undefined}
                 applied={applied}
                 filtered={narrowed}
                 found={users.data?.totalCount}

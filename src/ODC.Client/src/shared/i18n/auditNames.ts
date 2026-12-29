@@ -567,7 +567,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     UnitId: msg({ message: "Підрозділ", context: "audit-field" }),
     UnitName: msg({ message: "Назва підрозділу", context: "audit-field" }),
     Unverified: msg({ message: "Не перевірено", context: "audit-field" }),
-    UpdatedAt: msg({ message: "Змінено", context: "audit-field" }),
+    UpdatedAt: msg({ message: "Час зміни", context: "audit-field" }),
     Verdict: msg({ message: "Результат перевірки підпису", context: "audit-field" }),
     UploadedAt: msg({ message: "Час завантаження", context: "audit-field" }),
     UploadedById: msg({ message: "Хто завантажив", context: "audit-field" }),

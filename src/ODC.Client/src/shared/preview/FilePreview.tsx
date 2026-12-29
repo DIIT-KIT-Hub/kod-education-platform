@@ -178,7 +178,6 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
                     <div className={styles.group}>
                         <Button
                             variant="ghost"
-                            size="sm"
                             iconOnly
                             icon={ZoomOut}
                             disabled={width === 0 || level <= 0}
@@ -191,7 +190,6 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
                         </span>
                         <Button
                             variant="ghost"
-                            size="sm"
                             iconOnly
                             icon={ZoomIn}
                             disabled={width === 0 || level >= zooms.length - 1}
@@ -201,7 +199,6 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
                         </Button>
                         <Button
                             variant="ghost"
-                            size="sm"
                             iconOnly
                             icon={MoveHorizontal}
                             disabled={width === 0 || level === fitted}
@@ -216,11 +213,11 @@ export function FilePreview({ kind, fileName, load, downloadUrl }: FilePreviewPr
                     </div>
                 )}
                 {state.kind === "text" && state.table && (
-                    <Button variant="ghost" size="sm" onClick={() => setRaw(!raw)}>
+                    <Button variant="ghost" onClick={() => setRaw(!raw)}>
                         {raw ? t`Показати таблицею` : t`Показати як текст`}
                     </Button>
                 )}
-                <ButtonLink className={styles.download} href={downloadUrl} download="" variant="secondary" size="sm" icon={Download}>
+                <ButtonLink className={styles.download} href={downloadUrl} download="" variant="secondary" icon={Download}>
                     {t`Завантажити`}
                 </ButtonLink>
             </div>

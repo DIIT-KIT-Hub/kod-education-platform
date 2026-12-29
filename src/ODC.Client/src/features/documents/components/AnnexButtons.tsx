@@ -29,20 +29,13 @@ export function AnnexButtons({ title, index, count, disabled, onMove, onRemove }
     const { t } = useLingui();
     return (
         <>
-            <Button variant="ghost" size="sm" iconOnly icon={ArrowUp} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
+            <Button variant="ghost" iconOnly icon={ArrowUp} disabled={disabled || index === 0} onClick={() => onMove(-1)}>
                 {t`Перемістити вище: ${title}`}
             </Button>
-            <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                icon={ArrowDown}
-                disabled={disabled || index === count - 1}
-                onClick={() => onMove(1)}
-            >
+            <Button variant="ghost" iconOnly icon={ArrowDown} disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
                 {t`Перемістити нижче: ${title}`}
             </Button>
-            <Button variant="ghost" size="sm" iconOnly icon={Trash2} disabled={disabled} onClick={onRemove}>
+            <Button variant="ghost" iconOnly icon={Trash2} disabled={disabled} onClick={onRemove}>
                 {t`Прибрати додаток: ${title}`}
             </Button>
         </>

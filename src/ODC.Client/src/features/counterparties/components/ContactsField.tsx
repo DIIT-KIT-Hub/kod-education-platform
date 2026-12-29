@@ -93,7 +93,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                             <li key={contact.id} className={styles.contact} data-contact={contact.id}>
                                 <div className={styles.head}>
                                     <h3 className={styles.title}>{name}</h3>
-                                    <Button variant="ghost" size="sm" iconOnly icon={Trash2} onClick={() => remove(contact.id, name)}>
+                                    <Button variant="ghost" iconOnly icon={Trash2} onClick={() => remove(contact.id, name)}>
                                         {t`Прибрати контактну особу: ${name}`}
                                     </Button>
                                 </div>
@@ -162,7 +162,7 @@ export function ContactsField({ contacts, checked, onChange }: ContactsFieldProp
                 </ol>
             )}
             <div className={layout.cluster}>
-                <Button variant="secondary" size="sm" icon={Plus} data-add disabled={full} onClick={add}>
+                <Button variant="secondary" icon={Plus} data-add disabled={full} onClick={add}>
                     {t`Додати контактну особу`}
                 </Button>
                 {full && (

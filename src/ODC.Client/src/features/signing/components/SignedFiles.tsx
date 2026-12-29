@@ -174,12 +174,7 @@ export function SignedFiles() {
             actions: true,
             render: (file) => (
                 <span className={styles.actions}>
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        icon={Download}
-                        onClick={() => download(signatureUrl(file.id), file.signatureFileName)}
-                    >
+                    <Button variant="secondary" icon={Download} onClick={() => download(signatureUrl(file.id), file.signatureFileName)}>
                         {t`Підпис`}
                     </Button>
                     <OriginalsButton
@@ -189,7 +184,6 @@ export function SignedFiles() {
                     />
                     <Button
                         variant="ghost"
-                        size="sm"
                         icon={Trash2}
                         iconOnly
                         busy={removal.isPending && removal.variables === file.id}
@@ -243,7 +237,7 @@ export function SignedFiles() {
             {/* One item of the section: the toolbar keeps its own distance to the grid. */}
             <div className={styles.files}>
                 <FilterBar
-                    search={<SearchInput compact value={search ?? ""} onSearch={find} placeholder={t`Назва підписаного файлу`} />}
+                    search={<SearchInput value={search ?? ""} onSearch={find} placeholder={t`Назва підписаного файлу`} />}
                     filtered={search !== undefined}
                     found={data.files.totalCount}
                 />
@@ -307,7 +301,7 @@ function Originals({ file, onDownload }: OriginalsProps) {
                         title={original.fileName}
                         meta={formatFileSize(original.size)}
                         end={
-                            <Button variant="ghost" size="sm" icon={Download} iconOnly onClick={() => onDownload(original)}>
+                            <Button variant="ghost" icon={Download} iconOnly onClick={() => onDownload(original)}>
                                 {t`Завантажити ${original.fileName}`}
                             </Button>
                         }
@@ -346,11 +340,11 @@ function OriginalsButton({ file, onDownload, onList }: OriginalsButtonProps) {
 
     const count = file.originals.length;
     return count === 1 ? (
-        <Button variant="ghost" size="sm" icon={FileDown} iconOnly onClick={() => onDownload(first)}>
+        <Button variant="ghost" icon={FileDown} iconOnly onClick={() => onDownload(first)}>
             {t`Завантажити ${first.fileName}`}
         </Button>
     ) : (
-        <Button variant="ghost" size="sm" icon={Files} iconOnly onClick={onList}>
+        <Button variant="ghost" icon={Files} iconOnly onClick={onList}>
             {t`Показати підписані файли (${count})`}
         </Button>
     );

@@ -20,7 +20,7 @@ export interface ResetFiltersProps {
 export function ResetFilters({ onReset, quiet = false }: ResetFiltersProps) {
     const { t } = useLingui();
     return (
-        <Button variant={quiet ? "ghost" : "secondary"} size={quiet ? "sm" : "md"} icon={X} onClick={onReset}>
+        <Button variant={quiet ? "ghost" : "secondary"} icon={X} onClick={onReset}>
             {t`Скинути фільтри`}
         </Button>
     );

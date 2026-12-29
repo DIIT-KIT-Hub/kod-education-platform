@@ -122,7 +122,6 @@ export function LongTermPage() {
                           ) : (
                               <Button
                                   variant="secondary"
-                                  size="sm"
                                   icon={CircleCheck}
                                   busy={running === item.documentId}
                                   disabled={running !== null}
@@ -163,7 +162,7 @@ export function LongTermPage() {
                 quick={
                     <>
                         <Select
-                            compact
+                            fit
                             aria-label={t`Що показати`}
                             value={damaged ? "damaged" : "signatures"}
                             onChange={(value) => choose("view", value)}
@@ -174,7 +173,7 @@ export function LongTermPage() {
                         />
                         {!damaged && (
                             <Select
-                                compact
+                                fit
                                 aria-label={t`На скільки місяців наперед`}
                                 value={String(months)}
                                 onChange={(value) => choose("months", value)}

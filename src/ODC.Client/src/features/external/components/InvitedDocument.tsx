@@ -192,7 +192,7 @@ function Content({ document, refreshing, onChanged, ...step }: ContentProps) {
                 ) : (
                     <Alert tone="outline" icon={Hourglass} title={t`Документ зараз не очікує Вашого підпису`}>
                         <p>{t`Автор міг повернути його на виправлення. Коли знову настане Ваша черга, надійде новий лист.`}</p>
-                        <Button variant="secondary" size="sm" icon={RotateCw} busy={refreshing} onClick={() => void check()}>
+                        <Button variant="secondary" icon={RotateCw} busy={refreshing} onClick={() => void check()}>
                             {t`Оновити`}
                         </Button>
                     </Alert>

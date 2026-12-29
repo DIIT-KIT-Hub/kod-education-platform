@@ -61,7 +61,6 @@ export function SsoButtons({ returnUrl, rememberMe, disabled }: SsoButtonsProps)
             <Button
                 key={provider.id}
                 variant="secondary"
-                size="lg"
                 block
                 icon={Building2}
                 busy={chosen === provider.id}

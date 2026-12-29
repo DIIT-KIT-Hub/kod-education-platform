@@ -1,3 +1,4 @@
+using ODC.Modules.People.Audit.Queries.GetAuditEntry;
 using ODC.Modules.People.Audit.Queries.ListAuditEntries;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Security;
@@ -19,5 +20,6 @@ internal static class AuditEntriesEndpoints
             .WithTags("AuditEntries")
             .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
             .RequirePermission(Permissions.Audit.View)
-            .MapEndpoint<ListAuditEntriesEndpoint>();
+            .MapEndpoint<ListAuditEntriesEndpoint>()
+            .MapEndpoint<GetAuditEntryEndpoint>();
 }

@@ -483,7 +483,7 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
                         <div className={styles.empty} role="alert">
                             <Icon icon={CloudOff} size="lg" />
                             <p>{t`Не вдалося завантажити сторінки довідки. Перевірте з'єднання з інтернетом.`}</p>
-                            <Button variant="secondary" size="sm" icon={RotateCw} onClick={retry}>
+                            <Button variant="secondary" icon={RotateCw} onClick={retry}>
                                 {t`Спробувати ще раз`}
                             </Button>
                         </div>
@@ -493,10 +493,10 @@ export function HelpSearch({ open, onClose }: HelpSearchProps) {
                             <Icon icon={SearchX} size="lg" />
                             <p>{t`Нічого не знайдено. Спробуйте інші слова або коротший запит.`}</p>
                             <div className={styles.actions}>
-                                <ButtonLink to="/help" variant="secondary" size="sm">
+                                <ButtonLink to="/help" variant="secondary">
                                     {t`Зміст довідки`}
                                 </ButtonLink>
-                                <ButtonLink to="/requests/new" variant="secondary" size="sm">
+                                <ButtonLink to="/requests/new" variant="secondary">
                                     {t`Створити звернення`}
                                 </ButtonLink>
                             </div>

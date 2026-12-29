@@ -9,7 +9,7 @@
     display: flex;
     align-items: center;
     gap: var(--ds-space-3);
-    min-height: 3.5rem;
+    min-height: 3rem;
     padding: var(--ds-space-3) var(--ds-space-4);
     border: 1px solid var(--ds-color-border);
     border-radius: var(--ds-radius-md);

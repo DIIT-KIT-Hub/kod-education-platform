@@ -395,7 +395,7 @@ function ArticleEditor({ existing, categories }: ArticleEditorProps) {
                                 <>
                                     <img className={styles.editorCover} src={cover.url} alt="" />
                                     <div>
-                                        <Button variant="ghost" size="sm" icon={X} disabled={busy} onClick={() => setCover(null)}>
+                                        <Button variant="ghost" icon={X} disabled={busy} onClick={() => setCover(null)}>
                                             {t`Прибрати`}
                                         </Button>
                                     </div>

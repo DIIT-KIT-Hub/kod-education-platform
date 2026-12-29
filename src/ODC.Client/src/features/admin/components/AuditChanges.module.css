@@ -1,25 +1,18 @@
-/* The label starts where the text above it does. */
-.open {
-    margin-inline-start: calc(-1 * var(--ds-space-4));
-}
-
-/* No box of its own: it only takes back the one line of the cell the dialog stands in. */
-.wrapping {
-    display: contents;
-    white-space: normal;
-}
-
-/* One column as wide as the dialog: a wide table scrolls in its own frame instead of widening it. */
+/* One column as wide as the page: a wide table scrolls in its own frame instead of widening it. */
 .changes {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-6);
+    gap: var(--ds-space-5);
+}
+
+.heading {
+    font-size: var(--ds-fs-xl);
 }
 
 .change {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--ds-space-2);
+    gap: var(--ds-space-3);
 }
 
 .title {
@@ -27,6 +20,16 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--ds-space-2);
+}
+
+.entity {
+    font-size: var(--ds-fs-lg);
+}
+
+/* The words end where the table does. */
+.toggle {
+    margin-inline-start: auto;
+    margin-inline-end: calc(-1 * var(--ds-space-4));
 }
 
 .key {
@@ -39,6 +42,12 @@
 /* A changed property (the cell that stays in sight takes the colour of its row). */
 .change tbody tr:has([data-changed]) {
     background: var(--ds-color-warning-surface);
+}
+
+/* The values are what the page is for: they are read whole, on as many lines as they take. */
+.change tbody td > * {
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .empty {

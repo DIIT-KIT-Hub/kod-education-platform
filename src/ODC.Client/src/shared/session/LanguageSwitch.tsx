@@ -35,7 +35,7 @@ export function LanguageSwitch() {
 
     return (
         <div className={styles.switch} role="group" aria-label={t`Мова інтерфейсу`}>
-            <Button className={styles.button} variant="ghost" size="sm" lang={other} busy={busy} onClick={() => void change()}>
+            <Button className={styles.button} variant="ghost" lang={other} busy={busy} onClick={() => void change()}>
                 {localeNames[other]}
             </Button>
         </div>

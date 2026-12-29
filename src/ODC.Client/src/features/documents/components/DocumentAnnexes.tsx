@@ -86,7 +86,6 @@ function AnnexRow({ annex }: { readonly annex: AnnexDto }) {
                     href={apiUrl(combinedSignatureId ? `${address}/signatures/${combinedSignatureId}/file` : `${address}/file`)}
                     download=""
                     variant="secondary"
-                    size="sm"
                     icon={Download}
                 >
                     {combinedSignatureId ? t`Завантажити з підписами` : t`Завантажити`}

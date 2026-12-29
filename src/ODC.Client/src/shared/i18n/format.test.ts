@@ -7,6 +7,7 @@ import {
     formatDateTime,
     formatDay,
     formatDuration,
+    formatExactMoment,
     formatFileSize,
     formatNearMoment,
     formatNumber,
@@ -73,6 +74,12 @@ describe("formatDateTime", () => {
         expect(formatDateTime(null)).toBe("—");
         expect(formatDateTime("2026-01-15T10:00:00Z")).toBe("15.01.2026, 12:00");
         expect(formatDateTime("2026-07-15T10:00:00Z")).toBe("15.07.2026, 13:00");
+    });
+});
+
+describe("formatExactMoment", () => {
+    it("writes the seconds and their thousandths in Kyiv time", () => {
+        expect(formatExactMoment("2026-12-29T11:18:31.1056978+00:00")).toBe("29.12.2026, 13:18:31,105");
     });
 });
 

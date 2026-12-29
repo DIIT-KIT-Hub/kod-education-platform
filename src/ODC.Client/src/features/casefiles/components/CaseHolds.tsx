@@ -86,7 +86,7 @@ export function CaseHolds({ caseFile }: CaseHoldsProps) {
             title={t`Заборона на знищення`}
             actions={
                 canPlace && (
-                    <Button variant="secondary" size="sm" icon={FolderLock} onClick={() => setAsking(true)}>
+                    <Button variant="secondary" icon={FolderLock} onClick={() => setAsking(true)}>
                         {t`Заборонити знищення`}
                     </Button>
                 )
@@ -112,7 +112,6 @@ export function CaseHolds({ caseFile }: CaseHoldsProps) {
                                 {canHold && (
                                     <Button
                                         variant="ghost"
-                                        size="sm"
                                         icon={LockOpen}
                                         busy={lifting === hold.id}
                                         disabled={lifting !== null}

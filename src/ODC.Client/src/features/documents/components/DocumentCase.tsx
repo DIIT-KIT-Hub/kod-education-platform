@@ -82,14 +82,13 @@ export function DocumentCase({ document }: DocumentCaseProps) {
             actions={
                 <>
                     {canHold && (
-                        <Button variant="ghost" size="sm" icon={FolderLock} onClick={() => setDialog("hold")}>
+                        <Button variant="ghost" icon={FolderLock} onClick={() => setDialog("hold")}>
                             {t`Заборонити знищення`}
                         </Button>
                     )}
                     {canFile && (
                         <Button
                             variant="secondary"
-                            size="sm"
                             icon={FolderInput}
                             onClick={() => {
                                 setFiling(filing + 1);
@@ -133,7 +132,6 @@ export function DocumentCase({ document }: DocumentCaseProps) {
                                             {canHold && (
                                                 <Button
                                                     variant="ghost"
-                                                    size="sm"
                                                     icon={LockOpen}
                                                     busy={lifting === hold.id}
                                                     disabled={lifting !== null}

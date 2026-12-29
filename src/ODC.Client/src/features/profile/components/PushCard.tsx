@@ -200,13 +200,7 @@ function DeviceRow({ device, isHere }: DeviceRowProps) {
             }
             meta={last ? t`Увімкнено ${added} · Останнє сповіщення ${last}` : t`Увімкнено ${added}`}
             end={
-                <Button
-                    variant="secondary"
-                    size="sm"
-                    busy={busy}
-                    aria-label={t`Вимкнути сповіщення: ${name}`}
-                    onClick={() => void turnOff()}
-                >
+                <Button variant="secondary" busy={busy} aria-label={t`Вимкнути сповіщення: ${name}`} onClick={() => void turnOff()}>
                     {t`Вимкнути`}
                 </Button>
             }

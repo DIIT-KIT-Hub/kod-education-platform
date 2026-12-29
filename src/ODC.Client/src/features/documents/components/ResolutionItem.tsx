@@ -155,7 +155,9 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                 const reason = change.reason ?? "";
                 return (
                     <p key={change.changedAt} className={styles.note}>
-                        {change.isControlled ? t`На контроль взято: ${by}, ${moment}` : t`З контролю знято: ${by}, ${moment}. Причина: ${reason}`}
+                        {change.isControlled
+                            ? t`На контроль взято: ${by}, ${moment}`
+                            : t`З контролю знято: ${by}, ${moment}. Причина: ${reason}`}
                     </p>
                 );
             })}
@@ -171,7 +173,6 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                     {resolution.canSign && (
                         <Button
                             variant={state === "Draft" || isChanged ? "primary" : "secondary"}
-                            size="sm"
                             icon={Signature}
                             onClick={() => onAction({ kind: "sign", resolution })}
                         >
@@ -179,28 +180,27 @@ function Resolution({ resolution, onAction }: ResolutionProps) {
                         </Button>
                     )}
                     {resolution.canDelegate && (
-                        <Button variant="secondary" size="sm" icon={Forward} onClick={() => onAction({ kind: "delegate", resolution })}>
+                        <Button variant="secondary" icon={Forward} onClick={() => onAction({ kind: "delegate", resolution })}>
                             {t`Передати частину`}
                         </Button>
                     )}
                     {resolution.canChange && (
                         <>
-                            <Button variant="ghost" size="sm" icon={CalendarClock} onClick={() => onAction({ kind: "due", resolution })}>
+                            <Button variant="ghost" icon={CalendarClock} onClick={() => onAction({ kind: "due", resolution })}>
                                 {resolution.dueOn ? t`Змінити строк` : t`Встановити строк`}
                             </Button>
-                            <Button variant="ghost" size="sm" icon={Users} onClick={() => onAction({ kind: "assignees", resolution })}>
+                            <Button variant="ghost" icon={Users} onClick={() => onAction({ kind: "assignees", resolution })}>
                                 {t`Змінити виконавців`}
                             </Button>
                             <Button
                                 variant="ghost"
-                                size="sm"
                                 icon={isControlled ? EyeOff : Eye}
                                 busy={busy}
                                 onClick={() => (isControlled ? onAction({ kind: "uncontrol", resolution }) : void takeUnderControl())}
                             >
                                 {isControlled ? t`Зняти з контролю` : t`Взяти на контроль`}
                             </Button>
-                            <Button variant="ghost" size="sm" icon={CircleX} onClick={() => onAction({ kind: "cancel", resolution })}>
+                            <Button variant="ghost" icon={CircleX} onClick={() => onAction({ kind: "cancel", resolution })}>
                                 {t`Скасувати доручення`}
                             </Button>
                         </>
@@ -288,27 +288,24 @@ function Assignee({ resolution, assignee, onAction }: AssigneeProps) {
                             })}
                         </ul>
                     )}
-                    <p className={styles.note}>
-                        {substitute ? t`${reported}, звіт за відсутню людину: ${substitute}` : reported}
-                    </p>
+                    <p className={styles.note}>{substitute ? t`${reported}, звіт за відсутню людину: ${substitute}` : reported}</p>
                 </div>
             )}
             {state === "Returned" && returnReason && <p className={styles.note}>{t`Звіт повернуто: ${returnReason}`}</p>}
             {(assignee.canReport || decides) && (
                 <div className={styles.actions}>
                     {assignee.canReport && (
-                        <Button size="sm" icon={ClipboardPen} onClick={() => onAction({ kind: "report", resolution, assignee })}>
+                        <Button icon={ClipboardPen} onClick={() => onAction({ kind: "report", resolution, assignee })}>
                             {person.id === user.id ? t`Відзвітувати` : t`Відзвітувати за: ${name}`}
                         </Button>
                     )}
                     {decides && (
                         <>
-                            <Button size="sm" icon={Check} busy={busy} onClick={() => void accept()}>
+                            <Button icon={Check} busy={busy} onClick={() => void accept()}>
                                 {t`Прийняти звіт`}
                             </Button>
                             <Button
                                 variant="secondary"
-                                size="sm"
                                 icon={Undo2}
                                 disabled={busy}
                                 onClick={() => onAction({ kind: "return", resolution, assignee })}

@@ -111,14 +111,13 @@ export function MailboxCode({ badge, onConfirmed }: MailboxCodeProps) {
                             />
                         )}
                     </Field>
-                    <Button type="submit" size="lg" block icon={Check} busy={formState.isSubmitting}>
+                    <Button type="submit" block icon={Check} busy={formState.isSubmitting}>
                         {t`Підтвердити код`}
                     </Button>
                 </form>
             )}
             <Button
                 variant={token === null ? "primary" : "secondary"}
-                size="lg"
                 block
                 busy={sending}
                 disabled={formState.isSubmitting}

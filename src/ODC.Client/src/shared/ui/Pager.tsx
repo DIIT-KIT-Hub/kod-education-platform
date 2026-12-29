@@ -35,18 +35,11 @@ export function Pager({ page, pageSize, totalCount, onPage }: PagerProps) {
     const totalText = formatNumber(totalCount);
     return (
         <nav className={styles.pager} aria-label={t`Сторінки`}>
-            <Button variant="ghost" size="sm" iconOnly icon={ChevronLeft} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            <Button variant="ghost" iconOnly icon={ChevronLeft} disabled={page <= 1} onClick={() => onPage(page - 1)}>
                 {t`Попередня сторінка`}
             </Button>
             <span className={styles.summary} aria-live="polite">{t`${firstText}–${lastText} з ${totalText}`}</span>
-            <Button
-                variant="ghost"
-                size="sm"
-                iconOnly
-                icon={ChevronRight}
-                disabled={page * pageSize >= totalCount}
-                onClick={() => onPage(page + 1)}
-            >
+            <Button variant="ghost" iconOnly icon={ChevronRight} disabled={page * pageSize >= totalCount} onClick={() => onPage(page + 1)}>
                 {t`Наступна сторінка`}
             </Button>
         </nav>

@@ -108,7 +108,6 @@ export function RecipientsField({ value, onChange, disabled }: RecipientsFieldPr
                                 )}
                                 <Button
                                     variant="ghost"
-                                    size="sm"
                                     iconOnly
                                     icon={X}
                                     disabled={disabled}

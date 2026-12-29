@@ -158,7 +158,7 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
     return (
         <>
             {compact ? (
-                <Button variant="secondary" size="sm" icon={Route} onClick={() => setOpen(true)}>
+                <Button variant="secondary" icon={Route} onClick={() => setOpen(true)}>
                     {t`Обрати збережений маршрут`}
                 </Button>
             ) : (
@@ -166,7 +166,7 @@ export function SavedRouteChoice({ routes, compact, onApply }: SavedRouteChoiceP
                     <div className={layout.rowBetween}>
                         <h3 className={styles.quickTitle}>{t`Збережені маршрути`}</h3>
                         {count > quickRoutes && (
-                            <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>
+                            <Button variant="ghost" onClick={() => setOpen(true)}>
                                 {t`Усі маршрути (${count})`}
                             </Button>
                         )}
@@ -272,14 +272,13 @@ export function AppliedRoute({ route, changed, focus, onUndo, onUpdate }: Applie
                 </span>
                 <span className={styles.appliedActions}>
                     {onUndo && (
-                        <Button variant="ghost" size="sm" icon={Undo2} onClick={onUndo}>
+                        <Button variant="ghost" icon={Undo2} onClick={onUndo}>
                             {t`Скасувати вибір`}
                         </Button>
                     )}
                     {changed && onUpdate && (
                         <Button
                             variant="ghost"
-                            size="sm"
                             icon={RefreshCw}
                             busy={busy}
                             onClick={async () => {

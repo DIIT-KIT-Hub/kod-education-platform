@@ -30,8 +30,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-surface);
     border: 1px solid var(--ds-color-border);

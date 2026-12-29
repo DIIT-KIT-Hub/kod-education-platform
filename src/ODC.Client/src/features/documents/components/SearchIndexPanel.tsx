@@ -55,7 +55,7 @@ export function SearchIndexPanel() {
             title={t`Пошук у тексті документів`}
             subtitle={t`Кабінет знаходить слова лише в проіндексованих файлах. Сканів без текстового шару він не читає.`}
             actions={
-                <Button variant="secondary" size="sm" icon={RefreshCw} busy={running} onClick={() => void rebuild()}>
+                <Button variant="secondary" icon={RefreshCw} busy={running} onClick={() => void rebuild()}>
                     {t`Переіндексувати`}
                 </Button>
             }

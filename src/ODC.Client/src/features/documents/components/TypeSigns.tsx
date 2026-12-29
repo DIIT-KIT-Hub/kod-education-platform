@@ -160,7 +160,6 @@ export function TypeSigns({ signs, defaults, checked, onChange }: TypeSignsProps
                             </Field>
                             <Button
                                 variant="ghost"
-                                size="sm"
                                 iconOnly
                                 icon={Trash2}
                                 className={styles.remove}

@@ -36,7 +36,7 @@ export function ImportNote({ documentId }: { readonly documentId: string }) {
                     title={t`Отриманий файл`}
                     subtitle={t`Кабінет зберігає його без жодних змін.`}
                     actions={
-                        <ButtonLink href={importedFileUrl(documentId)} download="" variant="secondary" size="sm" icon={Download}>
+                        <ButtonLink href={importedFileUrl(documentId)} download="" variant="secondary" icon={Download}>
                             {t`Завантажити з підписами`}
                         </ButtonLink>
                     }
@@ -105,7 +105,7 @@ export function ImportSignaturesCard({ documentId }: { readonly documentId: stri
             actions={
                 <>
                     {found.data?.canRecheck && (
-                        <Button variant="secondary" size="sm" icon={RotateCw} busy={checking} onClick={() => void recheck()}>
+                        <Button variant="secondary" icon={RotateCw} busy={checking} onClick={() => void recheck()}>
                             {t`Перевірити знову`}
                         </Button>
                     )}

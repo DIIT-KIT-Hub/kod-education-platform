@@ -260,7 +260,7 @@ function Topic({ entry, language }: { readonly entry: HelpEntry; readonly langua
                         <p className={styles.supportTitle}>{t`Не знайшли відповіді?`}</p>
                         <p className={styles.supportText}>{t`Напишіть у підтримку — відповідь прийде в кабінет.`}</p>
                     </div>
-                    <ButtonLink to="/requests/new" variant="secondary" size="sm">
+                    <ButtonLink to="/requests/new" variant="secondary">
                         {t`Створити звернення`}
                     </ButtonLink>
                 </div>

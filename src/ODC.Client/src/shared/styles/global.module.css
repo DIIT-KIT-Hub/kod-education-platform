@@ -80,14 +80,18 @@
     /* Only for the numbers on icons and other counters. */
     --ds-fs-2xs: 0.6875rem;
     --ds-fs-xs: 0.75rem;
-    --ds-fs-sm: 0.875rem;
-    --ds-fs-md: 1rem;
-    --ds-fs-lg: 1.125rem;
-    --ds-fs-xl: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
-    --ds-fs-2xl: clamp(1.375rem, 1.2rem + 0.6vw, 1.625rem);
-    /* The title of a page: 28 px on a phone, 34 px on a desktop — it names the place and leaves the screen to the work. */
-    --ds-fs-3xl: clamp(1.75rem, 1.5rem + 0.8vw, 2.125rem);
-    --ds-fs-4xl: clamp(2.25rem, 1.6rem + 3vw, 3.5rem);
+    /* What explains: hints, meta lines, labels. */
+    --ds-fs-sm: 0.8125rem;
+    /* The text of the interface: controls, tables, menus and plain text are this one size. */
+    --ds-fs-md: 0.875rem;
+    /* The titles of cards and dialogs, and long texts to read (an article, the manual). */
+    --ds-fs-lg: 1rem;
+    --ds-fs-xl: 1.125rem;
+    --ds-fs-2xl: 1.25rem;
+    /* The title of a page: it names the place and leaves the screen to the work. */
+    --ds-fs-3xl: clamp(1.375rem, 1.25rem + 0.4vw, 1.625rem);
+    /* The headings of the few pages that greet somebody (the sign-in, the manual's first page). */
+    --ds-fs-4xl: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
     --ds-lh-tight: 1.15;
     --ds-lh-normal: 1.5;
 
@@ -104,12 +108,12 @@
     /* A phone on its side: the page keeps clear of the notch, the same room at both sides (index.html: viewport-fit=cover). */
     --ds-gutter: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
     /* The bar of phones and tablets without its hairline and the inset above it. */
-    --ds-topbar-height: 4.25rem;
+    --ds-topbar-height: 3.75rem;
 
-    --ds-radius-sm: 0.625rem;
-    --ds-radius-md: 1rem;
-    --ds-radius-lg: 1.5rem;
-    --ds-radius-xl: 2rem;
+    --ds-radius-sm: 0.5rem;
+    --ds-radius-md: 0.875rem;
+    --ds-radius-lg: 1.25rem;
+    --ds-radius-xl: 1.5rem;
     --ds-radius-pill: 999px;
 
     --ds-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -138,19 +142,26 @@
     --ds-anim-pulse: ds-pulse 1.6s var(--ds-ease-in-out) infinite;
 
     --ds-container: 85rem;
-    --ds-control-height: 3rem;
-    --ds-control-height-sm: 2.25rem;
-    --ds-control-height-lg: 3.5rem;
+    /*
+     * One size of every control: a button, a field, a select, a tab, a page number. There is no smaller or larger one, so
+     * whatever stands in one row is one height. A field is as round as a button; one that grew by its text keeps the corners.
+     */
+    --ds-control-height: 2.25rem;
+    --ds-control-radius: calc(var(--ds-control-height) / 2);
+    /* The square or circle an icon stands in at the start of a card or a row: as tall as a control. */
+    --ds-tile-size: 2.25rem;
+    /* What lies behind a dialog or a drawer: the page darkened and out of focus. */
+    --ds-backdrop-filter: blur(2px);
     --ds-z-header: 40;
     --ds-z-drawer: 60;
     --ds-z-toast: 100;
     --ds-z-skip: 200;
 }
 
-/* Fingers need 44 px (WCAG 2.5.5): the small controls grow to it on every touch screen, a large tablet on its side too. */
+/* Fingers need 44 px (WCAG 2.5.5): the controls grow to it on every touch screen, a large tablet on its side too. */
 @media (pointer: coarse) {
     :global(:root) {
-        --ds-control-height-sm: 2.75rem;
+        --ds-control-height: 2.75rem;
     }
 }
 
@@ -326,6 +337,17 @@
         scrollbar-width: thin;
         scrollbar-color: var(--ds-color-border-strong) transparent;
     }
+}
+
+/*
+ * One backdrop of everything that stands over the page: a dialog, the search of the manual, a menu that slides in
+ * (`data-drawer`). The page behind is dark and out of focus. A picture viewer only darkens it further.
+ */
+:global(dialog)::backdrop,
+:global([data-drawer])::backdrop {
+    background: var(--ds-color-overlay);
+    backdrop-filter: var(--ds-backdrop-filter);
+    animation: var(--ds-anim-fade-in);
 }
 
 /* The backdrop of a dialog does not reach that room, and the browser paints it with a plain colour only: it takes the colour of

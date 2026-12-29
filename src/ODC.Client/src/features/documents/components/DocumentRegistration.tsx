@@ -55,12 +55,12 @@ export function DocumentRegistration({ documentId }: { readonly documentId: stri
                 {(canRegister || canChange) && (
                     <div className={styles.actions}>
                         {canRegister && (
-                            <Button size="sm" variant={awaits ? "primary" : "secondary"} icon={BookMarked} onClick={start}>
+                            <Button variant={awaits ? "primary" : "secondary"} icon={BookMarked} onClick={start}>
                                 {t`Зареєструвати`}
                             </Button>
                         )}
                         {canChange && (
-                            <Button size="sm" variant="secondary" icon={Pencil} onClick={start}>
+                            <Button variant="secondary" icon={Pencil} onClick={start}>
                                 {t`Змінити відомості`}
                             </Button>
                         )}

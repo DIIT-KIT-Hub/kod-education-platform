@@ -1,0 +1,43 @@
+/* The facts of an event: as many columns as fit, each fact under its name. */
+.facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: var(--ds-space-4) var(--ds-space-6);
+    margin: 0;
+}
+
+.facts > div {
+    display: grid;
+    align-content: start;
+    gap: var(--ds-space-1);
+    min-width: 0;
+}
+
+.facts > [data-wide] {
+    grid-column: 1 / -1;
+}
+
+.facts dt {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+}
+
+.facts dd {
+    min-width: 0;
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+/* A long text is read, not glanced at. */
+.facts > [data-wide] dd {
+    max-width: 80ch;
+    font-weight: 500;
+    text-wrap: pretty;
+}
+
+.code {
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    font-weight: 500;
+}

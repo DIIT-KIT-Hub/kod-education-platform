@@ -427,31 +427,19 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
             {state.table && (
                 <div className={styles.tools}>
                     <span className={styles.toolsLabel}>{t`Таблиця:`}</span>
-                    <Button variant="ghost" size="sm" icon={Plus} aria-label={t`Додати рядок`} onClick={() => chain().addRowAfter().run()}>
+                    <Button variant="ghost" icon={Plus} aria-label={t`Додати рядок`} onClick={() => chain().addRowAfter().run()}>
                         {t`Рядок`}
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={Plus}
-                        aria-label={t`Додати стовпець`}
-                        onClick={() => chain().addColumnAfter().run()}
-                    >
+                    <Button variant="ghost" icon={Plus} aria-label={t`Додати стовпець`} onClick={() => chain().addColumnAfter().run()}>
                         {t`Стовпець`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Minus} aria-label={t`Видалити рядок`} onClick={() => chain().deleteRow().run()}>
+                    <Button variant="ghost" icon={Minus} aria-label={t`Видалити рядок`} onClick={() => chain().deleteRow().run()}>
                         {t`Рядок`}
                     </Button>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        icon={Minus}
-                        aria-label={t`Видалити стовпець`}
-                        onClick={() => chain().deleteColumn().run()}
-                    >
+                    <Button variant="ghost" icon={Minus} aria-label={t`Видалити стовпець`} onClick={() => chain().deleteColumn().run()}>
                         {t`Стовпець`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Trash2} onClick={() => chain().deleteTable().run()}>
+                    <Button variant="ghost" icon={Trash2} onClick={() => chain().deleteTable().run()}>
                         {t`Видалити таблицю`}
                     </Button>
                 </div>
@@ -461,7 +449,6 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
                 <div className={styles.tools}>
                     <Icon icon={Link} size="sm" />
                     <TextInput
-                        compact
                         type="url"
                         className={styles.linkInput}
                         value={link}
@@ -479,12 +466,11 @@ export function RichTextEditor({ initialHtml, onChange, onUploadingChange, label
                             }
                         }}
                     />
-                    <Button variant="secondary" size="sm" onClick={applyLink}>
+                    <Button variant="secondary" onClick={applyLink}>
                         {t`Застосувати`}
                     </Button>
                     <Button
                         variant="ghost"
-                        size="sm"
                         onClick={() => {
                             setLinkOpen(false);
                             editor.commands.focus();

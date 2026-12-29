@@ -218,8 +218,8 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 3rem;
-    height: 3rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);
@@ -262,8 +262,8 @@
 
     .file:has(> .fileSize) > .fileIcon {
         grid-row: 1 / span 2;
-        width: 2.5rem;
-        height: 2.5rem;
+        width: var(--ds-tile-size);
+        height: var(--ds-tile-size);
     }
 
     .file:has(> .fileSize) > .fileName {

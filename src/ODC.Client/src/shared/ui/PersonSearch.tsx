@@ -48,16 +48,14 @@ export function PersonSearch({ label, hint, error, required, term, onTerm, found
     return (
         <div ref={ref} className={styles.search}>
             <Field label={label} hint={hint} error={error} required={required === true}>
-                {(ids) => (
-                    <SearchInput {...ids} labelled value={term} placeholder={t`Прізвище або пошта`} onSearch={onTerm} />
-                )}
+                {(ids) => <SearchInput {...ids} labelled value={term} placeholder={t`Прізвище або пошта`} onSearch={onTerm} />}
             </Field>
             {person && !typed && (
                 <div className={styles.chosen}>
                     <span className={styles.chosenBody}>
                         <PersonName name={person.fullName} photoId={person.photoId} meta={person.position ?? person.email} />
                     </span>
-                    <Button variant="ghost" size="sm" iconOnly icon={X} onClick={() => onPerson(null)}>
+                    <Button variant="ghost" iconOnly icon={X} onClick={() => onPerson(null)}>
                         {t`Прибрати`}
                     </Button>
                 </div>

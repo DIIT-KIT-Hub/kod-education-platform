@@ -4,7 +4,7 @@
     gap: var(--ds-space-4);
     align-items: flex-end;
     justify-content: space-between;
-    margin-bottom: var(--ds-space-6);
+    margin-bottom: var(--ds-space-5);
     animation: var(--ds-anim-fade-up);
 }
 
@@ -31,7 +31,7 @@
 }
 .actions {
     display: flex;
-    gap: var(--ds-space-3);
+    gap: var(--ds-space-2);
     flex-wrap: wrap;
 }
 

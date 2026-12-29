@@ -26,8 +26,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-surface-3);
     animation: var(--ds-anim-pop);
@@ -37,8 +37,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: 50%;
     background: var(--ds-color-inverse);
     color: var(--ds-color-on-inverse);

@@ -245,8 +245,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   an address that still has a query string is moved into the state once. `Tab`, `ButtonLink`, `StatCard` and
   breadcrumbs pass `to` through `viewTarget`, so `/documents?scope=AwaitingMe` opens `/documents` with that view; a
   plain `<Link>`/`navigate` to another page's view uses `viewTarget` too. (`DataGrid` sorts by `sortBy`/`descending`,
-  `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`. Every grid offers 10, 20, 50 and 100 rows
-  and starts at 10: read the size with `pageSizeOf(params)`. A list loaded whole goes to the grid as `rows`, which sorts
+  `Pagination` by `page`/`pageSize`; `useListParams` in `features/admin/hooks`. Every grid offers 5, 10, 15, 20, 25, 50, 75 and 100 rows
+  and starts at 10 (`pageSizes`, `defaultPageSize`): read the size with `pageSizeOf(params)`. A list loaded whole goes to the grid as `rows`, which sorts
   and pages it; a filter of such a list is `matchesWords` of `shared/lib/pagedList.ts`. A short column beside something
   else, or a list in a dialog, takes `Pager` or `PagedItems`: two arrows, ten items. The rules of a grid: "Design system".) `DatePicker` (`shared/ui`) takes and returns `yyyy-MM-dd`, accepts typed dates in the day-month-year order and opens a calendar popover.
 - **Documents**: sending, archiving and restoring run at once (busy button, toast); withdrawing and deleting ask. The
@@ -373,16 +373,19 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `data-sidebar` on `<html>`): the rail is the same accordion without labels, so collapsing moves no icon and switches
   nothing at the end. Everything moves by CSS transitions of one token (`--_sidebar-move`): the width of the contained
   panel, the shell's padding (the page is laid out along the way, its right edge stays), the indent of the open section,
-  the user card. A new element of the sidebar keeps its icon centred at 2.625rem in both states, hides its label by
+  the user card. A new element of the sidebar keeps its icon centred at 2.125rem in both states, hides its label by
   opacity and never uses `display`, another alignment or a timer for the rail. Tried and dropped: sliding the page by a
   transform after one layout (its right side jumped off the screen at the first frame) and view transitions (dearer per
   frame, ghosts of the controls on the right). The e2e test "the sidebar collapses…" measures it.
 - Unit type icons are stored as Lucide names (`UnitType.Icons` on the server); the client maps them to components in
   `shared/lib/unitTypeIcons.ts` — add a new icon in both places. Module names: `moduleNames` in `shared/i18n/display.ts`;
   audit event names: `auditActionNames` (context `audit`).
-- The audit log's record of changes (`features/admin/components/AuditChanges`): a «Зміни (N)» button per entry opens a
-  dialog with a table per entity (field, before, after; changed fields first and marked); the server sends whole
-  entities, `null` for an empty value, `***` for a masked one. Entity states are `msg` descriptors with context `audit`.
+- **An event of the audit log has a page of its own** (`AuditEventPage`, `/admin/audit/:trail/:id`; the trail is `platform` or an
+  organization's code), one for every kind of event: a press on the row opens it. It tells who, when and from where, then
+  what changed (`features/admin/components/AuditChanges`): a table per entity (field, before, after). Of a changed entity
+  only the changed fields stand there until «Показати всі поля»; the server sends whole entities, `null` for an empty value,
+  `***` for a masked one. The names and the address of an event are in `features/admin/lib/auditEvents.ts`; entity states
+  are `msg` descriptors with context `audit`.
 - After a language change, queries other than the auth context are invalidated: some data comes translated by the
   server (permission titles, role and unit type names).
 - **Signing** (`shared/signing`): `SigningClient` (typed worker client; worker messages are Ukrainian and translated
@@ -576,9 +579,17 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   test) too, and a ready set in `features/profile/lib/palettes.ts` (its test checks the contrast).
 - Contrast: `--ds-color-text-subtle` keeps at least 4.5:1 on the background and surfaces, `--ds-color-border-field`
   (text fields, code boxes) at least 3:1 — check a new token in both themes.
-- Text sizes come from `--ds-fs-*` (the smallest is `--ds-fs-2xs`, 11 px, only for counters), layers from
-  `--ds-z-*`, text on a danger fill from `--ds-color-on-danger`. Small controls (`--ds-control-height-sm`) grow to 44 px on
-  touch screens below 1024 px; nothing clickable is smaller than 24 px (WCAG 2.2).
+- **One size of controls** (the owner's decision of 2026-12-29: that of the audit log's toolbar): buttons, fields, selects,
+  dates, rows of the menus and chips are `--ds-control-height` high (2.25rem; 2.75rem wherever the pointer is a finger), with
+  `--ds-control-radius` and `--ds-fs-md`. There are no small, large or compact variants, so no component has a `size` or
+  `compact` prop: never bring one back, change the token. `Select fit` only makes the select as wide as its text, in a toolbar.
+- Text sizes come from `--ds-fs-*`: `md` (14 px) for everything one works with — controls, tables, the menu, cards —, `sm`
+  (13 px) for hints and captions, `lg` (16 px) for text that is read (a news, the manual) and for headings of cards. The
+  smallest is `--ds-fs-2xs`, 11 px, only for counters. Layers come from `--ds-z-*`, text on a danger fill from
+  `--ds-color-on-danger`. Nothing clickable is smaller than 24 px (WCAG 2.2).
+- **One backdrop** (`global.module.css`): `dialog::backdrop` and that of a sliding menu (`data-drawer`) darken the page and
+  blur it (`--ds-backdrop-filter`). A component writes no backdrop of its own; only a picture viewer darkens it further.
+- **The further filters slide** (`FilterBar`): the panel unfolds under the row and folds back; folded, it is `inert`.
 - `SearchInput` reports a typed text after a pause, but never while a navigation is under way (`useNavigation`), and waits
   anew after every click: a late search would cancel the opening of a chosen row and bring the person back to the list. It therefore needs a data router in tests (`renderPage`).
 - A date in a table cell is `formatDay` (25.10.2026), the moment in its tooltip where the time matters; `formatDate`
@@ -635,7 +646,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   leaves. A name that may hold its own «…» goes into a quoted text through `insideQuotes` (`shared/lib/quotes.ts`).
 - An address of something that does not exist or is out of reach shows an `EmptyState` with the way back
   (`loadErrors: "refusal-is-content"` + `isRefusal`), never an empty page with a toast.
-- **Hierarchy of a page**: the title is `--ds-fs-3xl` (28–34 px), its subtitle plain muted text, left out when it would only
+- **Hierarchy of a page**: the title is `--ds-fs-3xl` (22–26 px), its subtitle plain muted text, left out when it would only
   repeat the title. The home page has the same `PageHeader` as every other (the greeting is its title, `documentTitle` its tab).
   Figures (`StatCard`) are compact: the number first, a quiet icon in the corner, «0» muted; `inverse` marks only what waits for
   the person. Tabs carry no icons unless they are two or three. A state that is usual (`Активний`, `Працює`) is an outline badge,

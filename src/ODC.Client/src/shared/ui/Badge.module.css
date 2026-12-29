@@ -2,7 +2,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.25rem 0.7rem;
+    padding: 0.2rem 0.6rem;
     border-radius: var(--ds-radius-pill);
     font-size: var(--ds-fs-xs);
     font-weight: 700;

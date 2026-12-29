@@ -44,7 +44,6 @@ export function ContractExport({ filters }: { readonly filters: ContractFilters 
                     <Button
                         key={format}
                         variant="secondary"
-                        size="sm"
                         icon={Download}
                         busy={running === format}
                         disabled={running !== null}

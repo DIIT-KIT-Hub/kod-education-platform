@@ -67,7 +67,6 @@ export function TicketsPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Номер або тема`}
                         onSearch={(value) => setFilter("search", value)}
@@ -75,7 +74,7 @@ export function TicketsPage() {
                 }
                 quick={
                     <Select
-                        compact
+                        fit
                         aria-label={t`Статус`}
                         value={filters.status ?? ""}
                         onChange={(value) => setFilter("status", value)}

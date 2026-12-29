@@ -72,7 +72,6 @@ export function CaptureProposal({ reading, slot, field, label, current, textOf, 
                             <span className={styles.tools}>
                                 <Button
                                     variant="secondary"
-                                    size="sm"
                                     aria-label={t`Взяти: ${label}, ${shown}`}
                                     onClick={() => {
                                         focusControlOf(root.current);
@@ -84,7 +83,6 @@ export function CaptureProposal({ reading, slot, field, label, current, textOf, 
                                 {index === last && (
                                     <Button
                                         variant="ghost"
-                                        size="sm"
                                         aria-label={t`Прибрати пропозицію: ${label}`}
                                         onClick={() => {
                                             focusControlOf(root.current);

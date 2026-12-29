@@ -3,7 +3,7 @@
     display: grid;
     place-items: center;
     gap: var(--ds-space-2);
-    padding: var(--ds-space-8) var(--ds-space-5);
+    padding: var(--ds-space-6) var(--ds-space-5);
     border: 2px dashed var(--ds-color-border-field);
     border-radius: var(--ds-radius-lg);
     background: var(--ds-color-surface-2);

@@ -90,7 +90,6 @@ export function UnitsPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={list.search ?? ""}
                         placeholder={t`Назва або код`}
                         onSearch={(value) => setFilter("search", value)}
@@ -100,7 +99,7 @@ export function UnitsPage() {
                     <>
                         {organizations.length > 1 && (
                             <Select
-                                compact
+                                fit
                                 aria-label={t`Організація`}
                                 value={organizationId ?? ""}
                                 onChange={(value) => setFilter("organization", value)}
@@ -111,7 +110,7 @@ export function UnitsPage() {
                             />
                         )}
                         <Select
-                            compact
+                            fit
                             aria-label={t`Тип`}
                             value={typeId ?? ""}
                             onChange={(value) => setFilter("type", value)}

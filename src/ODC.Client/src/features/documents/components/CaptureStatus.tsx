@@ -99,12 +99,12 @@ export function CaptureStatus({ reading }: { readonly reading: CaptureReading })
                 )}
             </div>
             {canRecognize && (
-                <Button variant="secondary" size="sm" icon={ScanText} onClick={reading.recognize}>
+                <Button variant="secondary" icon={ScanText} onClick={reading.recognize}>
                     {t`Розпізнати скан`}
                 </Button>
             )}
             {canRetry && (
-                <Button variant="ghost" size="sm" icon={RotateCw} onClick={reading.retry}>
+                <Button variant="ghost" icon={RotateCw} onClick={reading.retry}>
                     {t`Спробувати ще раз`}
                 </Button>
             )}

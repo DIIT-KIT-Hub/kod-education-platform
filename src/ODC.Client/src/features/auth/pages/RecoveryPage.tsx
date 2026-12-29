@@ -78,7 +78,7 @@ export function RecoveryPage() {
                         />
                     )}
                 </Field>
-                <Button type="submit" size="lg" block busy={formState.isSubmitting}>
+                <Button type="submit" block busy={formState.isSubmitting}>
                     {t`Увійти`}
                 </Button>
             </form>

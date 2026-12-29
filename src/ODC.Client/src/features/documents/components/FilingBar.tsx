@@ -60,7 +60,6 @@ export function FilingBar({ rows, selection }: FilingBarProps) {
                     <div className={styles.actions}>
                         <Button
                             variant="secondary"
-                            size="sm"
                             icon={FolderInput}
                             onClick={() => {
                                 setOpened({ items, round: (opened?.round ?? 0) + 1 });

@@ -50,7 +50,6 @@ export function ResolutionSignatures({ resolution }: { readonly resolution: Reso
                                     </span>
                                     <Button
                                         variant="ghost"
-                                        size="sm"
                                         icon={FileText}
                                         aria-label={t`Показати підписану заяву від ${moment}`}
                                         onClick={() => show(signature)}
@@ -114,13 +113,7 @@ function SignedStatement({ resolutionId, signatureId }: SignedStatementProps) {
             </pre>
             <p className={styles.note}>{t`Сертифікат: ${certificateIssuer}, № ${certificateSerialNumber}`}</p>
             <span>
-                <ButtonLink
-                    variant="secondary"
-                    size="sm"
-                    icon={Download}
-                    href={resolutionSignatureUrl(resolutionId, signatureId)}
-                    download=""
-                >
+                <ButtonLink variant="secondary" icon={Download} href={resolutionSignatureUrl(resolutionId, signatureId)} download="">
                     {t`Завантажити файл підпису`}
                 </ButtonLink>
             </span>

@@ -481,6 +481,10 @@ msgstr "ECDSA або RSA"
 msgid "ECDSA та RSA"
 msgstr "ECDSA та RSA"
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "IP-адреса"
+msgstr "IP-адреса"
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "JPEG, PNG, WebP, AVIF або GIF до 15 МБ, бажано 16:9. Зображення стиснеться автоматично."
 msgstr "JPEG, PNG, WebP, AVIF або GIF до 15 МБ, бажано 16:9. Зображення стиснеться автоматично."
@@ -1434,6 +1438,10 @@ msgstr "Без батьківського підрозділу — окрема 
 #: src/features/documents/components/TypeLetterhead.tsx
 msgid "Без бланка"
 msgstr "Без бланка"
+
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Без входу до кабінету"
+msgstr "Без входу до кабінету"
 
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Без імені або без підпису. Таке звернення реєструється, але не розглядається."
@@ -4947,6 +4955,10 @@ msgctxt "help"
 msgid "Дерево організацій і підрозділів"
 msgstr "Дерево організацій і підрозділів"
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Деталі"
+msgstr "Деталі"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Деякі етапи маршруту є лише для документів, що відповідають умовам: {rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа."
 msgstr "Деякі етапи маршруту є лише для документів, що відповідають умовам: {rules}. Інакше етап буде пропущено. Чи буде етап у маршруті, видно під час редагування документа."
@@ -5259,6 +5271,10 @@ msgstr "До документів, що очікують на мене"
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "До журналів"
 msgstr "До журналів"
+
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "До журналу"
+msgstr "До журналу"
 
 #: src/features/casefiles/pages/CaseFilePage.tsx
 msgid "До закритої справи не можна додати документи, а її відомості не змінюються. Відкрити її знову не можна."
@@ -7241,6 +7257,7 @@ msgstr "Жоден документ не чекає"
 msgid "Журнал"
 msgstr "Журнал"
 
+#: src/features/admin/pages/AuditEventPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
 msgctxt "audit"
 msgid "Журнал"
@@ -7250,6 +7267,7 @@ msgstr "Журнал"
 msgid "Журнал «{name}» зникне для всіх реєстраторів організації."
 msgstr "Журнал «{name}» зникне для всіх реєстраторів організації."
 
+#: src/features/admin/pages/AuditEventPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
 #: src/shared/i18n/display.ts
 #: src/shared/session/adminSections.ts
@@ -9366,11 +9384,6 @@ msgctxt "audit"
 msgid "Змінено"
 msgstr "Змінено"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
-msgid "Змінено"
-msgstr "Змінено"
-
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Змінено в цьому документі"
 msgstr "Змінено в цьому документі"
@@ -9380,6 +9393,7 @@ msgid "Змінено після підпису"
 msgstr "Змінено після підпису"
 
 #: src/features/admin/components/AuditChanges.tsx
+#: src/features/admin/pages/AuditPage.tsx
 msgid "Зміни"
 msgstr "Зміни"
 
@@ -9416,10 +9430,6 @@ msgstr "Зміни умов"
 #: src/features/documents/components/StaleChange.tsx
 msgid "Зміни, які Ви щойно внесли, буде втрачено."
 msgstr "Зміни, які Ви щойно внесли, буде втрачено."
-
-#: src/features/admin/components/AuditChanges.tsx
-msgid "Зміни: {eventName}"
-msgstr "Зміни: {eventName}"
 
 #: src/features/profile/components/AuthenticatorCard.tsx
 msgid "Змінили телефон? Перенесіть вхід на новий автентифікатор тут. Якщо немає ні старого телефону, ні резервних кодів, автентифікатор скине адміністратор."
@@ -9973,6 +9983,10 @@ msgstr "Ідентифікатор клієнта"
 msgctxt "audit-field"
 msgid "Ідентифікатор клієнта"
 msgstr "Ідентифікатор клієнта"
+
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Ідентифікатор об'єкта"
+msgstr "Ідентифікатор об'єкта"
 
 #: src/features/admin/components/PlanSummary.tsx
 msgid "Із {from} до {until} кабінет буде закрито."
@@ -11179,6 +11193,10 @@ msgstr "Код з автентифікатора"
 msgid "Код задають лише під час створення."
 msgstr "Код задають лише під час створення."
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Код запиту"
+msgstr "Код запиту"
+
 #: src/shared/api/problem.ts
 msgid "Код запиту для підтримки: {code}"
 msgstr "Код запиту для підтримки: {code}"
@@ -11296,6 +11314,10 @@ msgstr "Код підтвердження"
 msgctxt "audit"
 msgid "Код підтвердження електронної пошти надіслано"
 msgstr "Код підтвердження електронної пошти надіслано"
+
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Код події"
+msgstr "Код події"
 
 #: src/features/chats/components/Composer.tsx
 msgid "Код у рядку"
@@ -11495,10 +11517,9 @@ msgctxt "backup"
 msgid "Команда оператора"
 msgstr "Команда оператора"
 
-#. placeholder {0}: entry.details
-#: src/features/admin/components/AuditChanges.tsx
-msgid "Команда сервера: {0}"
-msgstr "Команда сервера: {0}"
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Команда сервера"
+msgstr "Команда сервера"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -11946,6 +11967,7 @@ msgstr "Кореспондент із довідника"
 msgid "Кореспонденція"
 msgstr "Кореспонденція"
 
+#: src/features/admin/pages/AuditEventPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 msgid "Користувач"
@@ -12217,6 +12239,10 @@ msgstr "Лише довгі коди активації"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Лише довгі коди: забагато неправильних спроб"
 msgstr "Лише довгі коди: забагато неправильних спроб"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Лише змінені поля"
+msgstr "Лише змінені поля"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -15613,6 +15639,10 @@ msgstr "Нумерований список"
 msgid "О {clock} сеанс завершиться, бо він діє обмежений час. Збережіть роботу, а потім увійдіть знову."
 msgstr "О {clock} сеанс завершиться, бо він діє обмежений час. Збережіть роботу, а потім увійдіть знову."
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Об'єкт"
+msgstr "Об'єкт"
+
 #: src/shared/ui/PhotoPicker.tsx
 msgid "Оберіть або перетягніть фото"
 msgstr "Оберіть або перетягніть фото"
@@ -18915,6 +18945,7 @@ msgstr "Планові роботи, на час яких кабінет зак�
 msgid "Планові роботи, на час яких кабінет закривають для всіх."
 msgstr "Планові роботи, на час яких кабінет закривають для всіх."
 
+#: src/features/admin/pages/AuditEventPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/BackupsPage.tsx
 #: src/shared/i18n/display.ts
@@ -19388,6 +19419,10 @@ msgctxt "audit"
 msgid "Подію вилучено з черги"
 msgstr "Подію вилучено з черги"
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Подію не знайдено"
+msgstr "Подію не знайдено"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Подію повернуто в чергу"
@@ -19407,10 +19442,18 @@ msgctxt "audit-field"
 msgid "Подія"
 msgstr "Подія"
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Подія аудиту"
+msgstr "Подія аудиту"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Подія звернення громадянина"
 msgstr "Подія звернення громадянина"
+
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Подія нічого не змінила в даних кабінету."
+msgstr "Подія нічого не змінила в даних кабінету."
 
 #: src/shared/i18n/display.ts
 msgid "Подобається"
@@ -19560,10 +19603,9 @@ msgstr "Показати"
 msgid "Показати ({rows})"
 msgstr "Показати ({rows})"
 
-#. placeholder {0}: entry.traceId
-#: src/features/admin/pages/AuditPage.tsx
-msgid "Показати всі події запиту {0}"
-msgstr "Показати всі події запиту {0}"
+#: src/features/admin/components/AuditChanges.tsx
+msgid "Показати всі поля (+{unchanged})"
+msgstr "Показати всі поля (+{unchanged})"
 
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Показати всю історію ({count})"
@@ -20888,6 +20930,10 @@ msgctxt "audit"
 msgid "Про ознайомлення нагадано"
 msgstr "Про ознайомлення нагадано"
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Про подію"
+msgstr "Про подію"
+
 #: src/features/chats/components/Conversation.tsx
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Про чат"
@@ -20980,6 +21026,10 @@ msgstr "Провайдери входу"
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Провайдерів ще немає"
 msgstr "Провайдерів ще немає"
+
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Програма"
+msgstr "Програма"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -22385,6 +22435,7 @@ msgstr "Символів, до {most}. Можна не вказувати."
 msgid "Синхронізується"
 msgstr "Синхронізується"
 
+#: src/features/admin/pages/AuditEventPage.tsx
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Система"
@@ -24124,6 +24175,10 @@ msgstr "Такий документ уже зареєстровано"
 msgid "Таких документів немає"
 msgstr "Таких документів немає"
 
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Такого запису немає в журналі, або у Вас немає до нього доступу."
+msgstr "Такого запису немає в журналі, або у Вас немає до нього доступу."
+
 #: src/features/admin/lib/maintenance.ts
 msgid "Такого часу цього дня немає: годинники переводять уперед. Вкажіть інший."
 msgstr "Такого часу цього дня немає: годинники переводять уперед. Вкажіть інший."
@@ -25219,6 +25274,10 @@ msgstr "Усі підрозділи"
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Усі події"
 msgstr "Усі події"
+
+#: src/features/admin/pages/AuditEventPage.tsx
+msgid "Усі події запиту"
+msgstr "Усі події запиту"
 
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/pages/SealUsesPage.tsx

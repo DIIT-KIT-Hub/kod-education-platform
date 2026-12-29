@@ -44,7 +44,7 @@ export function PersonFilter({ label, person, onPerson }: PersonFilterProps) {
                     <span className={styles.chosenBody}>
                         <PersonName name={person.fullName} photoId={person.photoId} meta={person.position} />
                     </span>
-                    <Button variant="ghost" size="sm" iconOnly icon={X} onClick={() => onPerson("")}>
+                    <Button variant="ghost" iconOnly icon={X} onClick={() => onPerson("")}>
                         {t`Прибрати: ${name}`}
                     </Button>
                 </div>

@@ -176,7 +176,6 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
                                 <span className={styles.actions}>
                                     <Button
                                         variant="ghost"
-                                        size="sm"
                                         iconOnly
                                         icon={Pencil}
                                         disabled={blocked}

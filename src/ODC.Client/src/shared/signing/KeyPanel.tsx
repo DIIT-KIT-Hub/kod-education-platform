@@ -229,7 +229,7 @@ export function OwnerCard({ owner, onForget, busy, title, extra = [] }: OwnerCar
             <div className={layout.rowBetween}>
                 <strong>{title ?? (owner.fullName || owner.commonName)}</strong>
                 {onForget && (
-                    <Button variant="ghost" size="sm" icon={RefreshCw} disabled={busy} onClick={onForget}>
+                    <Button variant="ghost" icon={RefreshCw} disabled={busy} onClick={onForget}>
                         {t`Інший ключ`}
                     </Button>
                 )}

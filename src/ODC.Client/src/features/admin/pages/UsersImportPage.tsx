@@ -174,7 +174,6 @@ export function UsersImportPage() {
                                         fileName={`users-import-template.${format.toLowerCase()}`}
                                         messages={templateMessages}
                                         variant="secondary"
-                                        size="sm"
                                     >
                                         {format.toUpperCase()}
                                     </DownloadButton>
@@ -204,7 +203,7 @@ export function UsersImportPage() {
                                 {t`Експортує всіх користувачів у форматі, який приймає імпорт (без паролів).`}
                             </p>
                             <div className={layout.cluster}>
-                                <UserExportButtons size="sm" />
+                                <UserExportButtons />
                             </div>
                         </Card>
                     )}

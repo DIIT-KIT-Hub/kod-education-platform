@@ -197,7 +197,6 @@ export function ContractsPage() {
             <ContractFilters
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Номер, предмет або назва`}
                         onSearch={(value) => filter("search", value)}
@@ -206,7 +205,7 @@ export function ContractsPage() {
                 quick={
                     <>
                         <Select
-                            compact
+                            fit
                             aria-label={t`Статус договору`}
                             value={filters.state ?? ""}
                             onChange={(value) => filter("state", value)}
@@ -216,7 +215,7 @@ export function ContractsPage() {
                             ]}
                         />
                         <Select
-                            compact
+                            fit
                             aria-label={t`Коли закінчується`}
                             value={filters.endsWithin ? String(filters.endsWithin) : ""}
                             onChange={(value) => filter("within", value)}

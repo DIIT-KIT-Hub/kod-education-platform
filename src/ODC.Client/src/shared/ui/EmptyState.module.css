@@ -3,7 +3,7 @@
     align-content: center;
     justify-items: center;
     gap: var(--ds-space-3);
-    padding: var(--ds-space-12) var(--ds-space-5);
+    padding: var(--ds-space-10) var(--ds-space-5);
     text-align: center;
     animation: var(--ds-anim-fade-in);
 }
@@ -11,8 +11,8 @@
 .icon {
     display: grid;
     place-items: center;
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 3.5rem;
+    height: 3.5rem;
     border-radius: 50%;
     background: var(--ds-color-surface-3);
     animation: var(--ds-anim-pop);
@@ -33,8 +33,8 @@
         padding: var(--ds-space-8) var(--ds-space-2);
     }
     .icon {
-        width: 3.5rem;
-        height: 3.5rem;
+        width: 3.25rem;
+        height: 3.25rem;
     }
 }
 

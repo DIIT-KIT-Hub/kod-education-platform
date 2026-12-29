@@ -226,12 +226,12 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
                     {t`Коментарі`} <span className={styles.count}>{commentCount}</span>
                 </h2>
                 <div className={styles.headerActions}>
-                    <Button variant="ghost" size="sm" icon={RotateCw} busy={discussion.isFetching} onClick={() => void reload()}>
+                    <Button variant="ghost" icon={RotateCw} busy={discussion.isFetching} onClick={() => void reload()}>
                         {t`Оновити`}
                     </Button>
                     {data.threadCount > 1 && (
                         <Select
-                            compact
+                            fit
                             aria-label={t`Порядок коментарів`}
                             value={sort}
                             onChange={(value) => {
@@ -252,7 +252,7 @@ export function Discussion({ articleId }: { readonly articleId: string }) {
 
             {branch ? (
                 <>
-                    <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => setChosen({ hash, id: null })}>
+                    <Button variant="ghost" icon={ArrowLeft} onClick={() => setChosen({ hash, id: null })}>
                         {t`До всіх коментарів`}
                     </Button>
                     <ol className={styles.thread}>
@@ -603,11 +603,11 @@ function CommentForm({ label, submitText, onSubmit, onCancel, initial = "", plac
                 />
                 <div className={styles.formActions}>
                     {onCancel && (
-                        <Button variant="ghost" size="sm" onClick={onCancel}>
+                        <Button variant="ghost" onClick={onCancel}>
                             {t`Скасувати`}
                         </Button>
                     )}
-                    <Button type="submit" size="sm" icon={Send} busy={busy} disabled={!text.trim()}>
+                    <Button type="submit" icon={Send} busy={busy} disabled={!text.trim()}>
                         {submitText}
                     </Button>
                 </div>

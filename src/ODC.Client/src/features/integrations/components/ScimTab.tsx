@@ -275,10 +275,10 @@ function ConnectionActions({
 
     return (
         <span className={styles.rowTools}>
-            <Button variant="ghost" size="sm" icon={RefreshCw} iconOnly busy={renew.isPending} onClick={() => void askToRenew()}>
+            <Button variant="ghost" icon={RefreshCw} iconOnly busy={renew.isPending} onClick={() => void askToRenew()}>
                 {t`Видати новий токен для «${name}»`}
             </Button>
-            <Button variant="ghost" size="sm" icon={Ban} iconOnly busy={revoke.isPending} onClick={() => void askToRevoke()}>
+            <Button variant="ghost" icon={Ban} iconOnly busy={revoke.isPending} onClick={() => void askToRevoke()}>
                 {t`Відкликати з'єднання «${name}»`}
             </Button>
         </span>

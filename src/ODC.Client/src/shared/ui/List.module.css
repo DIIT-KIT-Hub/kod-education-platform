@@ -17,7 +17,7 @@
     flex-wrap: wrap;
     gap: var(--ds-space-2) var(--ds-space-4);
     align-items: center;
-    padding: var(--ds-space-4) 0;
+    padding: var(--ds-space-3) 0;
     min-width: 0;
 }
 

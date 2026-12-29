@@ -126,10 +126,10 @@ function DayTools({ day, onEdit }: { readonly day: NonWorkingDayDto; readonly on
 
     return (
         <>
-            <Button variant="ghost" size="sm" iconOnly icon={Pencil} onClick={onEdit}>
+            <Button variant="ghost" iconOnly icon={Pencil} onClick={onEdit}>
                 {t`Редагувати день ${date}`}
             </Button>
-            <Button variant="ghost" size="sm" iconOnly icon={Trash2} busy={remove.isPending} onClick={() => void askToRemove()}>
+            <Button variant="ghost" iconOnly icon={Trash2} busy={remove.isPending} onClick={() => void askToRemove()}>
                 {t`Видалити день ${date}`}
             </Button>
         </>

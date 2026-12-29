@@ -44,7 +44,7 @@ export function ChatList({ onNew, open }: ChatListProps) {
     const shown = needle ? chats.filter(({ title }) => title.toLocaleLowerCase().includes(needle)) : chats;
 
     const start = (
-        <Button variant="secondary" size="sm" icon={SquarePen} onClick={onNew}>
+        <Button variant="secondary" icon={SquarePen} onClick={onNew}>
             {t`Почати новий чат`}
         </Button>
     );
@@ -53,11 +53,11 @@ export function ChatList({ onNew, open }: ChatListProps) {
         <aside className={styles.sidebar} aria-label={t`Чати`}>
             <div className={styles.sidebarHeader}>
                 {open ? <h2 className={styles.sidebarTitle}>{t`Чати`}</h2> : <h1 className={styles.sidebarTitle}>{t`Чати`}</h1>}
-                <Button variant="primary" size="sm" iconOnly icon={SquarePen} onClick={onNew}>
+                <Button variant="primary" iconOnly icon={SquarePen} onClick={onNew}>
                     {t`Новий чат`}
                 </Button>
             </div>
-            <SearchInput compact value={filter} onSearch={setFilter} placeholder={t`Пошук чатів`} />
+            <SearchInput value={filter} onSearch={setFilter} placeholder={t`Пошук чатів`} />
 
             {isPending ? (
                 <SkeletonList rows={7} />

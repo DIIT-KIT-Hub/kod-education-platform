@@ -71,7 +71,6 @@ export function RolesPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={list.search ?? ""}
                         placeholder={t`Назва або код ролі`}
                         onSearch={(value) => setFilter("search", value)}

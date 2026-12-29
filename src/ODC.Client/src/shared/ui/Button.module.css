@@ -19,7 +19,7 @@
     gap: var(--ds-space-2);
     max-width: 100%;
     min-height: var(--ds-control-height);
-    padding: 0 var(--ds-space-6);
+    padding: 0 var(--ds-space-4);
     border: 1.5px solid var(--_border);
     border-radius: var(--ds-radius-pill);
     background: var(--_bg);
@@ -150,19 +150,6 @@
     --_bg: color-mix(in srgb, var(--ds-color-on-inverse) 20%, transparent);
 }
 
-.md {
-    --_size: md;
-}
-.sm {
-    min-height: var(--ds-control-height-sm);
-    padding: 0 var(--ds-space-4);
-    font-size: var(--ds-fs-sm);
-}
-.lg {
-    min-height: var(--ds-control-height-lg);
-    padding: 0 var(--ds-space-8);
-    font-size: var(--ds-fs-lg);
-}
 .block {
     display: flex;
     width: 100%;
@@ -172,9 +159,6 @@
     flex: none;
     padding: 0;
     width: var(--ds-control-height);
-}
-.iconOnly.sm {
-    width: var(--ds-control-height-sm);
 }
 
 /* On phones a long label takes a second line instead of leaving the screen. */

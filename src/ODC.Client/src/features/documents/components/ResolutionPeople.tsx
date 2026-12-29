@@ -130,7 +130,7 @@ export function ResolutionPeople({ people, onChange, authorId, error }: Resoluti
                                     <PersonName name={fullName} photoId={person.photoId} meta={person.position ?? undefined} />
                                 </span>
                                 <Select
-                                    compact
+                                    fit
                                     aria-label={t`Роль у дорученні: ${fullName}`}
                                     value={person.part}
                                     disabled={person.settled === true}
@@ -143,7 +143,6 @@ export function ResolutionPeople({ people, onChange, authorId, error }: Resoluti
                                 />
                                 <Button
                                     variant="ghost"
-                                    size="sm"
                                     iconOnly
                                     icon={X}
                                     disabled={person.settled}

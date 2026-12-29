@@ -43,7 +43,7 @@ export function MoveDeadline({ document, stage }: MoveDeadlineProps) {
     const [open, setOpen] = useState(false);
     return (
         <>
-            <Button variant="secondary" size="sm" icon={CalendarClock} onClick={() => setOpen(true)}>
+            <Button variant="secondary" icon={CalendarClock} onClick={() => setOpen(true)}>
                 {stage.dueAt ? t`Змінити строк` : t`Встановити строк`}
             </Button>
             {/* A saved deadline begins a fresh form. */}

@@ -95,21 +95,21 @@ export function SelectionBar({ rows, selection }: SelectionBarProps) {
                     </span>
                     {count > 0 && (
                         <div className={styles.actions}>
-                            <Button variant="ghost" size="sm" icon={X} onClick={selection.clear}>
+                            <Button variant="ghost" icon={X} onClick={selection.clear}>
                                 {t`Зняти вибір`}
                             </Button>
                             {role === "Sign" && (
-                                <Button variant="secondary" size="sm" icon={Signature} onClick={() => open("Sign")}>
+                                <Button variant="secondary" icon={Signature} onClick={() => open("Sign")}>
                                     {t`Підписати вибрані`}
                                 </Button>
                             )}
                             {role === "Approve" && (
-                                <Button variant="secondary" size="sm" icon={Stamp} onClick={() => open("Approve")}>
+                                <Button variant="secondary" icon={Stamp} onClick={() => open("Approve")}>
                                     {t`Погодити вибрані`}
                                 </Button>
                             )}
                             {role === "Acknowledge" && (
-                                <Button variant="secondary" size="sm" icon={BookOpenCheck} onClick={() => open("Acknowledge")}>
+                                <Button variant="secondary" icon={BookOpenCheck} onClick={() => open("Acknowledge")}>
                                     {t`Ознайомитися з вибраними`}
                                 </Button>
                             )}

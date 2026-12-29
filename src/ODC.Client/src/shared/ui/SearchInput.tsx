@@ -21,8 +21,6 @@ export interface SearchInputProps {
     readonly labelled?: boolean;
     /** Focuses the field when it appears. */
     readonly autoFocus?: boolean;
-    /** The compact size of toolbars: as high as the buttons and selects beside it. */
-    readonly compact?: boolean;
     /** An extra class of the field (its share of a row). */
     readonly className?: string | undefined;
     /** The ids of the hint and the error (from `Field`). */
@@ -43,7 +41,7 @@ const pause = 350;
  * @param props The props.
  * @returns The field.
  */
-export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus, compact, className, ...aria }: SearchInputProps) {
+export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFocus, className, ...aria }: SearchInputProps) {
     const { t } = useLingui();
     const input = useRef<HTMLInputElement>(null);
     const [text, setText] = useState(value);
@@ -116,8 +114,6 @@ export function SearchInput({ value, onSearch, placeholder, id, labelled, autoFo
     return (
         <InputShell
             className={[styles.search, className].filter(Boolean).join(" ")}
-            compact={compact}
-            pill
             leading={Search}
             data-filled={text ? true : undefined}
             trailing={text ? <ShellAction icon={X} label={t`Очистити пошук`} className={styles.clear} onClick={clear} /> : undefined}

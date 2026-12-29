@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pageSizeOf, pageSizes } from "./viewParams";
+import { defaultPageSize, pageSizeOf } from "./viewParams";
 
 /**
  * How a grid is shown: the column it is sorted by, the direction and the page.
@@ -73,7 +73,7 @@ export function readGridView(params: URLSearchParams, pageParam = "page"): GridV
  * @param pageSize The page size (10 unless given).
  * @returns The view and its setter.
  */
-export function useGridState(pageSize = pageSizes[0] ?? 10): GridState {
+export function useGridState(pageSize = defaultPageSize): GridState {
     const [view, change] = useState<GridView>({ sortBy: null, descending: false, page: 1, pageSize });
     return { view, change };
 }

@@ -305,7 +305,7 @@
     .action,
     .more,
     .collapsed {
-        min-height: var(--ds-control-height-sm);
+        min-height: var(--ds-control-height);
     }
 
     .action,

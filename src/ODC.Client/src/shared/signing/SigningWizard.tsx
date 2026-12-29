@@ -1008,7 +1008,6 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                             <Button
                                 className={styles.view}
                                 variant="secondary"
-                                size="sm"
                                 icon={Eye}
                                 disabled={!files[0]?.buffer}
                                 onClick={() => setViewing(true)}
@@ -1016,7 +1015,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                 {t`Переглянути`}
                             </Button>
                         ) : (
-                            <ButtonLink className={styles.view} href={fileUrl} download="" variant="secondary" size="sm" icon={Download}>
+                            <ButtonLink className={styles.view} href={fileUrl} download="" variant="secondary" icon={Download}>
                                 {t`Завантажити`}
                             </ButtonLink>
                         )}
@@ -1095,13 +1094,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                                 </span>
                                 <span className={styles.fileName}>{name}</span>
                                 <span className={styles.fileSize}>{formatFileSize(size)}</span>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    icon={X}
-                                    iconOnly
-                                    onClick={(event) => removeFile(name, event.currentTarget)}
-                                >
+                                <Button variant="ghost" icon={X} iconOnly onClick={(event) => removeFile(name, event.currentTarget)}>
                                     {t`Прибрати ${name}`}
                                 </Button>
                             </li>

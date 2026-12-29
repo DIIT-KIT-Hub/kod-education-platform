@@ -67,6 +67,26 @@ export function formatDateTime(moment: string | null | undefined): string {
 }
 
 /**
+ * Formats a moment to the thousandth of a second, for a record whose values may be closer than a minute (e.g.
+ * «25.10.2026, 14:05:09,120»).
+ * @param moment The ISO moment.
+ * @returns The text.
+ */
+export function formatExactMoment(moment: string): string {
+    return new Intl.DateTimeFormat(formattingLocale(), {
+        timeZone,
+        day: "2-digit",
+        month: i18n.locale === "en" ? "short" : "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        fractionalSecondDigits: 3,
+        hourCycle: "h23",
+    }).format(new Date(moment));
+}
+
+/**
  * Formats a whole number in the interface language.
  * @param value The number.
  * @returns The text.

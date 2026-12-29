@@ -53,7 +53,7 @@ export function InviteSigner({ people, onAdd }: InviteSignerProps) {
 
     return (
         <div className={layout.row}>
-            <Button variant="ghost" size="sm" icon={MailPlus} onClick={() => setOpen(true)}>
+            <Button variant="ghost" icon={MailPlus} onClick={() => setOpen(true)}>
                 {t`Запросити зовнішнього підписанта`}
             </Button>
             {/* The route stands inside the form of the document, and a form must not stand inside another. */}

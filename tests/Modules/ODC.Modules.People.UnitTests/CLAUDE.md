@@ -44,7 +44,8 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   candidates only identifiers and moments, the whole rows only by the page's identifiers —, a trail counted only when it
   goes on past the page and the client holds no total of the filters, a total never below the entries read and exact on
   a last page: review R5-12; a read of the log audited in the platform's trail and a read of one organization's trail in
-  that trail too, never naming the searched text, and only in the platform's while the organization is suspended);
+  that trail too, never naming the searched text, and only in the platform's while the organization is suspended; one entry of it,
+  `AuditEntryTests`: who opens it in which trail, one 404 for everything else, the read audited by the entry's identifier);
 - organization boundaries of shared accounts, the unit tree, the unit list and moves (`UnitAdministrationTests`) and
   unit types, spreadsheets (`UserSpreadsheetTests`: the РНОКПП column under its usual names too);
 - what an identity system may do with accounts (`AccountProvisioningTests`): the marks, one answer to every taken address and

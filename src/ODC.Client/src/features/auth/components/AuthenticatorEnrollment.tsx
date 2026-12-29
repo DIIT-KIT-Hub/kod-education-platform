@@ -133,7 +133,7 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
                 {key.data && (
                     <div className={styles.keyRow}>
                         <code className={styles.key}>{key.data.formattedKey}</code>
-                        <CopyButton value={key.data.sharedKey} variant="ghost" size="sm">
+                        <CopyButton value={key.data.sharedKey} variant="ghost">
                             {t`Скопіювати`}
                         </CopyButton>
                     </div>
@@ -165,7 +165,7 @@ export function LinkAuthenticator({ badge, rememberMe, onEnrolled }: LinkAuthent
                         />
                     )}
                 </Field>
-                <Button type="submit" size="lg" block icon={ShieldCheck} busy={formState.isSubmitting}>
+                <Button type="submit" block icon={ShieldCheck} busy={formState.isSubmitting}>
                     {t`Підтвердити й увійти`}
                 </Button>
             </form>
@@ -315,7 +315,7 @@ export function AuthenticatorCodeForm({ rememberMe, submitText, onVerified }: Au
                     />
                 )}
             </Field>
-            <Button type="submit" size="lg" block icon={ShieldCheck} busy={formState.isSubmitting}>
+            <Button type="submit" block icon={ShieldCheck} busy={formState.isSubmitting}>
                 {submitText}
             </Button>
         </form>

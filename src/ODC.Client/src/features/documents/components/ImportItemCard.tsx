@@ -80,7 +80,7 @@ export function ImportItemCard({
             subtitle={formatFileSize(item.signed.size)}
             actions={
                 !locked && (
-                    <Button variant="ghost" size="sm" icon={X} iconOnly onClick={onRemove}>
+                    <Button variant="ghost" icon={X} iconOnly onClick={onRemove}>
                         {t`Прибрати файл ${name}`}
                     </Button>
                 )

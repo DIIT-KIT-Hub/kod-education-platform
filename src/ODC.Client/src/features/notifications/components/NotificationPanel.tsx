@@ -67,7 +67,7 @@ export function NotificationTrigger({ variant, className, countClassName, onHint
         </button>
     ) : (
         <span className={styles.iconTrigger}>
-            <Button variant="ghost" size="sm" iconOnly icon={Bell} popoverTarget={panelId}>
+            <Button variant="ghost" iconOnly icon={Bell} popoverTarget={panelId}>
                 {label}
             </Button>
             {count}
@@ -120,7 +120,7 @@ export function NotificationPanel() {
             <div className={styles.panelHeader}>
                 <h2 className={styles.panelTitle}>{t`Сповіщення`}</h2>
                 {unread > 0 && (
-                    <Button variant="ghost" size="sm" icon={CheckCheck} onClick={() => void markAll()}>
+                    <Button variant="ghost" icon={CheckCheck} onClick={() => void markAll()}>
                         {t`Позначити всі прочитаними`}
                     </Button>
                 )}

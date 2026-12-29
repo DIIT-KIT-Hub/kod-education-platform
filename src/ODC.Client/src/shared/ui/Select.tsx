@@ -45,8 +45,8 @@ export interface SelectProps {
     readonly "aria-invalid"?: boolean | undefined;
     /** Tells that something must be chosen. */
     readonly "aria-required"?: boolean | undefined;
-    /** The smaller, pill-shaped look of toolbars. */
-    readonly compact?: boolean;
+    /** As wide as the choice, for a toolbar; otherwise the select fills its field. */
+    readonly fit?: boolean;
     /** Blocks the control. */
     readonly disabled?: boolean;
 }
@@ -62,7 +62,7 @@ const margin = 8;
  * @param props The props.
  * @returns The select.
  */
-export function Select({ options, value, onChange, onBlur, ref, placeholder, compact, disabled, id, ...aria }: SelectProps) {
+export function Select({ options, value, onChange, onBlur, ref, placeholder, fit, disabled, id, ...aria }: SelectProps) {
     const listId = useId();
     const button = useRef<HTMLButtonElement | null>(null);
     const panel = useRef<HTMLDivElement>(null);
@@ -291,7 +291,7 @@ export function Select({ options, value, onChange, onBlur, ref, placeholder, com
                 id={id}
                 type="button"
                 role="combobox"
-                className={[field.input, styles.select, compact && styles.compact].filter(Boolean).join(" ")}
+                className={[field.input, styles.select, fit && styles.fit].filter(Boolean).join(" ")}
                 data-empty={value === "" || undefined}
                 aria-haspopup="listbox"
                 aria-expanded={open}

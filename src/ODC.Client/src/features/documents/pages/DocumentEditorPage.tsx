@@ -1157,7 +1157,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 <div>
                                     <Button
                                         variant="ghost"
-                                        size="sm"
                                         icon={FileSearch}
                                         onClick={() => reading.read({ kind: "saved", documentId: existing.id })}
                                     >
@@ -1464,7 +1463,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                             <div className={layout.cluster}>
                                 <SavedRouteChoice routes={savedRoutes} compact onApply={applyRoute} />
                                 {!followed && canKeepRoute && (
-                                    <Button variant="ghost" size="sm" icon={BookmarkPlus} onClick={() => setSavingRoute(true)}>
+                                    <Button variant="ghost" icon={BookmarkPlus} onClick={() => setSavingRoute(true)}>
                                         {t`Зберегти як маршрут`}
                                     </Button>
                                 )}

@@ -94,7 +94,6 @@ export function NewsManagePage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={list.search ?? ""}
                         placeholder={t`Заголовок або анонс`}
                         onSearch={(value) => setFilter("search", value)}

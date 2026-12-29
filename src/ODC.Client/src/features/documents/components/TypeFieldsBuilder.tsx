@@ -152,7 +152,6 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                                             <>
                                                 <Button
                                                     variant="ghost"
-                                                    size="sm"
                                                     iconOnly
                                                     icon={ChevronUp}
                                                     data-step={-1}
@@ -163,7 +162,6 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                                                 </Button>
                                                 <Button
                                                     variant="ghost"
-                                                    size="sm"
                                                     iconOnly
                                                     icon={ChevronDown}
                                                     data-step={1}
@@ -174,7 +172,7 @@ export function TypeFieldsBuilder({ fields, checked, onChange }: TypeFieldsBuild
                                                 </Button>
                                             </>
                                         )}
-                                        <Button variant="ghost" size="sm" iconOnly icon={Trash2} onClick={() => remove(index)}>
+                                        <Button variant="ghost" iconOnly icon={Trash2} onClick={() => remove(index)}>
                                             {t`Прибрати поле: ${name}`}
                                         </Button>
                                     </span>

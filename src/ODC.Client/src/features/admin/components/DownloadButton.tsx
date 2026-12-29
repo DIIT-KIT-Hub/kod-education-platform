@@ -28,8 +28,6 @@ export interface DownloadButtonProps {
     readonly messages: DownloadMessages;
     /** The look of the button. */
     readonly variant?: ButtonProps["variant"];
-    /** The size of the button. */
-    readonly size?: ButtonProps["size"];
     /** The label. */
     readonly children: string;
 }
@@ -40,7 +38,7 @@ export interface DownloadButtonProps {
  * @param props The props.
  * @returns The button.
  */
-export function DownloadButton({ download, fileName, messages, variant, size, children }: DownloadButtonProps) {
+export function DownloadButton({ download, fileName, messages, variant, children }: DownloadButtonProps) {
     const [busy, setBusy] = useState(false);
 
     /**
@@ -59,7 +57,7 @@ export function DownloadButton({ download, fileName, messages, variant, size, ch
     }
 
     return (
-        <Button variant={variant} size={size} icon={Download} busy={busy} onClick={() => void run()}>
+        <Button variant={variant} icon={Download} busy={busy} onClick={() => void run()}>
             {children}
         </Button>
     );

@@ -127,7 +127,6 @@ export function SignerGroupDialog({ group, open, onClose }: SignerGroupDialogPro
                                 <PersonName name={member.fullName} photoId={member.photoId} meta={member.position ?? member.email} />
                                 <Button
                                     variant="ghost"
-                                    size="sm"
                                     iconOnly
                                     icon={X}
                                     onClick={() => setMembers(members.filter((item) => item.id !== member.id))}

@@ -20,10 +20,6 @@ export interface InputShellProps extends HTMLAttributes<HTMLDivElement> {
     readonly leading?: LucideIcon;
     /** The buttons after the text ({@link ShellAction}). */
     readonly trailing?: ReactNode;
-    /** The compact size of toolbars. */
-    readonly compact?: boolean | undefined;
-    /** Round ends, like a compact select beside it. */
-    readonly pill?: boolean | undefined;
 }
 
 /**
@@ -33,7 +29,7 @@ export interface InputShellProps extends HTMLAttributes<HTMLDivElement> {
  * @param props The props.
  * @returns The field.
  */
-export function InputShell({ children, leading, trailing, compact, pill, className, ...rest }: InputShellProps) {
+export function InputShell({ children, leading, trailing, className, ...rest }: InputShellProps) {
     /**
      * A press on the frame itself (the icon, the room around the text) puts the cursor into the field.
      * @param event The pointer event.
@@ -48,7 +44,7 @@ export function InputShell({ children, leading, trailing, compact, pill, classNa
     return (
         <div
             {...rest}
-            className={[styles.shell, compact && styles.compact, pill && styles.pill, className].filter(Boolean).join(" ")}
+            className={[styles.shell, className].filter(Boolean).join(" ")}
             data-leading={leading ? true : undefined}
             data-trailing={trailing ? true : undefined}
             onPointerDown={focusField}

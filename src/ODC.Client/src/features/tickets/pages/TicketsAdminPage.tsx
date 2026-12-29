@@ -140,7 +140,6 @@ export function TicketsAdminPage() {
             <FilterBar
                 search={
                     <SearchInput
-                        compact
                         value={filters.search ?? ""}
                         placeholder={t`Номер, тема або автор`}
                         onSearch={(value) => setFilter("search", value)}
@@ -149,7 +148,7 @@ export function TicketsAdminPage() {
                 quick={
                     <>
                         <Select
-                            compact
+                            fit
                             aria-label={t`Статус`}
                             value={status ?? ""}
                             onChange={(value) => setFilter("status", value)}
@@ -161,7 +160,7 @@ export function TicketsAdminPage() {
                             ]}
                         />
                         <Select
-                            compact
+                            fit
                             aria-label={t`Категорія`}
                             value={filters.category ?? ""}
                             onChange={(value) => setFilter("category", value)}

@@ -203,7 +203,7 @@ function RevokeButton({ apiKey, members }: { readonly apiKey: ApiKeyDto; readonl
     }
 
     return (
-        <Button variant="ghost" size="sm" icon={Ban} iconOnly busy={revoke.isPending} onClick={() => void ask()}>
+        <Button variant="ghost" icon={Ban} iconOnly busy={revoke.isPending} onClick={() => void ask()}>
             {t`Відкликати ключ «${name}»`}
         </Button>
     );

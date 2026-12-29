@@ -36,11 +36,10 @@
 }
 
 /* The select's button (not its list, a sibling in the top layer) fills the switch and may narrow below its usual
-   minimum (higher specificity than the compact select). */
+   minimum (higher specificity than the select of a toolbar). */
 .bar > .switch > button {
     width: 100%;
     min-width: 0;
-    min-height: var(--ds-control-height-sm);
     font-weight: 650;
 }
 

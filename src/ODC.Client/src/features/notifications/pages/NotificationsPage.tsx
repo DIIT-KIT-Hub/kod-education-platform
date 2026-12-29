@@ -64,7 +64,6 @@ export function NotificationsPage() {
                     <>
                         <Button
                             variant="secondary"
-                            size="sm"
                             icon={CheckCheck}
                             disabled={unread === 0}
                             onClick={() => void run(notificationApi.markAllRead)}
@@ -72,7 +71,7 @@ export function NotificationsPage() {
                             {t`Позначити всі прочитаними`}
                         </Button>
                         {deletable && (
-                            <Button variant="ghost" size="sm" icon={Trash2} onClick={() => void clearRead()}>
+                            <Button variant="ghost" icon={Trash2} onClick={() => void clearRead()}>
                                 {t`Видалити прочитані`}
                             </Button>
                         )}

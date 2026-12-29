@@ -85,17 +85,17 @@ export function ContractDisagreements({ documentId, disagreements, shownChangedA
             {(canAddProtocol || hasNote) && (
                 <div className={layout.cluster}>
                     {canAddProtocol && (
-                        <ButtonLink to={`/documents/new?disagreementsTo=${documentId}`} variant="secondary" size="sm" icon={FilePlus}>
+                        <ButtonLink to={`/documents/new?disagreementsTo=${documentId}`} variant="secondary" icon={FilePlus}>
                             {t`Створити протокол розбіжностей`}
                         </ButtonLink>
                     )}
                     {canAddProtocol && state === "Raised" && (
-                        <ButtonLink to={`/documents/new?settlementTo=${documentId}`} variant="secondary" size="sm" icon={FilePlus}>
+                        <ButtonLink to={`/documents/new?settlementTo=${documentId}`} variant="secondary" icon={FilePlus}>
                             {t`Створити протокол узгодження`}
                         </ButtonLink>
                     )}
                     {hasNote && (
-                        <Button variant="secondary" size="sm" icon={Pencil} onClick={() => setEditing(true)}>
+                        <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>
                             {note ? t`Змінити нотатку` : t`Додати нотатку`}
                         </Button>
                     )}

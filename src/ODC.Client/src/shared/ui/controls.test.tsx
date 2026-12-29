@@ -360,7 +360,7 @@ describe("Pagination", () => {
     });
 
     it("shows nothing while everything fits on the smallest page", () => {
-        const short = renderPage(<Pagination page={1} pageSize={20} totalCount={10} />, { path: "/list" });
+        const short = renderPage(<Pagination page={1} pageSize={20} totalCount={5} />, { path: "/list" });
         expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
         short.unmount();
 
@@ -368,8 +368,8 @@ describe("Pagination", () => {
         expect(screen.queryByRole("navigation", { name: "Сторінки" })).not.toBeInTheDocument();
         fixed.unmount();
 
-        // Eleven rows on a page of twenty: a smaller page is still a choice.
-        renderPage(<Pagination page={1} pageSize={20} totalCount={11} />, { path: "/list" });
+        // Six rows on a page of twenty: a smaller page is still a choice.
+        renderPage(<Pagination page={1} pageSize={20} totalCount={6} />, { path: "/list" });
         expect(screen.getByRole("navigation", { name: "Сторінки" })).toBeInTheDocument();
     });
 });

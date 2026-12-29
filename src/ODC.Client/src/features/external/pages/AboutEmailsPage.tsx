@@ -153,7 +153,7 @@ export function AboutEmailsPage() {
             {!info.isPending && !info.data && (
                 <Alert title={t`Не вдалося завантажити адреси`}>
                     <p>{t`Без них лист не перевірити: запитайте справжні адреси у своєї організації.`}</p>
-                    <Button variant="secondary" size="sm" icon={RotateCw} busy={info.isFetching} onClick={() => void info.refetch()}>
+                    <Button variant="secondary" icon={RotateCw} busy={info.isFetching} onClick={() => void info.refetch()}>
                         {t`Спробувати ще раз`}
                     </Button>
                 </Alert>
@@ -210,7 +210,7 @@ export function AboutEmailsPage() {
                 <div className={styles.actions}>
                     <HomeLink />
                     {info.data?.externalSigning && (
-                        <ButtonLink to="/sign" variant="secondary" size="sm" icon={FileSignature}>
+                        <ButtonLink to="/sign" variant="secondary" icon={FileSignature}>
                             {t`Ввести код запрошення`}
                         </ButtonLink>
                     )}

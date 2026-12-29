@@ -7,6 +7,8 @@
    field by its content shows two lines. */
 textarea.lines {
     min-height: var(--ds-control-height);
+    padding-block: 0.3rem;
+    border-radius: var(--ds-control-radius);
     field-sizing: content;
 }
 

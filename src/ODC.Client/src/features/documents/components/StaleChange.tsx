@@ -50,7 +50,7 @@ export function StaleChange({ title, onLoad }: StaleChangeProps) {
                     {t`Ваші зміни не збережено, але вони лишаються у формі. Скопіюйте потрібне, завантажте актуальну версію і внесіть зміни до неї.`}
                 </p>
                 <div>
-                    <Button variant="secondary" size="sm" icon={RefreshCw} busy={loading} onClick={() => void load()}>
+                    <Button variant="secondary" icon={RefreshCw} busy={loading} onClick={() => void load()}>
                         {t`Завантажити актуальну версію`}
                     </Button>
                 </div>

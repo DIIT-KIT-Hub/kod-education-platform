@@ -421,16 +421,16 @@ export function MaintenanceForm({ window: opened, limits, now, onClose }: Mainte
                             </Field>
                         </div>
                         <div className={layout.cluster} role="group" aria-label={t`Тривалість від початку`}>
-                            <Button variant="secondary" size="sm" onClick={() => endAfter(lengths.half)}>
+                            <Button variant="secondary" onClick={() => endAfter(lengths.half)}>
                                 {t`30 хв`}
                             </Button>
-                            <Button variant="secondary" size="sm" onClick={() => endAfter(lengths.one)}>
+                            <Button variant="secondary" onClick={() => endAfter(lengths.one)}>
                                 {t`1 год`}
                             </Button>
-                            <Button variant="secondary" size="sm" onClick={() => endAfter(lengths.two)}>
+                            <Button variant="secondary" onClick={() => endAfter(lengths.two)}>
                                 {t`2 год`}
                             </Button>
-                            <Button variant="secondary" size="sm" onClick={() => endAfter(lengths.four)}>
+                            <Button variant="secondary" onClick={() => endAfter(lengths.four)}>
                                 {t`4 год`}
                             </Button>
                         </div>
@@ -499,13 +499,13 @@ export function MaintenanceForm({ window: opened, limits, now, onClose }: Mainte
                                         </Field>
                                     </div>
                                     <div className={layout.cluster} role="group" aria-label={t`За скільки часу до початку`}>
-                                        <Button variant="secondary" size="sm" onClick={() => announceBefore(notices.day)}>
+                                        <Button variant="secondary" onClick={() => announceBefore(notices.day)}>
                                             {t`За 24 год`}
                                         </Button>
-                                        <Button variant="secondary" size="sm" onClick={() => announceBefore(notices.threeDays)}>
+                                        <Button variant="secondary" onClick={() => announceBefore(notices.threeDays)}>
                                             {t`За 3 дні`}
                                         </Button>
-                                        <Button variant="secondary" size="sm" onClick={() => announceBefore(notices.week)}>
+                                        <Button variant="secondary" onClick={() => announceBefore(notices.week)}>
                                             {t`За тиждень`}
                                         </Button>
                                     </div>

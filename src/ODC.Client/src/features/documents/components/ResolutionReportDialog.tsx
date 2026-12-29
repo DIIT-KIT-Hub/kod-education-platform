@@ -203,7 +203,6 @@ function AnswerDocuments({ documentId, open, answers, onChange }: AnswerDocument
                                 </span>
                                 <Button
                                     variant="ghost"
-                                    size="sm"
                                     iconOnly
                                     icon={X}
                                     onClick={() => onChange(answers.filter((item) => item.documentId !== answer.documentId))}

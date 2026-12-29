@@ -136,7 +136,7 @@ export function DocumentHistory({ documentId }: { readonly documentId: string })
                 </Timeline>
             )}
             {long && (
-                <Button variant="ghost" size="sm" className={styles.unfold} aria-expanded={whole} onClick={() => setWhole(!whole)}>
+                <Button variant="ghost" className={styles.unfold} aria-expanded={whole} onClick={() => setWhole(!whole)}>
                     {whole ? t`Показати лише останні події` : t`Показати всю історію (${count})`}
                 </Button>
             )}

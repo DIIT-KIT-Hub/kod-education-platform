@@ -225,6 +225,7 @@ describe("pages of the cabinet", () => {
         "/admin/non-working-days",
         "/admin/requests",
         "/admin/audit",
+        "/admin/audit/platform/00000000-0000-7000-8000-000000000501",
     ];
 
     it.each(pages)("opens %s with its page for a user who may", async (url) => {
@@ -447,6 +448,7 @@ describe("guards in the table", () => {
         "/admin/non-working-days",
         "/admin/requests",
         "/admin/audit",
+        "/admin/audit/platform/00000000-0000-7000-8000-000000000501",
     ];
 
     it.each(restricted)("answers 403 for %s to a user without its permission", async (url) => {

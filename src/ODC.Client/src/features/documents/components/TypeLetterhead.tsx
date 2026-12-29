@@ -128,7 +128,6 @@ export function TypeLetterhead({ value, onChange, fields, onAddField }: TypeLett
                                         <Button
                                             key={key}
                                             variant="secondary"
-                                            size="sm"
                                             icon={Plus}
                                             disabled={fields.length >= maxFields}
                                             onClick={() =>

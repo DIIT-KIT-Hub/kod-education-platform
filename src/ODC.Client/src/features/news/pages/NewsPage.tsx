@@ -93,7 +93,7 @@ export function NewsPage() {
             </Tabs>
 
             <FilterBar
-                search={<SearchInput compact value={search ?? ""} placeholder={t`Пошук у новинах`} onSearch={searchFor} />}
+                search={<SearchInput value={search ?? ""} placeholder={t`Пошук у новинах`} onSearch={searchFor} />}
                 filtered={Boolean(search)}
                 found={result.data?.totalCount}
                 onReset={() => searchFor("")}

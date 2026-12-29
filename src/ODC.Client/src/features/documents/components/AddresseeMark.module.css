@@ -12,8 +12,8 @@
 }
 
 .md {
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
 }
 
 .addressee {

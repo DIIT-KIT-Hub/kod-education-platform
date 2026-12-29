@@ -132,10 +132,10 @@ function TopicTools({ topic, onEdit }: { readonly topic: AppealTopicDto; readonl
 
     return (
         <>
-            <Button variant="ghost" size="sm" iconOnly icon={Pencil} onClick={onEdit}>
+            <Button variant="ghost" iconOnly icon={Pencil} onClick={onEdit}>
                 {t`Редагувати тему «${name}»`}
             </Button>
-            <Button variant="ghost" size="sm" iconOnly icon={Trash2} busy={remove.isPending} onClick={() => void askToRemove()}>
+            <Button variant="ghost" iconOnly icon={Trash2} busy={remove.isPending} onClick={() => void askToRemove()}>
                 {t`Видалити тему «${name}»`}
             </Button>
         </>

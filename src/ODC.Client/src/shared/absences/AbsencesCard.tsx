@@ -75,7 +75,6 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
                 absences.data && (
                     <Button
                         variant="secondary"
-                        size="sm"
                         icon={CalendarPlus}
                         onClick={() => {
                             setTurn(turn + 1);
@@ -180,7 +179,6 @@ function AbsenceRow({ memberId, absence }: { readonly memberId: string; readonly
                     {isCurrent && <Badge tone="inverse">{t`Зараз`}</Badge>}
                     <Button
                         variant="secondary"
-                        size="sm"
                         busy={busy}
                         aria-label={isCurrent ? t`Завершити відсутність ${from} — ${to}` : t`Скасувати відсутність ${from} — ${to}`}
                         onClick={() => void end()}

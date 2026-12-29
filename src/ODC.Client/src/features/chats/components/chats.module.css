@@ -188,8 +188,8 @@
 .groupAvatar {
     position: relative;
     flex-shrink: 0;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
 }
 
 .groupAvatar > :first-child {
@@ -210,8 +210,8 @@
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: 50%;
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text-muted);

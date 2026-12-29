@@ -68,8 +68,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--ds-tile-size);
+    height: var(--ds-tile-size);
     border-radius: var(--ds-radius-sm);
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text);
@@ -232,7 +232,6 @@
     }
     .positionRemove {
         align-self: end;
-        margin-bottom: calc((var(--ds-control-height) - var(--ds-control-height-sm)) / 2);
     }
 }
 
@@ -313,16 +312,4 @@
 /* The badges of a cell stand in one line of text, so what does not fit its column ends in an ellipsis. */
 .badges > * + * {
     margin-inline-start: var(--ds-space-1);
-}
-
-/* The address of an audit entry and the code of its request: one under the other, on one left edge. */
-.origin {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: start;
-    gap: var(--ds-space-1);
-}
-.origin > button {
-    margin-inline-start: calc(-1 * var(--ds-space-2));
-    padding-inline: var(--ds-space-2);
 }

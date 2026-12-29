@@ -189,7 +189,7 @@ export function AppShell() {
                         {/* The burger: the only way to the menu below 1024 px. The dot tells of unread chats, which the
                             folded menu would hide. */}
                         <span className={styles.menuButton} data-unread={counts["/chats"] > 0 ? "" : undefined}>
-                            <Button variant="ghost" size="sm" iconOnly icon={Menu} popoverTarget="app-drawer">
+                            <Button variant="ghost" iconOnly icon={Menu} popoverTarget="app-drawer">
                                 {t`Меню`}
                             </Button>
                         </span>
@@ -201,10 +201,10 @@ export function AppShell() {
                     <NotificationTrigger variant="icon" />
                 </header>
 
-                <div id="app-drawer" ref={drawer} className={styles.drawer} popover="auto">
+                <div id="app-drawer" ref={drawer} className={styles.drawer} popover="auto" data-drawer="">
                     <div className={styles.drawerHeader}>
                         <span className={layout.strong}>{t`Меню`}</span>
-                        <Button variant="ghost" size="sm" iconOnly icon={X} popoverTarget="app-drawer" popoverTargetAction="hide">
+                        <Button variant="ghost" iconOnly icon={X} popoverTarget="app-drawer" popoverTargetAction="hide">
                             {t`Закрити меню`}
                         </Button>
                     </div>

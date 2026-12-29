@@ -3,9 +3,10 @@
     min-height: var(--ds-control-height);
     padding: 0 var(--ds-space-4);
     border: 1.5px solid var(--ds-color-border-field);
-    border-radius: var(--ds-radius-md);
+    border-radius: var(--ds-control-radius);
     background: var(--ds-color-surface);
     color: var(--ds-color-text);
+    font-size: var(--ds-fs-md);
     transition: border-color var(--ds-duration-base) var(--ds-ease-out);
 }
 
@@ -44,21 +45,17 @@
     cursor: not-allowed;
 }
 
-.compact {
-    min-height: var(--ds-control-height-sm);
-    border-radius: var(--ds-radius-sm);
-    font-size: var(--ds-fs-sm);
-}
-
 /* iOS zooms the page into a field with a font under 16 px. */
 @media (pointer: coarse) {
-    .compact {
-        font-size: max(16px, var(--ds-fs-sm));
+    .input,
+    .shell {
+        font-size: max(16px, var(--ds-fs-md));
     }
 }
 
 .textarea {
-    min-height: 8rem;
+    min-height: 7rem;
+    border-radius: var(--ds-radius-md);
     padding: var(--ds-space-3) var(--ds-space-4);
     line-height: var(--ds-lh-normal);
     resize: vertical;
@@ -72,16 +69,17 @@
  */
 .shell {
     --_height: var(--ds-control-height);
-    --_slot: 2.75rem;
+    --_slot: 2.25rem;
     display: flex;
     align-items: center;
     width: 100%;
     min-width: 0;
     min-height: var(--_height);
     border: 1.5px solid var(--ds-color-border-field);
-    border-radius: var(--ds-radius-md);
+    border-radius: var(--ds-control-radius);
     background: var(--ds-color-surface);
     color: var(--ds-color-text);
+    font-size: var(--ds-fs-md);
     cursor: text;
     transition: border-color var(--ds-duration-base) var(--ds-ease-out);
 }
@@ -105,24 +103,6 @@
     background: var(--ds-color-surface-3);
     color: var(--ds-color-text-muted);
     cursor: not-allowed;
-}
-
-.shell.compact {
-    --_height: var(--ds-control-height-sm);
-    --_slot: 2.25rem;
-    border-radius: var(--ds-radius-sm);
-    font-size: var(--ds-fs-sm);
-}
-
-/* The look of toolbars: as round as a compact select beside it. */
-.shell.pill {
-    border-radius: var(--ds-radius-pill);
-}
-
-@media (pointer: coarse) {
-    .shell.compact {
-        font-size: max(16px, var(--ds-fs-sm));
-    }
 }
 
 .bare {
@@ -207,11 +187,6 @@
 }
 
 .action svg {
-    width: 1.15rem;
-    height: 1.15rem;
-}
-
-.shell.compact .action svg {
     width: 1rem;
     height: 1rem;
 }

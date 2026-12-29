@@ -216,7 +216,6 @@ function WebhookCard({ webhook, onEdit, onLog, onSecret }: WebhookCardProps) {
                 <div className={styles.tools}>
                     <Button
                         variant="secondary"
-                        size="sm"
                         icon={Send}
                         disabled={!webhook.isActive}
                         busy={test.isPending}
@@ -224,16 +223,16 @@ function WebhookCard({ webhook, onEdit, onLog, onSecret }: WebhookCardProps) {
                     >
                         {t({ message: "Перевірити", context: "webhook" })}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={History} onClick={onLog}>
+                    <Button variant="ghost" icon={History} onClick={onLog}>
                         {t`Журнал доставки`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Pencil} iconOnly onClick={onEdit}>
+                    <Button variant="ghost" icon={Pencil} iconOnly onClick={onEdit}>
                         {t`Змінити вебхук «${name}»`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={KeyRound} iconOnly busy={replace.isPending} onClick={() => void askToReplace()}>
+                    <Button variant="ghost" icon={KeyRound} iconOnly busy={replace.isPending} onClick={() => void askToReplace()}>
                         {t`Змінити секрет вебхука «${name}»`}
                     </Button>
-                    <Button variant="ghost" size="sm" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
+                    <Button variant="ghost" icon={Trash2} iconOnly busy={remove.isPending} onClick={() => void askToRemove()}>
                         {t`Видалити вебхук «${name}»`}
                     </Button>
                 </div>

@@ -121,7 +121,6 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
                         {waiting > 0 && (
                             <Button
                                 variant="secondary"
-                                size="sm"
                                 icon={BellRing}
                                 busy={running === "remind"}
                                 disabled={running !== null || remindedToday}
@@ -135,7 +134,6 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
                         {sheet.newEmployees > 0 && (
                             <Button
                                 variant="secondary"
-                                size="sm"
                                 icon={UserPlus}
                                 busy={running === "add"}
                                 disabled={running !== null}
@@ -152,7 +150,6 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
                         )}
                         <Button
                             variant="dangerQuiet"
-                            size="sm"
                             icon={Lock}
                             busy={running === "close"}
                             disabled={running !== null}
@@ -206,7 +203,6 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
                             <Button
                                 key={format}
                                 variant="secondary"
-                                size="sm"
                                 icon={Download}
                                 busy={running === format}
                                 disabled={running !== null}

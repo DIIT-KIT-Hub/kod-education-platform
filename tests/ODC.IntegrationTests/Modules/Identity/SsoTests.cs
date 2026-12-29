@@ -10,7 +10,7 @@ using ODC.Modules.Identity.Auth.Sso.Queries.ListSignInProviders;
 using ODC.Modules.Identity.Auth.Sso.Queries.ListSsoProviders;
 using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Modules.Identity.Profile.Queries.ListSignInLinks;
-using ODC.Modules.People.Audit.Queries.ListAuditEntries;
+using ODC.Modules.People.Audit.Dtos;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Queries.ListUserSignInLinks;
 using ODC.Platform.Endpoints;

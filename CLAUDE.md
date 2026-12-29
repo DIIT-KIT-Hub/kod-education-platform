@@ -943,7 +943,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   from their own trail: review R5-12). A trail is counted only when it goes on past the page and the request carries no
   `KnownTotal` (the first page always counts); the client keeps the total of the same filters (`adminKeys.auditTotal`)
   and sends it with the next pages, and the server never answers a total below the entries it read (exact again on a
-  last page).
+  last page). `GET /api/v1/audit-entries/{trail}/{id}` (`GetAuditEntry`; the trail is `platform` or a code) answers one
+  entry by the same rules, and whatever the list would not show the reader is a 404.
 - **Changes in the audit trail** (`AuditEntry.Changes`, jsonb): while an entry waits, every save of either database
   records what it changes (`AuditChanges` from the change tracker, in `PendingAuditInterceptor`): each added, changed
   or removed entity with its key and the whole entity before and after (`Before` / `After`, `Changed` names the
@@ -960,7 +961,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   (`Certificate.SerialNumber`; `[AuditMask]` on one masks all of it); `[AuditBrief]` (chat messages, attachments and
   reactions, hidden messages, news reactions and views) records only keys, foreign keys and the names of the changed
   properties; what a type records is read from the model once (`AuditChanges.ShapeOf`). A value the database
-  generates in the save (an identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The audit page opens the record
+  generates in the save (an identity column) shows as null; `ExecuteUpdate`/`ExecuteDelete` are not seen. The page of an event shows the record
   ("Зміни": field, before, after; the names of entities and fields are in the client's `shared/i18n/auditNames.ts`, which
   `AuditNamesTests` holds complete) and names people with their place of work (`AuditPeople`; an organization's auditor
   sees positions only in their own organizations). A new entity holding a secret needs one of the attributes.
@@ -2734,7 +2735,7 @@ the W3C trace of the request (32 hex digits, `OdcTelemetry.CurrentTraceId`) is i
 current activity: `{TraceId}` in the text template, `@tr` in `Logs:FileFormat=Json`, the columns `trace_id`/`span_id`
 of the `logs` table with an index — `PrepareLogTableAsync` adds them to an older table), in every audit entry the
 request wrote (`AuditEntry.TraceId` and `UserAgent`, copied to the platform's copy; the audit page's search finds an entry
-by it and a button under the address shows every entry of that request) and in every problem answer as `traceId`
+by it and a button on the page of an event shows every entry of that request) and in every problem answer as `traceId`
 (`CustomizeProblemDetails`, `ApiExceptionHandler`; the client's `ApiError.traceId`, shown after a 5xx message as «Код
 запиту для підтримки»). The request line is a canonical line (`UseRequestLogging`): the command or query that handled it,
 its error code, the number and time of its database commands (`RequestStatistics`, an `AsyncLocal` fed by
@@ -2742,8 +2743,8 @@ its error code, the number and time of its database commands (`RequestStatistics
 the organization and the user agent. The code of a printed copy never reaches the log, the traces or an error's line
 (`SecretPaths`: the last part of `/verify/…` and `/api/v1/verification/…` becomes `***`; `IncomingAddressRedactor` for the
 spans). Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: in the platform's trail, and a read of one
-organization's trail in that trail too, so its auditors see who read it — `ListAuditEntriesHandler.RecordReadAsync`; the filters,
-never the searched text; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,
+organization's trail in that trail too, so its auditors see who read it — `AuditLog.RecordReadAsync`; the filters,
+never the searched text, and of one entry its trail and identifier; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,
 `ODC.Platform/Infrastructure/Telemetry`): the activity source and meter `ODC` (`OdcTelemetry`, `OdcMetrics`: `odc.request.duration`,
 `odc.outbox.deliveries`, `odc.outbox.lost`, `odc.email.sent`/`dead`, `odc.audit.entries`, `odc.files.recognized`,
 `odc.files.orphans`, `odc.log.failures`; bounded tags only, never a
