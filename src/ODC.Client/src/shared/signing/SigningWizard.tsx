@@ -23,9 +23,11 @@ import type { SigningSessionDto } from "@/shared/api/schema";
 import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { readFileBytes, saveBlob } from "@/shared/lib/download";
 import { revealTop } from "@/shared/lib/reveal";
+import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { previewKind } from "@/shared/preview/fileContent";
 import { FilePreviewDialog } from "@/shared/preview/FilePreviewDialog";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
+import { hasPermission, Permissions, useAuthContext } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -73,6 +75,7 @@ import {
     type FixedParameters,
 } from "./formats";
 import { InternationalKeyAlert } from "./InternationalKeyAlert";
+import { useKeyIdleLimit } from "./keyIdle";
 import { KeyPanel, OwnerCard } from "./KeyPanel";
 import { isCumulative } from "./previousVersion";
 import { SealNote } from "./SealNote";
@@ -226,7 +229,8 @@ class DataStepError extends Error {
  * signature. A document takes one, since its route fixes the parameters: the check of its file and the turn, then the
  * key; the parameters and the choice of the algorithm are folded under it. The key is read right before signing, so the
  * private key spends as little time in memory as possible; it is released after signing, when the user goes back, when
- * the panel is hidden and when the page goes away. The key file and the password go only to the Web Worker.
+ * nobody uses it ({@link useKeyIdleLimit}), when the panel is hidden and when the page goes away. The key file and the
+ * password go only to the Web Worker.
  *
  * For a document the key is not asked for before the browser checked the file and the server gave the turn. The browser
  * checks the SHA-256 of the file against the registered one, takes the turn to sign (waiting while another signer of a
@@ -265,6 +269,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const root = useRef<HTMLDivElement>(null);
     const keyArea = useRef<HTMLDivElement>(null);
     const [filesResult, setFilesResult] = useState<FilesResult | null>(null);
+    // Whether the signed file was saved from the page.
+    const [downloaded, setDownloaded] = useState(false);
     const queries = useQueryClient();
     const [documentSigned, setDocumentSigned] = useState(false);
     // The verification of what was just signed: the signers' details and the protocol of the result.
@@ -318,10 +324,13 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     const [keepCopy, setKeepCopy] = useState(false);
     // The statement binding the taxpayer number while it waits for the person's answer (review R2-W02).
     const [statement, setStatement] = useState<{ readonly text: string; readonly answer: (agreed: boolean) => void } | null>(null);
+    // Copies are kept only for whoever holds the permission of the signing tool: the server refuses anybody else's (review R3-E04).
+    const { user } = useAuthContext();
+    const copiesKept = !documentMode && !visiting && user !== null && hasPermission(user, Permissions.signingUse);
     // Whether the taxpayer number is there and bound is told above the steps (TaxNumberStatus); a copy of files needs it.
-    const profile = useQuery({ ...profileQuery, enabled: !visiting });
+    const profile = useQuery({ ...profileQuery, enabled: documentMode || copiesKept });
     // Without a taxpayer number the cabinet keeps no copy, so the choice is not offered at all.
-    const offersCopy = !documentMode && !visiting && Boolean(profile.data?.taxNumber);
+    const offersCopy = copiesKept && Boolean(profile.data?.taxNumber);
     const limits = useQuery({ ...signedFileLimitsQuery(), enabled: offersCopy && keepCopy });
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
@@ -416,6 +425,14 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
         setKeyRound((value) => value + 1);
         client.resetKey().catch(() => undefined);
     }
+
+    // Whether the key went away while the statement was waiting for an answer: nothing is signed then.
+    const expired = useRef(false);
+    useKeyIdleLimit(owner !== null && (!signing || statement !== null), () => {
+        expired.current = true;
+        statement?.answer(false);
+        forget();
+    });
 
     // The owner's card takes the place of a longer form (and the form the card's), so its start would be above the
     // window: it is brought into view, and the focus goes with it (the pressed button is gone).
@@ -732,6 +749,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
      * Signs with the key read on the last step and, for a document, uploads the signature.
      */
     async function sign(): Promise<void> {
+        expired.current = false;
         setSigning(true);
         try {
             await signData();
@@ -854,6 +872,10 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                 }
             }
 
+            if (expired.current) {
+                return;
+            }
+
             await client.init();
             signed = await client.sign(chosenFormat, chosenPackaging, chosenLevel, algorithm, payload, base, international);
 
@@ -927,6 +949,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             return;
         }
 
+        setDownloaded(false);
         setFilesResult({
             signed,
             fileName,
@@ -946,6 +969,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     }
 
     if (filesResult) {
+        const onlyHere = filesResult.copy.kind !== "kept" && !downloaded;
         return (
             <SigningResult
                 title={t`Файл підписано`}
@@ -972,10 +996,12 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                     )
                 }
             >
+                {onlyHere && <UnsavedFile />}
                 <DownloadButton
                     bytes={filesResult.signed.signature}
                     fileName={filesResult.fileName}
                     label={t`Завантажити підписаний файл`}
+                    onSaved={() => setDownloaded(true)}
                 />
                 <Button
                     variant="ghost"
@@ -1163,9 +1189,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         [t`Файли`, names.join(", ")],
                         ...signatureItems,
                         [t`Алгоритм підпису`, summaryAlgorithm],
-                        ...(visiting
-                            ? []
-                            : [[t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const]),
+                        ...(copiesKept
+                            ? [[t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const]
+                            : []),
                     ]}
                 />
             </div>
@@ -1206,7 +1232,7 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     return (
         <div ref={root} className={layout.stackLg}>
             {sealing && <SealNote organization={session?.seal} owner={owner} />}
-            {!sealing && !visiting && <TaxNumberStatus target={target.kind} />}
+            {((documentMode && !sealing) || copiesKept) && <TaxNumberStatus target={target.kind} />}
             <Wizard
                 key={round}
                 label={documentMode ? documentLabel : t`Підписання файлів`}
@@ -1232,18 +1258,18 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                               {
                                   id: "data",
                                   title: t`Файли`,
-                                  description: visiting
-                                      ? t`Файли не залишають Ваш пристрій.`
-                                      : t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`,
+                                  description: copiesKept
+                                      ? t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`
+                                      : t`Файли не залишають Ваш пристрій.`,
                                   content: dataStep,
                                   complete: files.length > 0,
                               },
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
-                                  description: visiting
-                                      ? t`Формат, розміщення й рівень підпису, алгоритм.`
-                                      : t`Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті.`,
+                                  description: copiesKept
+                                      ? t`Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті.`
+                                      : t`Формат, розміщення й рівень підпису, алгоритм.`,
                                   content: parametersStep,
                                   complete: packagingIssue === null,
                               },
@@ -1262,6 +1288,19 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
             {statement && <TaxNumberStatement key={statement.text} text={statement.text} onAnswer={statement.answer} />}
         </div>
     );
+}
+
+/** The signed file on the page is always something to lose. */
+const always = () => true;
+
+/**
+ * Asks before the person leaves the page while the only copy of the signed file is on it (review R6-E01).
+ * @returns Nothing to see.
+ */
+function UnsavedFile() {
+    const { t } = useLingui();
+    useUnsavedChanges(always, t`Підписаний файл є лише на цій сторінці: завантажте його, інакше його буде втрачено.`);
+    return null;
 }
 
 /**
@@ -1367,6 +1406,8 @@ export interface DownloadButtonProps {
     readonly fileName: string;
     /** The button's text; by default "download" with the file name. */
     readonly label?: string;
+    /** Called once the file was given to the browser. */
+    readonly onSaved?: () => void;
 }
 
 /**
@@ -1375,11 +1416,19 @@ export interface DownloadButtonProps {
  * @param props The props.
  * @returns The button.
  */
-export function DownloadButton({ bytes, fileName, label }: DownloadButtonProps) {
+export function DownloadButton({ bytes, fileName, label, onSaved }: DownloadButtonProps) {
     const { t } = useLingui();
 
+    /**
+     * Saves the file.
+     */
+    function save(): void {
+        saveBlob(new Blob([bytes], { type: "application/octet-stream" }), fileName);
+        onSaved?.();
+    }
+
     return (
-        <Button icon={Download} onClick={() => saveBlob(new Blob([bytes], { type: "application/octet-stream" }), fileName)}>
+        <Button icon={Download} onClick={save}>
             {label ?? t`Завантажити ${fileName}`}
         </Button>
     );

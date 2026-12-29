@@ -11,6 +11,7 @@ import { SigningCancelledError, SigningClient, SigningError, type KeyOwner, type
 import { DocumentNotSigned, signDocument, SigningTurn, type DocumentToSign } from "@/shared/signing/documentSignature";
 import { defaultAlgorithm } from "@/shared/signing/formats";
 import { InternationalKeyAlert } from "@/shared/signing/InternationalKeyAlert";
+import { useKeyIdleLimit } from "@/shared/signing/keyIdle";
 import { KeyPanel, OwnerCard } from "@/shared/signing/KeyPanel";
 import { SealNote } from "@/shared/signing/SealNote";
 import { AlgorithmField } from "@/shared/signing/SignatureChoice";
@@ -28,9 +29,6 @@ import { inTurn, isRefusalOfOne, type Progress } from "@/features/documents/lib/
 import { ProgressList } from "./ProgressList";
 import styles from "./SeveralDocuments.module.css";
 import { SigningReview } from "./SigningReview";
-
-/** How long a key is held while the person does nothing and nothing is signed, in milliseconds. */
-export const keyIdleLimit = 5 * 60_000;
 
 /**
  * Props of {@link SeveralSigning}.
@@ -53,7 +51,7 @@ export interface SeveralSigningProps {
 /**
  * Signs several documents with a key read once: the person looks through the list, reads the key, and the documents are
  * signed one after another, each by the steps and checks of a single one (`signDocument`). The key stays in the worker of
- * this window and is released once every document is signed, on an unexpected failure, after {@link keyIdleLimit} without
+ * this window and is released once every document is signed, on an unexpected failure, after the limit of {@link useKeyIdleLimit} without
  * a movement, and when the window or the page is left.
  * @param props The props.
  * @returns The content of the window.
@@ -138,32 +136,11 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
         onBusyChange(locked);
     }, [locked, onBusyChange]);
 
-    const expire = useEffectEvent(() => {
+    // A key nobody uses is not kept, but the signing itself is a use of it.
+    useKeyIdleLimit(owner !== null && !running, () => {
         statement?.answer(false);
         forget();
-        toast(t`Ключ вивільнено, бо Ви довго нічого не робили. Щоб продовжити, зчитайте його ще раз.`, { tone: "info" });
     });
-
-    // A key nobody uses is not kept: any movement of the person counts, and so does the signing itself.
-    const keyWaits = owner !== null && !running;
-    useEffect(() => {
-        if (!keyWaits) {
-            return;
-        }
-
-        let timer = setTimeout(expire, keyIdleLimit);
-        const again = () => {
-            clearTimeout(timer);
-            timer = setTimeout(expire, keyIdleLimit);
-        };
-        window.addEventListener("pointerdown", again, true);
-        window.addEventListener("keydown", again, true);
-        return () => {
-            clearTimeout(timer);
-            window.removeEventListener("pointerdown", again, true);
-            window.removeEventListener("keydown", again, true);
-        };
-    }, [keyWaits]);
 
     // The pressed button goes away with the steps: the focus goes to the heading of the list.
     const signing = targets !== null;

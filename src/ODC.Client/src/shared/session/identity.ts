@@ -42,16 +42,30 @@ const contextHash = hashKey(authContextQuery.queryKey);
 let held = 0;
 
 /**
- * Keeps the page while the component is shown, whoever signs in or out in another tab: for a page that holds no data of
- * the cabinet but something a reload would lose for good (recovery codes shown once, a sign-out still to be repeated).
+ * Who hears that nothing holds the page any more.
  */
-export function usePageHold(): void {
+const releaseListeners = new Set<() => void>();
+
+/**
+ * Keeps the page while the component is shown, whoever signs in or out in another tab: for a page that holds no data of
+ * the cabinet but something a reload would lose for good (recovery codes shown once, a sign-out still to be repeated, the
+ * file a visitor is signing). What the page missed meanwhile is asked for once it is let go.
+ * @param holds Whether the page is held; by default always.
+ */
+export function usePageHold(holds = true): void {
     useEffect(() => {
+        if (!holds) {
+            return;
+        }
+
         held++;
         return () => {
             held--;
+            if (held === 0) {
+                releaseListeners.forEach((listener) => listener());
+            }
         };
-    }, []);
+    }, [holds]);
 }
 
 /**
@@ -102,13 +116,20 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
     let messageTimer: ReturnType<typeof setTimeout> | undefined;
     /** The earliest moment of the next question caused by a message. */
     let nextForMessage = 0;
+    /** Whether something told of another identity while the page was held (review R6-E01). */
+    let missed = false;
 
     /**
      * Forgets the person of this page and leaves it to the identity the browser has now.
      * @param userId The identity.
      */
     function follow(userId: string | null): void {
-        if (leaving || stopped || held > 0) {
+        if (leaving || stopped) {
+            return;
+        }
+
+        if (held > 0) {
+            missed = true;
             return;
         }
 
@@ -173,6 +194,11 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
      */
     async function checkForMessage(): Promise<void> {
         messageTimer = undefined;
+        if (held > 0) {
+            missed = true;
+            return;
+        }
+
         if (checking) {
             heard = true;
             return;
@@ -200,13 +226,25 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
      */
     function onMessage(event: MessageEvent<unknown>): void {
         const own = identityOf(queryClient);
-        if (own === undefined || held > 0 || !isIdentity(event.data) || event.data.userId === own) {
+        if (own === undefined || !isIdentity(event.data) || event.data.userId === own) {
             return;
         }
 
-        if (checking) {
+        if (held > 0) {
+            missed = true;
+        } else if (checking) {
             heard = true;
         } else {
+            planCheck();
+        }
+    }
+
+    /**
+     * Asks for what a held page missed, now that it may be left: the next page must not show the former person's data.
+     */
+    function onRelease(): void {
+        if (missed) {
+            missed = false;
             planCheck();
         }
     }
@@ -245,10 +283,12 @@ export function watchIdentity(queryClient: QueryClient, leave: (userId: string |
     api.use(refusals);
     document.addEventListener("visibilitychange", onVisible);
     channel?.addEventListener("message", onMessage);
+    releaseListeners.add(onRelease);
 
     return () => {
         stopped = true;
         clearTimeout(messageTimer);
+        releaseListeners.delete(onRelease);
         stopReading();
         api.eject(refusals);
         document.removeEventListener("visibilitychange", onVisible);

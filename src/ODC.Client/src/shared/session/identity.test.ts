@@ -276,6 +276,31 @@ describe("watchIdentity between the tabs", () => {
         await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(own.id));
     });
 
+    // Review R6-E01: a page that is let go shows data again, so it asks at once for what it missed.
+    it("asks for the identity it missed as soon as nothing holds the page", async () => {
+        mockApi("get", "/api/v1/auth/context", makeAuthContext(other));
+        const { queryClient, leave } = watch(own);
+        const page = renderHook(({ holds }) => usePageHold(holds), { initialProps: { holds: true } });
+        tab.postMessage({ userId: other.id });
+        await settle();
+        expect(leave).not.toHaveBeenCalled();
+
+        page.rerender({ holds: false });
+
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledExactlyOnceWith(other.id));
+        expect(queryClient.getQueryData(["chats", "list"])).toBeUndefined();
+    });
+
+    it("asks nothing when a held page missed nothing", async () => {
+        const calls = mockApi("get", "/api/v1/auth/context", makeAuthContext(own));
+        watch(own);
+
+        renderHook(() => usePageHold()).unmount();
+        await settle();
+
+        expect(calls).toHaveLength(0);
+    });
+
     it("leaves when its own context comes back with somebody else", async () => {
         const { queryClient, leave } = watch(own);
         mockApi("get", "/api/v1/auth/context", makeAuthContext(other));

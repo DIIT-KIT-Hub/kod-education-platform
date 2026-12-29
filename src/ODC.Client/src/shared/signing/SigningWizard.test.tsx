@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeProfile, type Schemas } from "@/test/factories";
@@ -21,6 +21,7 @@ import {
 } from "@/test/signing";
 import type { KeyOwner } from "./client";
 import { sha256 } from "./formats";
+import { keyIdleLimit } from "./keyIdle";
 import { SigningWizard, type SigningTarget } from "./SigningWizard";
 
 // The worker with the IIT library cannot run in a test: the client is a fake that answers like it (@/test/signing).
@@ -1235,6 +1236,28 @@ describe("SigningWizard", () => {
 
             expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
             expect(screen.queryByText("Шевченко Тарас Григорович")).not.toBeInTheDocument();
+        });
+
+        it("releases a key nobody uses (review R6-E06)", async () => {
+            // The clock runs by itself, and the test moves it on once the key is read.
+            vi.useFakeTimers({ shouldAdvanceTime: true });
+            try {
+                const { user } = renderPage(<Host target={{ kind: "files" }} />);
+                pick("Перетягніть файли або натисніть, щоб обрати", new File(["текст"], "note.txt"));
+                await user.click(screen.getByRole("button", { name: "Далі" }));
+                await user.click(screen.getByRole("button", { name: "Далі" }));
+                await readKey(user);
+                const before = signing.calls.length;
+                act(() => {
+                    vi.advanceTimersByTime(keyIdleLimit);
+                });
+
+                expect(signing.calls.slice(before).map((call) => call.command)).toContain("reset");
+                expect(screen.getByText("Оберіть файл ключа")).toBeInTheDocument();
+                expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
+            } finally {
+                vi.useRealTimers();
+            }
         });
 
         it("releases the key given up for another one and asks for a key again", async () => {

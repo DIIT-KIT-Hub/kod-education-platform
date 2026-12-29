@@ -6,6 +6,7 @@ import { describeError } from "@/shared/api/problem";
 import type { ExternalVisitDto } from "@/shared/api/schema";
 import { SigningClient, type KeyOwner, type SignAlgorithm } from "@/shared/signing/client";
 import { defaultAlgorithm } from "@/shared/signing/formats";
+import { useKeyIdleLimit } from "@/shared/signing/keyIdle";
 import { Button } from "@/shared/ui/Button";
 import { StepProgress } from "@/shared/ui/StepProgress";
 import { toast } from "@/shared/ui/Toast";
@@ -32,7 +33,7 @@ export interface VisitProps {
 
 /**
  * A visit from the proof of who the person is to the signature. One worker serves both, so the key is read once; it is let
- * go when the page is left or hidden, and before the signature is sent.
+ * go when the page is left or hidden, when nobody uses it, and before the signature is sent.
  * @param props The props.
  * @returns The steps.
  */
@@ -44,9 +45,16 @@ export function Visit({ visit, onEnd }: VisitProps) {
     const [algorithm, setAlgorithm] = useState<SignAlgorithm>(defaultAlgorithm);
     const [presence] = useState(() => new Presence());
     const [leaving, setLeaving] = useState(false);
+    // Whether the key is at work: the statement or the document is being signed and sent.
+    const [busy, setBusy] = useState(false);
 
     const hide = useEffectEvent(() => {
         presence.leave();
+        client.resetKey().catch(() => undefined);
+        setOwner(null);
+    });
+
+    useKeyIdleLimit(owner !== null && !busy, () => {
         client.resetKey().catch(() => undefined);
         setOwner(null);
     });
@@ -92,6 +100,8 @@ export function Visit({ visit, onEnd }: VisitProps) {
         onAlgorithm: setAlgorithm,
         onClosed: () => onEnd("closed"),
         presence,
+        busy,
+        onBusyChange: setBusy,
     };
     const proven = visit.stage === "Document";
     return (

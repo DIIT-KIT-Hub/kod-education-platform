@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@/shared/signing/formats";
+import { keyIdleLimit } from "@/shared/signing/keyIdle";
 import { activateLocale } from "@/shared/i18n/i18n";
 import { makeAuthContext, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
@@ -165,6 +166,38 @@ describe("SignPage", () => {
         });
         // The key read for the proof serves the document too.
         expect(screen.getByRole("button", { name: "Підписати документ" })).toBeEnabled();
+    });
+
+    it("lets a key go that nobody uses, and signs no statement left unanswered (review R6-E06)", async () => {
+        visit = unproven;
+        mockApi("post", "/api/v1/external-signing/challenge", {
+            challenge: "challenge-1",
+            data: base64(statement),
+            expiresAt: "2026-12-01T10:10:00Z",
+        });
+        // The clock runs by itself, and the test moves it on.
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+            const { user } = open();
+            await readKey(user);
+            await screen.findByRole("button", { name: "Підтвердити особу" });
+            act(() => {
+                vi.advanceTimersByTime(keyIdleLimit);
+            });
+            expect(signingCommands()).toContain("reset");
+
+            await readKey(user);
+            await user.click(await screen.findByRole("button", { name: "Підтвердити особу" }));
+            expect(await screen.findByRole("dialog")).toBeInTheDocument();
+            act(() => {
+                vi.advanceTimersByTime(keyIdleLimit);
+            });
+            await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+            expect(screen.getByRole("button", { name: "Зчитати ключ" })).toBeInTheDocument();
+            expect(signingCommands()).not.toContain("sign");
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it("keeps the reason on the page when the key is another person's", async () => {

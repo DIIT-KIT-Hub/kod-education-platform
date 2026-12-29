@@ -7,6 +7,7 @@ import type { ResolutionDto } from "@/shared/api/schema";
 import { profileKeys } from "@/shared/session/profile";
 import { SigningCancelledError, SigningClient, SigningError, type KeyOwner, type SignAlgorithm } from "@/shared/signing/client";
 import { defaultAlgorithm } from "@/shared/signing/formats";
+import { useKeyIdleLimit } from "@/shared/signing/keyIdle";
 import { KeyPanel, OwnerCard } from "@/shared/signing/KeyPanel";
 import { AlgorithmField } from "@/shared/signing/SignatureChoice";
 import {
@@ -27,7 +28,6 @@ import { toast } from "@/shared/ui/Toast";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
 import { resolutionsApi } from "@/features/documents/api/resolutionsApi";
 import styles from "./AcquaintanceSigningDialog.module.css";
-import { keyIdleLimit } from "./SeveralSigning";
 
 /** The name the statement is signed under (inside the signature it names nothing the server reads). */
 const statementName = "odc-resolution.txt";
@@ -86,7 +86,7 @@ interface Statement {
 
 /**
  * Reads the key, shows the statement whole and signs exactly it. The key stays in the worker of this window and is released
- * after the signature, after {@link keyIdleLimit} without a movement, and when the window or the page is left.
+ * after the signature, after the limit of {@link useKeyIdleLimit} without a movement, and when the window or the page is left.
  * @param props The props.
  * @returns The content of the window.
  */
@@ -145,32 +145,11 @@ function ResolutionSigning({ resolution, onBusyChange, onClose }: ResolutionSign
         return () => onBusyChange(false);
     }, [running, onBusyChange]);
 
-    const expire = useEffectEvent(() => {
+    // A key nobody uses is not kept.
+    useKeyIdleLimit(owner !== null, () => {
         binding?.answer(false);
         forget();
-        toast(t`Ключ вивільнено, бо Ви довго нічого не робили. Щоб продовжити, зчитайте його ще раз.`, { tone: "info" });
     });
-
-    // A key nobody uses is not kept: any movement of the person counts.
-    const keyWaits = owner !== null;
-    useEffect(() => {
-        if (!keyWaits) {
-            return;
-        }
-
-        let timer = setTimeout(expire, keyIdleLimit);
-        const again = () => {
-            clearTimeout(timer);
-            timer = setTimeout(expire, keyIdleLimit);
-        };
-        window.addEventListener("pointerdown", again, true);
-        window.addEventListener("keydown", again, true);
-        return () => {
-            clearTimeout(timer);
-            window.removeEventListener("pointerdown", again, true);
-            window.removeEventListener("keydown", again, true);
-        };
-    }, [keyWaits]);
 
     // The pressed button goes away with the key: the focus goes to the statement to be read.
     const reading = statement !== null;

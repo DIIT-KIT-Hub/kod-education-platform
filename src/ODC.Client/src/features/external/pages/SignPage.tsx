@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import { signingPageInfoQuery } from "@/shared/api/signingPageInfo";
+import { usePageHold } from "@/shared/session/identity";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
@@ -37,6 +38,9 @@ export function SignPage() {
     const [asking, setAsking] = useState(false);
     const [end, setEnd] = useState<VisitEnd | null>(null);
     const [round, setRound] = useState(0);
+    // The visit has an identity of its own and shows nothing of the cabinet's: a sign-in in another tab must take neither
+    // the read key nor the document away (review R6-E01).
+    usePageHold();
 
     const brought = codeOfFragment(hash);
     if (brought && !(asking && brought === code)) {

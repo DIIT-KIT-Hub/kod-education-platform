@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { ExternalVisitDto } from "@/shared/api/schema";
 import { SigningCancelledError, SigningError, type KeyOwner, type SignAlgorithm, type SigningClient } from "@/shared/signing/client";
+import { useKeyIdleLimit } from "@/shared/signing/keyIdle";
 import { KeyPanel, OwnerCard } from "@/shared/signing/KeyPanel";
 import { AlgorithmField } from "@/shared/signing/SignatureChoice";
 import { TaxNumberStatement } from "@/shared/signing/TaxNumberStatement";
@@ -36,6 +37,10 @@ export interface VisitStepProps {
     readonly onClosed: () => void;
     /** Whether the page is still open. */
     readonly presence: Presence;
+    /** Whether the key is at work. */
+    readonly busy: boolean;
+    /** Called when the key begins its work and when it ended. */
+    readonly onBusyChange: (busy: boolean) => void;
 }
 
 /**
@@ -70,11 +75,12 @@ export function Identification({
     onAlgorithm,
     onClosed,
     presence,
+    busy,
+    onBusyChange,
     visit,
     onProven,
 }: IdentificationProps) {
     const { t } = useLingui();
-    const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
     const [statement, setStatement] = useState<PendingStatement | null>(null);
     const { organization } = visit;
@@ -103,6 +109,12 @@ export function Identification({
         client.resetKey().catch(() => undefined);
         onOwner(null);
     }
+
+    // The statement waits for the person, not for the key, whatever is under way: unanswered, it is not signed.
+    useKeyIdleLimit(owner !== null && statement !== null, () => {
+        statement?.answer(false);
+        forget();
+    });
 
     /**
      * Tells why the key did not prove who the person is.
@@ -138,7 +150,7 @@ export function Identification({
      * Signs the statement and sends it.
      */
     async function confirm(): Promise<void> {
-        setBusy(true);
+        onBusyChange(true);
         setProblem(null);
         try {
             if (await proveIdentity(client, algorithm, approve, presence.begin())) {
@@ -147,7 +159,7 @@ export function Identification({
         } catch (failure) {
             explain(failure);
         } finally {
-            setBusy(false);
+            onBusyChange(false);
         }
     }
 

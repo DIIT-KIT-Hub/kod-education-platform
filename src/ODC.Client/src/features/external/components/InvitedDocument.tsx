@@ -215,11 +215,12 @@ function Decision({
     onClosed,
     onRefused,
     presence,
+    busy,
+    onBusyChange,
     document,
     onChanged,
 }: Omit<ContentProps, "refreshing">) {
     const { t } = useLingui();
-    const [busy, setBusy] = useState(false);
     const [waiting, setWaiting] = useState(false);
     const [refusing, setRefusing] = useState(false);
     const international = Boolean(document.signature.international);
@@ -237,7 +238,7 @@ function Decision({
      * Signs the document the person reviewed and stores the signature.
      */
     async function sign(): Promise<void> {
-        setBusy(true);
+        onBusyChange(true);
         try {
             await signInvited(client, document, algorithm, presence, setWaiting, forget);
             if (await onChanged()) {
@@ -256,7 +257,7 @@ function Decision({
             }
         } finally {
             setWaiting(false);
-            setBusy(false);
+            onBusyChange(false);
         }
     }
 

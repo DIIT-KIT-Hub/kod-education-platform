@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Link, Navigate } from "react-router";
 import { signingPageInfoQuery } from "@/shared/api/signingPageInfo";
+import { usePageHold } from "@/shared/session/identity";
 import { hasPermission, Permissions, useAuthContext } from "@/shared/session/session";
 import { SigningWizard } from "@/shared/signing/SigningWizard";
 import layout from "@/shared/styles/layout.module.css";
@@ -20,6 +21,9 @@ export function SignFilePage() {
     const { t } = useLingui();
     const { user } = useAuthContext();
     const info = useQuery(signingPageInfoQuery);
+    // A visitor's page shows nothing of the cabinet, and a sign-in in another tab must not take their file away (review
+    // R6-E01). Whoever is signed in works through their own account here, so their page follows the identity like any other.
+    usePageHold(user === null);
     if (user && hasPermission(user, Permissions.signingUse)) {
         return <Navigate to="/signing" replace />;
     }

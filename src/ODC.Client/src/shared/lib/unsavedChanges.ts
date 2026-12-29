@@ -8,8 +8,9 @@ import { confirm } from "@/shared/ui/ConfirmHost";
  * the browser's own one for closing the tab or reloading. A change of the view of the same page is no departure.
  * @param isDirty Whether something would be lost now; asked at the moment of leaving, so a handler that has just saved
  * the form answers no.
+ * @param loss What would be lost, for a page that is no form; by default "the changes made".
  */
-export function useUnsavedChanges(isDirty: () => boolean): void {
+export function useUnsavedChanges(isDirty: () => boolean, loss?: string): void {
     const { t } = useLingui();
     const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && isDirty());
 
@@ -20,11 +21,11 @@ export function useUnsavedChanges(isDirty: () => boolean): void {
 
         void confirm({
             title: t`Вийти без збереження?`,
-            text: t`Внесені зміни буде втрачено.`,
+            text: loss ?? t`Внесені зміни буде втрачено.`,
             confirmText: t`Вийти без збереження`,
             danger: true,
         }).then((leave) => (leave ? blocker.proceed() : blocker.reset()));
-    }, [blocker, t]);
+    }, [blocker, loss, t]);
 
     useEffect(() => {
         /**

@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@/shared/signing/formats";
+import { keyIdleLimit } from "@/shared/signing/keyIdle";
 import { makeProfile, makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem } from "@/test/server";
 import { resetSigning, signing, signingCommands } from "@/test/signing";
 import { makeAnnex, makeAwaitingRow } from "@/features/documents/testing/helpers";
-import { keyIdleLimit } from "./SeveralSigning";
 import { SeveralSigningDialog } from "./SeveralSigningDialog";
 
 // The worker with the IIT library cannot run in a test: the client is a fake that answers like it (@/test/signing).
