@@ -39,5 +39,5 @@ internal sealed class RelayMessageEndpoint : IEndpoint
         IAntiforgery antiforgery,
         RelayLane lane,
         ILoggerFactory loggerFactory)
-        => EuSignRelay.HandleAsync(context, clientFactory, options, trustList, antiforgery, lane, loggerFactory);
+        => EuSignRelay.HandleAsync(context, clientFactory, options, trustList, antiforgery, lane, loggerFactory.CreateLogger(EuSignRelay.LogCategory));
 }

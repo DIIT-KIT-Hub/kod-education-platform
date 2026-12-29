@@ -1843,6 +1843,10 @@ msgstr "Варіанти повторюються."
 msgid "Варіантів може бути не більше {maxOptions}."
 msgstr "Варіантів може бути не більше {maxOptions}."
 
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Вас запросили підписати документ листом?"
+msgstr "Вас запросили підписати документ листом?"
+
 #: src/features/documents/components/DocumentAcquaintance.tsx
 #: src/features/notifications/lib/display.ts
 msgid "Вас просять ознайомитися з документом"
@@ -2011,6 +2015,7 @@ msgid "Введіть щонайменше два символи."
 msgstr "Введіть щонайменше два символи."
 
 #: src/features/external/pages/AboutEmailsPage.tsx
+#: src/features/external/pages/SignFilePage.tsx
 msgid "Ввести код запрошення"
 msgstr "Ввести код запрошення"
 
@@ -8456,6 +8461,10 @@ msgstr "Запрошення надіслано"
 msgid "Запрошення надіслано на {0}"
 msgstr "Запрошення надіслано на {0}"
 
+#: src/features/external/pages/SignPage.tsx
+msgid "Запрошення немає, а треба підписати власний файл?"
+msgstr "Запрошення немає, а треба підписати власний файл?"
+
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Запрошено"
 msgstr "Запрошено"
@@ -10477,6 +10486,10 @@ msgstr "Кабінет надрукує підрозділ, від якого с
 #: src/features/integrations/components/WebhooksTab.tsx
 msgid "Кабінет надсилає подію, щойно вона сталася. Назв і змісту документів у ній немає."
 msgstr "Кабінет надсилає подію, щойно вона сталася. Назв і змісту документів у ній немає."
+
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Кабінет не зберігає ані файлу, ані підпису: завантажте підписаний файл, перш ніж закрити сторінку."
+msgstr "Кабінет не зберігає ані файлу, ані підпису: завантажте підписаний файл, перш ніж закрити сторінку."
 
 #: src/shared/pdf/PdfViewer.tsx
 msgid "Кабінет не зміг перевірити будову цього файлу, тому інші програми можуть показати його інакше. Перед підписанням завантажте файл і прочитайте його в іншій програмі."
@@ -18084,6 +18097,10 @@ msgstr "Підпис та дані в окремих файлах (XAdES detache
 msgid "Підпис у файлі"
 msgstr "Підпис у файлі"
 
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Якщо отримувач вимагає кваліфікований підпис (КЕП), уточніть, чи прийме він такий."
+msgstr "Підпис файловим ключем — удосконалений (УЕП), що базується на кваліфікованому сертифікаті. Якщо отримувач вимагає кваліфікований підпис (КЕП), уточніть, чи прийме він такий."
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Підпис, зроблений поза кабінетом"
@@ -18175,6 +18192,10 @@ msgstr "Підписані мною"
 msgid "Підписані файли"
 msgstr "Підписані файли"
 
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Підписання без входу вимкнено"
+msgstr "Підписання без входу вимкнено"
+
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписання документа"
@@ -18231,6 +18252,10 @@ msgstr "Підписання файлів"
 msgctxt "help"
 msgid "Підписання файлів"
 msgstr "Підписання файлів"
+
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Підписання файлу без входу"
+msgstr "Підписання файлу без входу"
 
 #: src/features/admin/components/TaxNumberCard.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
@@ -18345,6 +18370,15 @@ msgstr "Підписати решту"
 #: src/features/home/pages/HomePage.tsx
 msgid "Підписати файл"
 msgstr "Підписати файл"
+
+#: src/features/auth/pages/LoginPage.tsx
+#: src/features/external/pages/SignPage.tsx
+msgid "Підписати файл без входу"
+msgstr "Підписати файл без входу"
+
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Підписати файл можна після входу в кабінет."
+msgstr "Підписати файл можна після входу в кабінет."
 
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Підписати файли можна вже зараз. Щоб зберегти копію в кабінеті, підпишіть коротку заяву тим самим ключем — лише раз."
@@ -18488,6 +18522,10 @@ msgstr "Підписуйте ключем, у сертифікаті якого 
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Підпишіть будь-який файл своїм електронним ключем. Підпис створюється у Вашому браузері — ключ нікуди не передається. Підписаний файл Ви завантажуєте на свій пристрій, а копію в кабінеті зберігаєте лише за бажанням."
 msgstr "Підпишіть будь-який файл своїм електронним ключем. Підпис створюється у Вашому браузері — ключ нікуди не передається. Підписаний файл Ви завантажуєте на свій пристрій, а копію в кабінеті зберігаєте лише за бажанням."
+
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Підпишіть свій файл власним електронним ключем. Обліковий запис не потрібен, а файл, ключ і пароль не залишають Ваш браузер."
+msgstr "Підпишіть свій файл власним електронним ключем. Обліковий запис не потрібен, а файл, ключ і пароль не залишають Ваш браузер."
 
 #. placeholder {0}: node.name
 #: src/features/structure/components/UnitTree.tsx
@@ -18758,8 +18796,8 @@ msgid "Підтвердьте особу"
 msgstr "Підтвердьте особу"
 
 #: src/features/auth/pages/LoginPage.tsx
-msgid "Підтвердьте пошту кодом і задайте пароль."
-msgstr "Підтвердьте пошту кодом і задайте пароль."
+msgid "Підтвердьте пошту й задайте пароль."
+msgstr "Підтвердьте пошту й задайте пароль."
 
 #: src/shared/contracts/UnsettledConfirmation.tsx
 msgid "Підтвердьте, що договір треба закрити."
@@ -20090,6 +20128,10 @@ msgstr "Потрібен новий секрет"
 msgctxt "audit-field"
 msgid "Потрібен підпис"
 msgstr "Потрібен підпис"
+
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Потрібен файл ключа від надавача електронних довірчих послуг, наприклад Key-6.dat або .pfx, і пароль до нього."
+msgstr "Потрібен файл ключа від надавача електронних довірчих послуг, наприклад Key-6.dat або .pfx, і пароль до нього."
 
 #: src/features/documents/components/ImportItemCard.tsx
 msgid "Потрібен, лише коли підпис зберігали окремо від документа."
@@ -25612,6 +25654,10 @@ msgstr "Файли й позначки часу цілі, але не вдало
 msgid "Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті."
 msgstr "Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті."
 
+#: src/shared/signing/SigningWizard.tsx
+msgid "Файли не залишають Ваш пристрій."
+msgstr "Файли не залишають Ваш пристрій."
+
 #: src/features/chats/components/Composer.tsx
 msgid "Файли одного повідомлення не можуть бути більшими за 50 МБ разом."
 msgstr "Файли одного повідомлення не можуть бути більшими за 50 МБ разом."
@@ -25757,6 +25803,10 @@ msgstr "Формат тексту"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті."
 msgstr "Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті."
+
+#: src/shared/signing/SigningWizard.tsx
+msgid "Формат, розміщення й рівень підпису, алгоритм."
+msgstr "Формат, розміщення й рівень підпису, алгоритм."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -26738,6 +26788,10 @@ msgctxt "appeal"
 msgid "Через онлайн-сервіс"
 msgstr "Через онлайн-сервіс"
 
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Через сервер кабінету йдуть лише службові запити до Вашого надавача: пошук сертифіката, його чинність і позначка часу. Файлу в них немає."
+msgstr "Через сервер кабінету йдуть лише службові запити до Вашого надавача: пошук сертифіката, його чинність і позначка часу. Файлу в них немає."
+
 #: src/features/news/pages/ArticlePage.tsx
 #: src/features/news/pages/NewsManagePage.tsx
 #: src/shared/i18n/display.ts
@@ -27113,6 +27167,10 @@ msgstr "Що бачить браузер, а що сервер"
 #: src/features/external/pages/SignPage.tsx
 msgid "Що буде далі"
 msgstr "Що буде далі"
+
+#: src/features/external/pages/SignFilePage.tsx
+msgid "Що варто знати"
+msgstr "Що варто знати"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Що Ви робили, що очікували побачити і що сталося натомість. Для помилки — кроки, щоб її повторити."

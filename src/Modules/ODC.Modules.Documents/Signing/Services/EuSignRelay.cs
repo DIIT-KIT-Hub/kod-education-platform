@@ -55,6 +55,11 @@ internal static partial class EuSignRelay
     public const string HttpClientName = "eusign";
 
     /// <summary>
+    /// The name of the log category (the endpoint is a static class, which cannot be a type argument of a logger).
+    /// </summary>
+    public const string LogCategory = "ODC.Modules.Documents.Signing.EuSignProxy";
+
+    /// <summary>
     /// The content type of Base64 payloads.
     /// </summary>
     private const string Base64ContentType = "X-user/base64-data";
@@ -98,11 +103,6 @@ internal static partial class EuSignRelay
     /// (it may hold the padding, valid only once the message ends), with the line breaks around them.
     /// </summary>
     private const int MaxCarriedText = 256;
-
-    /// <summary>
-    /// The name of the log category (the endpoint is a static class, which cannot be a type argument of a logger).
-    /// </summary>
-    private const string LogCategory = "ODC.Modules.Documents.Signing.EuSignProxy";
 
     /// <summary>
     /// Maximum length of the <c>address</c> parameter.
@@ -191,7 +191,7 @@ internal static partial class EuSignRelay
     /// <param name="trustList">The current trust list (servers of the listed providers are allowed).</param>
     /// <param name="antiforgery">Checks the antiforgery token.</param>
     /// <param name="lane">The server's lane of the exchanges held in memory.</param>
-    /// <param name="loggerFactory">Makes the logger of the relay's own category.</param>
+    /// <param name="logger">The logger of the relay's own category (<see cref="LogCategory"/>).</param>
     /// <returns>The relay result.</returns>
     internal static async Task<IResult> HandleAsync(
         HttpContext context,
@@ -200,9 +200,8 @@ internal static partial class EuSignRelay
         TrustListStore trustList,
         IAntiforgery antiforgery,
         RelayLane lane,
-        ILoggerFactory loggerFactory)
+        ILogger logger)
     {
-        var logger = loggerFactory.CreateLogger(LogCategory);
         try
         {
             await antiforgery.ValidateRequestAsync(context);
@@ -255,7 +254,7 @@ internal static partial class EuSignRelay
                 return TypedResults.BadRequest();
             }
 
-            if (context.Request.ContentLength > MaxRequestLength)
+            if (context.Request.ContentLength > Math.Min(MaxRequestLength, lane.MaxRequest))
             {
                 return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
             }
@@ -309,7 +308,7 @@ internal static partial class EuSignRelay
             reading.CancelAfter(ReadTimeout(settings));
             try
             {
-                switch (await DecodeBase64Async(context.Request.Body, body, MaxRequestLength, reading.Token))
+                switch (await DecodeBase64Async(context.Request.Body, body, Math.Min(MaxRequestLength, lane.MaxRequest), reading.Token))
                 {
                     case Base64Result.TooLarge:
                         return TypedResults.StatusCode(StatusCodes.Status413PayloadTooLarge);
@@ -348,7 +347,7 @@ internal static partial class EuSignRelay
         // read after them would wait as long as the provider kept trickling it.
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(Timeout(settings));
-        var limit = MaxAnswerOf(request.Method);
+        var limit = Math.Min(MaxAnswerOf(request.Method), lane.MaxAnswer);
         ArrayBufferWriter<byte>? answer;
         try
         {

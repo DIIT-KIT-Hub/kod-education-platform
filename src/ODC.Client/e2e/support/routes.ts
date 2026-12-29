@@ -90,6 +90,7 @@ export const publicRoutes: readonly string[] = [
     "/account/activate",
     "/account/lockout",
     "/sign",
+    "/sign-file",
     "/verify",
     "/verify/ORG-0000-0000-0000-0000-0000-0000-0000-0000",
     "/unsubscribe",

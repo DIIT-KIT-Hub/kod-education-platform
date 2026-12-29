@@ -144,6 +144,12 @@ public sealed class SigningOptions : IValidatableObject
     public DocumentSignaturesOptions DocumentSignatures { get; set; } = new();
 
     /// <summary>
+    /// Gets or sets the page where anybody signs a file of their own without an account.
+    /// </summary>
+    [ValidateObjectMembers]
+    public PublicSigningOptions PublicTool { get; set; } = new();
+
+    /// <summary>
     /// Tells whether the proxy may contact a port: one of <see cref="AllowedPorts"/>, or of <see cref="DefaultPorts"/>
     /// when the settings name none (an empty list once refused every server, so signing failed without a word).
     /// </summary>

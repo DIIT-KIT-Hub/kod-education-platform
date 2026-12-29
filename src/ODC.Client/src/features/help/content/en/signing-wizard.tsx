@@ -9,7 +9,8 @@ export function Content() {
         <>
             <p>
                 Here you are the only one who signs. If several people must sign a file, <Ref to="documents-create">create a document</Ref>{" "}
-                with a route.
+                with a route. Anybody without an account can sign a file of their own: the link <Ui>Sign a file without an account</Ui> is
+                on the sign-in page.
             </p>
             <Steps>
                 <li>

@@ -269,7 +269,12 @@ describe("SignPage", () => {
     });
 
     it("says that the operator switched the signing by invitation off", async () => {
-        mockApi("get", "/api/v1/external-signing/info", { siteUrl: "https://odc.example", senderDomain: null, externalSigning: false });
+        mockApi("get", "/api/v1/external-signing/info", {
+            siteUrl: "https://odc.example",
+            senderDomain: null,
+            externalSigning: false,
+            publicSigning: true,
+        });
         open();
 
         expect(await screen.findByText("Підписання за запрошенням вимкнено")).toBeInTheDocument();
@@ -277,6 +282,7 @@ describe("SignPage", () => {
         expect(screen.getByRole("link", { name: "До сторінки входу" })).toHaveAttribute("href", "/");
         expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
         expect(screen.queryByText("Що буде далі")).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Підписати файл без входу" })).toHaveAttribute("href", "/sign-file");
     });
 
     it("stays while the visit could not be ended", async () => {

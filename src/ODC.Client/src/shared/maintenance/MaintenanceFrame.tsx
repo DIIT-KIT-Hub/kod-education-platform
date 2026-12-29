@@ -8,7 +8,7 @@ import { MaintenanceSync } from "./MaintenanceSync";
 import { useMaintenance } from "./useMaintenance";
 
 /** The pages anybody may open, the sign-in among them: they stay within reach and show the banner instead. */
-const publicPages = /^\/(account|unsubscribe|sign|about-emails|verify)(\/|$)/;
+const publicPages = /^\/(account|unsubscribe|sign|sign-file|about-emails|verify)(\/|$)/;
 
 /** The page that ends the maintenance. */
 const managingPage = /^\/admin\/maintenance(\/|$)/;

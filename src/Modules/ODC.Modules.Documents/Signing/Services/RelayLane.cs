@@ -140,6 +140,22 @@ internal sealed class RelayLane
     internal long MaxBodyMemory { get; }
 
     /// <summary>
+    /// Gets the longest body, Base64 text, the exchanges of this lane send on; the relay's own limit holds beside it.
+    /// </summary>
+    internal int MaxRequest { get; init; } = int.MaxValue;
+
+    /// <summary>
+    /// Gets the largest answer of a provider the exchanges of this lane pass on, in bytes; the relay's own limits hold beside it.
+    /// </summary>
+    internal int MaxAnswer { get; init; } = int.MaxValue;
+
+    /// <summary>
+    /// Gets what the log says instead of the person who holds the most places, or <see langword="null"/> to name them: people
+    /// without an account are known by their address, which no log holds.
+    /// </summary>
+    internal string? HolderInLog { get; init; }
+
+    /// <summary>
     /// Gets how many turns are free now (for the tests).
     /// </summary>
     internal int Free
@@ -196,7 +212,7 @@ internal sealed class RelayLane
             }
 
             var busiest = _held.MaxBy(static pair => pair.Value);
-            return (busiest.Key, busiest.Value);
+            return (HolderInLog ?? busiest.Key, busiest.Value);
         }
     }
 

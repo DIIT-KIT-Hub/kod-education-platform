@@ -284,10 +284,10 @@ describe("sign-in pages", () => {
         }
     });
 
-    it("opens the signing by invitation and the page about the letters to anybody", async () => {
+    it("opens the signing by invitation, the signing of one's own file and the page about the letters to anybody", async () => {
         for (const user of [null, makeUser({ photoId: null }), makeUser()]) {
             signedIn(user);
-            for (const url of ["/sign", "/about-emails"]) {
+            for (const url of ["/sign", "/sign-file", "/about-emails"]) {
                 const router = await open(url);
 
                 expect(at(router)).toBe(url);

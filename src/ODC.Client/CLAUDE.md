@@ -538,7 +538,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Features**: `documents` (cards, routes, types, templates, journals, resolutions, acquaintance, import, seals), `casefiles`
   (`/case-files`, the acts of destruction, `/case-files/long-term`), `contracts` (`/contracts`), `counterparties`
   (`/counterparties`), `appeals` (`/appeals`, its report, `/admin/appeal-topics`, `/admin/non-working-days`; the
-  requests to the support stay `tickets`), `external` (the public pages `/sign` and `/about-emails`, without a guard). What two of them need is shared:
+  requests to the support stay `tickets`), `external` (the public pages `/sign`, `/sign-file` and `/about-emails`, without a guard). What two of them need is shared:
   `shared/contracts` (the card and the form of the terms), `shared/absences`, `shared/preview` (a file on the screen), `shared/push`,
   `shared/lib/edrpou.ts`. `documents` never imports `casefiles`: both use the query key `["case-files"]`.
 - The keys of what belongs to a document begin with `"documents"`, so `refreshDocuments` and the notifications read it again.
@@ -552,6 +552,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - `DocumentTextEditor` has exactly the formats the server's sanitizer and PDF writer know: a new one goes into all three.
 - A snippet of the search is plain text with U+E000 and U+E001 around the hits: `TextSnippet` makes the marks, never HTML.
 - The button of an acquaintance opens once the file was seen in this tab (`lib/openedFiles.ts`): a guide, not evidence.
+- **Anybody signs a file of their own** at `/sign-file` (`SignFilePage`): `SigningWizard` with `visitor` asks nothing about a person, keeps no copy and
+  takes `visitorSources`; whoever holds `signing.use` is led to `/signing`. `publicSigning` of `signingPageInfoQuery` says whether it is on.
 - **An invited person's visit** is another identity: the page reads its session again after the code, `shared/api/client.ts` keeps
   the antiforgery token such a request brings, and a 401 there never ends the cabinet's sign-in (`endsSignIn`).
 - **Push**: `push-worker.js` is registered only when the person turns the notifications on, under a policy of its own without

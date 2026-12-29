@@ -26575,6 +26575,8 @@ export interface components {
             senderDomain: null | string;
             /** @description Whether documents are signed here without an account. */
             externalSigning: boolean;
+            /** @description Whether anybody may sign a file of their own here without an account. */
+            publicSigning: boolean;
         };
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {

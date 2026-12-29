@@ -168,6 +168,14 @@ const memberSources: SigningSources = {
     antiforgery: antiforgeryTokenNow,
 };
 
+/** The addresses of the page where anybody signs a file of their own without an account. */
+export const visitorSources: SigningSources = {
+    proxy: "/api/v1/public-signing/eusign/proxy",
+    providers: "/api/v1/public-signing/eusign/providers",
+    certificates: "/api/v1/public-signing/eusign/certificates",
+    antiforgery: antiforgeryTokenNow,
+};
+
 /**
  * The worker's own messages (it has no translations, so it reports Ukrainian texts and the page translates them).
  * Messages of the library itself already follow the language passed to `init`.

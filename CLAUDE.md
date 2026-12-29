@@ -1995,6 +1995,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   less than the lane; review R4-Y02 of round 10: four accounts held all sixteen, now twelve are needed), and a turn given
   back goes to the earliest request of a person who holds none (`RelayLane.GrantTurns`); one line a minute per kind of refusal with the number
   of refused requests (`RelayLane.CountRefusal`, review R4-Z04).
+- **The relay of visitors** (`/api/v1/public-signing/eusign`, `VisitorRelay`, `Signing:PublicTool:*`, on by default): on `/sign-file` anybody signs a
+  file of their own in the browser; the server keeps nothing. The same rules of `EuSignRelay`, but anonymous (`WithoutSignInAttribute`), with a lane,
+  sizes and limits of its own (per address and for all visitors together) and a throttled log: never let a visitor take a turn of
+  `RelayLane`'s signers. No address there may take a file, a key or a signature.
 - **The server verifies every document signature** (`ISignatureVerifier` → `DocumentSignatureVerifier`, review C1):
   it reads the format's container (CMS, PAdES `/ByteRange`, ASiC through `SafeZip`: at most 100 entries / 50 MB, XAdES
   with DTDs prohibited), requires exactly one new signer over the registered bytes (an appended file keeps every earlier

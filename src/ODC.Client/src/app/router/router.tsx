@@ -51,6 +51,11 @@ const routes: RouteObject[] = [
                 lazy: async () => ({ Component: (await import("@/features/external/pages/SignPage")).SignPage }),
             },
             {
+                // Anybody signs a file of their own, without an account.
+                path: "sign-file",
+                lazy: async () => ({ Component: (await import("@/features/external/pages/SignFilePage")).SignFilePage }),
+            },
+            {
                 // How to recognize the cabinet's letters: every one leads here.
                 path: "about-emails",
                 lazy: async () => ({ Component: (await import("@/features/external/pages/AboutEmailsPage")).AboutEmailsPage }),

@@ -91,6 +91,8 @@ public sealed class MaintenanceSurfaceTests : IAsyncDisposable
         ["POST /api/v1/documents/{id:guid}/acquaintance/rounds/{roundId:guid}/exports"] = MaintenanceReach.ReadOnly,
         ["GET /api/v1/eusign/proxy"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/eusign/proxy"] = MaintenanceReach.ReadOnly,
+        ["GET /api/v1/public-signing/eusign/proxy"] = MaintenanceReach.ReadOnly,
+        ["POST /api/v1/public-signing/eusign/proxy"] = MaintenanceReach.ReadOnly,
         ["GET /api/v1/external-signing/eusign/proxy"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/external-signing/eusign/proxy"] = MaintenanceReach.ReadOnly,
         ["DELETE /api/v1/external-signing/session"] = MaintenanceReach.ReadOnly,

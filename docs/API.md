@@ -366,6 +366,9 @@
 | `/eusign/certificates` | `GET` |
 | `/eusign/providers` | `GET` |
 | `/eusign/proxy` | `GET`, `POST` |
+| `/public-signing/eusign/certificates` | `GET` (без входу) |
+| `/public-signing/eusign/providers` | `GET` (без входу) |
+| `/public-signing/eusign/proxy` | `GET` (без входу), `POST` (без входу) |
 | `/signing/files` | `GET`, `POST` |
 | `/signing/files/limits` | `GET` |
 | `/signing/files/{id}` | `DELETE` |

@@ -163,6 +163,14 @@ export function SignPage() {
                     </ol>
                 </Card>
             )}
+            {info.data?.publicSigning && (
+                <p className={[layout.textSm, layout.muted].join(" ")}>
+                    {t`Запрошення немає, а треба підписати власний файл?`}{" "}
+                    <Link className={[layout.link, styles.ownLine].join(" ")} to="/sign-file">
+                        {t`Підписати файл без входу`}
+                    </Link>
+                </p>
+            )}
             <p className={[layout.textSm, layout.muted].join(" ")}>
                 <Link className={[layout.link, styles.ownLine].join(" ")} to="/about-emails">
                     {t`Як упізнати справжній лист кабінету`}

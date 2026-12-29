@@ -10,16 +10,33 @@ import { LoginPage } from "./LoginPage";
  * Renders the sign-in page for a visitor.
  * @param url The address (with a return address).
  * @param providers The organizations' own sign-in providers.
+ * @param publicSigning Whether anybody may sign a file of their own here.
  * @returns The rendered page.
  */
-function renderLogin(url = "/account/login", providers: readonly Schemas["SsoProviderDto"][] = []) {
+function renderLogin(url = "/account/login", providers: readonly Schemas["SsoProviderDto"][] = [], publicSigning = true) {
     mockApi("get", "/api/v1/auth/sso/providers", [...providers]);
+    mockApi("get", "/api/v1/external-signing/info", {
+        siteUrl: "https://odc.example",
+        senderDomain: null,
+        externalSigning: false,
+        publicSigning,
+    });
     return renderPage(<LoginPage />, { path: "/account/login", url, user: null });
 }
 
 afterEach(forgetPasskeys);
 
 describe("LoginPage", () => {
+    it("leads to the signing of one's own file, unless the operator switched it off", async () => {
+        const { unmount } = renderLogin();
+        expect(screen.getByRole("link", { name: "Підписати файл без входу" })).toHaveAttribute("href", "/sign-file");
+        unmount();
+
+        renderLogin("/account/login", [], false);
+        await waitFor(() => expect(screen.queryByRole("link", { name: "Підписати файл без входу" })).not.toBeInTheDocument());
+        expect(screen.getByRole("link", { name: "Як упізнати справжній лист кабінету" })).toBeInTheDocument();
+    });
+
     it("offers a passkey only in a browser that knows them", async () => {
         renderLogin();
 

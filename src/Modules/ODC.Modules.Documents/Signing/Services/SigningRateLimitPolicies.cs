@@ -13,6 +13,12 @@ internal static class SigningRateLimitPolicies
     public const string EuSignProxy = "eusign-proxy";
 
     /// <summary>
+    /// The messages of the relay of people without an account: at most
+    /// <see cref="PublicSigningOptions.RequestsPerAddress"/> from one client address in a minute.
+    /// </summary>
+    public const string VisitorEuSignProxy = "visitor-eusign-proxy";
+
+    /// <summary>
     /// The files the signing tool keeps: one person has at most <c>Signing:SignedFiles:ConcurrentSavesPerPerson</c> saves
     /// under way.
     /// </summary>

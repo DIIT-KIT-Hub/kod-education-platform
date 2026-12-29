@@ -40,6 +40,7 @@ import { Wizard } from "@/shared/ui/Wizard";
 import {
     SigningCancelledError,
     SigningClient,
+    visitorSources,
     type SignFile,
     type KeyOwner,
     type SignAlgorithm,
@@ -89,7 +90,11 @@ import { saveSignedFile, signedFileKeys, signedFileLimitsQuery } from "./signedF
  * (nothing leaves the device unless the user chooses to keep a copy in the cabinet; the result is offered for download).
  */
 export type SigningTarget =
-    | { readonly kind: "files" }
+    | {
+          readonly kind: "files";
+          /** Whether a person without an account signs: the cabinet is asked nothing about them and keeps no copy. */
+          readonly visitor?: boolean;
+      }
     | {
           readonly kind: "document";
           readonly documentId: string;
@@ -232,7 +237,8 @@ class DataStepError extends Error {
  */
 export function SigningWizard({ target, active, onBusyChange, onSigned }: SigningWizardProps) {
     const { t } = useLingui();
-    const [client] = useState(() => new SigningClient());
+    const [visiting] = useState(() => target.kind === "files" && target.visitor === true);
+    const [client] = useState(() => new SigningClient(visiting ? visitorSources : undefined));
     const documentMode = target.kind === "document";
     // As the window was opened: once the seal is put, the card behind it asks for nothing more.
     const [sealing] = useState(() => target.kind === "document" && target.seal === true);
@@ -313,9 +319,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
     // The statement binding the taxpayer number while it waits for the person's answer (review R2-W02).
     const [statement, setStatement] = useState<{ readonly text: string; readonly answer: (agreed: boolean) => void } | null>(null);
     // Whether the taxpayer number is there and bound is told above the steps (TaxNumberStatus); a copy of files needs it.
-    const profile = useQuery(profileQuery);
+    const profile = useQuery({ ...profileQuery, enabled: !visiting });
     // Without a taxpayer number the cabinet keeps no copy, so the choice is not offered at all.
-    const offersCopy = !documentMode && Boolean(profile.data?.taxNumber);
+    const offersCopy = !documentMode && !visiting && Boolean(profile.data?.taxNumber);
     const limits = useQuery({ ...signedFileLimitsQuery(), enabled: offersCopy && keepCopy });
     const totalSize = files.reduce((sum, file) => sum + file.size, 0);
     const keepBlocked = copyRefusal();
@@ -1164,7 +1170,9 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                         [t`Файли`, names.join(", ")],
                         ...signatureItems,
                         [t`Алгоритм підпису`, summaryAlgorithm],
-                        [t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`],
+                        ...(visiting
+                            ? []
+                            : [[t`Копія в кабінеті`, keep ? t`Зберегти після перевірки сервером` : t`Не зберігати`] as const]),
                     ]}
                 />
             </div>
@@ -1204,7 +1212,8 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
 
     return (
         <div ref={root} className={layout.stackLg}>
-            {sealing ? <SealNote organization={session?.seal} owner={owner} /> : <TaxNumberStatus target={target.kind} />}
+            {sealing && <SealNote organization={session?.seal} owner={owner} />}
+            {!sealing && !visiting && <TaxNumberStatus target={target.kind} />}
             <Wizard
                 key={round}
                 label={documentMode ? documentLabel : t`Підписання файлів`}
@@ -1230,14 +1239,18 @@ export function SigningWizard({ target, active, onBusyChange, onSigned }: Signin
                               {
                                   id: "data",
                                   title: t`Файли`,
-                                  description: t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`,
+                                  description: visiting
+                                      ? t`Файли не залишають Ваш пристрій.`
+                                      : t`Файли не залишають Ваш пристрій, якщо Ви не збережете копію в кабінеті.`,
                                   content: dataStep,
                                   complete: files.length > 0,
                               },
                               {
                                   id: "parameters",
                                   title: t`Параметри`,
-                                  description: t`Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті.`,
+                                  description: visiting
+                                      ? t`Формат, розміщення й рівень підпису, алгоритм.`
+                                      : t`Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті.`,
                                   content: parametersStep,
                                   complete: packagingIssue === null,
                               },

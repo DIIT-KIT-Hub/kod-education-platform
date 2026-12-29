@@ -26,7 +26,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     /// former addresses, the renewal of a sign-in bound to its device (its access cookie is over; the refresh cookie and a
     /// signature with the device's key say who it is), the public facts of a document for whoever holds a copy with its code (160 random bits,
     /// the same 404 for whatever leads nowhere), whether the cabinet is under maintenance (only what is announced: whoever cannot sign in
-    /// then has to know why), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
+    /// then has to know why), what the signing library needs to sign a visitor's own file (the public trust list and the relay to
+    /// the providers, in a lane and within limits of their own), the 404 of unknown API addresses and of any other address nothing answers at, the health status words and, in Development, the OpenAPI
     /// document with its reference page.
     /// </summary>
     private static readonly HashSet<string> Anonymous =
@@ -45,6 +46,10 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "GET /scalar/scalar.js",
         "GET /scalar/scalar.aspnetcore.js",
         "GET /scalar/favicon.svg",
+        "GET /api/v1/public-signing/eusign/providers",
+        "GET /api/v1/public-signing/eusign/certificates",
+        "GET /api/v1/public-signing/eusign/proxy",
+        "POST /api/v1/public-signing/eusign/proxy",
         "GET /api/v1/external-signing/info",
         "GET /api/v1/external-signing/session",
         "DELETE /api/v1/external-signing/session",

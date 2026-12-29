@@ -1,12 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Fingerprint, UserCheck } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router";
 import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
+import { signingPageInfoQuery } from "@/shared/api/signingPageInfo";
 import { canSignInWith } from "@/shared/lib/emailAddress";
 import { passkeyRefusal, supportsPasskeys, usePasskey as askForPasskey } from "@/shared/lib/passkeys";
 import layout from "@/shared/styles/layout.module.css";
@@ -35,6 +36,7 @@ export function LoginPage() {
     const queryClient = useQueryClient();
     const [askingPasskey, setAskingPasskey] = useState(false);
     const returnUrl = useReturnUrl();
+    const info = useQuery(signingPageInfoQuery);
 
     const schema = z.object({
         email: z
@@ -157,7 +159,7 @@ export function LoginPage() {
             <div className={styles.firstTime}>
                 <div>
                     <strong>{t`Вперше в КОД або пароль скинуто?`}</strong>
-                    <p>{t`Підтвердьте пошту кодом і задайте пароль.`}</p>
+                    <p>{t`Підтвердьте пошту й задайте пароль.`}</p>
                 </div>
                 <ButtonLink to="/account/activate" variant="secondary" size="sm" icon={UserCheck}>
                     {t`Активувати`}
@@ -165,7 +167,12 @@ export function LoginPage() {
             </div>
 
             <p className={styles.note}>{t`Забули пароль? Зверніться до адміністратора своєї організації.`}</p>
-            <p className={styles.note}>
+            <p className={styles.links}>
+                {info.data?.publicSigning !== false && (
+                    <Link className={[layout.link, styles.ownLine].join(" ")} to="/sign-file">
+                        {t`Підписати файл без входу`}
+                    </Link>
+                )}
                 <Link className={[layout.link, styles.ownLine].join(" ")} to="/about-emails">
                     {t`Як упізнати справжній лист кабінету`}
                 </Link>

@@ -193,6 +193,15 @@ public sealed class DocumentsModule : IModule
                 PersonRateLimits.Within(context, SigningRateLimitPolicies.EuSignProxy, limit, TimeSpan.FromMinutes(1)));
         });
 
+        // The relay of people without an account: per client address, in a lane of their own.
+        services.AddOptions<RateLimiterOptions>().Configure<IOptions<SigningOptions>>(static (options, settings) =>
+        {
+            var limit = settings.Value.PublicTool.RequestsPerAddress;
+            options.AddPolicy(SigningRateLimitPolicies.VisitorEuSignProxy, context =>
+                PersonRateLimits.Within(context, SigningRateLimitPolicies.VisitorEuSignProxy, limit, TimeSpan.FromMinutes(1)));
+        });
+        services.AddSingleton<VisitorRelay>();
+
         // ...and the server's lane, so the exchanges held in memory are bounded whoever sends them (review R3-X03).
         services.AddSingleton<RelayLane>();
         services.AddSingleton(static _ => new PdfInspection(PdfLimits.Default));
@@ -329,6 +338,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapSavedRoutes();
         endpoints.MapDocumentTypes();
         endpoints.MapEuSign();
+        endpoints.MapPublicSigning();
         endpoints.MapSigning();
         endpoints.MapDocumentRegister();
         endpoints.MapDocumentCard();

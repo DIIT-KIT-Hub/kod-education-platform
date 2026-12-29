@@ -320,6 +320,60 @@ public sealed class SigningProxyTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_visitor_signs_a_file_of_their_own_through_a_relay_with_limits_of_its_own()
+    {
+        const string Visitors = "/api/v1/public-signing/eusign";
+        using var client = app.CreateApiClient();
+        await client.RefreshContextAsync();
+        var address = Address($"http://{CaServers.Host}/relay-visitor/ocsp", "application/ocsp-request").Replace(Relay, $"{Visitors}/proxy", StringComparison.Ordinal);
+
+        // The turns of the signed-in people are no turns of a visitor: with all of them taken the visitor still signs.
+        var lane = app.Services.GetRequiredService<RelayLane>();
+        var taken = new List<RelayLane.Place>();
+        try
+        {
+            while (lane.Free > 0)
+            {
+                var place = lane.Join($"somebody-{taken.Count}")!;
+                taken.Add(place);
+                Assert.True(await place.EnterAsync(TestContext.Current.CancellationToken));
+            }
+
+            using var passed = await client.SendAsync(HttpMethod.Post, address, Body("x"u8.ToArray()));
+            Assert.Equal(HttpStatusCode.OK, passed.StatusCode);
+            Assert.Single(app.CaServers.To("/relay-visitor/ocsp"));
+        }
+        finally
+        {
+            taken.ForEach(static place => place.Dispose());
+        }
+
+        // The rules of the relay hold: a token of this site, the providers' servers alone, small messages.
+        await RefusedAsync(await client.SendAsync(HttpMethod.Post, address, Body("x"u8.ToArray()), antiforgery: false));
+        await RefusedAsync(await client.SendAsync(HttpMethod.Post, address.Replace(Uri.EscapeDataString(CaServers.Host), "ca.example.org", StringComparison.Ordinal), Body("x"u8.ToArray())));
+        using (var large = await client.SendAsync(HttpMethod.Post, address, Body(Bytes(VisitorRelay.MaxBodyLength, 3))))
+        {
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, large.StatusCode);
+        }
+
+        try
+        {
+            app.CaServers.Answer = static _ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[VisitorRelay.MaxAnswer + 1]) };
+            using var tooMuch = await client.SendAsync(HttpMethod.Post, address, Body("x"u8.ToArray()));
+            Assert.Equal(HttpStatusCode.BadGateway, tooMuch.StatusCode);
+        }
+        finally
+        {
+            app.CaServers.Answer = CaServers.Answers.Ok;
+        }
+
+        // The trust list is public; nothing else of the signing opens with it.
+        using var providers = await client.GetAsync($"{Visitors}/providers");
+        Assert.Equal(HttpStatusCode.OK, providers.StatusCode);
+        Assert.NotNull(providers.Headers.ETag);
+    }
+
+    [Fact]
     public async Task The_trust_list_is_served_to_signed_in_people_and_revalidated_by_its_version()
     {
         using var anonymous = app.CreateApiClient();
