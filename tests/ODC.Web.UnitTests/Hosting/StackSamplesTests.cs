@@ -268,7 +268,7 @@ public sealed partial class StackSamplesTests
         var ways = Networks.Values.SelectMany(static names => names).Where(static name => name.StartsWith("egress-", StringComparison.Ordinal)).ToList();
 
         Assert.Contains("egress-auth", ways);
-        Assert.Contains("auth_ports=\"${ODC_EGRESS_AUTH_PORTS:-443,636,8443}\"", script, StringComparison.Ordinal);
+        Assert.Contains("auth_ports=\"$(setting ODC_EGRESS_AUTH_PORTS)\"\nauth_ports=\"${auth_ports:-443,636,8443}\"\n", script, StringComparison.Ordinal);
 
         // The ways out with ports are named one by one; whatever else is not internal — the proxy's network, a network that
         // only publishes a port, a companion's — is found by the project's label and lets nothing leave its bridge
@@ -286,6 +286,26 @@ public sealed partial class StackSamplesTests
         var check = script[script.IndexOf("check() {", StringComparison.Ordinal)..script.IndexOf("allow() {", StringComparison.Ordinal)];
         Assert.Contains("if is_internal \"$network\"; then", check, StringComparison.Ordinal);
         Assert.Contains("grep -q -e \"-i $bridge -j REJECT\" -e \"-i $bridge ! -o $bridge -j REJECT\"", check, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_firewall_knows_the_settings_of_the_stack_however_it_is_run()
+    {
+        // Review round 14 (R8-E05): the unit of systemd read .env and the script did not, so an "apply" by hand took the
+        // exceptions of the operator away and the check said that all was well.
+        var script = Read("stack-egress.sh");
+        string[] names = ["COMPOSE_PROJECT_NAME", "ODC_EGRESS_AUTH_PORTS", "ODC_EGRESS_WEB_PORTS", "ODC_EGRESS_WORKER_PORTS", "ODC_EGRESS_AV_PORTS", "ODC_EGRESS_PRIVATE"];
+
+        Assert.Contains("\"$here/.env\"", script, StringComparison.Ordinal);
+        Assert.All(names, name => Assert.Contains($"=\"$(setting {name})\"\n", script, StringComparison.Ordinal));
+        Assert.All(names, name => Assert.DoesNotContain($"${{{name}", script, StringComparison.Ordinal));
+        Assert.All(names.Skip(1), static name => Assert.Contains(Lines("env.example"), line => line.StartsWith($"# {name}=", StringComparison.Ordinal)));
+
+        // The check compares what is in force with the same settings.
+        var check = script[script.IndexOf("check() {", StringComparison.Ordinal)..script.IndexOf("allow() {", StringComparison.Ordinal)];
+        Assert.All(
+            ["egress-auth \"$auth_ports\"", "egress-web \"$web_ports\"", "egress-worker \"$worker_ports\"", "egress-av \"$av_ports\""],
+            way => Assert.Contains($"! as_set {way}", check, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -472,6 +492,35 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
+    public void The_proxy_keeps_the_bodies_under_way_out_of_its_memory()
+    {
+        // Review round 14 (R8-E01): nginx takes a body whole before it asks the cabinet, so a few uploads of 50 MB by
+        // anybody at once ended the container.
+        var proxy = Services(Main)["proxy"];
+
+        Assert.DoesNotContain(
+            Services(Main)["proxy"].Concat(Services("compose.small.yaml")["proxy"]).Concat(Services("compose.logs.yaml")["proxy"]),
+            static line => line.StartsWith("    tmpfs:", StringComparison.Ordinal) && line.Contains("/var/cache/nginx", StringComparison.Ordinal));
+        Assert.Contains("      - proxy-cache:/var/cache/nginx", proxy);
+        Assert.Contains("  proxy-cache:", Section(Main, "volumes"));
+    }
+
+    [Theory]
+    [InlineData("deploy/stack/stack-setup.sh", "rm -rf \"$PWD\"/.new.*")]
+    [InlineData("deploy/container/trial-setup.sh", "rm -rf /work/.trial-new.*")]
+    public void A_setup_that_was_cut_off_leaves_no_keys_behind(string script, string clean)
+    {
+        // Review round 14 (R8-E08): the working folder of a run that was stopped kept private keys and passwords.
+        var lines = File.ReadAllLines(Path.Combine(ServerAssemblies.RepositoryRoot(), script)).ToList();
+        var made = lines.FindIndex(static line => line.StartsWith("work=\"$(mktemp -d ", StringComparison.Ordinal));
+
+        Assert.InRange(lines.IndexOf(clean), 0, made);
+        Assert.All(
+            ["trap 'if [ -n \"$work\" ]; then rm -rf \"$work\"; fi' EXIT", "trap 'exit 130' INT", "trap 'exit 143' TERM", "trap 'exit 129' HUP"],
+            trap => Assert.InRange(lines.IndexOf(trap), 0, made));
+    }
+
+    [Fact]
     public void Only_the_web_process_and_the_worker_may_ask_the_processing_service()
     {
         // The service keeps its own default at every place of the list that no setting takes. The web process sends images
@@ -493,7 +542,12 @@ public sealed partial class StackSamplesTests
     public void The_scanner_is_told_to_the_web_process_only_with_its_profile()
     {
         Assert.DoesNotContain("Storage__Antivirus__", Read(Main), StringComparison.Ordinal);
-        Assert.Contains("      Storage__Antivirus__Host: clamd", Services("compose.scan.yaml")["web"]);
+
+        // By its fixed address: Docker's DNS server passes the name of a stopped container to the resolver of the machine,
+        // and the files go without encryption (review round 14, R8-E02).
+        Assert.Contains("      Storage__Antivirus__Host: ${ODC_SCAN_NETWORK:-172.30.95}.30", Services("compose.scan.yaml")["web"]);
+        Assert.Contains("        ipv4_address: ${ODC_SCAN_NETWORK:-172.30.95}.30", Services(Main)["clamd"]);
+        Assert.Contains("          ip_range: ${ODC_SCAN_NETWORK:-172.30.95}.128/25", Block(Section(Main, "networks"), "  scan:"));
         Assert.Contains("      Storage__Antivirus__WhenUnavailable: Refuse", Services("compose.scan.yaml")["web"]);
         Assert.All(["clamd", "freshclam"], static name => Assert.Contains("    profiles: [scan]", Services(Main)[name]));
     }

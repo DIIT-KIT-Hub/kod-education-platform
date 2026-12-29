@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ODC.Modules.Documents.Documents.Import.Options;
 using ODC.Modules.Documents.Signing.Options;
+using ODC.Platform.Endpoints;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -152,8 +153,30 @@ public sealed class ContainerSamplesTests
         Assert.Contains("        add_header Retry-After 5 always;", sample);
 
         // The application never sees this answer, so its header of the transport security is named here (RFC 6797 §7.1).
-        Assert.Equal(5, sample.Count(static line => line == "        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"));
+        Assert.Equal(6, sample.Count(static line => line == "        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"));
         Assert.Contains(sample, static line => line.StartsWith("        return 429 '{", StringComparison.Ordinal) && line.Contains("\"code\":\"too_many_requests\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_body_over_the_proxys_limit_is_refused_as_the_application_refuses_one()
+    {
+        // Review round 14 (R8-E07): the client got nginx's page in HTML instead of a problem with a code.
+        const string Before = "        return 413 '";
+        const string After = "';";
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+        var answer = LocationOf(sample, "@odc_too_large");
+        var returned = Assert.Single(answer, static line => line.StartsWith(Before, StringComparison.Ordinal));
+        Assert.EndsWith(After, returned, StringComparison.Ordinal);
+        using var problem = JsonDocument.Parse(returned[Before.Length..^After.Length]);
+
+        Assert.Contains("    error_page 413 @odc_too_large;", sample);
+        Assert.Contains("        types { }", answer);
+        Assert.Contains("        default_type application/problem+json;", answer);
+        Assert.Contains("        add_header Cache-Control no-store always;", answer);
+        Assert.Contains("        add_header X-Content-Type-Options nosniff always;", answer);
+        Assert.Equal(413, problem.RootElement.GetProperty("status").GetInt32());
+        Assert.Equal(ApiEndpoints.UnreadableCode, problem.RootElement.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(problem.RootElement.GetProperty("detail").GetString()));
     }
 
     [Theory]
@@ -355,6 +378,17 @@ public sealed class ContainerSamplesTests
     [InlineData("deploy/stack/nginx/log-format.conf")]
     public void No_proxy_replaces_an_answer_of_the_application(string file)
         => Assert.DoesNotContain("proxy_intercept_errors on", Read(file), StringComparison.OrdinalIgnoreCase);
+
+    [Fact]
+    public void The_trials_proxy_keeps_the_bodies_under_way_on_the_disk()
+    {
+        // As in the stack (StackSamplesTests; review round 14, R8-E01).
+        var trial = Lines(Read("deploy/container/compose.yaml"));
+
+        Assert.Contains("      - proxy-cache:/var/cache/nginx", trial);
+        Assert.Contains("  proxy-cache:", trial);
+        Assert.DoesNotContain(trial, static line => line.StartsWith("    tmpfs:", StringComparison.Ordinal) && line.Contains("/var/cache/nginx", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void The_trials_proxy_has_the_page_of_the_maintenance_and_only_reads_its_switch()

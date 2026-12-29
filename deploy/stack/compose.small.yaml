@@ -64,7 +64,7 @@ services:
     mem_limit: 64m
 
   proxy:
-    mem_limit: 32m
+    mem_limit: 64m
 
   clamd:
     tmpfs: !override ["/tmp:mode=1777,size=384m"]

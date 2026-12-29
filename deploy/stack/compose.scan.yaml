@@ -6,7 +6,9 @@ services:
     depends_on:
       clamd: { condition: service_healthy }
     environment:
-      Storage__Antivirus__Host: clamd
+      # Its address in the network "scan" and never its name, which Docker's DNS server passes to the resolver of the machine
+      # while the container is stopped: files would go in plain TCP to whatever address that answers (review R8-E02).
+      Storage__Antivirus__Host: ${ODC_SCAN_NETWORK:-172.30.95}.30
       Storage__Antivirus__Port: "3310"
       # What could not be scanned is not taken.
       Storage__Antivirus__WhenUnavailable: Refuse

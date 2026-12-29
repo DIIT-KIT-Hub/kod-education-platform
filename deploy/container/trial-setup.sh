@@ -26,8 +26,15 @@ esac
 odc=1654
 postgres=999
 
+# A run that was killed left private keys and passwords in its working folder (review R8-E08).
+rm -rf /work/.trial-new.*
+# A signal ends the script by "exit", which runs the clean-up: a shell a signal ends by itself skips it.
+work=''
+trap 'if [ -n "$work" ]; then rm -rf "$work"; fi' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 work="$(mktemp -d /work/.trial-new.XXXXXX)"
-trap 'rm -rf "$work"' EXIT
 mkdir -p trial/maintenance
 # The proxy's workers look into maintenance as the account nginx.
 chmod 0755 trial trial/maintenance

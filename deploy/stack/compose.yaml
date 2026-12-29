@@ -568,7 +568,10 @@ services:
     tmpfs: ["/tmp:mode=1777,size=768m"]
     volumes:
       - clamav-definitions:/var/lib/clamav:ro
-    networks: [scan]
+    networks:
+      scan:
+        # Fixed: the web process names it by this address (compose.scan.yaml).
+        ipv4_address: ${ODC_SCAN_NETWORK:-172.30.95}.30
     mem_limit: 2560m
     cpus: 2
     pids_limit: 64
@@ -788,17 +791,22 @@ services:
         target: /etc/nginx/odc-switch
         read_only: true
         bind: { create_host_path: false }
+      # nginx takes the whole body of a request before the cabinet sees it, a stranger's too. In memory a few of 50 MB at
+      # once ended the container, and the site with it (review R8-E01). The master process gives its folders here to the
+      # account nginx, and each file loses its name as it is opened, so a proxy that was killed leaves none behind.
+      - proxy-cache:/var/cache/nginx
     healthcheck:
       test: ["CMD", "nc", "-z", "127.0.0.1", "443"]
       interval: 15s
       timeout: 5s
       retries: 4
       start_period: 15s
-    tmpfs: [/etc/nginx/conf.d, /run, /tmp, /var/cache/nginx]
+    tmpfs: [/etc/nginx/conf.d, /run, /tmp]
     networks:
       edge:
         ipv4_address: ${ODC_EDGE_NETWORK:-172.30.97}.10
-    mem_limit: 64m
+    # The zones of its limits and of the TLS sessions alone take 40 MB once they are full.
+    mem_limit: 128m
     cpus: 1
     pids_limit: 128
     restart: unless-stopped
@@ -819,7 +827,15 @@ networks:
   bus: { internal: true }
   live: { internal: true }
   proc: { internal: true }
-  scan: { internal: true }
+  # The web process and clamd. Files go to it without encryption, so it is named by its address, which is fixed: while clamd
+  # is stopped Docker's DNS server would pass its name to the resolver of the machine (review R8-E02).
+  scan:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${ODC_SCAN_NETWORK:-172.30.95}.0/24
+          gateway: ${ODC_SCAN_NETWORK:-172.30.95}.1
+          ip_range: ${ODC_SCAN_NETWORK:-172.30.95}.128/25
   logs: { internal: true }
   # The web process and the authentication server alone. The server listens on its one address here, so that is fixed; the
   # web process gets its own from the upper half.
@@ -853,6 +869,7 @@ volumes:
   clamav-definitions:
   opensearch-data:
   fluent-bit-state:
+  proxy-cache:
 
 secrets:
   db_superuser_password: { file: "${ODC_STATE:-./state}/secrets/db/superuser_password" }

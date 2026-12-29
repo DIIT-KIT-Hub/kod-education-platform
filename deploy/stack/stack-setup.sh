@@ -37,8 +37,15 @@ if [ ! -d "$state" ]; then
 fi
 
 cd "$state"
+# A run that was killed left private keys and passwords in its working folder (review R8-E08).
+rm -rf "$PWD"/.new.*
+# A signal ends the script by "exit", which runs the clean-up: a shell a signal ends by itself skips it.
+work=''
+trap 'if [ -n "$work" ]; then rm -rf "$work"; fi' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 work="$(mktemp -d "$PWD/.new.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
 
 # The accounts inside the images. PostgreSQL and RabbitMQ: 999:999; Valkey: 999:1000; the cabinet, the processing service
 # and Fluent Bit (which reads the cabinet's logs): 1654:1654; OpenSearch and Dashboards: 1000:1000. nginx reads as root.

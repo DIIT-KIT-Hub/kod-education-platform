@@ -31,14 +31,36 @@
 # network the project has now, or that a rule stands before them (W4A-07: whatever is accepted there never reaches
 # them). Between the start of Docker and the unit the containers that start by themselves run for
 # a moment without the rules. IPv4 only: the networks of the stack have no IPv6 (StackSamplesTests holds that).
+#
+# COMPOSE_PROJECT_NAME and the ODC_EGRESS_* lists are taken from .env beside this script, where Compose and the unit find
+# them, unless the shell sets them: run by hand without the file, "apply" forgot the exceptions (review R8-E05). "check"
+# compares the rules in force with the same lists.
 set -eu
 
-project="${COMPOSE_PROJECT_NAME:-odc-stack}"
-auth_ports="${ODC_EGRESS_AUTH_PORTS:-443,636,8443}"
-web_ports="${ODC_EGRESS_WEB_PORTS:-80,443,8080,43221,43222}"
-worker_ports="${ODC_EGRESS_WORKER_PORTS:-80,443,465,587,8443}"
-av_ports="${ODC_EGRESS_AV_PORTS:-443}"
-private="${ODC_EGRESS_PRIVATE:-}"
+here="$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)"
+
+# setting NAME: what the shell says, else the last line of .env with this name, without quotes, a remark or the end of a
+# line made in Windows. The file is read, never run.
+setting() {
+    if eval "[ -n \"\${$1+set}\" ]"; then
+        eval "printf '%s' \"\${$1}\""
+    elif [ -r "$here/.env" ]; then
+        sed -n "s/^[[:space:]]*$1=[[:space:]]*//p" "$here/.env" | tail -n 1 | tr -d '\r' \
+            | sed -e "s/^\"\([^\"]*\)\".*/\1/;t" -e "s/^'\([^']*\)'.*/\1/;t" -e 's/^#.*//' -e 's/[[:space:]]#.*//' -e 's/[[:space:]]*$//'
+    fi
+}
+
+project="$(setting COMPOSE_PROJECT_NAME)"
+project="${project:-odc-stack}"
+auth_ports="$(setting ODC_EGRESS_AUTH_PORTS)"
+auth_ports="${auth_ports:-443,636,8443}"
+web_ports="$(setting ODC_EGRESS_WEB_PORTS)"
+web_ports="${web_ports:-80,443,8080,43221,43222}"
+worker_ports="$(setting ODC_EGRESS_WORKER_PORTS)"
+worker_ports="${worker_ports:-80,443,465,587,8443}"
+av_ports="$(setting ODC_EGRESS_AV_PORTS)"
+av_ports="${av_ports:-443}"
+private="$(setting ODC_EGRESS_PRIVATE)"
 chain=ODC-EGRESS
 host_chain=ODC-EGRESS-HOST
 # The chains "apply" fills; it names the new ones here until they take the place of the old.
@@ -151,6 +173,23 @@ remove() {
     drop "$chain-NEW" "$host_chain-NEW"
 }
 
+# Whether the rules in force of one network are those of the settings: its ports, every exception and no other one.
+as_set() {
+    bridge="$(bridge_of "$1")"
+    if [ -z "$bridge" ]; then
+        return 0
+    fi
+
+    expected=1
+    for pair in $private; do
+        iptables -w -C "$chain" -i "$bridge" -p tcp -d "${pair%:*}" --dport "${pair##*:}" -j RETURN 2>/dev/null || return 1
+        expected=$((expected + 1))
+    done
+
+    iptables -w -C "$chain" -i "$bridge" -p tcp -m multiport --dports "$2" -j RETURN 2>/dev/null || return 1
+    [ "$(iptables -w -S "$chain" | grep -c -- "-i $bridge .*-j RETURN")" -eq "$expected" ]
+}
+
 # Tells whether the rules are in force for every network the project has now: exit 1 with the reason otherwise.
 check() {
     iptables -w -C DOCKER-USER -j "$chain" 2>/dev/null || { echo "The rules of the stack are not applied: DOCKER-USER does not lead to $chain." >&2; exit 1; }
@@ -180,6 +219,11 @@ check() {
             exit 1
         fi
     done
+
+    if ! as_set egress-auth "$auth_ports" || ! as_set egress-web "$web_ports" || ! as_set egress-worker "$worker_ports" || ! as_set egress-av "$av_ports"; then
+        echo "The rules in force are not those of the settings (ODC_EGRESS_* of the shell and of $here/.env): run \"stack-egress.sh apply\" again." >&2
+        exit 1
+    fi
 
     echo "The rules of the stack are in force."
 }

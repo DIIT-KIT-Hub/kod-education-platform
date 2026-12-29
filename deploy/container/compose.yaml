@@ -145,8 +145,10 @@ services:
     ports:
       - "${ODC_BIND:-127.0.0.1}:80:80"
       - "${ODC_BIND:-127.0.0.1}:443:443"
-    tmpfs: [/etc/nginx/conf.d, /run, /tmp, /var/cache/nginx]
+    tmpfs: [/etc/nginx/conf.d, /run, /tmp]
     volumes:
+      # The bodies of requests under way: on the disk, not in the memory of the machine (review R8-E01).
+      - proxy-cache:/var/cache/nginx
       - type: bind
         source: ../nginx/odc.conf
         target: /etc/odc/odc.conf.sample
@@ -194,6 +196,7 @@ volumes:
   odc-data:
   odc-backups:
   odc-logs:
+  proxy-cache:
 
 secrets:
   db_superuser_password: { file: ./trial/db/superuser_password }

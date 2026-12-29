@@ -391,7 +391,9 @@ One process that does everything is the default and stays supported; everything 
   gateway of each is an address of the machine: security test S11-01). A network that is not internal and has no ports of
   its own (`edge`, one that only publishes a port, a companion's) lets nothing leave its bridge; an `apply` first finishes
   one that was cut off, so rules in force never go before the new ones stand; `check` also fails while a rule stands
-  before the stack's (W4A-03, W4A-06, W4A-07).
+  before the stack's (W4A-03, W4A-06, W4A-07), or while the rules differ from `.env`, which the script reads itself (R8-E05).
+  `clamd` is named by its fixed address (`ODC_SCAN_NETWORK`), never by its name (R8-E02), and the proxy keeps the bodies under
+  way in the volume `proxy-cache`, never in a `tmpfs` (R8-E01).
 
 ### Reports, exports and imports
 
@@ -1114,8 +1116,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `antiforgery` (400), `account_setup_required` (403), `too_many_requests` (429; the rate limiter runs before
   `OrganizationMiddleware`). Every 429 and 503 names when to try again in `Retry-After` (`Error.RetryAfter`, else 10 s:
   `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s; the proxy's
-  own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`), and while the
-  application does not answer at all the proxy says 503 `unavailable` with `Retry-After: 15` itself, a page for a person
+  own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`), its
+  own 413 the problem with `bad_request` like the application's, and while the application
+  does not answer at all the proxy says 503 `unavailable` with `Retry-After: 15` itself, a page for a person
   and the problem for a program, instead of nginx's 502 and 504 (security test W4A-01). Strict CSP
   (`SecurityHeadersMiddleware`, one
   constant policy): no inline scripts, no `eval`, no inline `<style>` (`style-src 'self'`; only `style-src-attr
