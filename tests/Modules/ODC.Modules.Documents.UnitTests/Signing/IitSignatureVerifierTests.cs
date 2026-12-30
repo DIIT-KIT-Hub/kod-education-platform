@@ -71,8 +71,12 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.Equal(NationalSignatureResult.Invalid, await verifier.VerifyAsync([1, 2, 3], Document, imitation, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // What is no container or no XML signature: the library reads no signer and verifies nothing.
-        var notAContainer = await verifier.VerifyAsicAsync([1, 2, 3], imitation, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken);
+        // Who signed a container is asked once, however many of its signatures are verified (review R3-E02).
+        var container = new NationalContainer([1, 2, 3]);
+        var notAContainer = await verifier.VerifyAsicAsync(container, imitation, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken);
         Assert.True(notAContainer is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{notAContainer}");
+        Assert.Equal(notAContainer, container.Signers?.Outcome);
+        Assert.Equal(notAContainer, await verifier.VerifyAsicAsync(container, imitation, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Null(await verifier.XmlSignerAsync(Encoding.UTF8.GetBytes("<document/>"), 0, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // The store is filled once per trust list, in one folder of this process.
@@ -92,9 +96,9 @@ public sealed class IitSignatureVerifierTests : IDisposable
         Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsync(Sign(elsewhere), Document, elsewhere, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
         // The same for a container and an XML signature, and for a certificate they carry that names other servers.
-        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync([1, 2, 3], stranger, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
-        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync([1, 2, 3], elsewhere, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
-        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync([1, 2, 3], listed, [elsewhere], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync(new NationalContainer([1, 2, 3]), stranger, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync(new NationalContainer([1, 2, 3]), elsewhere, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyAsicAsync(new NationalContainer([1, 2, 3]), listed, [elsewhere], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], stranger, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Equal(NationalSignatureResult.Untrusted, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], listed, [elsewhere], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
 
@@ -104,7 +108,7 @@ public sealed class IitSignatureVerifierTests : IDisposable
 
         // A certificate the library would be asked about, with the library turned off.
         Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyAsync(Sign(listed), Document, listed, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
-        Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyAsicAsync([1, 2, 3], listed, [listed], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyAsicAsync(new NationalContainer([1, 2, 3]), listed, [listed], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Equal(NationalSignatureResult.Unavailable, await verifier.VerifyXmlAsync([1, 2, 3], 0, [], listed, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Null(await verifier.XmlSignerAsync([1, 2, 3], 0, NationalSignaturePriority.High, TestContext.Current.CancellationToken));
         Assert.Null(await verifier.HashAsync(Oids.Gost34311, [1, 2, 3], NationalSignaturePriority.High, TestContext.Current.CancellationToken));

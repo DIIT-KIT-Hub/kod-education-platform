@@ -27,7 +27,7 @@ internal sealed class NoNationalLibrary : INationalSignatures
         => Record(nameof(VerifyTimeStampAsync));
 
     /// <inheritdoc />
-    public Task<NationalSignatureResult> VerifyAsicAsync(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    public Task<NationalSignatureResult> VerifyAsicAsync(NationalContainer container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
         => Record(nameof(VerifyAsicAsync));
 
     /// <inheritdoc />

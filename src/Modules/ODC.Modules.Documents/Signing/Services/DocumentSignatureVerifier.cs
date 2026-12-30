@@ -1557,7 +1557,8 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         // XAdES), the manifest of ASiC-E and the digests it gives of the data files.
         if (evidence.Format is SignatureFormat.AsicS or SignatureFormat.AsicE && IsNational(certificate))
         {
-            return RefusalOf(await national.VerifyAsicAsync(Bytes(evidence.Signed), certificate, found.Extra, evidence.Priority, cancellationToken));
+            var container = evidence.Container ?? new NationalContainer(Bytes(evidence.Signed));
+            return RefusalOf(await national.VerifyAsicAsync(container, certificate, found.Extra, evidence.Priority, cancellationToken));
         }
 
         if (found.Xml is { } xml)

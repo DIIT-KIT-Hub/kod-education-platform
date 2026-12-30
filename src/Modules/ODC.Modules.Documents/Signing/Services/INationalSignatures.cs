@@ -44,16 +44,17 @@ internal interface INationalSignatures
     /// Verifies the signatures of a person in an ASiC container (ASiC-S or ASiC-E, CAdES or XAdES inside) as the
     /// library reads the container: every signature made with the signer's certificate must cover every data file of
     /// the container (for ASiC-E through the manifest and the digests it gives of them) and be valid, and the
-    /// certificate's chain is checked like <see cref="VerifyAsync"/>.
+    /// certificate's chain is checked like <see cref="VerifyAsync"/>. Each signature is a turn of its own, so whoever waits
+    /// for the verifier gets it between two of them.
     /// </summary>
-    /// <param name="container">The container.</param>
+    /// <param name="container">The container: the same one for all its signatures, which remembers what was read of it.</param>
     /// <param name="signer">The signer's certificate as the signature carries it.</param>
     /// <param name="carried">Every other certificate the signature carries (the verifier may follow their addresses).</param>
     /// <param name="priority">Whose turn comes first while the verifier is busy.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The outcome, as <see cref="VerifyAsync"/> (<see cref="NationalSignatureResult.Invalid"/> when the container
     /// holds no signature of that certificate).</returns>
-    Task<NationalSignatureResult> VerifyAsicAsync(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken);
+    Task<NationalSignatureResult> VerifyAsicAsync(NationalContainer container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken);
 
     /// <summary>
     /// The signer's certificate of one XML signature (XAdES) as the library reads it: the signature names its

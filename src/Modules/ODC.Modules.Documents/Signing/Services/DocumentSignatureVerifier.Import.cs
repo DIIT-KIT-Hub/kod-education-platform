@@ -525,7 +525,8 @@ internal sealed partial class DocumentSignatureVerifier
     /// <returns>The files and the signatures.</returns>
     private async Task<Result<InspectedContainer>> JudgeAllAsync(SignedContainer container, Contents contents, CancellationToken cancellationToken)
     {
-        var evidence = EvidenceOf(container, contents.Format);
+        // One container for all its signatures: who signed it is read from the library once (review R3-E02).
+        var evidence = EvidenceOf(container, contents.Format) with { Container = new NationalContainer(container.Content) };
         var signatures = new List<ImportedSignatureFindings>();
         foreach (var reading in contents.Readings)
         {

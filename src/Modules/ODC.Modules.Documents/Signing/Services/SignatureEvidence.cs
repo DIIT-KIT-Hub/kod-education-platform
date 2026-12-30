@@ -56,6 +56,10 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// person's signature. A seal's certificate must be one of a seal and carry this code; <paramref name="TaxNumber"/> is not
 /// compared then. A person's certificate never passes for a seal's, nor a seal's for a person's.
 /// </param>
+/// <param name="Container">
+/// What the library reads of <paramref name="Signed"/> when several signatures of one ASiC container are checked one after
+/// another (an import), or <see langword="null"/> for one signature.
+/// </param>
 internal sealed record SignatureEvidence(
     SignatureFormat Format,
     ReadOnlyMemory<byte> Document,
@@ -73,4 +77,5 @@ internal sealed record SignatureEvidence(
     string? Level = null,
     bool International = false,
     ExpectedSigner? Invited = null,
-    string? SealOf = null);
+    string? SealOf = null,
+    NationalContainer? Container = null);

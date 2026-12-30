@@ -23,7 +23,8 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// certificate names are servers of the providers, and every certificate but the signer's is taken out of the
 /// signature, so the chain is built from the store only. One call at a time (the library keeps global state), the
 /// signatures of documents first (<see cref="IitGate"/>): the check and the status at the CA are two turns, so a signer
-/// of a document waiting behind a signature of the file signing tool gets the library between them.
+/// of a document waiting behind a signature of the file signing tool gets the library between them. A container is read
+/// and verified a signature a turn, so one with many signatures holds nobody longer than one of them takes (review R3-E02).
 /// <para>
 /// The library is kept from connecting anywhere on its own (review R3-V04): it works offline, without OCSP, time-stamp,
 /// LDAP, CMP servers or a proxy. It keeps to that but in one place, found on 2026-12-28: an XML signature (XAdES, in an ASiC
@@ -197,7 +198,7 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <inheritdoc />
-    public async Task<NationalSignatureResult> VerifyAsicAsync(byte[] container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
+    public async Task<NationalSignatureResult> VerifyAsicAsync(NationalContainer container, X509Certificate2 signer, X509Certificate2Collection carried, NationalSignaturePriority priority, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentNullException.ThrowIfNull(signer);
@@ -208,45 +209,41 @@ internal sealed partial class IitSignatureVerifier(
             return NationalSignatureResult.Untrusted;
         }
 
+        if (container.OutcomeOf(signer) is { } known)
+        {
+            return known;
+        }
+
         if (!await MayBeAskedAsync(signer, list, cancellationToken))
         {
             return NationalSignatureResult.Unavailable;
         }
 
-        NationalSignatureResult Step(IitLibrary library)
+        var (outcome, certificates) = await ReadSignersAsync(container, priority, list, cancellationToken);
+        if (outcome != NationalSignatureResult.Verified)
         {
-            var error = library.AsicSignatures(container, out var count);
-            var outcome = NationalSignatureResult.Invalid;
-            for (var index = 0; error == IitLibrary.ErrorNone && index < count; index++)
-            {
-                error = library.AsicSigner(container, index, out var certificate);
-                if (error != IitLibrary.ErrorNone || !certificate.AsSpan().SequenceEqual(signer.RawDataMemory.Span))
-                {
-                    continue;
-                }
-
-                error = library.AsicCoversAll(container, index, out var covered);
-                if (error == IitLibrary.ErrorNone && !covered)
-                {
-                    return NationalSignatureResult.Invalid;
-                }
-
-                if (error == IitLibrary.ErrorNone)
-                {
-                    error = library.VerifyAsic(container, index, out var verified);
-                    outcome = Checked(library, error, verified, signer);
-                    if (outcome != NationalSignatureResult.Verified)
-                    {
-                        return outcome;
-                    }
-                }
-            }
-
-            return error == IitLibrary.ErrorNone ? outcome : Checked(library, error, default, signer);
+            return outcome;
         }
 
-        var checkedSignature = await InTurnAsync(priority, list, Step, cancellationToken);
-        return checkedSignature == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, signer, cancellationToken) : checkedSignature;
+        // Every signature of the certificate, each in a turn of its own: the library keeps nothing of the container between
+        // its calls.
+        outcome = NationalSignatureResult.Invalid;
+        for (var index = 0; index < certificates.Count; index++)
+        {
+            if (!certificates[index].AsSpan().SequenceEqual(signer.RawDataMemory.Span))
+            {
+                continue;
+            }
+
+            var at = index;
+            outcome = await InTurnAsync(priority, list, library => VerifyAsicSignature(library, container.Content, at, signer), cancellationToken);
+            if (outcome != NationalSignatureResult.Verified)
+            {
+                break;
+            }
+        }
+
+        return container.Keep(signer, outcome == NationalSignatureResult.Verified ? await StatusOfAsync(priority, list, signer, cancellationToken) : outcome);
     }
 
     /// <inheritdoc />
@@ -877,6 +874,94 @@ internal sealed partial class IitSignatureVerifier(
     }
 
     /// <summary>
+    /// Verifies one signature of an ASiC container (inside a turn): it covers every data file and is valid.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="container">The container.</param>
+    /// <param name="index">Which signature, as the library counts them.</param>
+    /// <param name="signer">The signer's certificate.</param>
+    /// <returns>The outcome.</returns>
+    private NationalSignatureResult VerifyAsicSignature(IitLibrary library, byte[] container, int index, X509Certificate2 signer)
+    {
+        var error = library.AsicCoversAll(container, index, out var covered);
+        if (error != IitLibrary.ErrorNone)
+        {
+            return Failed(library, error);
+        }
+
+        if (!covered)
+        {
+            return NationalSignatureResult.Invalid;
+        }
+
+        error = library.VerifyAsic(container, index, out var verified);
+        return Checked(library, error, verified, signer);
+    }
+
+    /// <summary>
+    /// Reads who signed an ASiC container, a signature a turn and once for the container.
+    /// </summary>
+    /// <param name="container">The container.</param>
+    /// <param name="priority">Whose turn it is.</param>
+    /// <param name="list">The trust list.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns><see cref="NationalSignatureResult.Verified"/> with the certificates in the library's order, else why they were not read.</returns>
+    private async Task<(NationalSignatureResult Outcome, IReadOnlyList<byte[]> Certificates)> ReadSignersAsync(NationalContainer container, NationalSignaturePriority priority, TrustList list, CancellationToken cancellationToken)
+    {
+        if (container.Signers is { } read)
+        {
+            return read;
+        }
+
+        var count = 0;
+        var certificates = new List<byte[]>();
+        var outcome = await InTurnAsync(priority, list, library => Failed(library, library.AsicSignatures(container.Content, out count)), cancellationToken);
+        for (var index = 0; outcome == NationalSignatureResult.Verified && index < count; index++)
+        {
+            var at = index;
+            outcome = await InTurnAsync(
+                priority,
+                list,
+                library =>
+                {
+                    var error = library.AsicSigner(container.Content, at, out var certificate);
+                    certificates.Add(certificate);
+                    return Failed(library, error);
+                },
+                cancellationToken);
+        }
+
+        if (outcome != NationalSignatureResult.Unavailable)
+        {
+            container.Signers = (outcome, certificates);
+        }
+
+        return (outcome, certificates);
+    }
+
+    /// <summary>
+    /// What an error of the library means for the signature, the unforeseen ones logged.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <param name="error">The error code.</param>
+    /// <returns>The outcome (<see cref="NationalSignatureResult.Verified"/> for no error).</returns>
+    private NationalSignatureResult Failed(IitLibrary library, int error)
+    {
+        if (error == IitLibrary.ErrorNone)
+        {
+            return NationalSignatureResult.Verified;
+        }
+
+        var result = ValueOutcome(error);
+        if (result == NationalSignatureResult.Unavailable)
+        {
+            LogLibraryError(logger, "verify", library.Describe(error));
+        }
+
+        return result;
+    }
+
+    /// <summary>
     /// What a verification of the library says: its error, else whether it verified with the signer's certificate.
     /// </summary>
     /// <param name="library">The library.</param>
@@ -888,13 +973,7 @@ internal sealed partial class IitSignatureVerifier(
     {
         if (error != IitLibrary.ErrorNone)
         {
-            var result = ValueOutcome(error);
-            if (result == NationalSignatureResult.Unavailable)
-            {
-                LogLibraryError(logger, "verify", library.Describe(error));
-            }
-
-            return result;
+            return Failed(library, error);
         }
 
         if (!SameSerial(verified.Serial, signer.SerialNumber))
