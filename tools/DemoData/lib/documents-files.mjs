@@ -70,8 +70,33 @@ export function scan(seed) {
  */
 const nameOf = (title, extension) => `${title.replace(/[\\/:*?"<>|«»]/g, '').slice(0, 80).trim()}.${extension}`;
 
-/** The words of a paragraph of the editor without its tags, a line per block. */
-const plain = paragraphs => paragraphs.flatMap(p => p.replace(/<br>|<\/(li|p|h2|tr)>/g, '\n').replace(/<\/t[hd]>/g, ' ').replace(/<[^>]+>/g, '').split('\n')).map(t => t.trim()).filter(Boolean);
+/** The tags that end a line, and those that end a cell. */
+const lineEnds = new Set(['br', '/li', '/p', '/h2', '/tr']);
+const cellEnds = new Set(['/th', '/td']);
+
+/**
+ * What stands in the text of a file for a tag of the editor.
+ * @param {string} tag What the tag holds between its brackets.
+ * @returns {string} A new line, a space or nothing.
+ */
+function gapOf(tag) {
+    if (lineEnds.has(tag)) {
+        return '\n';
+    }
+
+    return cellEnds.has(tag) ? ' ' : '';
+}
+
+/**
+ * The words of the editor's paragraphs without their tags, a line per block.
+ * @param {string[]} paragraphs The paragraphs.
+ * @returns {string[]} The lines.
+ */
+const plain = paragraphs => paragraphs
+    // Split at the tags: every second part is what a tag holds.
+    .flatMap(paragraph => paragraph.split(/<([^>]+)>/).map((part, index) => (index % 2 === 0 ? part : gapOf(part))).join('').split('\n'))
+    .map(line => line.trim())
+    .filter(Boolean);
 
 /**
  * A real PDF with the wanted text: the cabinet composes it for a throwaway draft, which is deleted then.

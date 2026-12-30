@@ -46,7 +46,7 @@ function options(argv) {
 
 const args = options(process.argv.slice(2));
 if (!args.url || !args.state) {
-    console.error('Usage: node tools/DemoData/seed.mjs --url https://host --state FILE [--only part,part] [--again part,part] [--scale 1] [--insecure]');
+    console.error('Usage: node tools/DemoData/seed.mjs --url https://host --state FILE [--only part,part] [--again part,part] [--scale 1]');
     process.exit(2);
 }
 
@@ -54,17 +54,6 @@ const password = process.env.ODC_DEMO_PASSWORD;
 if (!password) {
     console.error('Set ODC_DEMO_PASSWORD to the Seed:DemoPassword the cabinet was started with.');
     process.exit(2);
-}
-
-if (args.insecure) {
-    // A developer's own certificate on this machine only; anywhere else name the authority in NODE_EXTRA_CA_CERTS.
-    if (!/^https:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(args.url.replace(/\/+$/, ''))) {
-        console.error('--insecure is for https://localhost only.');
-        process.exit(2);
-    }
-
-    process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
-    process.removeAllListeners('warning');
 }
 
 const started = Date.now();

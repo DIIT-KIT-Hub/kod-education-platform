@@ -332,7 +332,8 @@ NIST SP 800-53, 800-190, 800-204, 800-92, 800-61, SSDF, CIS для Docker і Pos
 - [Покриття за ділянками](2026-12-28-security-test/coverage.md)
 - [Звірка: застосунок](2026-12-28-security-test/standards-application.md)
 - [Звірка: експлуатація, підписи, право](2026-12-28-security-test/standards-operations.md)
-- [Скрипти перевірок](2026-12-28-security-test/scripts/)
+- Скрипти перевірок (`scripts/…` у звітах потоків) прибрано з робочого дерева, вони лишилися в історії:
+  `git show 1ab61c8a:docs/reviews/2026-12-28-security-test/scripts/`
 
 Звіти потоків:
 

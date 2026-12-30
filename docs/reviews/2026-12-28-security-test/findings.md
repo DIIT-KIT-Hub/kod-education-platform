@@ -3,7 +3,8 @@
 Every finding of the streams, with its state after the fixes. The fifteen streams of waves 1–3 attacked the running stack at commit
 `578be226`; their fixes are in commit `c152d4f9`. Wave 4 ran against the rebuilt stack and has a section of its own, [below](#wave-4-on-the-rebuilt-stack);
 its fixes are in commit `d0ef4da9`. What was attacked, and with what result, is in [coverage.md](coverage.md); the
-summary for the owner is [the report](../2026-12-28-security-test.md) (in Ukrainian).
+summary for the owner is [the report](../2026-12-28-security-test.md) (in Ukrainian). The scripts that the streams name as `scripts/…` are no
+longer in the working tree; they are in the history: `git show 1ab61c8a:docs/reviews/2026-12-28-security-test/scripts/`.
 
 **How far a fix is proven.** Every fix of waves 1–3 was first tried by unit tests, integration tests of the touched classes and
 client tests, not on the stack: the stack still ran `578be226` while those streams worked. Wave 4 repeated the attacks on the
@@ -153,7 +154,7 @@ S3-01, S3B-01 and S3B-02. The match is by the names of the commands; the traces 
 
 **S2B-01.** The stream saw 200 from `/api/v1/auth/context` after an administrator ended the sign-in, and looked at the
 status only. That
-address answers 200 to anybody, with `user: null` for nobody. [scripts/main/standing.mjs](scripts/main/standing.mjs) shows it: a
+address answers 200 to anybody, with `user: null` for nobody. `scripts/main/standing.mjs` shows it: a
 sign-in ended by another one of the same person gets the answer with nobody in it at once, while `/api/v1/profile` is 401.
 `JwtAuthenticationHandler.AcceptAsync` asks whether the sign-in stands for every address that reads the cookies.
 

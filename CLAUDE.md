@@ -144,8 +144,8 @@ image of `deploy/stack/compose.yaml`, pinned by digest, which `workflows.test.mj
 host of the tests alone, named in `ODC_TEST_BROKER`), builds `services/processing/ODC.Processing.slnx` and runs its
 tests (without coverage; both lines are gates of `workflow-rules.mjs`; the job installs Tesseract with the Ukrainian and
 English data, Poppler's tools and the Liberation fonts for them), and lists
-vulnerable NuGet packages (of the cabinet's solution and of the processing service's) — the integration tests,
-the coverage gate and the package list run after failed unit tests too,
+vulnerable NuGet packages (of the cabinet's solution and of the processing service's), before the tests (the job has 90
+minutes, the unit tests 60 of them: review R7-E01) — the integration tests, the coverage gate and the package list run after failed steps too,
 on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
 that failed (`!cancelled()`, review R7-X04) —; the deployment job reads `deploy/` with the pinned nginx (`nginx -t`)
 and `systemd-analyze security` of both units, `odc.service` and `odc-worker.service` (audit OPS-04, OPS-05); the client job runs

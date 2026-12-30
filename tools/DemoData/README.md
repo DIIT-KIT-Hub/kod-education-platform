@@ -35,7 +35,7 @@ ODC_DEMO_PASSWORD="<Seed:DemoPassword>" node --use-system-ca tools/DemoData/seed
 
 | Option | Meaning |
 | --- | --- |
-| `--url` | The cabinet's address. Its certificate must be trusted: `--use-system-ca` for one in the system's store, `NODE_EXTRA_CA_CERTS=<ca.pem>` for an authority of your own, `--insecure` for `https://localhost` only. |
+| `--url` | The cabinet's address. Its certificate must be trusted: `--use-system-ca` for one in the system's store (the development certificate after `dotnet dev-certs https --trust`), `NODE_EXTRA_CA_CERTS=<ca.pem>` for an authority of your own. The check is never turned off. |
 | `--state` | The state file (below). One file per cabinet: the tool refuses a file of another address. |
 | `--only a,b` | Run only these parts (those done before are skipped). |
 | `--again a,b` | Run these parts although they are done. Catalogs are looked up first and made once; documents, messages and the like are made **in addition** to what is there. |
