@@ -30,7 +30,10 @@ export function Content() {
                 <tr>
                     <th scope="row">PDF</th>
                     <td>For printing</td>
-                    <td>Finished pages with a heading and page numbers; they can't be edited.</td>
+                    <td>
+                        Finished pages with a heading and page numbers; they can't be edited. Columns that did not fit are named under the
+                        table.
+                    </td>
                 </tr>
                 <tr>
                     <th scope="row">CSV</th>

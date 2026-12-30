@@ -405,6 +405,8 @@ through it.
   `ReportPaper` as PDF (the writer and the embedded Manrope are `Infrastructure/Pdf`; no browser). The house style has no
   parameter that turns it off: never write such a file another way (`ReportingBoundaryTests`). `ReportLane` bounds the
   writing (503 `report_busy`). A search shows in a file only that there was one.
+  A page has room for some eleven columns: a wider table marks the lesser ones `IsDetail`, which a PDF leaves out, the last
+  first, naming them under the table (Excel and CSV hold all); look at the PDF of a new export with real data.
 - **A new export**: a query returning `DownloadableFile` that asks `ReportLimits` for its rows (10 000 at once, 2 000 of a
   PDF, 50 000 in the background; beyond them `export_too_large`), an endpoint that answers through `IReportDesk`
   (with `Prefer: respond-async` a too large one becomes 202 and a job; never for an API key or a guest), and

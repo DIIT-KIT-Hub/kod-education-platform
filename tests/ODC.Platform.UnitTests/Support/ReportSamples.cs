@@ -35,6 +35,34 @@ internal static class ReportSamples
         "Реєстр містить лише документи, які бачить особа, що його сформувала.");
 
     /// <summary>
+    /// The register as the documents export it: more columns than a page has room for.
+    /// </summary>
+    /// <param name="count">How many rows it has.</param>
+    /// <returns>The table.</returns>
+    public static ReportTable Wide(int count) => new(
+        "Документи",
+        [
+            new("Номер", ReportColumnKind.Code),
+            new("Назва", Weight: 2),
+            new("Вид документа"),
+            new("Статус"),
+            new("Автор"),
+            new("Підрозділ", IsDetail: true),
+            new("Створено", ReportColumnKind.Moment),
+            new("Надіслано на підписання", ReportColumnKind.Moment, IsDetail: true),
+            new("Завершено", ReportColumnKind.Moment, IsDetail: true),
+            new("Строк", ReportColumnKind.Moment),
+            new("Учасники", Weight: 2),
+            new("Поля", Weight: 2, IsDetail: true),
+            new("Теги", IsDetail: true),
+            new("Контрагенти", IsDetail: true),
+            new("Додатків", ReportColumnKind.Number, IsDetail: true),
+            new("Походження", IsDetail: true),
+        ],
+        [.. Enumerable.Range(1, count).Select(WideRow)],
+        [new ReportFact("Розділ", "Усі доступні")]);
+
+    /// <summary>
     /// The sheet of the signatures of a document.
     /// </summary>
     /// <param name="count">How many signatures it has.</param>
@@ -64,6 +92,31 @@ internal static class ReportSamples
         [new ReportFact("Прізвище", "Обов'язкове."), new ReportFact("Телефон", "У міжнародному форматі, наприклад +380501234567.")],
         "Видаліть рядок із прикладом і збережіть файл.",
         IsForImport: true);
+
+    /// <summary>
+    /// A row of the wide register.
+    /// </summary>
+    /// <param name="number">Its number.</param>
+    /// <returns>The values.</returns>
+    private static IReadOnlyList<object?> WideRow(int number) =>
+    [
+        $"2026/{number:D6}",
+        "Договір про надання послуг з технічного обслуговування",
+        "Договір",
+        "На розгляді",
+        "Лисенко Юлія Олександрівна",
+        "Відділ комунікацій",
+        ReportDesk.Moment,
+        ReportDesk.Moment,
+        null,
+        ReportDesk.Moment,
+        "Мельник Наталія — очікується; Шевчук Тетяна — погоджено",
+        "Сума: 12 000,00",
+        "кадри, терміново",
+        "ТОВ «Промінь»",
+        0,
+        "Створено в кабінеті",
+    ];
 
     /// <summary>
     /// A row of the register.

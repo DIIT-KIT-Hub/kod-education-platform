@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import type { Schemas } from "@/test/factories";
@@ -86,5 +86,23 @@ describe("AppealReportPage", () => {
         expect(period.getByRole("textbox", { name: "Останній день" })).toBeInvalid();
         expect(screen.queryByRole("button", { name: "Експорт" })).not.toBeInTheDocument();
         expect(calls).toHaveLength(0);
+    });
+
+    it("counts another period and forgets the pages of the former one", async () => {
+        const calls = mockApi("get", "/api/v1/appeals/report", report);
+        renderPage(<AppealReportPage />, { path: "/appeals/report", url: "/appeals/report?from=2026-01-01&to=2026-06-30" });
+        await screen.findByRole("region", { name: "Показники" });
+
+        for (const [label, day] of [
+            ["Перший день", "01.02.2026"],
+            ["Останній день", "31.05.2026"],
+        ] as const) {
+            const field = screen.getByRole("textbox", { name: label });
+            fireEvent.change(field, { target: { value: day } });
+            fireEvent.blur(field);
+        }
+
+        await waitFor(() => expect(calls.at(-1)?.query.get("to")).toBe("2026-05-31"));
+        expect(calls.at(-1)?.query.get("from")).toBe("2026-02-01");
     });
 });

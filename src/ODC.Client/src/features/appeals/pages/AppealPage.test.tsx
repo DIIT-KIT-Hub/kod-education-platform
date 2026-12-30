@@ -344,4 +344,85 @@ describe("AppealPage", () => {
         expect(await screen.findByText("Звернення не знайдено")).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "До звернень громадян" })).toHaveAttribute("href", "/appeals");
     });
+
+    it("extends the deadline of an appeal within its bounds, with who decided it and why", async () => {
+        const extended = mockApi("post", "/api/v1/appeals/{id}/extension");
+        const { user } = renderAppeal(makeAppeal());
+        await user.click(await screen.findByRole("button", { name: "Продовжити строк" }));
+        const dialog = within(await screen.findByRole("dialog", { name: "Продовжити строк розгляду?" }));
+
+        await user.click(dialog.getByRole("button", { name: "Продовжити строк" }));
+        for (const problem of ["Вкажіть, хто вирішив продовжити строк.", "Оберіть новий строк.", "Вкажіть причину."]) {
+            expect(await dialog.findByText(problem)).toBeInTheDocument();
+        }
+        typeDate(dialog.getByLabelText(/^Новий строк/), "31.03.2027");
+        // The field takes no day out of its bounds.
+        expect(dialog.getByText("Оберіть новий строк.")).toBeInTheDocument();
+        expect(extended).toHaveLength(0);
+
+        typeDate(dialog.getByLabelText(/^Новий строк/), "20.01.2027");
+        typeDate(dialog.getByLabelText(/^Коли повідомили заявника/), "10.12.2026");
+        await user.type(dialog.getByLabelText(/^Хто вирішив продовжити/), "Директор Коваль Ірина");
+        await user.type(dialog.getByLabelText(/^Причина/), "Чекаємо на експертизу");
+        await user.click(dialog.getByRole("button", { name: "Продовжити строк" }));
+
+        expect(await screen.findByText("Строк продовжено")).toBeInTheDocument();
+        expect(extended[0]?.body).toEqual({
+            dueOn: "2027-01-20",
+            reason: "Чекаємо на експертизу",
+            informedOn: "2026-12-10",
+            ground: null,
+            decidedBy: "Директор Коваль Ірина",
+            revision: 3,
+        });
+    });
+
+    it("extends the deadline of a request only on a ground of the law", async () => {
+        const extended = mockApi("post", "/api/v1/appeals/{id}/extension");
+        const appeal = makeAppeal({ kind: "InformationRequest" });
+        const { user } = renderAppeal({ ...appeal, rights: { ...appeal.rights, extensionNoticeBy: "2026-12-16" } });
+        await user.click(await screen.findByRole("button", { name: "Продовжити строк" }));
+        const dialog = within(await screen.findByRole("dialog", { name: "Продовжити строк розгляду?" }));
+
+        await user.click(dialog.getByRole("button", { name: "Продовжити строк" }));
+        expect(await dialog.findByText("Оберіть підставу.")).toBeInTheDocument();
+        expect(dialog.getByText("Поясніть, чому потрібно більше часу.")).toBeInTheDocument();
+        expect(dialog.queryByLabelText(/^Хто вирішив продовжити/)).not.toBeInTheDocument();
+
+        await user.click(dialog.getByRole("combobox", { name: /^Підстава/ }));
+        await user.click((await dialog.findAllByRole("option"))[0] as HTMLElement);
+        typeDate(dialog.getByLabelText(/^Новий строк/), "20.01.2027");
+        typeDate(dialog.getByLabelText(/^Коли надіслали письмове повідомлення/), "15.12.2026");
+        await user.type(dialog.getByLabelText(/^Чому так/), "Багато сторінок");
+        await user.click(dialog.getByRole("button", { name: "Продовжити строк" }));
+
+        await waitFor(() => expect(extended).toHaveLength(1));
+        expect(extended[0]?.body).toMatchObject({ ground: "LargeVolume", decidedBy: null, informedOn: "2026-12-15" });
+    });
+
+    it("takes the answer off the appeal", async () => {
+        const removed = mockApi("delete", "/api/v1/appeals/{id}/answer");
+        const { user } = renderAppeal(makeAppeal({ answer: makeAppealDocument() }));
+        await user.click(await screen.findByRole("button", { name: "Прибрати документ «Відповідь заявнику»" }));
+
+        expect(await screen.findByText("Документ-відповідь прибрано")).toBeInTheDocument();
+        expect(removed[0]?.query.get("revision")).toBe("3");
+    });
+
+    it("takes a document off the appeal only after a question", async () => {
+        const removed = mockApi("delete", "/api/v1/appeals/{id}/files/{documentId}");
+        const { user } = renderAppeal(makeAppeal({ files: [makeAppealDocument({ id: "file-7", title: "Скан листа" })] }));
+        const remove = await screen.findByRole("button", { name: "Прибрати документ «Скан листа»" });
+        await user.click(remove);
+        const question = (await screen.findByRole("heading", { name: "Прибрати документ зі звернення?" })).closest("dialog");
+        await user.click(within(question as HTMLElement).getByRole("button", { name: "Скасувати" }));
+        expect(removed).toHaveLength(0);
+
+        await user.click(remove);
+        const again = (await screen.findByRole("heading", { name: "Прибрати документ зі звернення?" })).closest("dialog");
+        await user.click(within(again as HTMLElement).getByRole("button", { name: "Прибрати документ" }));
+
+        expect(await screen.findByText("Документ прибрано зі звернення")).toBeInTheDocument();
+        expect(removed[0]?.path).toBe("/api/v1/appeals/appeal-1/files/file-7");
+    });
 });

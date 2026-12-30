@@ -91,6 +91,38 @@ public sealed class ReportPdfTests
     }
 
     [Fact]
+    public async Task A_table_too_wide_for_a_page_leaves_its_last_details_out_and_names_them()
+    {
+        using var desk = new ReportDesk();
+
+        var texts = new ReportPdfFile(await desk.WriteAsync(ReportSamples.Wide(3), ReportFormat.Pdf)).Pages.SelectMany(static p => p.Texts).Select(static t => t.Text).ToList();
+
+        // Every word and every number that is left stands whole.
+        Assert.Contains("2026/000001", texts);
+        Assert.Contains("29.12.2026, 14:05", texts);
+        Assert.Contains(texts, static t => t.Contains("Учасники", StringComparison.Ordinal));
+        Assert.DoesNotContain("Походження", texts);
+        Assert.Contains("Походження. Вони є у файлах Excel і CSV.", string.Join(' ', texts), StringComparison.Ordinal);
+        Assert.StartsWith("На аркуш не вмістилися стовпці:", texts.Single(static t => t.StartsWith("На аркуш", StringComparison.Ordinal)), StringComparison.Ordinal);
+
+        var csv = Encoding.UTF8.GetString(await desk.WriteAsync(ReportSamples.Wide(3), ReportFormat.Csv));
+        Assert.Contains("Походження", csv, StringComparison.Ordinal);
+        Assert.DoesNotContain("На аркуш", csv, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_table_with_room_for_its_details_shows_them()
+    {
+        using var desk = new ReportDesk();
+        var table = new ReportTable("Документи", [new ReportColumn("Номер", ReportColumnKind.Code), new ReportColumn("Теги", IsDetail: true)], [["2026/000001", "кадри"]], []);
+
+        var texts = new ReportPdfFile(await desk.WriteAsync(table, ReportFormat.Pdf)).Pages[0].Texts.Select(static t => t.Text).ToList();
+
+        Assert.Contains("кадри", texts);
+        Assert.DoesNotContain(texts, static t => t.StartsWith("На аркуш", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Numbers_end_at_the_right_side_of_their_column()
     {
         using var desk = new ReportDesk();

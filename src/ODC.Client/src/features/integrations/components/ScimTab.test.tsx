@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makeUser, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { IntegrationsPage } from "@/features/integrations/pages/IntegrationsPage";
 
 /** What a connection may give in the tests. */
@@ -129,5 +129,21 @@ describe("the provisioning connections", () => {
         renderTab(makeConnection({ expiresAt: "2026-01-01T00:00:00Z" }));
 
         expect(await screen.findByText("Строк дії токена минув")).toBeInTheDocument();
+    });
+
+    it("shows why a token was not renewed and a connection not revoked", async () => {
+        mockApi("post", "/api/v1/integrations/scim-connections/{id}/token", () => problem(409, "conflict", "З'єднання вже відкликано."));
+        mockApi("delete", "/api/v1/integrations/scim-connections/{id}", () => problem(404, "not_found", "З'єднання не знайдено."));
+        const { user } = renderTab(makeConnection());
+
+        await user.click(await screen.findByRole("button", { name: "Видати новий токен для «Entra ID»" }));
+        const renewal = await dialogOf("Видати новий токен для «Entra ID»?");
+        await user.click(within(renewal).getByRole("button", { name: "Видати новий токен" }));
+        expect(await screen.findByText("З'єднання вже відкликано.")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Відкликати з'єднання «Entra ID»" }));
+        const question = await dialogOf("Відкликати з'єднання «Entra ID»?");
+        await user.click(within(question).getByRole("button", { name: "Відкликати з'єднання" }));
+        expect(await screen.findByText("З'єднання не знайдено.")).toBeInTheDocument();
     });
 });

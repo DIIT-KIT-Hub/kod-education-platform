@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { answerQuestion } from "@/features/documents/testing/helpers";
 import { ReassignDocumentsPage } from "./ReassignDocumentsPage";
 import { SignerGroupsPage } from "./SignerGroupsPage";
@@ -60,6 +60,61 @@ describe("SignerGroupsPage", () => {
         const rows = within(screen.getByRole("table")).getAllByRole("row");
         expect(rows).toHaveLength(11);
         expect(rows[1]).toHaveTextContent("Група 11");
+    });
+
+    it("changes a group: its name, its people and the revision it was read with", async () => {
+        const group = {
+            id: "g-1",
+            name: "Канцелярія",
+            members: [person("u-1", "Коваль Ірина"), person("u-2", "Бондар Олег")],
+            revision: "7",
+        };
+        mockApi("get", "/api/v1/signer-groups", [group]);
+        const updated = mockApi("put", "/api/v1/signer-groups/{id}", problem(409, "signer_group_taken", "Група з такою назвою вже є."));
+        const { user } = renderPage(<SignerGroupsPage />, { path: "/documents/groups" });
+
+        await user.click(await screen.findByRole("button", { name: "Редагувати групу «Канцелярія»" }));
+        const dialog = within(await screen.findByRole("dialog", { name: "Редагувати групу" }));
+        await user.click(dialog.getByRole("button", { name: "Прибрати з групи: Коваль Ірина" }));
+        await user.click(dialog.getByRole("button", { name: "Зберегти групу" }));
+
+        expect(await dialog.findByText("Група з такою назвою вже є.")).toBeInTheDocument();
+        expect(updated[0]?.body).toEqual({ name: "Канцелярія", memberIds: ["u-2"], revision: "7" });
+        await user.click(dialog.getByRole("button", { name: "Скасувати" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("asks for the people of a group without any", async () => {
+        const created = mockApi("post", "/api/v1/signer-groups", { id: "g-1" });
+        mockApi("get", "/api/v1/signer-groups", []);
+        const { user } = renderPage(<SignerGroupsPage />, { path: "/documents/groups" });
+
+        await user.click(await screen.findByRole("button", { name: "Нова група" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.type(dialog.getByRole("textbox", { name: /Назва групи/ }), "Канцелярія");
+        await user.click(dialog.getByRole("button", { name: "Зберегти групу" }));
+
+        expect(dialog.getByText("Додайте до групи хоча б одну людину.")).toBeInTheDocument();
+        expect(dialog.getByRole("searchbox")).toHaveFocus();
+        expect(created).toHaveLength(0);
+    });
+
+    it("deletes a group only after a question and says when it could not", async () => {
+        mockApi("get", "/api/v1/signer-groups", [
+            { id: "g-1", name: "Канцелярія", members: [person("u-1", "Коваль Ірина")], revision: "7" },
+        ]);
+        const removed = mockApi("delete", "/api/v1/signer-groups/{id}", problem(409, "signer_group_in_use", "Групу обрано в маршруті."));
+        const { user } = renderPage(<SignerGroupsPage />, { path: "/documents/groups" });
+
+        await user.click(await screen.findByRole("button", { name: "Видалити групу «Канцелярія»" }));
+        await answerQuestion(user, "Видалити групу");
+        expect(await screen.findByText("Групу обрано в маршруті.")).toBeInTheDocument();
+
+        mockApi("delete", "/api/v1/signer-groups/{id}", 204);
+        await user.click(screen.getByRole("button", { name: "Видалити групу «Канцелярія»" }));
+        await answerQuestion(user, "Видалити групу");
+        expect(await screen.findByText("Групу видалено")).toBeInTheDocument();
+        expect(removed).toHaveLength(1);
     });
 });
 

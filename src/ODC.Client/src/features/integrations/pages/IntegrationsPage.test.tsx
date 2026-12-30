@@ -301,4 +301,87 @@ describe("the webhooks", () => {
 
         expect(await screen.findByText("Вебхук змінили.")).toBeInTheDocument();
     });
+
+    it("changes a webhook with the revision its form was opened with", async () => {
+        const updated = mockApi("put", "/api/v1/integrations/webhooks/{id}", 204);
+        const { user } = renderWebhooks(makeWebhook({ consecutiveFailures: 3 }));
+
+        expect(await screen.findByText("Невдалих спроб поспіль: 3")).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Змінити вебхук «Облік»" }));
+        const form = await dialogOf("Змінити вебхук");
+        const name = within(form).getByLabelText(/^Назва/);
+        await user.clear(name);
+        await user.type(name, "Бухгалтерія");
+        await user.click(within(form).getByRole("checkbox", { name: /^Увімкнено/ }));
+        await user.click(within(form).getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Вебхук збережено")).toBeInTheDocument();
+        expect(updated[0]?.body).toMatchObject({ name: "Бухгалтерія", isActive: false, revision: "1" });
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Змінити вебхук" })).not.toBeInTheDocument());
+    });
+
+    it("keeps the form when the server refuses the change", async () => {
+        mockApi("put", "/api/v1/integrations/webhooks/{id}", problem(400, "webhook_address", "Ця адреса не підходить."));
+        const { user } = renderWebhooks(makeWebhook());
+
+        await user.click(await screen.findByRole("button", { name: "Змінити вебхук «Облік»" }));
+        const form = await dialogOf("Змінити вебхук");
+        await user.type(within(form).getByLabelText(/^Назва/), " 2");
+        await user.click(within(form).getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText("Ця адреса не підходить.")).toBeInTheDocument();
+        expect(within(form).getByLabelText(/^Назва/)).toHaveValue("Облік 2");
+        await user.click(within(form).getByRole("button", { name: "Скасувати" }));
+    });
+
+    it("sends a trial event and opens the log to see it", async () => {
+        const tested = mockApi("post", "/api/v1/integrations/webhooks/{id}/test", 204);
+        mockApi("get", "/api/v1/integrations/webhooks/{id}/deliveries", makePage([]));
+        const { user } = renderWebhooks(makeWebhook());
+
+        await user.click(await screen.findByRole("button", { name: "Перевірити" }));
+
+        expect(await screen.findByText("Перевірку надіслано")).toBeInTheDocument();
+        expect(tested[0]?.path).toBe("/api/v1/integrations/webhooks/w-1/test");
+        const log = await screen.findByRole("dialog", { name: /Журнал доставки/ });
+        await user.click(within(log).getAllByRole("button", { name: "Закрити" })[0] as HTMLElement);
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: /Журнал доставки/ })).not.toBeInTheDocument());
+    });
+
+    it("says why a trial event was not sent", async () => {
+        mockApi("post", "/api/v1/integrations/webhooks/{id}/test", problem(429, "too_many_requests", "Забагато перевірок."));
+        const { user } = renderWebhooks(makeWebhook());
+
+        await user.click(await screen.findByRole("button", { name: "Перевірити" }));
+
+        expect(await screen.findByText("Забагато перевірок.")).toBeInTheDocument();
+    });
+
+    it("shows a new secret once", async () => {
+        mockApi("post", "/api/v1/integrations/webhooks/{id}/secret", { secret: "odc_whsec_second" });
+        const { user } = renderWebhooks(makeWebhook());
+
+        await user.click(await screen.findByRole("button", { name: "Змінити секрет вебхука «Облік»" }));
+        const question = await dialogOf("Змінити секрет вебхука «Облік»?");
+        await user.click(within(question).getByRole("button", { name: "Змінити секрет" }));
+
+        const secret = await dialogOf("Секрет вебхука");
+        expect(within(secret).getByText("odc_whsec_second")).toBeInTheDocument();
+        await user.click(within(secret).getByRole("button", { name: "Закрити, усе збережено" }));
+        await waitFor(() => expect(screen.queryByText("odc_whsec_second")).not.toBeInTheDocument());
+    });
+
+    it("deletes a webhook only after a question", async () => {
+        const removed = mockApi("delete", "/api/v1/integrations/webhooks/{id}", 204);
+        const { user } = renderWebhooks(makeWebhook());
+
+        await user.click(await screen.findByRole("button", { name: "Видалити вебхук «Облік»" }));
+        await user.click(within(await dialogOf("Видалити вебхук «Облік»?")).getByRole("button", { name: "Скасувати" }));
+        expect(removed).toHaveLength(0);
+        await user.click(screen.getByRole("button", { name: "Видалити вебхук «Облік»" }));
+        await user.click(within(await dialogOf("Видалити вебхук «Облік»?")).getByRole("button", { name: "Видалити вебхук" }));
+
+        expect(await screen.findByText("Вебхук видалено")).toBeInTheDocument();
+        expect(removed[0]?.path).toBe("/api/v1/integrations/webhooks/w-1");
+    });
 });

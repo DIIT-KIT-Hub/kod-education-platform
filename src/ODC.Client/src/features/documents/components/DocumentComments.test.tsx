@@ -154,4 +154,30 @@ describe("DocumentComments", () => {
 
         await waitFor(() => expect(calls).toHaveLength(2));
     });
+
+    it("keeps a comment the server did not change or delete, with its reason", async () => {
+        mockComments([makeComment({ canEdit: true, canDelete: true })]);
+        mockApi("put", "/api/v1/documents/{id}/comments/{commentId}", () => problem(409, "comments_closed", "Документ уже в архіві."));
+        const removed = mockApi("delete", "/api/v1/documents/{id}/comments/{commentId}", () =>
+            problem(404, "not_found", "Коментар не знайдено."),
+        );
+        const { user } = renderPage(<DocumentComments documentId="doc-1" />);
+
+        await user.click(await screen.findByRole("button", { name: "Змінити" }));
+        const field = screen.getByRole("textbox", { name: "Текст коментаря" });
+        await user.type(field, " Терміново.{Control>}{Enter}{/Control}");
+        expect(await screen.findByText("Документ уже в архіві.")).toBeInTheDocument();
+        expect(field).toHaveValue("Перевірте додаток 2. Терміново.");
+        await user.type(field, "{Escape}");
+        expect(await screen.findByText("Перевірте додаток 2.")).toBeInTheDocument();
+
+        const dialogs = async () => (await screen.findByRole("heading", { name: "Видалити коментар?" })).closest("dialog") as HTMLElement;
+        await user.click(screen.getByRole("button", { name: "Видалити" }));
+        await user.click(within(await dialogs()).getByRole("button", { name: "Скасувати" }));
+        expect(removed).toHaveLength(0);
+        await user.click(screen.getByRole("button", { name: "Видалити" }));
+        await user.click(within(await dialogs()).getByRole("button", { name: "Видалити" }));
+
+        expect(await screen.findByText("Коментар не знайдено.")).toBeInTheDocument();
+    });
 });

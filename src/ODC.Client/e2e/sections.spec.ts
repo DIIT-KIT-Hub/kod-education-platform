@@ -25,23 +25,23 @@ interface Participant {
 interface CatalogItem {
     /** The identifier. */
     readonly id: string;
-    /** The stable code. */
-    readonly code: string;
+    /** The name. */
+    readonly name: string;
 }
 
 /**
  * Makes a document and sends it, through the API: the form itself is the subject of `documents.spec.ts`.
  * @param request The author's browser.
  * @param title The title.
- * @param typeCode The code of the document's type.
+ * @param typeName The name of the document's type.
  * @param participant Whom it waits for.
  * @returns The document's identifier.
  */
-async function sendDocument(request: APIRequestContext, title: string, typeCode: string, participant: Participant): Promise<string> {
+async function sendDocument(request: APIRequestContext, title: string, typeName: string, participant: Participant): Promise<string> {
     const read = async <T>(path: string) => (await (await request.get(path)).json()) as T;
-    const type = (await read<CatalogItem[]>("/api/v1/document-types")).find((item) => item.code === typeCode);
+    const type = (await read<CatalogItem[]>("/api/v1/document-types")).find((item) => item.name === typeName);
     const unit = (await read<CatalogItem[]>("/api/v1/documents/author-units"))[0];
-    expect(type, `the type ${typeCode}`).toBeTruthy();
+    expect(type, `the type ${typeName}`).toBeTruthy();
     const place = "stages[0].participants[0].";
     const created = await callApi(request, "POST", "/api/v1/documents", undefined, {
         title,
@@ -113,7 +113,7 @@ test.describe("the sections around the documents", () => {
         const title = `Договір послуг ${suffix}`;
         const deputy = await pageAs(accounts.deputy);
         await signInPage(page, accounts.clerk);
-        const id = await sendDocument(page.request, title, "Contract", { userId: await idOf(deputy), role: "Approve" });
+        const id = await sendDocument(page.request, title, "Договір", { userId: await idOf(deputy), role: "Approve" });
         await approve(deputy.request, id);
 
         await test.step("the terms are filled in and the contract is in the register", async () => {
@@ -164,7 +164,7 @@ test.describe("the sections around the documents", () => {
         const deputy = await pageAs(accounts.deputy);
         await signInPage(page, accounts.director);
         const name = await fullNameOf(page, accounts.engineer);
-        const id = await sendDocument(page.request, `Лист із дорученням ${suffix}`, "Order", {
+        const id = await sendDocument(page.request, `Лист із дорученням ${suffix}`, "Наказ", {
             userId: await idOf(deputy),
             role: "Approve",
         });
@@ -205,7 +205,7 @@ test.describe("the sections around the documents", () => {
         const email = `invited.${suffix}@example.com`;
         await signInPage(page, accounts.clerk);
         const since = Date.now();
-        await sendDocument(page.request, title, "Order", {
+        await sendDocument(page.request, title, "Наказ", {
             userId: null,
             role: "Sign",
             invited: { invitedName: "Мельник Анна Петрівна", invitedEmail: email, invitedTaxNumber: "1234567899" },

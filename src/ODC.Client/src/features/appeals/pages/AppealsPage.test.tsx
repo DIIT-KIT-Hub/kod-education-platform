@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -210,5 +210,42 @@ describe("AppealsPage", () => {
 
         await waitFor(() => expect(calls.at(-1)?.body).not.toHaveProperty("state"));
         expect(calls.at(-1)?.body).toMatchObject({ view: "All" });
+    });
+
+    it("narrows the register by the text, the status, the topic, the unit and the days", async () => {
+        mockApi("get", "/api/v1/appeals/options", makeAppealOptions());
+        const calls = mockApi("post", "/api/v1/appeals/searches", makePage([makeAppealRow()]));
+        const { user } = renderRegister("/appeals?view=All");
+        await screen.findByRole("table", { name: "Усі" });
+
+        await user.type(screen.getByRole("searchbox", { name: "Індекс, зміст, заявник" }), "тротуар");
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ search: "тротуар" }));
+        await chooseOption(user, "Статус звернення", "Зареєстровано");
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ state: "Registered" }));
+        await user.click(screen.getByRole("button", { name: /^Фільтри/ }));
+        await chooseOption(user, "Тема", "Благоустрій");
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ topicId: "topic-1" }));
+        await chooseOption(user, "Відповідальний підрозділ", /Відділ благоустрою/);
+        await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ unitId: "unit-2" }));
+        for (const [label, day] of [
+            ["Зареєстровано від", "01.12.2026"],
+            ["Зареєстровано до", "31.12.2026"],
+        ] as const) {
+            const field = screen.getByRole("textbox", { name: label });
+            fireEvent.change(field, { target: { value: day } });
+            fireEvent.blur(field);
+        }
+
+        await waitFor(() =>
+            expect(calls.at(-1)?.body).toMatchObject({
+                view: "All",
+                search: "тротуар",
+                state: "Registered",
+                topicId: "topic-1",
+                unitId: "unit-2",
+                registeredFrom: "2026-12-01",
+                registeredTo: "2026-12-31",
+            }),
+        );
     });
 });

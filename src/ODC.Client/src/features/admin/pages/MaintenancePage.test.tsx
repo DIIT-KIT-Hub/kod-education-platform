@@ -335,4 +335,86 @@ describe("MaintenancePage", () => {
         await waitFor(() => expect(asked.at(-1)?.query.get("Descending")).toBe("true"));
         expect(within(table).queryByRole("link")).not.toBeInTheDocument();
     });
+
+    it.each([
+        ["30 хв", "20:30"],
+        ["4 год", "00:00"],
+    ])("sets the end %s after the start", async (length, end) => {
+        serve([]);
+        const page = renderPage(<MaintenancePage />, { path: "/admin/maintenance" });
+        await screen.findByRole("form", { name: "Нове обслуговування" });
+        await typeDay(page.user, /День початку/, "28.12.2026");
+        setTime(/Час початку/, "20:00");
+
+        await page.user.click(screen.getByRole("button", { name: length }));
+
+        expect(screen.getByLabelText(/Час завершення/)).toHaveValue(end);
+    });
+
+    it("asks for the start before it counts the end or the notice from it", async () => {
+        serve([]);
+        const page = renderPage(<MaintenancePage />, { path: "/admin/maintenance" });
+        await screen.findByRole("form", { name: "Нове обслуговування" });
+        await page.user.clear(screen.getByRole("textbox", { name: /День початку/ }));
+        await page.user.tab();
+        await page.user.click(screen.getByRole("button", { name: "30 хв" }));
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /День початку/ })).toBeInvalid());
+        expect(screen.getByLabelText(/Час завершення/)).not.toHaveValue("20:30");
+
+        await page.user.click(screen.getByRole("radio", { name: "Пізніше, до початку" }));
+        await page.user.click(screen.getByRole("button", { name: "За 3 дні" }));
+        expect(screen.getByRole("textbox", { name: /День попередження/ })).not.toHaveValue("25.12.2026");
+    });
+
+    it("counts the notice back from the start", async () => {
+        serve([]);
+        const page = renderPage(<MaintenancePage />, { path: "/admin/maintenance" });
+        await screen.findByRole("form", { name: "Нове обслуговування" });
+        await typeDay(page.user, /День початку/, "15.01.2027");
+        setTime(/Час початку/, "22:00");
+        await page.user.click(screen.getByRole("radio", { name: "Пізніше, до початку" }));
+
+        await page.user.click(screen.getByRole("button", { name: "За тиждень" }));
+        expect(screen.getByRole("textbox", { name: /День попередження/ })).toHaveValue("08.01.2027");
+        await page.user.click(screen.getByRole("button", { name: "За 3 дні" }));
+        expect(screen.getByRole("textbox", { name: /День попередження/ })).toHaveValue("12.01.2027");
+        expect(screen.getByLabelText(/Час попередження/)).toHaveValue("22:00");
+    });
+
+    it("leaves a changed form only after a question, an untouched one at once", async () => {
+        serve([makeWindow()]);
+        const asked = mockApi("put", "/api/v1/maintenance/windows/{id}", 204);
+        const page = renderPage(<MaintenancePage />, { path: "/admin/maintenance" });
+
+        await page.user.click(await screen.findByRole("button", { name: "Змінити" }));
+        await page.user.click(screen.getByRole("button", { name: "Не змінювати" }));
+        await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
+
+        await page.user.click(screen.getByRole("button", { name: "Змінити" }));
+        await page.user.type(screen.getByRole("textbox", { name: "Повідомлення українською" }), " Ще трохи.");
+        await page.user.click(screen.getByRole("button", { name: "Не змінювати" }));
+        expect(await answerConfirm(page.user, "Скасувати")).toBe("Вийти без збереження?");
+        expect(screen.getByRole("textbox", { name: "Повідомлення українською" })).toHaveValue("Оновлюємо кабінет. Ще трохи.");
+
+        await page.user.click(screen.getByRole("button", { name: "Не змінювати" }));
+        await answerConfirm(page.user, "Вийти без збереження");
+        await waitFor(() => expect(screen.queryByRole("form")).not.toBeInTheDocument());
+        expect(asked).toHaveLength(0);
+    });
+
+    it("says that the window it changes has ended meanwhile", async () => {
+        serve([makeWindow()]);
+        mockApi("put", "/api/v1/maintenance/windows/{id}", () => {
+            serve([]);
+            return problem(409, "concurrency", "Дані змінилися.");
+        });
+        const page = renderPage(<MaintenancePage />, { path: "/admin/maintenance" });
+
+        await page.user.click(await screen.findByRole("button", { name: "Змінити" }));
+        await page.user.click(screen.getByRole("button", { name: "2 год" }));
+        await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
+
+        await findToast("Це обслуговування вже завершено.");
+        expect(await screen.findByRole("form", { name: "Нове обслуговування" })).toBeInTheDocument();
+    });
 });

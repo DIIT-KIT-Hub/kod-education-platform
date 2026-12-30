@@ -243,6 +243,9 @@ test.describe("experience", () => {
             const grid = page.getByRole("table").first();
             await expect(grid.getByRole("row").nth(5)).toBeVisible();
             const places = await grid.evaluate(async (table) => {
+                // The page rises by a few pixels as it appears: what is measured meanwhile stands lower than it will.
+                const entering = document.getAnimations().filter((motion) => motion.effect?.getComputedTiming().endTime !== Infinity);
+                await Promise.allSettled(entering.map((motion) => motion.finished));
                 const head = table.querySelector("thead");
                 const last = table.querySelector("tbody > tr:last-child");
                 if (!head || !last) {

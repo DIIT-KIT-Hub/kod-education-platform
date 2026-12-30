@@ -14,6 +14,11 @@ internal sealed class ReportColumnWidths
     private const double WidestCode = 170;
 
     /// <summary>
+    /// The least width of a code that takes several lines anyway (a checksum, the number of a certificate).
+    /// </summary>
+    private const double BrokenCode = 90;
+
+    /// <summary>
     /// The longest word of a text that keeps its column from being narrower.
     /// </summary>
     private const double WidestWord = 90;
@@ -27,6 +32,11 @@ internal sealed class ReportColumnWidths
     /// How much more than the narrow side of a page the columns may ask for before the page is turned on its longer side.
     /// </summary>
     private const double Tolerance = 1.15;
+
+    /// <summary>
+    /// How much more than their least widths the columns take in a table that reads well.
+    /// </summary>
+    private const double Ease = 1.1;
 
     /// <summary>
     /// The columns: the least width, the width they ask for and their share of what is left.
@@ -53,6 +63,11 @@ internal sealed class ReportColumnWidths
     /// </summary>
     public bool NeedsLandscape => _columns.Sum(static c => c.Least) > ReportPages.RoomOf(isLandscape: false)
         || _columns.Sum(static c => c.Wanted) > ReportPages.RoomOf(isLandscape: false) * Tolerance;
+
+    /// <summary>
+    /// Gets a value indicating whether the longer side of a page has room for every column without breaking its words.
+    /// </summary>
+    public bool FitsPage => _columns.Sum(static c => c.Least) * Ease <= ReportPages.RoomOf(isLandscape: true);
 
     /// <summary>
     /// Divides the width of a page among the columns.
@@ -107,8 +122,9 @@ internal sealed class ReportColumnWidths
             return (narrow + Sides, Math.Max(narrow, Math.Min(usual, WidestText) * weight) + Sides, weight * Math.Max(narrow, Math.Min(usual, WidestText)));
         }
 
-        var widest = Math.Min(widths.DefaultIfEmpty(0).Max(), WidestCode);
-        var least = Math.Max(heading, widest);
+        var longest = widths.DefaultIfEmpty(0).Max();
+        var widest = Math.Min(longest, WidestCode);
+        var least = Math.Max(heading, longest > WidestCode ? BrokenCode : widest);
         if (column.Kind == ReportColumnKind.Moment)
         {
             // The time may go under the day.

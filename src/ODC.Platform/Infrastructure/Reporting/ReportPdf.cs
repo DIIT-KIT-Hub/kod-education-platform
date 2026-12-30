@@ -26,16 +26,18 @@ internal static class ReportPdf
     public static void Write(Stream output, ReportTable table, ReportOrigin origin, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
+        var (grid, left) = Choose(table);
         var blocks = new List<ReportBlock>();
         if (table.Facts.Count > 0)
         {
             blocks.Add(new ReportFacts(table.Facts));
         }
 
-        blocks.Add(new ReportGrid(table.Columns, table.Rows));
-        if (!string.IsNullOrWhiteSpace(table.Note))
+        blocks.Add(grid);
+        var note = string.Join('\n', new[] { table.Note, left }.Where(static text => !string.IsNullOrWhiteSpace(text)));
+        if (note.Length > 0)
         {
-            blocks.Add(new ReportText(table.Note, IsMuted: true));
+            blocks.Add(new ReportText(note, IsMuted: true));
         }
 
         Write(output, new ReportPaper(table.Title, null, blocks), HouseStyle.RegisterSize, origin, cancellationToken);
@@ -50,6 +52,34 @@ internal static class ReportPdf
     /// <param name="cancellationToken">Stops the work.</param>
     public static void Write(Stream output, ReportPaper paper, ReportOrigin origin, CancellationToken cancellationToken)
         => Write(output, paper, HouseStyle.GridSize, origin, cancellationToken);
+
+    /// <summary>
+    /// Leaves out the details a page has no room for, the last ones first: a table of every column would break its words.
+    /// </summary>
+    /// <param name="table">The register.</param>
+    /// <returns>What the page shows, and the sentence that names the columns left out, if there are any.</returns>
+    private static (ReportGrid Grid, string? Left) Choose(ReportTable table)
+    {
+        // Fonts of its own: the file holds only the characters it shows.
+        var breaker = new LineBreaker(new PdfFontUse(PdfFonts.Embedded.Regular, showsMissing: true), new PdfFontUse(PdfFonts.Embedded.Bold, showsMissing: true));
+        var shown = Enumerable.Range(0, table.Columns.Count).ToList();
+        var left = new List<string>();
+        var grid = new ReportGrid(table.Columns, table.Rows);
+        while (!new ReportColumnWidths(grid.Columns, grid.Rows, breaker, HouseStyle.RegisterSize).FitsPage)
+        {
+            var last = shown.FindLastIndex(index => table.Columns[index].IsDetail);
+            if (last < 0)
+            {
+                break;
+            }
+
+            left.Insert(0, table.Columns[shown[last]].Title);
+            shown.RemoveAt(last);
+            grid = new ReportGrid(shown.ConvertAll(index => table.Columns[index]), new ShownRows(table.Rows, [.. shown]));
+        }
+
+        return (grid, left.Count == 0 ? null : Texts.T("На аркуш не вмістилися стовпці: {0}. Вони є у файлах Excel і CSV.", string.Join(", ", left)));
+    }
 
     /// <summary>
     /// Writes a file.

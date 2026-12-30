@@ -290,4 +290,46 @@ describe("ImportDocumentsPage", () => {
         expect(await screen.findByText(/не більше 20 файлів/)).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: /Прибрати файл/ })).toHaveLength(1);
     });
+
+    it("keeps the files when the import itself failed, then starts anew after a right one", async () => {
+        let isDown = true;
+        mockApi("post", "/api/v1/document-imports", (request) => {
+            const commit = (request.body as FormData).get("commit") === "true";
+            if (commit && isDown) {
+                return problem(503, "signing_busy", "Забагато перевірок одночасно.");
+            }
+
+            return Response.json({
+                isCommitted: commit,
+                accepted: 1,
+                refused: 0,
+                files: [makeLine(commit ? { documentId: "doc-9", registrationNumber: "2026/000009" } : {})],
+            });
+        });
+        const { user } = await renderWith("contract.pdf");
+        await user.click(screen.getByRole("button", { name: "Перевірити файли" }));
+        await user.click(await screen.findByRole("button", { name: "Імпортувати (1)" }));
+        expect(await screen.findByText("Забагато перевірок одночасно.")).toBeInTheDocument();
+
+        isDown = false;
+        await user.click(screen.getByRole("button", { name: "Імпортувати (1)" }));
+        await screen.findByRole("link", { name: "Відкрити документ № 2026/000009" });
+        await user.click(screen.getByRole("button", { name: "Імпортувати інші файли" }));
+
+        expect(screen.queryByRole("list", { name: "Документи для імпорту" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Перевірити файли" })).toBeDisabled();
+    });
+
+    it("takes a pair apart by hand and a file off the list", async () => {
+        const { user } = await renderWith("act.docx", "act.docx.p7s", "contract.pdf");
+        const files = within(screen.getByRole("list", { name: "Документи для імпорту" }));
+        expect(files.getAllByRole("button", { name: /Прибрати файл/ })).toHaveLength(2);
+
+        await user.click(files.getAllByRole("button", { name: /Прибрати файл/ }).at(-1) as HTMLElement);
+
+        expect(files.getAllByRole("button", { name: /Прибрати файл/ })).toHaveLength(1);
+        const before = await optionsOf(user, "Оригінал");
+        await chooseOption(user, "Оригінал", before[0] as string);
+        expect(files.getAllByRole("button", { name: /Прибрати файл/ })).toHaveLength(2);
+    });
 });

@@ -230,7 +230,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   default, `error`, `warning`, `info`; a top-layer popover drawn inside the modal dialog on top, since everything outside
   a modal dialog is inert and its «Закрити» could not be pressed — the dialog is looked for when a toast is shown and when
   a dialog opens or closes: `Dialog` calls `modalsChanged()` of `Toast`, the browser's `toggle` and `close` events tell of
-  the others; a toast stays while the pointer or the focus is on it), `await confirm({...})`,
+  the others; a region the same change took off the page is never shown, since `showPopover()` of it throws and would take the whole page down; a toast stays while the pointer or the focus is on it), `await confirm({...})`,
   `await confirmWithOption({..., option})` (a check box such as "also delete for…"; null when cancelled). `confirmText` is
   required: the button repeats the verb of the question, there is no «Підтвердити». A `danger` question gives the focus to
   «Скасувати», another one to its action (`data-initial-focus`, which every `Dialog` reads: React's `autoFocus` comes too

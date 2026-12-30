@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "@/test/render";
 import { confirm, confirmWithOption } from "./ConfirmHost";
 import { CopyButton } from "./CopyButton";
+import { Dialog } from "./Dialog";
 import { FileDrop } from "./FileDrop";
 import { PasswordInput } from "./PasswordInput";
 import { toast } from "./Toast";
@@ -148,6 +149,50 @@ describe("toast", () => {
             vi.advanceTimersByTime(8000);
         });
         expect(screen.queryByText("Не вдалося зберегти")).not.toBeInTheDocument();
+    });
+
+    it("moves to the page when the dialog it was raised in leaves with the same change", async () => {
+        // happy-dom knows neither modal dialogs nor what a browser does with a popover outside the page.
+        const all = document.querySelectorAll.bind(document);
+        vi.spyOn(document, "querySelectorAll").mockImplementation((selector: string) =>
+            all(selector === "dialog:modal" ? "dialog[open]" : selector),
+        );
+        const shown = vi.spyOn(HTMLElement.prototype, "showPopover").mockImplementation(function show(this: HTMLElement) {
+            if (!this.isConnected) {
+                throw new DOMException("Invalid on disconnected popover elements.", "InvalidStateError");
+            }
+        });
+
+        /**
+         * A page whose dialog is taken away by the very press that reports the outcome.
+         * @returns The page.
+         */
+        function Page() {
+            const [open, setOpen] = useState(true);
+            return open ? (
+                <Dialog open title="Нова справа" onClose={() => setOpen(false)}>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            toast("Справу створено");
+                            setOpen(false);
+                        }}
+                    >
+                        Створити
+                    </button>
+                </Dialog>
+            ) : (
+                <p>Справи</p>
+            );
+        }
+
+        const { user } = renderPage(<Page />);
+        await user.click(await screen.findByRole("button", { name: "Створити" }));
+
+        expect(await screen.findByText("Справи")).toBeInTheDocument();
+        expect((await screen.findByText("Справу створено")).closest("dialog")).toBeNull();
+        expect(shown).toHaveBeenCalled();
+        vi.restoreAllMocks();
     });
 });
 

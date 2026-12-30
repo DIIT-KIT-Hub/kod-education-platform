@@ -15,6 +15,7 @@
   "report|Інструкція": "Instructions",
   "report|Про файл": "About the file",
   "report|Дані": "Data",
+  "На аркуш не вмістилися стовпці: {0}. Вони є у файлах Excel і CSV.": "These columns did not fit on the page: {0}. The Excel and CSV files have them.",
   "Файл PDF мав би понад {0} сторінок. Оберіть Excel або звузьте відбір.": "The PDF would have more than {0} pages. Choose Excel or narrow the filters.",
   "Сервер зараз формує інші файли. Спробуйте ще раз за кілька секунд.": "The server is generating other files right now. Try again in a few seconds."
 }

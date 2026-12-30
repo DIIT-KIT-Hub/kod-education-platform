@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { makeAuthContext } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
 import { AppealTopicsPage } from "./AppealTopicsPage";
@@ -105,5 +106,45 @@ describe("NonWorkingDaysPage", () => {
         await user.click(dialog.getByRole("button", { name: "Зберегти неробочий день" }));
 
         await waitFor(() => expect(updated[0]?.body).toEqual({ day: "2026-08-24", name: "День Незалежності" }));
+    });
+
+    it("deletes a day after a question and shows a refusal", async () => {
+        mockApi("get", "/api/v1/non-working-days", [{ id: "day-1", day: "2026-08-24", name: "День Незалежності" }]);
+        mockApi("get", "/api/v1/auth/context", { ...makeAuthContext(), duties: [] });
+        let isRefused = true;
+        const removed = mockApi("delete", "/api/v1/non-working-days/{id}", () =>
+            isRefused ? problem(409, "conflict", "День уже враховано у звіті.") : new Response(null, { status: 204 }),
+        );
+        const { user } = renderPage(<NonWorkingDaysPage />, { path: "/admin/non-working-days" });
+
+        /**
+         * Presses the button of the row and answers the question.
+         * @param answer The button of the question.
+         */
+        async function remove(answer: string): Promise<void> {
+            await user.click(await screen.findByRole("button", { name: "Видалити день 24.08.2026" }));
+            const question = (await screen.findByRole("heading", { name: "Видалити неробочий день?" })).closest("dialog");
+            await user.click(within(question as HTMLElement).getByRole("button", { name: answer }));
+        }
+
+        await remove("Скасувати");
+        expect(removed).toHaveLength(0);
+        await remove("Видалити неробочий день");
+        expect(await screen.findByText("День уже враховано у звіті.")).toBeInTheDocument();
+        isRefused = false;
+        await remove("Видалити неробочий день");
+
+        expect(await screen.findByText("Неробочий день видалено")).toBeInTheDocument();
+        expect(removed).toHaveLength(2);
+        await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+    });
+
+    it("adds the first day from the empty list", async () => {
+        mockApi("get", "/api/v1/non-working-days", []);
+        const { user } = renderPage(<NonWorkingDaysPage />, { path: "/admin/non-working-days" });
+
+        await user.click(await screen.findByRole("button", { name: "Додати день" }));
+
+        expect(await screen.findByRole("dialog")).toBeInTheDocument();
     });
 });

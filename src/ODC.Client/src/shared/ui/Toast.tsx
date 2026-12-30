@@ -294,7 +294,10 @@ export function ToastRegion() {
 
     useEffect(() => {
         const element = region.current;
-        if (!element) {
+        // The dialog the region stands in may have left the page with the change that raised the notification: the region is
+        // drawn anew in the page then, and this runs again. A popover outside the page cannot be shown, and the browser's
+        // exception would take the whole page away.
+        if (!element?.isConnected) {
             return;
         }
 

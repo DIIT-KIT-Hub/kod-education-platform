@@ -172,22 +172,22 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
         ReportColumn[] columns =
         [
             new(Texts.T("Реєстраційний номер"), ReportColumnKind.Code),
-            new(Texts.T("Назва"), Weight: 1.5),
+            new(Texts.T("Назва"), Weight: 1.5, IsDetail: true),
             new(Texts.T("Номер договору"), ReportColumnKind.Code),
             new(Texts.T("Дата договору"), ReportColumnKind.Day),
             new(Texts.T("Предмет договору"), Weight: 1.5),
             new(Texts.T("Контрагенти"), Weight: 1.5),
             new(Texts.T("Сума"), ReportColumnKind.Money),
             new(Texts.T("Валюта")),
-            new(Texts.T("ПДВ")),
-            new(Texts.T("Діє з"), ReportColumnKind.Day),
+            new(Texts.T("ПДВ"), IsDetail: true),
+            new(Texts.T("Діє з"), ReportColumnKind.Day, IsDetail: true),
             new(Texts.T("Діє до"), ReportColumnKind.Day),
-            new(Texts.T("Продовження")),
-            new(Texts.T("Повідомити про непродовження до"), ReportColumnKind.Day),
+            new(Texts.T("Продовження"), IsDetail: true),
+            new(Texts.T("Повідомити про непродовження до"), ReportColumnKind.Day, IsDetail: true),
             new(Texts.T("Статус")),
             new(Texts.T("Розбіжності")),
             new(Texts.T("Відповідальна особа")),
-            new(Texts.T("Підрозділ")),
+            new(Texts.T("Підрозділ"), IsDetail: true),
         ];
         List<IReadOnlyList<object?>> rows = [];
         foreach (var contract in contracts)

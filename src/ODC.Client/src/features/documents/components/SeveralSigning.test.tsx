@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@/shared/signing/formats";
+import { SigningError } from "@/shared/signing/client";
 import { keyIdleLimit } from "@/shared/signing/keyIdle";
 import { makeProfile, makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
@@ -429,5 +430,118 @@ describe("SeveralSigning", () => {
 
         expect(await screen.findByText(/Без нього підписати документ не можна/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Далі" })).toBeDisabled();
+    });
+
+    it("says that the library did not load", async () => {
+        signing.initFailure = new SigningError(-1, "Бібліотеку підпису не завантажено.");
+        const { user } = show("d1");
+        const agree = await screen.findByRole("checkbox", { name: "Перелік переглянуто, підписую ці документи" });
+        await waitFor(() => expect(agree).toBeEnabled());
+        await user.click(agree);
+        await user.click(screen.getByRole("button", { name: "Далі" }));
+
+        expect((await screen.findAllByText("Бібліотеку підпису не завантажено.")).length).toBeGreaterThan(0);
+    });
+
+    describe("with a taxpayer number no signature has confirmed yet", () => {
+        /** The statement of the server. */
+        const statement = "Підтверджую, що цей РНОКПП належить мені.";
+
+        /**
+         * Answers the challenge with a statement.
+         * @param data The statement as base64.
+         */
+        function serveStatement(data = btoa(String.fromCharCode(...new TextEncoder().encode(statement)))): void {
+            mockApi("post", "/api/v1/signing/tax-number/challenge", {
+                confirmed: false,
+                challenge: "token-1",
+                data,
+                expiresAt: "2026-12-01T10:10:00Z",
+            });
+        }
+
+        it("signs the shown statement once, then the documents", async () => {
+            serveStatement();
+            const confirmed = mockApi("post", "/api/v1/signing/tax-number/confirmation", 204);
+            const { user } = show("d1", "d3");
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText(statement)).toBeInTheDocument();
+            expect(sent).toEqual([]);
+            await user.click(screen.getByRole("checkbox", { name: "Заяву прочитано, підписую саме її" }));
+            await user.click(screen.getByRole("button", { name: "Підписати заяву" }));
+
+            expect(await screen.findByRole("heading", { name: "Підписано: 2 з 2" })).toBeInTheDocument();
+            expect(confirmed).toHaveLength(1);
+            const signatures = signing.calls.filter((call) => call.command === "sign");
+            expect(signatures.map((call) => [call.packaging, call.level])).toEqual([
+                ["Enveloped", "BES"],
+                ["Detached", "XL-CSK"],
+                ["Enveloped", "XL-CSK"],
+            ]);
+        });
+
+        it("signs nothing when the person declines the statement", async () => {
+            serveStatement();
+            const { user } = show("d1");
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+            await screen.findByText(statement);
+            const dialogs = screen.getAllByRole("button", { name: "Скасувати" });
+            await user.click(dialogs.at(-1) as HTMLElement);
+
+            expect(await screen.findByText("Ви не підписали заяву про РНОКПП, тому документи не підписано.")).toBeInTheDocument();
+            expect(sent).toEqual([]);
+            expect(signingCommands()).not.toContain("sign");
+        });
+
+        it("signs nothing it cannot show exactly as it is", async () => {
+            serveStatement(btoa("\xff\xfe"));
+            const { user } = show("d1");
+            await readKey(user);
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText(/Заяву про РНОКПП не вдалося показати саме такою/)).toBeInTheDocument();
+            expect(sent).toEqual([]);
+        });
+
+        it("shows why the server gives no statement and reads the profile again", async () => {
+            const profiles = mockApi("get", "/api/v1/profile", makeProfile({ taxNumber: "1234567899", taxNumberConfirmed: false }));
+            mockApi("post", "/api/v1/signing/tax-number/challenge", () =>
+                problem(409, "email_unconfirmed", "Спершу підтвердьте електронну пошту."),
+            );
+            const { user } = show("d1");
+            await readKey(user);
+            const before = profiles.length;
+            await user.click(screen.getByRole("button", { name: "Підписати" }));
+
+            expect(await screen.findByText("Спершу підтвердьте електронну пошту.")).toBeInTheDocument();
+            await waitFor(() => expect(profiles.length).toBeGreaterThan(before));
+            expect(sent).toEqual([]);
+        });
+    });
+
+    it("says when the annexes did not load, and that nothing waits for the person any more", async () => {
+        let isDown = true;
+        mockApi("get", "/api/v1/documents/{id}/annexes", () =>
+            isDown ? problem(503, "organization_unavailable", "Організація тимчасово недоступна.") : json([]),
+        );
+        const { user } = renderPage(
+            <SeveralSigningDialog
+                fixed
+                open
+                items={[makeAwaitingRow("d1", { annexCount: 1, canAct: false })]}
+                onDone={vi.fn()}
+                onClose={vi.fn()}
+            />,
+        );
+        const alert = (await screen.findByText("Не вдалося завантажити перелік додатків")).closest("[role]") as HTMLElement;
+        expect(alert).toHaveTextContent("Організація тимчасово недоступна.");
+
+        isDown = false;
+        await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+
+        await waitFor(() => expect(screen.queryByText("Не вдалося завантажити перелік додатків")).not.toBeInTheDocument());
     });
 });

@@ -142,6 +142,7 @@ public sealed class ReportWriterTests
         using var desk = new ReportDesk();
 
         await SaveAsync("register.pdf", await desk.WriteAsync(ReportSamples.Register(60), ReportFormat.Pdf));
+        await SaveAsync("wide.pdf", await desk.WriteAsync(ReportSamples.Wide(12), ReportFormat.Pdf));
         await SaveAsync("register.xlsx", await desk.WriteAsync(ReportSamples.Register(60), ReportFormat.Xlsx));
         await SaveAsync("register.csv", await desk.WriteAsync(ReportSamples.Register(60), ReportFormat.Csv));
         await SaveAsync("signatures.pdf", await desk.WriteAsync(ReportSamples.Signatures(5)));

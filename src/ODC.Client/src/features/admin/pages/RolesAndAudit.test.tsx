@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -259,6 +259,31 @@ describe("AuditPage", () => {
         expect(
             await screen.findByText("У Вас немає дозволу на цю дію. Якщо вона потрібна для роботи, зверніться до адміністратора."),
         ).toBeInTheDocument();
+    });
+
+    it("asks for one trail between two days and takes both off by their chips", async () => {
+        const calls = mockApi("get", "/api/v1/audit-entries", makePage([makeAuditEntry()]));
+        const page = renderPage(<AuditPage />, {
+            path: "/admin/audit",
+            user: makeUser({ permissions: ["audit.view", "administration.all"] }),
+        });
+        await screen.findByText("Вхід до кабінету");
+        await openFilters(page.user);
+        for (const [label, day] of [
+            ["З дати", "01.11.2026"],
+            ["По дату", "30.11.2026"],
+        ] as const) {
+            const field = screen.getByRole("textbox", { name: label });
+            fireEvent.change(field, { target: { value: day } });
+            fireEvent.blur(field);
+        }
+        await choose(page.user, screen.getByRole("combobox", { name: "Журнал" }), /платформ/i);
+        await waitFor(() => expect(lastQuery(calls)).toMatchObject({ From: "2026-11-01", To: "2026-11-30", Trail: "platform" }));
+
+        await page.user.click(screen.getByRole("button", { name: "Прибрати фільтр: По дату: 30.11.2026" }));
+        await waitFor(() => expect(lastQuery(calls).To).toBeUndefined());
+        await page.user.click(screen.getByRole("button", { name: /^Прибрати фільтр: Журнал/ }));
+        await waitFor(() => expect(lastQuery(calls).Trail).toBeUndefined());
     });
 });
 

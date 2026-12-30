@@ -189,11 +189,11 @@ internal sealed class ExportResolutionsHandler(
             new(Texts.T("Статус")),
             new(Texts.T("Строк виконання"), ReportColumnKind.Day),
             new(Texts.T("Виконано"), ReportColumnKind.Day),
-            new(Texts.T("Вчасно")),
-            new(Texts.T("На контролі")),
-            new(Texts.T("Робочих днів до строку"), ReportColumnKind.Number),
-            new(Texts.T("Робочих днів прострочення"), ReportColumnKind.Number),
-            new(Texts.T("Підпис автора")),
+            new(Texts.T("Вчасно"), IsDetail: true),
+            new(Texts.T("На контролі"), IsDetail: true),
+            new(Texts.T("Робочих днів до строку"), ReportColumnKind.Number, IsDetail: true),
+            new(Texts.T("Робочих днів прострочення"), ReportColumnKind.Number, IsDetail: true),
+            new(Texts.T("Підпис автора"), IsDetail: true),
         ];
         List<IReadOnlyList<object?>> lines = [];
         foreach (var item in await rows.DescribeAsync(resolutions, cancellationToken))

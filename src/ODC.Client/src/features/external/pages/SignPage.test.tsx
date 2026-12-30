@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256 } from "@/shared/signing/formats";
+import { SigningError } from "@/shared/signing/client";
 import { keyIdleLimit } from "@/shared/signing/keyIdle";
 import { activateLocale } from "@/shared/i18n/i18n";
 import { makeAuthContext, type Schemas } from "@/test/factories";
@@ -328,5 +329,136 @@ describe("SignPage", () => {
         expect(await screen.findByText(/^Не вдалося завершити роботу із запрошенням/)).toBeInTheDocument();
         expect(screen.queryByText("Роботу із запрошенням завершено")).not.toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Завершити роботу із запрошенням" })).toBeEnabled();
+    });
+
+    it("says why the document did not open and tries again", async () => {
+        visit = { ...unproven, stage: "Document" };
+        let isDown = true;
+        mockApi("get", "/api/v1/external-signing/document", () =>
+            isDown ? problem(503, "organization_unavailable", "Організація тимчасово недоступна.") : json(document),
+        );
+        const { user } = open();
+
+        expect(await screen.findByRole("heading", { name: "Не вдалося відкрити документ" })).toBeInTheDocument();
+        expect(screen.getAllByText("Організація тимчасово недоступна.").length).toBeGreaterThan(0);
+        isDown = false;
+        await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+
+        expect(await screen.findByRole("heading", { name: "Договір оренди" })).toBeInTheDocument();
+    });
+
+    it("asks for the code again when the visit ended before the document opened", async () => {
+        visit = { ...unproven, stage: "Document" };
+        mockApi("get", "/api/v1/external-signing/document", () => problem(401, "invitation_unavailable", "Запрошення більше не діє."));
+        const { user } = open();
+        await screen.findByRole("heading", { name: "Не вдалося відкрити документ" });
+        visit = null;
+
+        await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+
+        expect(await screen.findByRole("textbox", { name: "Код запрошення" })).toBeInTheDocument();
+    });
+
+    it("looks again whether the document waits for the person", async () => {
+        visit = { ...unproven, stage: "Document" };
+        document = { ...document, canAct: false };
+        const { user } = open();
+        await screen.findByText("Документ зараз не очікує Вашого підпису");
+        mockApi("get", "/api/v1/external-signing/document", () =>
+            problem(503, "organization_unavailable", "Організація тимчасово недоступна."),
+        );
+        await user.click(screen.getByRole("button", { name: "Оновити" }));
+        expect(await screen.findByText("Організація тимчасово недоступна.")).toBeInTheDocument();
+        // What was loaded stays on the page.
+        expect(screen.getByRole("heading", { name: "Договір оренди" })).toBeInTheDocument();
+
+        document = { ...document, canAct: true };
+        mockApi("get", "/api/v1/external-signing/document", () => json(document));
+        await user.click(screen.getByRole("button", { name: "Оновити" }));
+
+        expect(await screen.findByRole("button", { name: "Відмовитися від підпису" })).toBeInTheDocument();
+    });
+
+    it("forgets the key and closes the question of a refusal", async () => {
+        visit = { ...unproven, stage: "Document" };
+        const { user } = open();
+        await readKey(user);
+        await user.click(await screen.findByRole("button", { name: "Інший ключ" }));
+        expect(await screen.findByLabelText("Пароль ключа")).toBeInTheDocument();
+        expect(signingCommands()).toContain("reset");
+
+        await user.click(screen.getByRole("button", { name: "Відмовитися від підпису" }));
+        await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Скасувати" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    describe("a signing that fails", () => {
+        /**
+         * Answers the turn and the file, then the upload of the signature.
+         * @param answer The answer to the signature.
+         * @returns The uploads.
+         */
+        function serveSigning(answer: () => Response) {
+            visit = { ...unproven, stage: "Document" };
+            mockApi("post", "/api/v1/external-signing/document/signing-session", {
+                baseSignatureId: null,
+                baseSha256: null,
+                profile: document.signature,
+                signatureCount: 0,
+                turnExpiresAt: "2026-12-01T10:10:00Z",
+            });
+            mockApi("delete", "/api/v1/external-signing/document/signing-session");
+            mockApi("get", "/api/v1/external-signing/document/file", () => file("lease.pdf"));
+            return mockApi("post", "/api/v1/external-signing/document/signatures", answer);
+        }
+
+        it("shows the server's refusal and reads the document again", async () => {
+            const uploads = serveSigning(() => {
+                document = { ...document, canAct: false };
+                return problem(409, "document_changed", "Документ змінено, підпишіть його чинну версію.");
+            });
+            const { user } = open();
+            await readKey(user);
+            await user.click(await screen.findByRole("button", { name: "Підписати документ" }));
+
+            expect(await screen.findByText("Документ змінено, підпишіть його чинну версію.")).toBeInTheDocument();
+            expect(await screen.findByText("Документ зараз не очікує Вашого підпису")).toBeInTheDocument();
+            expect(uploads).toHaveLength(1);
+        });
+
+        it("shows what the library says and uploads nothing", async () => {
+            const uploads = serveSigning(() => json({}));
+            signing.signFailure = new SigningError(-1, "Сертифікат ключа прострочено.");
+            const { user } = open();
+            await readKey(user);
+            await user.click(await screen.findByRole("button", { name: "Підписати документ" }));
+
+            expect(await screen.findByText("Сертифікат ключа прострочено.")).toBeInTheDocument();
+            expect(uploads).toHaveLength(0);
+        });
+
+        it("asks for the code again when the visit is over", async () => {
+            serveSigning(() => {
+                visit = null;
+                return problem(401, "invitation_unavailable", "Запрошення більше не діє.");
+            });
+            const { user } = open();
+            await readKey(user);
+            await user.click(await screen.findByRole("button", { name: "Підписати документ" }));
+
+            expect(await screen.findByRole("textbox", { name: "Код запрошення" })).toBeInTheDocument();
+        });
+
+        it("says that the signature is kept when only the page could not be read again", async () => {
+            serveSigning(() => {
+                mockApi("get", "/api/v1/external-signing/document", () => problem(503, "organization_unavailable", "Недоступно."));
+                return new Response(null, { status: 201 });
+            });
+            const { user } = open();
+            await readKey(user);
+            await user.click(await screen.findByRole("button", { name: "Підписати документ" }));
+
+            expect(await screen.findByText(/Ваш підпис збережено, але сторінку не вдалося оновити/)).toBeInTheDocument();
+        });
     });
 });

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
@@ -7,7 +7,7 @@ import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { Permissions } from "@/shared/session/session";
-import { makeCapture, makeCapturedValue, makeJournal, makeTypeOption } from "@/features/documents/testing/helpers";
+import { answerQuestion, makeCapture, makeCapturedValue, makeJournal, makeTypeOption } from "@/features/documents/testing/helpers";
 import { IncomingDocumentPage } from "./IncomingDocumentPage";
 import { JournalBookPage } from "./JournalBookPage";
 import { JournalEditorPage } from "./JournalEditorPage";
@@ -145,6 +145,34 @@ describe("JournalBookPage", () => {
         renderPage(<JournalBookPage />, { path: "/documents/journals/:id", url: "/documents/journals/j-in" });
 
         expect(await screen.findByText("Журнал не знайдено")).toBeInTheDocument();
+    });
+
+    it("narrows the book by what is typed and takes each filter off by its chip", async () => {
+        const calls = mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry()]));
+        const { user } = renderBook();
+        await screen.findByRole("link", { name: "ВХ-2026/000002" });
+
+        await user.type(screen.getByRole("searchbox", { name: "Індекс, назва або зміст" }), "лист");
+        await waitFor(() => expect(calls.at(-1)?.query.get("Search")).toBe("лист"));
+        await user.click(screen.getByRole("button", { name: "Фільтри" }));
+        for (const [label, day] of [
+            ["Зареєстровано від", "01.11.2026"],
+            ["Зареєстровано до", "30.11.2026"],
+        ] as const) {
+            const field = screen.getByRole("textbox", { name: label });
+            fireEvent.change(field, { target: { value: day } });
+            fireEvent.blur(field);
+        }
+        await user.type(screen.getByRole("searchbox", { name: "Кореспондент" }), "Промінь");
+        await waitFor(() => expect(calls.at(-1)?.query.get("Correspondent")).toBe("Промінь"));
+        expect(calls.at(-1)?.query.get("From")).toBe("2026-11-01");
+        expect(calls.at(-1)?.query.get("To")).toBe("2026-11-30");
+
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Зареєстровано до: 30.11.2026" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("To")).toBeNull());
+        await user.click(screen.getByRole("button", { name: "Прибрати фільтр: Кореспондент: Промінь" }));
+        await waitFor(() => expect(calls.at(-1)?.query.get("Correspondent")).toBeNull());
+        expect(calls.at(-1)?.query.get("Search")).toBe("лист");
     });
 });
 
@@ -375,5 +403,104 @@ describe("JournalEditorPage", () => {
 
         await waitFor(() => expect(saved).toHaveLength(1));
         expect(saved[0]?.body).toMatchObject({ name: "Кадри", indexTemplate: "К-{yyyy}/{n}", isActive: true, unitIds: [] });
+    });
+
+    /**
+     * Opens the editor of a journal, or of a new one.
+     * @param journal The journal, or none.
+     * @returns The page.
+     */
+    function open(journal?: Schemas["RegistrationJournalDto"]) {
+        mockApi("get", "/api/v1/registration-journals", journal ? [journal] : []);
+        mockApi("get", "/api/v1/registration-journals/units", [
+            { id: "unit-1", name: "Канцелярія", code: "A-01", isOrganization: false, depth: 0 },
+            { id: "unit-2", name: "Кадри", code: "A-02", isOrganization: false, depth: 0 },
+        ]);
+        return renderPage(<JournalEditorPage />, {
+            path: journal ? "/admin/registration-journals/:id" : "/admin/registration-journals/new",
+            url: `/admin/registration-journals/${journal?.id ?? "new"}`,
+            user: makeUser({ permissions: [Permissions.documentsJournals] }),
+        });
+    }
+
+    it("creates a journal with its flow, its place in the lists and its units", async () => {
+        const created = mockApi("post", "/api/v1/registration-journals", { id: "j-9" });
+        const { user } = open();
+        await user.click(await screen.findByRole("button", { name: "Зберегти" }));
+        expect(await screen.findByText("Вкажіть назву.")).toBeInTheDocument();
+        expect(screen.getByText("Вкажіть код.")).toBeInTheDocument();
+
+        await user.type(screen.getByRole("textbox", { name: /^Назва/ }), "Накази");
+        await user.type(screen.getByRole("textbox", { name: /^Код/ }), "ord");
+        await chooseOption(user, "Які документи реєструє", "Внутрішні");
+        const order = screen.getByRole("spinbutton", { name: "Порядок у списках" });
+        await user.clear(order);
+        await user.type(order, "15");
+        await user.click(await screen.findByRole("checkbox", { name: "Канцелярія" }));
+        await user.click(screen.getByRole("checkbox", { name: "Кадри" }));
+        await user.click(screen.getByRole("checkbox", { name: "Канцелярія" }));
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        await waitFor(() => expect(created).toHaveLength(1));
+        expect(created[0]?.body).toMatchObject({ name: "Накази", code: "ord", flow: "Internal", sortOrder: 15, unitIds: ["unit-2"] });
+        expect(await navigatedTo()).toBe("/admin/registration-journals");
+    });
+
+    it("shows at the template that another journal numbers the same, and any other refusal as a message", async () => {
+        const taken = "Такий шаблон має інший журнал.";
+        mockApi("put", "/api/v1/registration-journals/{id}", problem(409, "registration_journal_template_taken", taken));
+        const { user } = open(makeJournal({ id: "j-1", code: "HR", name: "Кадри", isBuiltIn: false }));
+        await user.type(await screen.findByRole("textbox", { name: "Шаблон індексу" }), "-К");
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+
+        expect(await screen.findByText(taken)).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole("textbox", { name: "Шаблон індексу" })).toHaveFocus());
+
+        const refused = mockApi("put", "/api/v1/registration-journals/{id}", () => problem(403, "forbidden", "Немає права."));
+        await user.click(screen.getByRole("button", { name: "Зберегти" }));
+        await waitFor(() => expect(refused).toHaveLength(1));
+        expect(await screen.findByText("Немає права.")).toBeInTheDocument();
+    });
+
+    it("deletes a journal without entries after a question and keeps one the server does not let go", async () => {
+        const removed = mockApi(
+            "delete",
+            "/api/v1/registration-journals/{id}",
+            problem(409, "registration_journal_in_use", "Журнал уже має записи."),
+        );
+        const { user } = open(makeJournal({ id: "j-1", code: "HR", name: "Кадри", isBuiltIn: false, canDelete: true }));
+        await user.click(await screen.findByRole("button", { name: "Видалити журнал" }));
+        await answerQuestion(user, "Видалити");
+        expect(await screen.findByText("Журнал уже має записи.")).toBeInTheDocument();
+        expect(removed).toHaveLength(1);
+
+        mockApi("delete", "/api/v1/registration-journals/{id}", 204);
+        await user.click(screen.getByRole("button", { name: "Видалити журнал" }));
+        await answerQuestion(user, "Видалити");
+        expect(await screen.findByText("Журнал видалено")).toBeInTheDocument();
+        expect(await navigatedTo()).toBe("/admin/registration-journals");
+    });
+
+    it("offers no deletion of a built-in journal and says so of one that has entries", async () => {
+        const page = open(makeJournal({ id: "j-1", isBuiltIn: true, canDelete: false }));
+        expect(await screen.findByText(/^Вбудований журнал не видаляють/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Видалити журнал" })).not.toBeInTheDocument();
+        page.unmount();
+
+        open(makeJournal({ id: "j-2", isBuiltIn: false, canDelete: false }));
+        expect(await screen.findByText(/^Журнал має записи/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Видалити журнал" })).toBeDisabled();
+    });
+
+    it("says that a journal is gone", async () => {
+        mockApi("get", "/api/v1/registration-journals", []);
+        renderPage(<JournalEditorPage />, {
+            path: "/admin/registration-journals/:id",
+            url: "/admin/registration-journals/j-5",
+            user: makeUser({ permissions: [Permissions.documentsJournals] }),
+        });
+
+        expect(await screen.findByText("Журнал не знайдено")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "До журналів" })).toHaveAttribute("href", "/admin/registration-journals");
     });
 });
