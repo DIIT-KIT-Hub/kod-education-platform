@@ -2680,7 +2680,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   masked in the audit trail; `DocumentCommentPosted` carries identifiers only.
 - **Annulled signatures** (`AnnulledSignature`, review M7): a signature that stops counting (a new file, the signer
   taken off the route) is kept with its file and the document version it signed (`Document.Annul`); the card lists them
-  ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). A previous file is
+  ("Анульовані підписи") with both downloads (`/annulled-signatures/{id}/file` and `/document`). They and the former refusals
+  are shown whole to the author, the unit's readers and the route; on any other ground only since the admission, like the
+  history (`DocumentAccess.FindFormerSinceAsync`, review R2-E03). A previous file is
   deleted only when nothing refers to it (`Document.Uses`). A refusal outlives the route it stopped the same way
   (`DocumentRefusal`, kept when the author changes the route or submits again: audit OBJ-10; «Попередні відмови»). Only a document nobody ever signed is deleted
   (`Document.CanBeDeleted`): a draft with annulled signatures is archived instead (`CanBeArchived`), so their files stay.

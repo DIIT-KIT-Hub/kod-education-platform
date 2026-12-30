@@ -6,6 +6,11 @@ using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.Acquaintance.Queries.CountAcquaintanceRecipients;
 using ODC.Modules.Documents.Acquaintance.Queries.GetAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Services;
+using ODC.Modules.Documents.Documents.Commands.RejectDocument;
+using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
+using ODC.Modules.Documents.Documents.Queries.DownloadDocumentFiles;
+using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -116,6 +121,34 @@ public sealed class AcquaintanceRoundTests(PostgresDatabase database) : Acquaint
         sheet = (await Member(World.AuthorA).SendAsync(new GetAcquaintanceSheetQuery(document, round))).Ok();
         Assert.Equal((3, 0), (sheet.Round.Recipients, sheet.NewEmployees));
         Assert.Contains(AuditActions.AcquaintanceRecipientsAdded, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task An_acquainted_person_reads_neither_the_former_version_nor_the_refusals()
+    {
+        // Review R2-E03: the history of the same person begins with the round, the card did not.
+        var id = await CreateAsync(submit: true);
+        (await SignAsync(World.SignerA, id)).Ok();
+        Assert.True((await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Помилкові суми премій"))).IsSuccess);
+        var corrected = await World.As(World.AuthorA).SendAsync(new UpdateDocumentCommand(
+            id, await RevisionAsync(id), "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, RouteOf.Sequence(World.SignerA.Id), Cades, true, Upload("v2.pdf", "%PDF-1.4 v2")));
+        Assert.True(corrected.IsSuccess, corrected.Error?.Message);
+        (await SignAsync(World.SignerA, id)).Ok();
+        var full = await GetAsync(World.AuthorA, id);
+        var annulled = Assert.Single(full.AnnulledSignatures);
+        Assert.Single(full.Refusals);
+        Pass(TimeSpan.FromMinutes(1));
+        (await AskAsync(id, [Named(LabReader)])).Ok();
+
+        var card = await GetAsync(LabReader, id);
+
+        Assert.Empty(card.AnnulledSignatures);
+        Assert.Empty(card.Refusals);
+        Assert.Empty((await Member(LabReader).SendAsync(new GetDocumentVerificationQuery(id))).Ok().AnnulledSignatures);
+        Assert.Equal(ErrorType.NotFound, (await World.As(LabReader).SendAsync(new GetAnnulledSignatureFileQuery(id, annulled.Id, SignedVersion: true))).Failure());
+
+        // The signer on the route reads them as before.
+        Assert.Single((await GetAsync(World.SignerA, id)).AnnulledSignatures);
     }
 
     [Fact]

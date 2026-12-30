@@ -23,10 +23,11 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared document rules (who sees a document).</param>
 /// <param name="visibility">Which version of the document the user sees.</param>
+/// <param name="access">Since when the annulled signatures are the user's to read.</param>
 /// <param name="codes">Reads the public codes of the annexes.</param>
 /// <param name="annulment">Tells by which act the document is annulled.</param>
 /// <param name="time">The clock.</param>
-internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, VerificationCodeDesk codes, AnnulmentCard annulment, TimeProvider time)
+internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, DocumentService desk, DocumentVisibility visibility, DocumentAccess access, VerificationCodeDesk codes, AnnulmentCard annulment, TimeProvider time)
     : IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>>
 {
     /// <inheritdoc />
@@ -56,13 +57,14 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
 
         var sent = await visibility.FindShownVersionAsync(document, cancellationToken);
         var file = sent?.File ?? document.File;
+        var formerSince = await access.FindFormerSinceAsync(document, cancellationToken);
         var imported = document.IsImported ? await ListImportedAsync(document.PackageId ?? document.Id, cancellationToken) : null;
         return new DocumentVerificationDto(
             document.RegistrationNumber,
             sent?.Title ?? document.Title,
             new DocumentFileInfoDto(file.FileName, file.ContentType, file.Size, file.Sha256, file.IsPdf),
             document.Signatures.OrderBy(static s => s.SignedAt).Select(Describe).ToList(),
-            document.AnnulledSignatures.OrderByDescending(static s => s.AnnulledAt).ThenBy(static s => s.SignedAt).Select(Describe).ToList(),
+            document.AnnulledSignatures.Where(s => formerSince is null || s.AnnulledAt >= formerSince).OrderByDescending(static s => s.AnnulledAt).ThenBy(static s => s.SignedAt).Select(Describe).ToList(),
             time.GetUtcNow(),
             await ListAnnexesAsync(document, imported?.Count ?? 0, cancellationToken),
             await FindMainNumberAsync(document, cancellationToken),

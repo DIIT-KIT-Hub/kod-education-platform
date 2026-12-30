@@ -58,6 +58,8 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
             .Where(s => s.DocumentId == id)
             .MaxAsync(static s => (DateTimeOffset?)s.AdmittedAt, cancellationToken);
 
+        var isOnRoute = admitted is not null;
+
         // A person a round of acquaintance asked reads what happened since it did.
         var main = document.PackageId ?? document.Id;
         admitted ??= await visibility.AcquaintedEntries(me)
@@ -82,6 +84,25 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
         admitted ??= await visibility.AppealFilesOf(me)
             .Where(f => f.DocumentId == main)
             .MinAsync(static f => (DateTimeOffset?)f.LinkedAt, cancellationToken);
-        return admitted is { } since ? new DocumentReading(document, since) : null;
+        return admitted is { } since ? new DocumentReading(document, since, isOnRoute) : null;
+    }
+
+    /// <summary>
+    /// Since when the annulled signatures and the refusals of a document the current user sees are theirs to read.
+    /// </summary>
+    /// <param name="document">The document with its annulled signatures and refusals.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The moment, or <see langword="null"/> for all of them.</returns>
+    public async Task<DateTimeOffset?> FindFormerSinceAsync(Document document, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        if (document.AnnulledSignatures.Count == 0 && document.Refusals.Count == 0)
+        {
+            return null;
+        }
+
+        // Whoever stopped seeing the document meanwhile reads none of them.
+        var reading = await FindAsync(document.Id, cancellationToken);
+        return reading is null ? DateTimeOffset.MaxValue : reading.FormerSince;
     }
 }

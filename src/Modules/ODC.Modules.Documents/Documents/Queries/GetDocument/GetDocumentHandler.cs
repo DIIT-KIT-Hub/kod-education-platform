@@ -33,6 +33,7 @@ namespace ODC.Modules.Documents.Documents.Queries.GetDocument;
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="visibility">Which version of the document the user sees.</param>
+/// <param name="access">Since when the former versions and refusals are the user's to read.</param>
 /// <param name="steps">Which step the user may take with a key: a signature or the seal.</param>
 /// <param name="acting">Whose step of the route the user may decide without one.</param>
 /// <param name="textSearch">Tells whether the text of the file can be searched.</param>
@@ -45,6 +46,7 @@ internal sealed class GetDocumentHandler(
     ICurrentUser currentUser,
     DocumentService desk,
     DocumentVisibility visibility,
+    DocumentAccess access,
     SigningSteps steps,
     RouteActing acting,
     DocumentTextSearch textSearch,
@@ -130,7 +132,8 @@ internal sealed class GetDocumentHandler(
             : DescribeRoute(sent, positions, conditions);
 
         // A refusal the correction moved off the route still stands on the route as it was sent: it is not shown twice.
-        var refusals = document.Refusals.Where(r => sent is null
+        var formerSince = await access.FindFormerSinceAsync(document, cancellationToken);
+        var refusals = document.Refusals.Where(r => formerSince is null || r.RefusedAt >= formerSince).Where(r => sent is null
             || (!sent.Signers.Any(s => s.UserId == r.StepUserId && s.Status == SignerStatus.Rejected && s.DecidedAt == r.RefusedAt)
                 && !sent.InvitedSigners.Any(i => i.InvitedSignerId == r.InvitedSignerId && i.Status == SignerStatus.Rejected && i.DecidedAt == r.RefusedAt)));
 
@@ -170,6 +173,7 @@ internal sealed class GetDocumentHandler(
             actions,
             document.FirstSignature is { } first && SignatureChain.IsCumulative(first.Format) ? document.LatestSignature?.Id : null,
             document.AnnulledSignatures
+                .Where(s => formerSince is null || s.AnnulledAt >= formerSince)
                 .OrderByDescending(static s => s.AnnulledAt)
                 .ThenBy(static s => s.SignedAt)
                 .Select(static s => new AnnulledSignatureItemDto(s.Id, s.SignerId, s.SignerName, s.Format, s.Level, SignerCertificateDto.From(s.Certificate), s.SignedAt, s.Check, s.SignedFile.FileName, s.Reason, s.AnnulledAt, s.ActedForUser?.FullName, s.InvitedSignerId is not null, s.Kind, s.OrganizationCode, s.OrganizationName))
