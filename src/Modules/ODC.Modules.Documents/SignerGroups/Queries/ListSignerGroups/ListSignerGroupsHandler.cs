@@ -16,12 +16,17 @@ internal sealed class ListSignerGroupsHandler(OrganizationDbContext db, Position
     /// <inheritdoc />
     public async Task<IReadOnlyList<SignerGroupDto>> HandleAsync(ListSignerGroupsQuery request, CancellationToken cancellationToken)
     {
-        var groups = await db.SignerGroups.AsNoTracking().Include(static g => g.Members).OrderBy(static g => g.Name).ToListAsync(cancellationToken);
-        var ids = groups.SelectMany(static g => g.Members).Select(static m => m.UserId).Distinct().ToList();
+        var groups = await db.SignerGroups.AsNoTracking()
+            .Include(static g => g.Members)
+            .OrderBy(static g => g.Name)
+            .Select(static g => new { Group = g, Version = EF.Property<uint>(g, Revisions.Version) })
+            .ToListAsync(cancellationToken);
+        var ids = groups.SelectMany(static g => g.Group.Members).Select(static m => m.UserId).Distinct().ToList();
         var people = (await directory.FindAsync(db.Members.Where(m => ids.Contains(m.Id)), cancellationToken)).ToDictionary(static p => p.Id);
-        return groups.ConvertAll(g => new SignerGroupDto(
-            g.Id,
-            g.Name,
-            [.. g.Members.Where(m => people.ContainsKey(m.UserId)).Select(m => people[m.UserId]).OrderBy(static p => p.FullName, StringComparer.CurrentCulture)]));
+        return groups.ConvertAll(row => new SignerGroupDto(
+            row.Group.Id,
+            row.Group.Name,
+            [.. row.Group.Members.Where(m => people.ContainsKey(m.UserId)).Select(m => people[m.UserId]).OrderBy(static p => p.FullName, StringComparer.CurrentCulture)],
+            Revisions.Of(row.Version)));
     }
 }

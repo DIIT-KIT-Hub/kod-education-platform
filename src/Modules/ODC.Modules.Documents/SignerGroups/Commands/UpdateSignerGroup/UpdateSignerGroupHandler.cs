@@ -26,6 +26,11 @@ internal sealed class UpdateSignerGroupHandler(OrganizationDbContext db, SignerG
             return SignerGroupService.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, group)))
+        {
+            return Error.Concurrency();
+        }
+
         if (await groups.CheckPeopleAsync(request.MemberIds, [.. group.Members.Select(static m => m.UserId)], cancellationToken) is { } refusal)
         {
             return refusal;

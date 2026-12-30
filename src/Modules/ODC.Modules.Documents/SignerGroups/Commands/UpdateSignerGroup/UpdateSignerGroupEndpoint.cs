@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Documents.SignerGroups.Dtos;
 using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -21,7 +20,7 @@ internal sealed class UpdateSignerGroupEndpoint : IEndpoint
 
     /// <summary>
     /// Changes the name and the people of a group. A document whose route reached the group already keeps the people it
-    /// found.
+    /// found (409 <c>concurrency</c> for another revision).
     /// </summary>
     /// <param name="id">The group.</param>
     /// <param name="body">The group as it becomes.</param>
@@ -30,8 +29,8 @@ internal sealed class UpdateSignerGroupEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        SignerGroupRequestDto body,
+        UpdateSignerGroupRequestDto body,
         IRequestHandler<UpdateSignerGroupCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateSignerGroupCommand(id, body.Name, body.MemberIds), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateSignerGroupCommand(id, body.Name, body.MemberIds, body.Revision), cancellationToken)).ToNoContent();
 }

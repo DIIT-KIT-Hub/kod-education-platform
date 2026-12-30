@@ -50,6 +50,7 @@ internal sealed class SignerGroupService(OrganizationDbContext db, IAuditLogger 
     public async Task<Result> SaveAsync(SignerGroup group, string auditAction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(group);
+        Revisions.CountParts<SignerGroup, SignerGroupMember>(db, group, static g => g.Name);
         audit.Add(auditAction, nameof(SignerGroup), group.Id.ToString(), $"«{group.Name}»");
         try
         {

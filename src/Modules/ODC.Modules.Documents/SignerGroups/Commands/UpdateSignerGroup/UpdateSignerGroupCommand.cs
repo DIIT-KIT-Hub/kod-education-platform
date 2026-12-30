@@ -11,5 +11,6 @@ namespace ODC.Modules.Documents.SignerGroups.Commands.UpdateSignerGroup;
 /// <param name="Id">The group.</param>
 /// <param name="Name">The name.</param>
 /// <param name="MemberIds">The people.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Documents.ManageRoutes)]
-public sealed record UpdateSignerGroupCommand(Guid Id, string Name, IReadOnlyList<Guid> MemberIds) : ICommand<Result>;
+public sealed record UpdateSignerGroupCommand(Guid Id, string Name, IReadOnlyList<Guid> MemberIds, string? Revision = null) : ICommand<Result>;
