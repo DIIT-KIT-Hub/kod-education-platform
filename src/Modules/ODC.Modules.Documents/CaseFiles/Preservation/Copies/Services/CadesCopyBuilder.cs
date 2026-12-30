@@ -15,8 +15,9 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
 /// </summary>
 /// <param name="verifier">Checks a copy against the file it was made of.</param>
 /// <param name="inspector">Verifies a signed file.</param>
+/// <param name="trust">The trust list, which holds the certificates of the time-stamping services.</param>
 /// <param name="time">The clock.</param>
-internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureInspector inspector, TimeProvider time) : ILongTermCopyBuilder
+internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureInspector inspector, ICertificateTrust trust, TimeProvider time) : ILongTermCopyBuilder
 {
     /// <inheritdoc />
     public LongTermCopyForm Form => LongTermCopyForm.CadesArchiveV3;
@@ -28,7 +29,7 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
     public Task<LongTermCopyReading> ReadAsync(byte[] content, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(content);
-        return Task.FromResult(Read(content));
+        return Task.FromResult(Read(content, trust.AllListed()));
     }
 
     /// <inheritdoc />
@@ -129,8 +130,9 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
     /// Reads whose validation data a file needs.
     /// </summary>
     /// <param name="content">The file.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
     /// <returns>The certificates, or why the file is not extended.</returns>
-    private static LongTermCopyReading Read(byte[] content)
+    private static LongTermCopyReading Read(byte[] content, X509Certificate2Collection listed)
     {
         if (CmsLayout.Read(content) is not { HasTrailingData: false, Signers.Count: > 0 } layout || layout.Signers.Any(static s => s.Attributes.Any(CadesArchive.IsOlderForm)))
         {
@@ -152,7 +154,7 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
             var stamps = 0;
             foreach (var signer in cms.SignerInfos)
             {
-                if (SubjectsOf(signer, cms.Certificates, revocation) is not { } found)
+                if (SubjectsOf(signer, cms.Certificates, revocation, listed) is not { } found)
                 {
                     return LongTermCopyReading.Refused(LongTermCopyFailure.Unreadable);
                 }
@@ -212,8 +214,13 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
     /// <param name="signer">The signer.</param>
     /// <param name="certificates">The certificates of the file.</param>
     /// <param name="revocation">The revocation data of the file.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
     /// <returns>The certificates, or <see langword="null"/> when a part cannot be read.</returns>
-    private static (LongTermCopySubject Signer, List<LongTermCopySubject> Stamps, List<LongTermCopySubject> Archive)? SubjectsOf(SignerInfo signer, X509Certificate2Collection certificates, List<byte[]> revocation)
+    private static (LongTermCopySubject Signer, List<LongTermCopySubject> Stamps, List<LongTermCopySubject> Archive)? SubjectsOf(
+        SignerInfo signer,
+        X509Certificate2Collection certificates,
+        List<byte[]> revocation,
+        X509Certificate2Collection listed)
     {
         if (signer.Certificate is not { } certificate)
         {
@@ -222,7 +229,8 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
 
         var own = ValidationData.Of(signer);
         var data = own with { Revocation = [.. own.Revocation, .. revocation] };
-        if (AuthoritiesOf(signer, Oids.SignatureTimeStamp, certificates, data) is not { } stamps || AuthoritiesOf(signer, CadesArchive.StampOid, certificates, data) is not { } archive)
+        if (AuthoritiesOf(signer, Oids.SignatureTimeStamp, certificates, data, listed) is not { } stamps
+            || AuthoritiesOf(signer, CadesArchive.StampOid, certificates, data, listed) is not { } archive)
         {
             return null;
         }
@@ -234,14 +242,16 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
     }
 
     /// <summary>
-    /// The authorities of the time-stamps in an attribute of a signer.
+    /// The authorities of the time-stamps in an attribute of a signer. A time-stamp need not carry the certificate of its service,
+    /// which the trust list then holds (review R3-E01).
     /// </summary>
     /// <param name="signer">The signer.</param>
     /// <param name="oid">The attribute.</param>
     /// <param name="certificates">The certificates of the file.</param>
     /// <param name="data">The validation data around the time-stamps.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
     /// <returns>The authorities, or <see langword="null"/> when a time-stamp cannot be read.</returns>
-    private static List<LongTermCopySubject>? AuthoritiesOf(SignerInfo signer, string oid, X509Certificate2Collection certificates, ValidationData data)
+    private static List<LongTermCopySubject>? AuthoritiesOf(SignerInfo signer, string oid, X509Certificate2Collection certificates, ValidationData data, X509Certificate2Collection listed)
     {
         var found = new List<LongTermCopySubject>();
         foreach (var token in signer.UnsignedAttributes.Cast<CryptographicAttributeObject>().Where(a => a.Oid.Value == oid).SelectMany(static a => a.Values.Cast<AsnEncodedData>()).Select(static v => v.RawData))
@@ -249,7 +259,7 @@ internal sealed class CadesCopyBuilder(ICadesCopyVerifier verifier, ISignatureIn
             var cms = new SignedCms();
             cms.Decode(token);
             if (cms.SignerInfos.Count != 1 || TimeStampTokens.TimeOf(token) is not { } at
-                || (cms.SignerInfos[0].Certificate ?? TimeStampTokens.Detach(token, certificates)?.Authority) is not { } authority)
+                || TimeStampTokens.AuthorityOf(token, listed, certificates) is not { } authority)
             {
                 return null;
             }

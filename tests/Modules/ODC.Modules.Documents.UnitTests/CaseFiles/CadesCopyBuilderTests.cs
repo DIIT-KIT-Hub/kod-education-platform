@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
@@ -69,8 +70,9 @@ public sealed class CadesCopyBuilderTests : IDisposable
         _signer = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
         _second = _authority.Issue(TestAuthority.Person("Косач", "Лариса Петрівна", "3000011113"), Now.AddYears(-1), Now.AddYears(1));
         _service = TimeStamps.Service(_authority, Now);
-        var verifier = new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, _xml);
-        _builder = new CadesCopyBuilder(verifier, verifier, new DocumentWorld.ManualClock(Now));
+        var trust = _authority.TrustListing(_service);
+        var verifier = new DocumentSignatureVerifier(trust, new NoNationalLibrary(), _pdf, _xml);
+        _builder = new CadesCopyBuilder(verifier, verifier, trust, new DocumentWorld.ManualClock(Now));
     }
 
     [Theory]
@@ -136,6 +138,25 @@ public sealed class CadesCopyBuilderTests : IDisposable
 
         Assert.Equal((0, 2), (reading.StampCount, reading.Subjects.Count));
         Assert.All(reading.Subjects, static s => Assert.Equal(Now.AddHours(-2), s.At));
+        var outcome = await ExtendAsync(file, null);
+        Assert.True(await _builder.CheckAsync(file, outcome.Content!, null, outcome.Stamp!, Token()));
+    }
+
+    [Fact]
+    public async Task A_stamp_without_the_certificate_of_its_service_is_kept_too()
+    {
+        // Review R3-E01: the service's certificate stands in the trust list, not in the file.
+        var cms = new SignedCms();
+        cms.Decode(SignedElsewhere.Cades(Content, detached: false, _signer));
+        var signer = cms.SignerInfos[0];
+        var token = TimeStamps.WithoutCertificates(TimeStamps.Token(signer.GetSignature(), _service, Now.AddHours(-2)));
+        signer.AddUnsignedAttribute(new AsnEncodedData("1.2.840.113549.1.9.16.2.14", token));
+        var file = cms.Encode();
+
+        var reading = await _builder.ReadAsync(file, Token());
+
+        Assert.Null(reading.Failure);
+        Assert.Equal(_service.Thumbprint, Assert.Single(reading.Subjects, static s => s.IsStampAuthority).Certificate.Thumbprint);
         var outcome = await ExtendAsync(file, null);
         Assert.True(await _builder.CheckAsync(file, outcome.Content!, null, outcome.Stamp!, Token()));
     }

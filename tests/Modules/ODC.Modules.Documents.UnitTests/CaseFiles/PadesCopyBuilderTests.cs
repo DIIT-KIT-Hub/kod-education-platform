@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
@@ -57,7 +58,8 @@ public sealed class PadesCopyBuilderTests : IDisposable
     {
         _signer = _authority.Issue(TestAuthority.Person("Шевченко", "Тарас Григорович"), Now.AddYears(-1), Now.AddYears(1));
         _service = TimeStamps.Service(_authority, Now);
-        _builder = new PadesCopyBuilder(_pdf, new DocumentSignatureVerifier(_authority.Trust, new NoNationalLibrary(), _pdf, _xml), new DocumentWorld.ManualClock(Now));
+        var trust = _authority.TrustListing(_service);
+        _builder = new PadesCopyBuilder(_pdf, new DocumentSignatureVerifier(trust, new NoNationalLibrary(), _pdf, _xml), trust, new DocumentWorld.ManualClock(Now));
     }
 
     [Theory]
@@ -86,6 +88,30 @@ public sealed class PadesCopyBuilderTests : IDisposable
             Assert.Equal(2 + count, reading.Subjects.Count);
             current = content;
         }
+    }
+
+    [Fact]
+    public async Task A_stamp_without_the_certificate_of_its_service_is_kept_too()
+    {
+        // Review R3-E01: the verifier took the certificate from the trust list, the copy called the file unreadable.
+        var pdf = SignedPdfs.Sign(_signer, _service, Now.AddHours(-2));
+        var start = pdf.AsSpan().LastIndexOf("/Contents <"u8) + "/Contents <"u8.Length;
+        var length = pdf.AsSpan(start).IndexOf((byte)'>');
+        var cms = new SignedCms();
+        cms.Decode(Convert.FromHexString(Encoding.ASCII.GetString(pdf, start, length)));
+        var signer = cms.SignerInfos[0];
+        var stamp = signer.UnsignedAttributes[0].Values[0];
+        signer.RemoveUnsignedAttribute(stamp);
+        signer.AddUnsignedAttribute(new AsnEncodedData(stamp.Oid!, TimeStamps.WithoutCertificates(stamp.RawData)));
+        pdf.AsSpan(start, length).Fill((byte)'0');
+        Encoding.ASCII.GetBytes(Convert.ToHexString(cms.Encode())).CopyTo(pdf, start);
+
+        var reading = await _builder.ReadAsync(pdf, Token());
+
+        Assert.Null(reading.Failure);
+        Assert.Equal(_service.Thumbprint, Assert.Single(reading.Subjects, static s => s.IsStampAuthority).Certificate.Thumbprint);
+        var (content, added) = await ExtendAsync(pdf, Data(1));
+        Assert.True(await _builder.CheckAsync(pdf, content, null, added, Token()));
     }
 
     [Fact]

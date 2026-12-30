@@ -209,6 +209,45 @@ internal static class TimeStampTokens
     }
 
     /// <summary>
+    /// The certificate of the service that signed a token, read without verifying anything: only for a token already verified. One
+    /// that carries none (<see cref="IsBare"/>) is looked for where the verifier found it: in the trust list, then
+    /// among the certificates carried beside the token.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
+    /// <param name="carried">The certificates carried beside the token.</param>
+    /// <returns>The certificate, or <see langword="null"/> when it is no token of one signer or nothing holds its certificate.</returns>
+    public static X509Certificate2? AuthorityOf(byte[] token, X509Certificate2Collection listed, X509Certificate2Collection carried)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+        ArgumentNullException.ThrowIfNull(listed);
+        ArgumentNullException.ThrowIfNull(carried);
+        try
+        {
+            var cms = new SignedCms();
+            cms.Decode(token);
+            if (cms.SignerInfos.Count != 1)
+            {
+                return null;
+            }
+
+            var signer = cms.SignerInfos[0];
+            if (signer.Certificate is { } own)
+            {
+                return own;
+            }
+
+            // Only the provider's library compares a national digest that names the certificate: the identifier decides, as there.
+            X509Certificate2Collection candidates = [.. listed, .. carried];
+            return IsNational(token) == true ? Detach(token, candidates)?.Authority : ListedAuthorityOf(signer, candidates);
+        }
+        catch (CryptographicException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// The imprint a token states, read without verifying anything.
     /// </summary>
     /// <param name="token">The token.</param>

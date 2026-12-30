@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
@@ -16,8 +17,9 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
 /// </summary>
 /// <param name="inspection">Reads the signatures of a PDF by the server's rules.</param>
 /// <param name="inspector">Verifies a signed file.</param>
+/// <param name="trust">The trust list, which holds the certificates of the time-stamping services.</param>
 /// <param name="time">The clock.</param>
-internal sealed class PadesCopyBuilder(PdfInspection inspection, ISignatureInspector inspector, TimeProvider time) : ILongTermCopyBuilder
+internal sealed class PadesCopyBuilder(PdfInspection inspection, ISignatureInspector inspector, ICertificateTrust trust, TimeProvider time) : ILongTermCopyBuilder
 {
     /// <summary>
     /// The room for a token, in bytes: one takes a few kilobytes with its certificates.
@@ -52,9 +54,10 @@ internal sealed class PadesCopyBuilder(PdfInspection inspection, ISignatureInspe
         }
 
         var subjects = new List<LongTermCopySubject>();
+        var listed = trust.AllListed();
         foreach (var mark in marks.Marks)
         {
-            if (ContentsOf(content, mark.Range) is not { } value || !AddSubjects(subjects, value, mark.IsTimeStamp, marks.Revocation))
+            if (ContentsOf(content, mark.Range) is not { } value || !AddSubjects(subjects, value, mark.IsTimeStamp, marks.Revocation, listed))
             {
                 return LongTermCopyReading.Refused(LongTermCopyFailure.Unreadable);
             }
@@ -129,20 +132,28 @@ internal sealed class PadesCopyBuilder(PdfInspection inspection, ISignatureInspe
     }
 
     /// <summary>
-    /// Adds the certificates one signature or time-stamp needs verified later.
+    /// Adds the certificates one signature or time-stamp needs verified later. A time-stamp need not carry the certificate of its
+    /// service, which the trust list then holds (review R3-E01).
     /// </summary>
     /// <param name="subjects">Takes them.</param>
     /// <param name="value">The CMS value.</param>
     /// <param name="isTimeStamp">Whether it is a document time-stamp.</param>
     /// <param name="revocation">The revocation data of the document security store.</param>
+    /// <param name="listed">The certificates of the trust list.</param>
     /// <returns>Whether the value could be read.</returns>
-    private static bool AddSubjects(List<LongTermCopySubject> subjects, byte[] value, bool isTimeStamp, IReadOnlyList<byte[]> revocation)
+    private static bool AddSubjects(List<LongTermCopySubject> subjects, byte[] value, bool isTimeStamp, IReadOnlyList<byte[]> revocation, X509Certificate2Collection listed)
     {
         try
         {
             var cms = new SignedCms();
             cms.Decode(value);
-            if (cms.SignerInfos.Count != 1 || cms.SignerInfos[0] is not { Certificate: { } certificate } signer)
+            if (cms.SignerInfos.Count != 1)
+            {
+                return false;
+            }
+
+            var signer = cms.SignerInfos[0];
+            if ((isTimeStamp ? TimeStampTokens.AuthorityOf(value, listed, []) : signer.Certificate) is not { } certificate)
             {
                 return false;
             }
@@ -158,7 +169,7 @@ internal sealed class PadesCopyBuilder(PdfInspection inspection, ISignatureInspe
                 }
 
                 at = at is { } earlier && earlier < stampedAt ? earlier : stampedAt;
-                if (!AddSubjects(subjects, token, isTimeStamp: true, data.Revocation))
+                if (!AddSubjects(subjects, token, isTimeStamp: true, data.Revocation, listed))
                 {
                     return false;
                 }

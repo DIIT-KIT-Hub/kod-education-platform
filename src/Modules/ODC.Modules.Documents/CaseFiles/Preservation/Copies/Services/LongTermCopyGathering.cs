@@ -61,6 +61,12 @@ internal sealed class LongTermCopyGathering(IValidationDataSource source)
                     return (evidence, LongTermCopyFailure.DataMissing);
                 }
 
+                // A time-stamp without the certificate of its service: the copy gets it, or the trust list alone would hold it.
+                if (!subject.Extra.Contains(subject.Certificate))
+                {
+                    evidence.Add(subject.Certificate);
+                }
+
                 continue;
             }
 
