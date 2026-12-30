@@ -21,8 +21,15 @@ public sealed class PublicSigningOptions
     public int ConcurrentRequests { get; set; } = 8;
 
     /// <summary>
-    /// Gets or sets the messages to the providers in a minute from one client address: a signature sends up to eight, and an
-    /// office may stand behind one address.
+    /// Gets or sets how many of them one client address may hold, never more than <see cref="ConcurrentRequests"/>: one more
+    /// visitor of an office behind that address is told that the server is busy.
+    /// </summary>
+    [Range(1, 64)]
+    public int ConcurrentRequestsPerAddress { get; set; } = 4;
+
+    /// <summary>
+    /// Gets or sets the messages to the providers in a minute from one client address: reading a key whose provider is not
+    /// chosen asks up to thirty servers, a signature sends up to eight messages, and an office may stand behind one address.
     /// </summary>
     [Range(1, 10_000)]
     public int RequestsPerAddress { get; set; } = 120;

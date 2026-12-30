@@ -277,7 +277,13 @@ function errorCodeOf(error) {
 }
 
 /**
- * Converts any thrown value into a plain, transferable error.
+ * What the library reports when a request brought no answer: no connection, no certificate found, no time-stamp, no status.
+ */
+const unanswered = [0x0005, CERT_NOT_FOUND, 0x0041, 0x0051];
+
+/**
+ * Converts any thrown value into a plain, transferable error. The library does not tell a provider that is silent from the
+ * cabinet's relay that had no room for the request (review R6-E03): the answers of the relay do.
  * @param {any} error The error.
  * @returns {{code: number, message: string, args?: string[]}} The normalized error.
  */
@@ -296,7 +302,12 @@ function normalizeError(error) {
         0x0051: t("Не вдалося перевірити статус сертифіката (OCSP). Спробуйте пізніше."),
         0x0053: t("Надавач відповів, що сертифікат ключа недійсний (OCSP)."),
     };
-    const own = Object.hasOwn(known, code) ? known[code] : undefined;
+    const busy = relayBusy && unanswered.includes(code);
+    const own = busy
+        ? t("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину.")
+        : Object.hasOwn(known, code)
+          ? known[code]
+          : undefined;
     const message =
         own ||
         (error && (error.message || (error.toString && error.toString()))) ||
@@ -786,9 +797,25 @@ let relayToken = "";
 /** @type {boolean} Whether the request methods have been wrapped already. */
 let relayPatched = false;
 
+/** @type {boolean} Whether the relay refused a request of the command under way for want of room. */
+let relayBusy = false;
+
+/**
+ * Remembers that the relay had no room for a request: 503, or 429 beyond the limit of a minute. A provider that fails is
+ * another answer (502, 504).
+ * @this {XMLHttpRequest}
+ * @returns {void}
+ */
+function noteRelayAnswer() {
+    if (this.status === 503 || this.status === 429) {
+        relayBusy = true;
+    }
+}
+
 /**
  * Makes every request of the library to the relay carry the antiforgery token of the signed-in person: the relay is a
- * server endpoint that makes outgoing requests, so another site must not be able to make the browser call it.
+ * server endpoint that makes outgoing requests, so another site must not be able to make the browser call it. The answers
+ * that say the relay is busy are remembered ({@link noteRelayAnswer}).
  * @param {string} proxy The relay URL (the library adds its query to it).
  */
 function sendTokenToRelay(proxy) {
@@ -814,8 +841,10 @@ function sendTokenToRelay(proxy) {
     XMLHttpRequest.prototype.open = function openWithToken(method, url, ...rest) {
         if (String(url).startsWith(proxy)) {
             toRelay.add(this);
+            this.addEventListener("load", noteRelayAnswer);
         } else {
             toRelay.delete(this);
+            this.removeEventListener("load", noteRelayAnswer);
         }
 
         Reflect.apply(open, this, [method, url, ...rest]);
@@ -1199,6 +1228,7 @@ const commands = handlers;
  */
 scope.onmessage = async (event) => {
     const { id, cmd, params } = event.data || {};
+    relayBusy = false;
     try {
         // A command name comes from outside: never a member of Object.prototype.
         const handler = typeof cmd === "string" && Object.hasOwn(commands, cmd) ? commands[cmd] : undefined;

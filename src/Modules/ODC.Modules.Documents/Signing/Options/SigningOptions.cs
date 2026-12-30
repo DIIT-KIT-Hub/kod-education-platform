@@ -184,5 +184,12 @@ public sealed class SigningOptions : IValidatableObject
                 "Signing:ProxyExtraRequests must be less than Signing:ProxyConcurrentRequests.",
                 [nameof(ProxyExtraRequests)]);
         }
+
+        if (PublicTool.ConcurrentRequestsPerAddress > PublicTool.ConcurrentRequests)
+        {
+            yield return new ValidationResult(
+                "Signing:PublicTool:ConcurrentRequestsPerAddress must not exceed Signing:PublicTool:ConcurrentRequests.",
+                [nameof(PublicTool)]);
+        }
     }
 }

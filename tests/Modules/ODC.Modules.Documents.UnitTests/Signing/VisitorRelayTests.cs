@@ -32,6 +32,24 @@ public sealed class VisitorRelayTests
         Assert.False(relay.TryCount(Request(servers)));
     }
 
+    /// <summary>
+    /// The operator decides how many exchanges one address may hold at once (review R6-E03).
+    /// </summary>
+    [Fact]
+    public void One_address_holds_the_places_the_settings_give_it()
+    {
+        using var relay = Create(new RecordingLogger(), new PublicSigningOptions { ConcurrentRequestsPerAddress = 2 });
+        using var first = relay.Lane.Join("203.0.113.7");
+        using var second = relay.Lane.Join("203.0.113.7");
+
+        using var refused = relay.Lane.Join("203.0.113.7");
+        using var neighbour = relay.Lane.Join("203.0.113.8");
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        Assert.Null(refused);
+        Assert.NotNull(neighbour);
+    }
+
     [Fact]
     public void The_log_never_names_the_address_of_a_visitor()
     {
@@ -104,12 +122,13 @@ public sealed class VisitorRelayTests
     }
 
     /// <summary>
-    /// Creates the relay with a limit of five messages.
+    /// Creates the relay, with a limit of five messages unless the test gives other settings.
     /// </summary>
     /// <param name="log">Receives the lines.</param>
+    /// <param name="settings">The settings of the visitors' tool.</param>
     /// <returns>The relay.</returns>
-    private static VisitorRelay Create(RecordingLogger log)
-        => new(Microsoft.Extensions.Options.Options.Create(new SigningOptions { PublicTool = new PublicSigningOptions { RequestsInTotal = 5 } }), TimeProvider.System, new LogThrottle(TimeProvider.System), log);
+    private static VisitorRelay Create(RecordingLogger log, PublicSigningOptions? settings = null)
+        => new(Microsoft.Extensions.Options.Options.Create(new SigningOptions { PublicTool = settings ?? new PublicSigningOptions { RequestsInTotal = 5 } }), TimeProvider.System, new LogThrottle(TimeProvider.System), log);
 
     /// <summary>
     /// A request to one of several servers.

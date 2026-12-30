@@ -23,14 +23,14 @@ internal sealed class VisitorRelay : IDisposable
     public const int MaxAnswer = 2 * 1024 * 1024;
 
     /// <summary>
-    /// How many places of the lane one client address may hold.
-    /// </summary>
-    private const int Share = 4;
-
-    /// <summary>
     /// The setting of the lane's size.
     /// </summary>
     private const string SizeSetting = "Signing:PublicTool:ConcurrentRequests";
+
+    /// <summary>
+    /// The setting of an address's share of it.
+    /// </summary>
+    private const string ShareSetting = "Signing:PublicTool:ConcurrentRequestsPerAddress";
 
     /// <summary>
     /// Counts the messages of all visitors. One window for the whole process: the first request makes it, since a server's
@@ -50,13 +50,13 @@ internal sealed class VisitorRelay : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(loggerFactory);
         var settings = options.Value.PublicTool;
-        Lane = new RelayLane(settings.ConcurrentRequests, Math.Min(Share, settings.ConcurrentRequests), RelayLane.Wait, time)
+        Lane = new RelayLane(settings.ConcurrentRequests, settings.ConcurrentRequestsPerAddress, RelayLane.Wait, time)
         {
             MaxRequest = MaxBodyLength,
             MaxAnswer = MaxAnswer,
             HolderInLog = "a visitor of /sign-file",
             SizeSetting = SizeSetting,
-            ShareSetting = $"{Share} at most, or {SizeSetting} when that is less",
+            ShareSetting = ShareSetting,
         };
         Logger = new ThrottledLogger(loggerFactory.CreateLogger(EuSignRelay.LogCategory), throttle);
         _total = PartitionedRateLimiter.Create<HttpContext, string>(context => RateLimitPartition.GetFixedWindowLimiter(

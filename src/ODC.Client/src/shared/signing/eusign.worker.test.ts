@@ -40,7 +40,49 @@ interface TestScope {
 const scope = self as unknown as TestScope;
 
 /** What the scope held before the test. */
-const before = { postMessage: scope.postMessage, open: XMLHttpRequest.prototype.open, send: XMLHttpRequest.prototype.send };
+const before = { postMessage: scope.postMessage };
+
+/** The relay the library is told to ask. */
+const relay = "https://localhost/api/v1/eusign/proxy";
+
+/** The headers the requests of the library carried. */
+let sentHeaders: string[] = [];
+
+/** A request of the library as the browser gives it: answered at once with the status its address ends with. */
+class FakeRequest extends EventTarget {
+    /** The status of the answer. */
+    status = 0;
+
+    /** The address. */
+    private url = "";
+
+    /**
+     * Opens the request.
+     * @param _method The method.
+     * @param url The address.
+     */
+    open(_method: string, url: string): void {
+        this.url = url;
+    }
+
+    /**
+     * Sets a header.
+     * @param name Its name.
+     * @param value Its value.
+     */
+    setRequestHeader(name: string, value: string): void {
+        sentHeaders.push(`${name}: ${value}`);
+    }
+
+    /** Sends the request and gets the answer. */
+    send(): void {
+        this.status = Number(this.url.split("status=")[1]);
+        this.dispatchEvent(new Event("load"));
+    }
+}
+
+/** What the library's requests to the relay are answered with while it reads a key, and the error it then reports. */
+let relayAnswer: { readonly status: number; readonly errorCode: number } | null = null;
 
 /** The worker's answers. */
 let answers: WorkerAnswer[] = [];
@@ -71,6 +113,13 @@ const methods: Record<string, (...args: never[]) => unknown> = {
     }),
     CtxReadPrivateKeyBinary: (_context: unknown, key: Uint8Array) => {
         seen.key = Array.from(key);
+        if (relayAnswer) {
+            const request = new XMLHttpRequest();
+            request.open("POST", `${relay}?status=${relayAnswer.status}`, false);
+            request.send();
+            throw Object.assign(new Error("no answer"), { errorCode: relayAnswer.errorCode });
+        }
+
         if (wrongPassword) {
             throw Object.assign(new Error("wrong password"), { errorCode: 0x0018 });
         }
@@ -118,10 +167,12 @@ function readKey(id: number, fileName: string, file: Uint8Array<ArrayBuffer>): P
 beforeAll(async () => {
     scope.postMessage = (message) => void answers.push(message);
     scope.EUSignCP = () => library;
+    // The worker wraps the request methods: those of the stand-in, so nothing is left to give back afterwards.
+    vi.stubGlobal("XMLHttpRequest", FakeRequest);
     await import("./eusign.worker.js");
     const started = await command(0, "init", {
         scripts: [],
-        proxy: "https://localhost/api/v1/eusign/proxy",
+        proxy: relay,
         casUrl: "/api/v1/eusign/providers",
         certificatesUrl: "/api/v1/eusign/certificates",
         antiforgery: "csrf-test-token",
@@ -134,15 +185,45 @@ beforeEach(() => {
     extracted = new Uint8Array([7, 7, 7, 7]);
     seen = { container: [], key: [] };
     wrongPassword = false;
+    relayAnswer = null;
+    sentHeaders = [];
 });
 
 afterAll(() => {
     scope.onmessage = null;
     scope.postMessage = before.postMessage;
     delete scope.EUSignCP;
-    // The worker makes every request of the library to the relay carry the antiforgery token.
-    XMLHttpRequest.prototype.open = before.open;
-    XMLHttpRequest.prototype.send = before.send;
+    vi.unstubAllGlobals();
+});
+
+describe("the signing worker: a request nobody answered", () => {
+    it.each([
+        [503, 0x0005],
+        [429, 0x0041],
+        [503, 0x0051],
+    ])("says that the server is busy when the relay answered %i, not that the provider is silent (review R6-E03)", async (status, errorCode) => {
+        relayAnswer = { status, errorCode };
+
+        const answer = await readKey(11, "Key-6.dat", new Uint8Array([1]));
+
+        expect(answer?.error).toMatchObject({
+            code: errorCode,
+            message: "Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину.",
+        });
+        expect(sentHeaders).toEqual(["X-CSRF-TOKEN: csrf-test-token"]);
+    });
+
+    it("still names the provider that is silent, and a wrong password whatever the relay answered", async () => {
+        relayAnswer = { status: 504, errorCode: 0x0005 };
+        expect((await readKey(12, "Key-6.dat", new Uint8Array([1])))?.error?.message).toMatch(/^Немає зв'язку з сервером надавача/);
+
+        relayAnswer = { status: 503, errorCode: 0x0018 };
+        expect((await readKey(13, "Key-6.dat", new Uint8Array([1])))?.error?.message).toBe("Неправильний пароль або пошкоджений файл ключа.");
+
+        // What one command met says nothing of the next one.
+        relayAnswer = { status: 502, errorCode: 0x0005 };
+        expect((await readKey(14, "Key-6.dat", new Uint8Array([1])))?.error?.message).toMatch(/^Немає зв'язку з сервером надавача/);
+    });
 });
 
 describe("the signing worker: a key file after it was read", () => {

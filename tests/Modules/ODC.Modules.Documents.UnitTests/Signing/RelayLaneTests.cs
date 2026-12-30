@@ -236,6 +236,23 @@ public sealed class RelayLaneTests
         Assert.Equal(valid, IsValid(options));
     }
 
+    /// <summary>
+    /// The visitors' share of their own lane is a setting too (review R6-E03).
+    /// </summary>
+    /// <param name="share">The places of one address.</param>
+    /// <param name="turns">The lane.</param>
+    /// <param name="valid">Whether the start takes them.</param>
+    [Theory]
+    [InlineData(4, 8, true)]
+    [InlineData(8, 8, true)]
+    [InlineData(9, 8, false)]
+    public void The_share_of_a_visitors_address_is_validated_and_never_above_their_lane(int share, int turns, bool valid)
+    {
+        var options = new SigningOptions { PublicTool = new PublicSigningOptions { ConcurrentRequests = turns, ConcurrentRequestsPerAddress = share } };
+
+        Assert.Equal(valid, IsValid(options));
+    }
+
     [Theory]
     [InlineData(null, 1, true)]
     [InlineData(0, 1, true)]
