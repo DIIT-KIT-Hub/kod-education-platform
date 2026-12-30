@@ -1,9 +1,15 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
+using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
+using ODC.Modules.Documents.Documents.Packages.Commands.RemoveAnnex;
+using ODC.Modules.Documents.Documents.Packages.Commands.UpdateAnnex;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.DeleteRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.RegisterDocument;
@@ -15,6 +21,9 @@ using ODC.Modules.Documents.Registration.Queries.GetDocumentRegistration;
 using ODC.Modules.Documents.Registration.Queries.ListAwaitingRegistration;
 using ODC.Modules.Documents.Registration.Queries.ListJournalEntries;
 using ODC.Modules.Documents.Registration.Services;
+using ODC.Modules.Documents.SignerGroups.Commands.CreateSignerGroup;
+using ODC.Modules.Documents.SignerGroups.Commands.UpdateSignerGroup;
+using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -268,5 +277,41 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
 
         AssertOneFits(results, "registration_journal_limit");
         Assert.Equal(RegistrationJournal.MaxJournals, await World.Db.Set<RegistrationJournal>().CountAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_route_the_upkeep_ends_registers_the_document()
+    {
+        // Review R9-E04: the step was filled by whoever had acted already, and nobody registered the document.
+        await NumberOnRegistrationAsync(BuiltInRegistrationJournals.Internal);
+        var group = (await World.As(World.RegistrarA).SendAsync(new CreateSignerGroupCommand("Каса", [World.OutsiderA.Id]))).Ok();
+        RouteStage addressed = new([new RouteParticipant(Guid.Empty, ParticipantRole.Approve, new RouteAddress(RouteSourceKind.Group, group, null, string.Empty))]);
+        var id = (await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand(
+            "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, [RouteOf.Stage((World.ReaderA.Id, ParticipantRole.Approve)), addressed], Cades, true, Upload()))).Ok();
+        var sent = (await GetAsync(World.ReaderA, id)).SubmittedAt!.Value;
+        Assert.True((await World.As(World.ReaderA).SendAsync(new ApproveDocumentCommand(id, sent, null))).IsSuccess);
+
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new UpdateSignerGroupCommand(group, "Каса", [World.ReaderA.Id]))).IsSuccess);
+        Assert.Equal(1, await World.As(World.RegistrarA).Get<RouteUpkeep>().RunAsync(Token));
+
+        var card = await GetAsync(World.AuthorA, id);
+        Assert.Equal((DocumentStatus.Approved, "ВН-2026/000001"), (card.Status, card.RegistrationNumber));
+    }
+
+    [Fact]
+    public async Task An_annex_of_a_registered_letter_stays()
+    {
+        // Review R9-E07: the file of the letter was protected, and those received with it were not.
+        var letter = await ReceiveAsync("5");
+        var annex = (await Member(World.RegistrarA).SendAsync(new AddAnnexCommand(letter, Upload("annex.pdf")))).Ok();
+
+        Assert.Equal(ErrorType.Validation, (await Member(World.RegistrarA).SendAsync(new RemoveAnnexCommand(letter, annex))).Failure());
+        var revision = await RevisionAsync(annex);
+        Assert.Equal(
+            ErrorType.Validation,
+            (await Member(World.RegistrarA).SendAsync(new UpdateAnnexCommand(letter, annex, revision, "Специфікація", null, BuiltInDocumentTypes.Letter, [], Upload("another.pdf")))).Failure());
+
+        // What is told of it may still be corrected.
+        Assert.True((await Member(World.RegistrarA).SendAsync(new UpdateAnnexCommand(letter, annex, revision, "Специфікація", null, BuiltInDocumentTypes.Letter, []))).IsSuccess);
     }
 }

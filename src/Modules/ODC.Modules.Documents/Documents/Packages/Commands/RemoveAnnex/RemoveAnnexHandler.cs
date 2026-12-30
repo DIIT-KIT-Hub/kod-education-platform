@@ -44,6 +44,11 @@ internal sealed class RemoveAnnexHandler(
             return DocumentAnnexes.NotFound();
         }
 
+        if (DocumentAnnexes.CheckReceived(package) is { } received)
+        {
+            return received;
+        }
+
         var deleted = annex.CanBeDeleted;
         List<string> stored = [annex.File.StorageKey];
         if (annex.SentVersion is { } sent && !stored.Contains(sent.File.StorageKey, StringComparer.Ordinal))

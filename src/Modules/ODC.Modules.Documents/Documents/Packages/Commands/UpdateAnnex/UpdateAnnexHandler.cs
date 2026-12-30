@@ -56,6 +56,11 @@ internal sealed class UpdateAnnexHandler(
             return Error.Concurrency();
         }
 
+        if (request.File is not null && DocumentAnnexes.CheckReceived(package) is { } received)
+        {
+            return received;
+        }
+
         // The type the annex has stays allowed even if it is offered no more.
         var type = await types.FindForDocumentAsync(request.DocumentTypeId, annex.DocumentTypeId, cancellationToken);
         if (!type.IsSuccess)

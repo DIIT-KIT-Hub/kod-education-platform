@@ -19,7 +19,10 @@ using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.DocumentTypes.Commands.UpdateDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -376,6 +379,25 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
         Assert.Equal(Partner.Name, other.FullName);
         Assert.Equal((null, null), (other.External?.Email, other.External?.TaxNumber));
         Assert.False(other.External?.Invitation?.CanRevoke);
+    }
+
+    [Fact]
+    public async Task The_signature_of_an_invited_person_that_ends_the_route_registers_the_document()
+    {
+        // Review R9-E02: the signature was saved past the registration, and the document stayed without a number.
+        var saved = await Member(World.RegistrarA).SendAsync(new UpdateDocumentTypeCommand(
+            BuiltInDocumentTypes.Order,
+            "Вид",
+            new DocumentTypeSettings(null, 10, true, null, false, null, [], DocumentNumbering.OnRegistration, BuiltInRegistrationJournals.Internal)));
+        Assert.True(saved.IsSuccess, saved.Error?.Message);
+
+        var id = await SendAsync();
+        await EnterAsync(LetterCode());
+        await ProveAsync();
+        await SignAsInvitedAsync();
+
+        var card = (await Member(World.AuthorA).SendAsync(new GetDocumentQuery(id))).Ok();
+        Assert.Equal((DocumentStatus.Signed, "ВН-2026/000001"), (card.Status, card.RegistrationNumber));
     }
 
     [Fact]

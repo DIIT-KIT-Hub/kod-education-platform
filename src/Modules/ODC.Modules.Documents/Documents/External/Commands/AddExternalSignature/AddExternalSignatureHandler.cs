@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Commands.AddSignature;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.External.Domain;
 using ODC.Modules.Documents.Documents.External.Services;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
@@ -33,7 +33,7 @@ namespace ODC.Modules.Documents.Documents.External.Commands.AddExternalSignature
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="addressing">Finds who holds the places of the stage that opens.</param>
 /// <param name="packages">Writes the audit entry.</param>
-/// <param name="annulment">Annuls the document of an act this signature completes.</param>
+/// <param name="registration">Saves the signature; a document whose route it ends gets the number it waited for, and an act of annulment annuls its document.</param>
 /// <param name="audit">The audit trail.</param>
 /// <param name="time">The clock.</param>
 internal sealed class AddExternalSignatureHandler(
@@ -46,7 +46,7 @@ internal sealed class AddExternalSignatureHandler(
     DocumentSignatureChecks checks,
     RouteAddressing addressing,
     DocumentPackages packages,
-    AnnulmentOutcome annulment,
+    RegistrationCompletion registration,
     IAuditLogger audit,
     TimeProvider time) : IRequestHandler<AddExternalSignatureCommand, Result<Guid>>
 {
@@ -236,10 +236,9 @@ internal sealed class AddExternalSignatureHandler(
         invited.Package.AfterSignature(signer.Id, now);
         invited.Invitation.End(ExternalInvitationState.Signed, now);
         _ = await addressing.OpenAsync(invited.Package, now, cancellationToken);
-        var details = $"{document.RegistrationNumber}: {signer.Name}, {request.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}";
+        var details = $"{document.NumberInTrail}: {signer.Name}, {request.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}";
         packages.Record(AuditActions.ExternalSigned, invited.Package, document, details);
-        await annulment.SettleAsync(invited.Package, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        await registration.SaveAsync(invited.Package, cancellationToken);
         return signature.Id;
     }
 

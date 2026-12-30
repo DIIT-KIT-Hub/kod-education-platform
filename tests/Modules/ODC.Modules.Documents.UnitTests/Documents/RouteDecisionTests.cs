@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
+using ODC.Modules.Documents.Documents.Commands.RejectDocument;
 using ODC.Modules.Documents.Documents.Commands.SigningTurn;
 using ODC.Modules.Documents.Documents.Comments.Commands.AddDocumentComment;
 using ODC.Modules.Documents.Documents.Domain;
@@ -157,6 +158,35 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
 
         Assert.True((await guest.SendAsync(new ApproveDocumentCommand(id, await ShownAsync(id), null))).IsSuccess);
         Assert.Equal(DocumentStatus.Approved, (await GetAsync(World.AuthorA, id)).Status);
+    }
+
+    [Fact]
+    public async Task A_draft_that_names_somebody_who_can_act_no_more_is_not_sent()
+    {
+        // Review R9-E05: the first would sign, and the document would wait for whoever left.
+        var draft = await CreateAsync(submit: false, signers: [World.SignerA, World.SignerA2]);
+        World.Db.Members.Include(static m => m.Positions).Single(m => m.Id == World.SignerA2.Id).SetPositions([]);
+        await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        World.PermissionsElsewhere[World.SignerA2.Id] = new HashSet<string>();
+
+        var sent = await World.As(World.AuthorA).SendAsync(await SendingAsync(draft));
+
+        Assert.Equal(ErrorType.Validation, sent.Failure());
+    }
+
+    [Fact]
+    public async Task A_returned_document_is_sent_again_though_whoever_signed_it_left_since()
+    {
+        var id = await CreateAsync(signers: [World.SignerA, World.SignerA2]);
+        (await SignAsync(World.SignerA, id)).Ok();
+        Assert.True((await World.As(World.SignerA2).SendAsync(new RejectDocumentCommand(id, "Невірні дати"))).IsSuccess);
+        World.Db.Members.Include(static m => m.Positions).Single(m => m.Id == World.SignerA.Id).SetPositions([]);
+        await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        World.PermissionsElsewhere[World.SignerA.Id] = new HashSet<string>();
+
+        // The signature stands under the unchanged file: nothing more is asked of its signer.
+        Assert.True((await World.As(World.AuthorA).SendAsync(await SendingAsync(id))).IsSuccess);
+        Assert.Equal(SignerStatus.Pending, (await GetAsync(World.AuthorA, id)).Participants().Single(p => p.UserId == World.SignerA2.Id).Status);
     }
 
     private Task<Result<Guid>> TryAsync(params RouteStage[] stages)

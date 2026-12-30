@@ -101,7 +101,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `Templates`, `Composition` | files the server makes: `AwaitsFile` until composed |
   | `Letterheads` | what a text of the editor is printed on, by its type |
   | `Registration` | journals and indexes without gaps |
-  | `Documents/Annulment` | an act the parties sign ends a completed document: `AnnulmentOutcome` on every path that ends a route |
+  | `Documents/Annulment` | an act the parties sign ends a completed document: `RegistrationCompletion.SaveAsync` (or `AnnulmentOutcome`) on every path that ends a route |
   | `Appeals` | citizens' appeals: legal deadlines, returns and extensions, `AppealReader`, `AppealDuties` for the menu, the applicant erased |
   | `Resolutions`, `Acquaintance` | tasks after a document; who has read it |
   | `CaseFiles` | cases, retention, holds, destruction by three people, the check of the kept files |

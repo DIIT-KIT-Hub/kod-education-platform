@@ -37,6 +37,12 @@ public sealed partial class Document
     public bool MayBeRegistered => !IsAnnex && !IsRegistered && Status is not (DocumentStatus.Archived or DocumentStatus.Annulled) && !IsNumberPrinted;
 
     /// <summary>
+    /// Gets a value indicating whether the files stay as they were received: a journal holds the incoming document with its
+    /// annexes (asked of the main one).
+    /// </summary>
+    internal bool KeepsReceivedFiles => IsRegistered && Flow == DocumentFlow.Incoming;
+
+    /// <summary>
     /// Gets a value indicating whether the file the cabinet made prints the number and may not be made anew any more.
     /// </summary>
     private bool IsNumberPrinted => IsComposed && RegistrationNumber is not null && Status is not (DocumentStatus.Draft or DocumentStatus.Rejected);
@@ -141,7 +147,7 @@ public sealed partial class Document
     /// </summary>
     private void EnsureFileMayChange()
     {
-        if (IsRegistered && Flow == DocumentFlow.Incoming)
+        if (KeepsReceivedFiles)
         {
             throw new DomainException(Texts.T("Файл зареєстрованого вхідного документа не можна замінити."));
         }

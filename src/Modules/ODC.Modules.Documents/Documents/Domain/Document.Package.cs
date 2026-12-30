@@ -165,6 +165,14 @@ public sealed partial class Document
     }
 
     /// <summary>
+    /// Whether a signature that stands is what a place on the route asks for.
+    /// </summary>
+    /// <param name="place">The place of a person.</param>
+    /// <returns><see langword="true"/> when the next sending asks nothing of them on this document.</returns>
+    internal bool IsSignedBy(RouteParticipant place)
+        => _signatures.Exists(s => s.StepUserId == place.UserId && RouteRules.RoleOf(s.Kind) == place.Role);
+
+    /// <summary>
     /// The steps addressed to positions and groups up to a stage whose people are not known yet.
     /// </summary>
     /// <param name="stage">The stage the package has reached, or <see langword="null"/> at the end of its route.</param>

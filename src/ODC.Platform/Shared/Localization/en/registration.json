@@ -10,6 +10,7 @@
   "Архівний документ не реєструють.": "An archived document cannot be registered.",
   "Цей журнал веде документи іншого напряму. Оберіть інший журнал.": "This journal is for another kind of correspondence. Choose another journal.",
   "Номер цього документа вже надруковано в його файлі, тому змінити його реєстрацією не можна.": "The number of this document is already printed in its file, so registration cannot change it.",
+  "Додаток зареєстрованого вхідного документа не можна ні замінити, ні вилучити.": "An annex of a registered incoming document can be neither replaced nor removed.",
   "Файл зареєстрованого вхідного документа не можна замінити.": "The file of a registered incoming document cannot be replaced.",
   "Зареєстрований документ не можна видалити — його можна лише архівувати.": "A registered document cannot be deleted, only archived.",
   "Напрям документів": "Kind of correspondence",

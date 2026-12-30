@@ -31,6 +31,20 @@ internal sealed class DocumentAnnexes(OrganizationDbContext db, ICurrentUser cur
     public static Error NotFound() => Error.NotFound(Texts.T("Додаток не знайдено."));
 
     /// <summary>
+    /// Refuses to replace the file of an annex, or to take the annex off, once a journal holds the incoming document it was
+    /// received with.
+    /// </summary>
+    /// <param name="package">The document with its annexes.</param>
+    /// <returns>The refusal, or <see langword="null"/> when the annexes may change.</returns>
+    public static Error? CheckReceived(DocumentPackage package)
+    {
+        ArgumentNullException.ThrowIfNull(package);
+        return package.Main.KeepsReceivedFiles
+            ? Error.Validation(Texts.T("Додаток зареєстрованого вхідного документа не можна ні замінити, ні вилучити."))
+            : null;
+    }
+
+    /// <summary>
     /// Checks an uploaded file by the rules of every document file: its type, size and first bytes.
     /// </summary>
     /// <param name="file">The file.</param>

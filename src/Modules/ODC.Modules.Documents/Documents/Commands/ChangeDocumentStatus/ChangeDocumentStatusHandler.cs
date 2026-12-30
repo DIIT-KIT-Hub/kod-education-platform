@@ -85,7 +85,7 @@ internal sealed class ChangeDocumentStatusHandler(
                 }
 
                 decision = decided.Value;
-                return await CheckRouteAsync(package.Main, decision, cancellationToken) ?? await CheckLimitsAsync(package.Main, decision, cancellationToken);
+                return await CheckRouteAsync(package, decision, cancellationToken) ?? await CheckLimitsAsync(package.Main, decision, cancellationToken);
             },
             cancellationToken);
         if (result.IsSuccess)
@@ -100,17 +100,25 @@ internal sealed class ChangeDocumentStatusHandler(
     }
 
     /// <summary>
-    /// Checks the people a decision puts back on the route: they were left out of the last sending, so nobody has asked since whether
-    /// they may still take part.
+    /// Checks everybody the document would wait for or tell, as its creation and its change do: a draft may have waited while
+    /// somebody it names left or lost the permission, and a condition may put back people the last sending left out. Whoever
+    /// signed every document of the package already is asked nothing more.
     /// </summary>
-    /// <param name="document">The main document.</param>
+    /// <param name="package">The document with its annexes.</param>
     /// <param name="decision">Which stages the document goes along, or <see langword="null"/> without conditional ones.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The refusal, or <see langword="null"/>.</returns>
-    private async Task<Error?> CheckRouteAsync(Document document, RouteDecision? decision, CancellationToken cancellationToken)
+    private async Task<Error?> CheckRouteAsync(DocumentPackage package, RouteDecision? decision, CancellationToken cancellationToken)
     {
-        var added = (decision?.Participants ?? []).Where(p => p.IsPerson && !document.Signers.Any(s => s.UserId == p.UserId)).ToList();
-        return added.Count == 0 ? null : await desk.CheckParticipantsAsync(added, document.OrganizationUnitId, cancellationToken);
+        var document = package.Main;
+        if (!document.IsEditable)
+        {
+            return null;
+        }
+
+        var route = decision?.Participants ?? document.WholeRoute().SelectMany(static s => s.Participants);
+        var asked = route.Where(p => p.IsPerson && !package.Documents.All(d => d.IsSignedBy(p))).ToList();
+        return asked.Count == 0 ? null : await desk.CheckParticipantsAsync(asked, document.OrganizationUnitId, cancellationToken);
     }
 
     /// <summary>

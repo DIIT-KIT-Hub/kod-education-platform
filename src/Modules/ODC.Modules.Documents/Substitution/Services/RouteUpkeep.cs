@@ -6,10 +6,12 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
+using ODC.Modules.Documents.Registration.Services;
 using ODC.Modules.Documents.Substitution.Domain;
 using ODC.Modules.Documents.Substitution.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Auditing;
 
 namespace ODC.Modules.Documents.Substitution.Services;
 
@@ -21,8 +23,16 @@ namespace ODC.Modules.Documents.Substitution.Services;
 /// <param name="db">The organization's database.</param>
 /// <param name="domainEvents">Raises the events (the outbox takes them with the save).</param>
 /// <param name="addressing">Finds the people of the steps.</param>
+/// <param name="registration">Saves a route that went on; a document whose route ended so gets the number it waited for.</param>
+/// <param name="audit">The audit trail.</param>
 /// <param name="timeProvider">The clock.</param>
-internal sealed class RouteUpkeep(OrganizationDbContext db, DomainEvents domainEvents, RouteAddressing addressing, TimeProvider timeProvider)
+internal sealed class RouteUpkeep(
+    OrganizationDbContext db,
+    DomainEvents domainEvents,
+    RouteAddressing addressing,
+    RegistrationCompletion registration,
+    IAuditLogger audit,
+    TimeProvider timeProvider)
 {
     /// <summary>
     /// How many absences and how many documents one round takes; the rest waits for the next one.
@@ -178,13 +188,14 @@ internal sealed class RouteUpkeep(OrganizationDbContext db, DomainEvents domainE
             package.Main.AnnounceHandover(package.Main.AuthorId);
             try
             {
-                await db.SaveChangesAsync(cancellationToken);
+                await registration.SaveAsync(package, cancellationToken);
                 filled++;
             }
             catch (DbUpdateConcurrencyException)
             {
                 // Somebody changed the document at the same moment, or another server filled the step: the next round looks again.
                 db.DiscardChanges();
+                audit.Discard();
             }
         }
 

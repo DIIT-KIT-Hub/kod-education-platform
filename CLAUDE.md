@@ -2380,7 +2380,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   waiting for someone who may not sign would never end); the others need `documents.view`
   (`DocumentService.PermissionOf`). Ask `Document.IsAwaiting(userId, role)` with the role, or an approver would be let to
   the signing turn. A route ends `Signed` when it has a signer or a seal, else `Approved` (a status that promises no signature); a
-  document is sent only when somebody is waited for. Sent again, it keeps the signatures of an unchanged file and asks
+  document is sent only when somebody is waited for, and only while everybody it would ask may still take part. Sent again, it keeps the signatures of an unchanged file and asks
   every approval and acknowledgement anew; a signature of a person who is no `Sign` participant any more is annulled (the
   whole cumulative chain). The entities keep their former names (`DocumentSigner`, `SavedRouteSigner`,
   `SentVersionSigner`) with `Role` and `Stage`.
@@ -2488,8 +2488,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   deleted. Its author or manager (`documents.create`, never a guest) gives a reason, and the cabinet sends an **act**, a text file
   and a document of its own, to the parties: everybody who signed as `Sign`, invited people too, or everybody who approved a
   document of status `Approved`; keepers of the seal are no parties. The save of the last signature annuls the original with its
-  annexes; a refusal or withdrawal leaves it in force. **Whatever may end a route calls `AnnulmentOutcome.SettleAsync` before its
-  save** (signatures and approvals through `RegistrationCompletion`). An imported document, an act, an annex alone, an archived
+  annexes; a refusal or withdrawal leaves it in force. **Whatever may end a route saves through
+  `RegistrationCompletion.SaveAsync`**, which calls `AnnulmentOutcome.SettleAsync` and gives the document the number it waited for
+  (signatures, those of invited people too, approvals, `RouteUpkeep`); a refusal or a withdrawal calls `SettleAsync` before its
+  own save. An imported document, an act, an annex alone, an archived
   document and one whose case is in a destruction act are refused; 409 `annulment_in_progress`,
   `annulment_parties_unavailable`, `annulment_limit` (`Documents:Annulment:AttemptsPerDocument`, 5). The reason is masked in the audit
   trail (`documents.annulment-started`, `-declined`, `documents.annulled`); the public page tells only `annulledAt`. Both pointers
