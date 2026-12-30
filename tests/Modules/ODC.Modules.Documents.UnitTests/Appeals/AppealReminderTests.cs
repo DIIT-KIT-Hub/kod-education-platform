@@ -13,6 +13,8 @@ using ODC.Modules.Documents.Documents.Deadlines.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.EventHandlers;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Access;
+using ODC.SharedKernel.Access;
 
 namespace ODC.Modules.Documents.UnitTests.Appeals;
 
@@ -196,6 +198,39 @@ public sealed class AppealReminderTests(PostgresDatabase database) : AppealTestB
         Assert.Empty(await UnreadAsync());
         At(24, 9);
         Assert.Empty(await RemindAsync());
+    }
+
+    [Fact]
+    public async Task A_registrar_who_moved_to_another_unit_is_no_manager_of_the_appeal()
+    {
+        // Review R2-E04: manager HR registered the appeal in HR and works in a unit of the subsidiary now.
+        var id = await TakeAsync(ManagerHr, Received(World.World.AHr));
+        Assert.Equal([ManagerHr.Id], await ManagersAsync(id));
+        var (person, elsewhere) = (ManagerHr.Id, World.World.SDev.Id);
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.StaffPositions.Where(p => p.UserId == person).ExecuteUpdateAsync(s => s.SetProperty(static p => p.OrganizationUnitId, elsewhere), Token);
+        }
+
+        Assert.Equal([Manager.Id], await ManagersAsync(id));
+
+        // Without anybody whose role grants it there, whoever holds it personally is told.
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.StaffPositions.Where(p => p.UserId == Manager.Id).ExecuteUpdateAsync(s => s.SetProperty(static p => p.OrganizationUnitId, elsewhere), Token);
+            var reader = await db.Members.Include(static m => m.PermissionOverrides).SingleAsync(m => m.Id == ViewerHr.Id, Token);
+            reader.SetPermissionOverrides([Permissions.Appeals.Manage], []);
+            await db.SaveChangesAsync(Token);
+        }
+
+        Assert.Equal([ViewerHr.Id], await ManagersAsync(id));
+    }
+
+    private async Task<IReadOnlyList<Guid>> ManagersAsync(Guid id)
+    {
+        await using var db = World.OpenContext();
+        var facts = await new ODC.Modules.Documents.PublicApi.AppealFacts(db, new Catalog(World.World.Master), World.Clock).GetAsync(id, Token);
+        return facts!.Managers;
     }
 
     private void At(int day, int hour) => World.Clock.Now = new DateTimeOffset(2026, 11, day, hour, 30, 0, TimeSpan.FromHours(2)).ToUniversalTime();

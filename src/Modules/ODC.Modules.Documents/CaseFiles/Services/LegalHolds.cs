@@ -33,6 +33,22 @@ internal sealed class LegalHolds(OrganizationDbContext db)
     }
 
     /// <summary>
+    /// The documents a hold in force covers: by the case they lie in, or one placed on any document of their package.
+    /// </summary>
+    /// <returns>The identifiers of the documents.</returns>
+    public IQueryable<Guid> HeldDocuments()
+    {
+        var cases = HeldCases();
+        var documents = db.Documents;
+        var packages = db.LegalHolds
+            .Where(static h => h.LiftedAt == null && h.DocumentId != null)
+            .Join(documents, static h => h.DocumentId!.Value, static d => d.Id, static (h, d) => d.PackageId ?? d.Id);
+        return documents
+            .Where(d => (d.CaseFileId != null && cases.Contains(d.CaseFileId.Value)) || packages.Contains(d.PackageId ?? d.Id))
+            .Select(static d => d.Id);
+    }
+
+    /// <summary>
     /// Finds a hold that forbids to destroy any of the cases.
     /// </summary>
     /// <param name="caseIds">The cases.</param>

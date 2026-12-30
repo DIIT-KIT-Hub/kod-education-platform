@@ -31,5 +31,5 @@ internal sealed class CloseAppealEndpoint : IEndpoint
         AppealClosingRequestDto body,
         IRequestHandler<CloseAppealCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new CloseAppealCommand(id, body.Outcome!.Value, body.AnsweredOn, body.Note, body.Revision!.Value), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new CloseAppealCommand(id, body.Outcome!.Value, body.AnsweredOn, body.Note, body.Revision!.Value, body.AnsweredTime), cancellationToken)).ToNoContent();
 }

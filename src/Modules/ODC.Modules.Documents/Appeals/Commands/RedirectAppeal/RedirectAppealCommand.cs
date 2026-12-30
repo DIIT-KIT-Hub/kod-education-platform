@@ -14,5 +14,6 @@ namespace ODC.Modules.Documents.Appeals.Commands.RedirectAppeal;
 /// <param name="InformedOn">The day the applicant was told.</param>
 /// <param name="Note">Why the matter is not the organization's.</param>
 /// <param name="Revision">The revision that was shown.</param>
+/// <param name="Time">The Kyiv time it was sent on; an urgent request needs it.</param>
 [RequirePermission(Permissions.Appeals.Manage)]
-public sealed record RedirectAppealCommand(Guid Id, string Addressee, DateOnly Day, DateOnly InformedOn, string Note, int Revision) : ICommand<Result>;
+public sealed record RedirectAppealCommand(Guid Id, string Addressee, DateOnly Day, DateOnly InformedOn, string Note, int Revision, TimeOnly? Time = null) : ICommand<Result>;

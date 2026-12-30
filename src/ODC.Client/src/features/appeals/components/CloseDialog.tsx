@@ -13,14 +13,15 @@ import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
 import { Select } from "@/shared/ui/Select";
 import { Textarea } from "@/shared/ui/Textarea";
+import { TextInput } from "@/shared/ui/TextInput";
 import { appealsApi } from "@/features/appeals/api/appealsApi";
 import { useAppealChange } from "@/features/appeals/hooks/useAppealChange";
-import { appealOutcomes, maxNoteLength } from "@/features/appeals/lib/appeals";
+import { appealOutcomes, maxNoteLength, timeOf } from "@/features/appeals/lib/appeals";
 import type { AppealChangeProps } from "./AssignDialog";
 
 /**
  * Closes an appeal with its outcome. One without a signed answer document also needs the day of the answer and how it was
- * given.
+ * given, an urgent request the time too: its term is counted in hours.
  * @param props The props.
  * @returns The dialog.
  */
@@ -29,6 +30,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
     const run = useAppealChange();
     const today = kyivDay(new Date());
     const isAnswered = appeal.state === "Answered";
+    const needsTime = appeal.isUrgent && !isAnswered;
     const schema = z.object({
         outcome: z.string().min(1, t`Оберіть підсумок розгляду.`),
         answeredOn: z
@@ -38,6 +40,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
                 (day) => isAnswered || day === "" || (day >= appeal.receivedOn && day <= today),
                 t`Оберіть день між надходженням звернення та сьогодні.`,
             ),
+        answeredTime: z.string().refine((time) => !needsTime || time !== "", t`Вкажіть час відповіді.`),
         note: z
             .string()
             .trim()
@@ -46,7 +49,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
     });
     const { control, register, handleSubmit, formState } = useForm({
         resolver: zodResolver(schema),
-        defaultValues: { outcome: "", answeredOn: isAnswered ? "" : today, note: "" },
+        defaultValues: { outcome: "", answeredOn: isAnswered ? "" : today, answeredTime: "", note: "" },
     });
 
     /**
@@ -59,6 +62,7 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
                 appealsApi.close(appeal.id, {
                     outcome: form.outcome as AppealOutcome,
                     answeredOn: isAnswered ? null : form.answeredOn,
+                    answeredTime: needsTime ? timeOf(form.answeredTime) : null,
                     note: form.note || null,
                     revision: appeal.revision,
                 }),
@@ -118,6 +122,16 @@ export function CloseDialog({ appeal, open, onClose }: AppealChangeProps) {
                                 )}
                             />
                         )}
+                    </Field>
+                )}
+                {needsTime && (
+                    <Field
+                        label={t`Час відповіді`}
+                        required
+                        hint={t`Строк термінового запиту рахується в годинах.`}
+                        error={formState.errors.answeredTime?.message}
+                    >
+                        {(ids) => <TextInput {...ids} {...register("answeredTime")} type="time" />}
                     </Field>
                 )}
                 <Field

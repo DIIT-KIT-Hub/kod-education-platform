@@ -13,7 +13,7 @@ import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { appealsApi } from "@/features/appeals/api/appealsApi";
 import { useAppealChange } from "@/features/appeals/hooks/useAppealChange";
-import { isAfterTerm, maxNoteLength } from "@/features/appeals/lib/appeals";
+import { isAfterTerm, maxNoteLength, timeOf } from "@/features/appeals/lib/appeals";
 import type { AppealChangeProps } from "./AssignDialog";
 
 /** The longest name of the body an appeal is sent to (matches Appeal.BodyMaxLength). */
@@ -21,7 +21,7 @@ const maxAddressee = 300;
 
 /**
  * Records that an appeal was sent to the body it concerns, which ends the work on it. A day after the term is a warning, not
- * a refusal: the register shows what happened.
+ * a refusal: the register shows what happened. An urgent request needs the time too, since its term is counted in hours.
  * @param props The props.
  * @returns The dialog.
  */
@@ -53,6 +53,7 @@ export function RedirectDialog({ appeal, open, onClose }: AppealChangeProps) {
             .string()
             .min(1, t`Вкажіть день пересилання.`)
             .refine(isPossible, outOfRange),
+        time: z.string().refine((time) => !appeal.isUrgent || time !== "", t`Вкажіть час пересилання.`),
         informedOn: z
             .string()
             .min(1, t`Вкажіть, коли повідомили заявника.`)
@@ -65,7 +66,7 @@ export function RedirectDialog({ appeal, open, onClose }: AppealChangeProps) {
     });
     const { control, register, handleSubmit, formState } = useForm({
         resolver: zodResolver(schema),
-        defaultValues: { addressee: "", day: today, informedOn: today, note: "" },
+        defaultValues: { addressee: "", day: today, time: "", informedOn: today, note: "" },
     });
     const day = useWatch({ control, name: "day" });
     const warning = isAfterTerm(day, redirectBy)
@@ -82,6 +83,7 @@ export function RedirectDialog({ appeal, open, onClose }: AppealChangeProps) {
                 appealsApi.redirect(appeal.id, {
                     addressee: form.addressee,
                     day: form.day,
+                    time: appeal.isUrgent ? timeOf(form.time) : null,
                     informedOn: form.informedOn,
                     note: form.note,
                     revision: appeal.revision,
@@ -125,6 +127,16 @@ export function RedirectDialog({ appeal, open, onClose }: AppealChangeProps) {
                         />
                     )}
                 </Field>
+                {appeal.isUrgent && (
+                    <Field
+                        label={t`Час пересилання`}
+                        required
+                        hint={t`Строк термінового запиту рахується в годинах.`}
+                        error={formState.errors.time?.message}
+                    >
+                        {(ids) => <TextInput {...ids} {...register("time")} type="time" />}
+                    </Field>
+                )}
                 <Field
                     label={t`Коли повідомили заявника`}
                     required

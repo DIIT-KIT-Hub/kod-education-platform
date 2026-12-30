@@ -21,7 +21,7 @@ internal sealed class CloseAppealHandler(AppealDesk desk) : IRequestHandler<Clos
             AuditActions.AppealClosed,
             change =>
             {
-                change.Appeal.Close(request.Outcome, request.AnsweredOn, request.Note, change.UserId, change.Moment);
+                change.Appeal.Close(request.Outcome, request.AnsweredOn, request.Note, change.UserId, change.Moment, request.AnsweredTime);
                 return Task.FromResult<Error?>(null);
             },
             cancellationToken);

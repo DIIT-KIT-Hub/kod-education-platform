@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { authContextQuery } from "@/shared/session/session";
 import { makeAuthContext, type Schemas } from "@/test/factories";
@@ -111,6 +111,32 @@ describe("AppealPage", () => {
         await user.click(dialog.getByRole("button", { name: "Закрити звернення" }));
 
         await waitFor(() => expect(closed[0]?.body).toMatchObject({ outcome: "Explained", note: "Телефоном", revision: 3 }));
+    });
+
+    it("asks for the time an urgent request was answered or sent on", async () => {
+        const closed = mockApi("post", "/api/v1/appeals/{id}/closing");
+        const redirected = mockApi("post", "/api/v1/appeals/{id}/redirection");
+        const { user } = renderAppeal(makeAppeal({ kind: "InformationRequest", isUrgent: true }));
+        await user.click(await screen.findByRole("button", { name: "Закрити звернення" }));
+        const closing = within(await screen.findByRole("dialog"));
+        await chooseOption(user, "Підсумок розгляду", "Надано роз'яснення");
+        await user.type(closing.getByLabelText(/Як надали відповідь/), "Телефоном");
+        await user.click(closing.getByRole("button", { name: "Закрити звернення" }));
+        expect(await closing.findByText("Вкажіть час відповіді.")).toBeInTheDocument();
+        expect(closed).toHaveLength(0);
+
+        fireEvent.change(closing.getByLabelText(/Час відповіді/), { target: { value: "09:30" } });
+        await user.click(closing.getByRole("button", { name: "Закрити звернення" }));
+        await waitFor(() => expect(closed[0]?.body).toMatchObject({ answeredTime: "09:30:00", revision: 3 }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+        await user.click(screen.getByRole("button", { name: "Переслати за належністю" }));
+        const sending = within(await screen.findByRole("dialog"));
+        await user.type(sending.getByLabelText(/Кому переслано/), "Міська рада");
+        await user.type(sending.getByLabelText(/Чому це питання не Ваше/), "Дорога належить місту");
+        fireEvent.change(sending.getByLabelText(/Час пересилання/), { target: { value: "10:15" } });
+        await user.click(sending.getByRole("button", { name: "Записати пересилання" }));
+        await waitFor(() => expect(redirected[0]?.body).toMatchObject({ time: "10:15:00", revision: 3 }));
     });
 
     it("returns an appeal to the applicant and warns about a late day", async () => {

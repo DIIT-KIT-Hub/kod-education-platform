@@ -19,7 +19,8 @@ internal sealed class EraseAppealApplicantEndpoint : IEndpoint
             .RequireRateLimiting(AppealRateLimitPolicies.Appeals);
 
     /// <summary>
-    /// Erases the personal data of the applicant (403 <c>step_up_required</c> without a fresh confirmation).
+    /// Erases the personal data of the applicant (403 <c>step_up_required</c> without a fresh confirmation, 409 <c>legal_hold</c>
+    /// while a legal hold covers a document of the appeal).
     /// </summary>
     /// <param name="id">The appeal.</param>
     /// <param name="body">What the user entered.</param>

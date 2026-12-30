@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Persistence;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Domain.Audit;
@@ -9,7 +10,8 @@ namespace ODC.Modules.Documents.Appeals.Services;
 
 /// <summary>
 /// Marks the appeals whose answer is signed as answered (scoped): as soon as the route of the document ends, and once more
-/// with every round of the reminders, so an answer chosen at the very moment of the last signature is not missed.
+/// with every round of the reminders, so an answer chosen at the very moment of the last signature is not missed. A refused
+/// document ends its route too, but answers nothing.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">Audits the change.</param>
@@ -29,11 +31,16 @@ internal sealed class AppealAnswers(OrganizationDbContext db, AppealDesk desk, T
     /// <returns>How many appeals are answered now.</returns>
     public async Task<int> SettleAsync(Guid? documentId, CancellationToken cancellationToken)
     {
-        var documents = db.Documents;
+        // A refusal sets the moment the route ended as well, so the state decides (review R9-E01).
+        var answers = db.Documents.Where(static d => d.CompletedAt != null
+            && (d.Status == DocumentStatus.Signed
+                || d.Status == DocumentStatus.Approved
+                || d.ArchivedFrom == DocumentStatus.Signed
+                || d.ArchivedFrom == DocumentStatus.Approved));
         var appeals = await db.Appeals
             .Where(a => a.State == AppealState.Registered || a.State == AppealState.InWork || a.State == AppealState.Extended)
             .Where(a => a.AnswerDocumentId != null && (documentId == null || a.AnswerDocumentId == documentId))
-            .Where(a => documents.Any(d => d.Id == a.AnswerDocumentId && d.CompletedAt != null))
+            .Where(a => answers.Any(d => d.Id == a.AnswerDocumentId))
             .OrderBy(static a => a.Id)
             .Take(BatchSize)
             .ToListAsync(cancellationToken);
@@ -43,9 +50,9 @@ internal sealed class AppealAnswers(OrganizationDbContext db, AppealDesk desk, T
         }
 
         var ids = appeals.Select(static a => a.AnswerDocumentId!.Value).Distinct().ToList();
-        var completed = await documents.AsNoTracking()
+        var completed = await answers.AsNoTracking()
             .IgnoreAutoIncludes()
-            .Where(d => ids.Contains(d.Id) && d.CompletedAt != null)
+            .Where(d => ids.Contains(d.Id))
             .ToDictionaryAsync(static d => d.Id, static d => d.CompletedAt!.Value, cancellationToken);
         var moment = timeProvider.GetUtcNow();
         var answered = 0;

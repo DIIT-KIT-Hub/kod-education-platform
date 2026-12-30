@@ -13,10 +13,13 @@ using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Queries.FindAppealDuplicates;
 using ODC.Modules.Documents.Appeals.Services;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Dtos;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Appeals;
@@ -231,6 +234,131 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
     }
 
     [Fact]
+    public async Task A_refused_document_answers_nothing()
+    {
+        // Review R9-E01: a refusal ends the route like the last signature does.
+        var id = await TakeAsync(Manager, Received(World.World.A, World.AuthorA));
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        Assert.True((await LinkAsync(World.AuthorA, id, document)).IsSuccess);
+
+        await RefuseAsync(document, World.SignerA);
+        await SettleAsync();
+
+        var card = await CardAsync(Manager, id);
+        Assert.Equal(AppealState.InWork, card.State);
+        Assert.Null(card.AnsweredOn);
+        Assert.DoesNotContain(AuditActions.AppealAnswered, World.Audit.Actions());
+
+        // Corrected and signed, it does answer.
+        Pass(TimeSpan.FromMinutes(1));
+        await CorrectAsync(document, "Відповідь", submit: true, World.SignerA);
+        Assert.True((await SignAsync(World.SignerA, document)).IsSuccess);
+        await SettleAsync();
+        Assert.Equal(AppealState.Answered, (await CardAsync(Manager, id)).State);
+    }
+
+    [Fact]
+    public async Task A_document_refused_before_it_is_chosen_answers_nothing_even_in_the_archive()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A));
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        await RefuseAsync(document, World.SignerA);
+
+        Assert.True((await LinkAsync(Manager, id, document)).IsSuccess);
+        Assert.Equal(AppealState.Registered, (await CardAsync(Manager, id)).State);
+
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
+                static s => s.SetProperty(static d => d.Status, DocumentStatus.Archived).SetProperty(static d => d.ArchivedFrom, DocumentStatus.Rejected),
+                Token);
+        }
+
+        await SettleAsync();
+        Assert.Equal(AppealState.Registered, (await CardAsync(Manager, id)).State);
+        Assert.True((await LinkAsync(Manager, id, document)).IsSuccess);
+        Assert.Equal(AppealState.Registered, (await CardAsync(Manager, id)).State);
+    }
+
+    [Fact]
+    public async Task An_annulled_document_is_no_answer_and_an_archived_signed_one_is()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A));
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        Assert.True((await SignAsync(World.SignerA, document)).IsSuccess);
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
+                static s => s.SetProperty(static d => d.Status, DocumentStatus.Annulled).SetProperty(static d => d.AnnulledAt, static d => d.CompletedAt),
+                Token);
+        }
+
+        Assert.Equal(ErrorType.Validation, (await LinkAsync(Manager, id, document)).Failure());
+
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
+                static s => s
+                    .SetProperty(static d => d.Status, DocumentStatus.Archived)
+                    .SetProperty(static d => d.ArchivedFrom, DocumentStatus.Signed)
+                    .SetProperty(static d => d.AnnulledAt, (DateTimeOffset?)null),
+                Token);
+        }
+
+        Assert.True((await LinkAsync(Manager, id, document)).IsSuccess);
+        Assert.Equal(AppealState.Answered, (await CardAsync(Manager, id)).State);
+    }
+
+    [Fact]
+    public async Task A_document_signed_elsewhere_or_before_the_receipt_is_no_answer()
+    {
+        // Review R9-E08: the first one would never be signed here, the second answered before anybody asked.
+        var imported = await RegisterAsync(submit: false, World.SignerA);
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.Documents.Where(d => d.Id == imported).ExecuteUpdateAsync(
+                static s => s.SetProperty(static d => d.Status, DocumentStatus.Signed).SetProperty(static d => d.Origin, DocumentOrigin.Imported),
+                Token);
+        }
+
+        var older = await RegisterAsync(submit: true, World.SignerA);
+        Assert.True((await SignAsync(World.SignerA, older)).IsSuccess);
+        Pass(TimeSpan.FromDays(1));
+        var id = await TakeAsync(Manager, Received(World.World.A) with { ReceivedOn = Today.AddDays(1) });
+
+        Assert.Equal(ErrorType.Validation, (await LinkAsync(Manager, id, imported)).Failure());
+        Assert.Equal(ErrorType.Validation, (await LinkAsync(Manager, id, older)).Failure());
+        var card = await CardAsync(Manager, id);
+        Assert.Equal(AppealState.Registered, card.State);
+        Assert.Null(card.Answer);
+    }
+
+    [Fact]
+    public async Task An_urgent_request_is_closed_and_sent_on_with_the_time_it_was_done()
+    {
+        // Review R9-E12: its deadline is counted in hours, so the day alone made an answer in time a late one.
+        var urgent = Received(World.World.A, kind: AppealKind.InformationRequest) with { IsUrgent = true, ReceivedOn = Today.AddDays(-1), ReceivedTime = new TimeOnly(10, 0) };
+        var answered = await TakeAsync(Manager, urgent);
+        var late = await TakeAsync(Manager, urgent);
+        var sent = await TakeAsync(Manager, urgent);
+
+        // The deadline is the next day at ten in the morning; the answers are written down in the evening.
+        World.Clock.Now = new DateTimeOffset(2026, 10, 22, 17, 0, 0, TimeSpan.Zero);
+        var day = Today.AddDays(1);
+        Assert.Equal(ErrorType.Validation, (await CloseAsync(Manager, answered, day)).Failure());
+        Assert.Equal(ErrorType.Validation, (await CloseAsync(answered, Today.AddDays(-1), new TimeOnly(9, 59))).Failure());
+        Assert.Equal(ErrorType.Validation, (await CloseAsync(answered, day, new TimeOnly(20, 1))).Failure());
+        Assert.True((await CloseAsync(answered, day, new TimeOnly(9, 30))).IsSuccess);
+        Assert.True((await CloseAsync(late, day, new TimeOnly(10, 1))).IsSuccess);
+        Assert.Equal(ErrorType.Validation, (await RedirectAsync(sent, day)).Failure());
+        Assert.True((await RedirectAsync(sent, day, new TimeOnly(9, 30))).IsSuccess);
+
+        Assert.True((await CardAsync(Manager, answered)).IsInTime);
+        Assert.False((await CardAsync(Manager, late)).IsInTime);
+        Assert.True((await CardAsync(Manager, sent)).IsInTime);
+    }
+
+    [Fact]
     public async Task A_received_document_is_no_answer()
     {
         var id = await TakeAsync(Manager, Received(World.World.A));
@@ -301,6 +429,18 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
     private async Task<Result> ShortenAsync(Guid id, DateOnly dueOn)
         => await Member(Manager).SendAsync(new ShortenAppealCommand(id, dueOn, "Прохання заявника", await AppealRevisionAsync(id)));
 
-    private async Task<Result> RedirectAsync(Guid id, DateOnly day)
-        => await Member(Manager).SendAsync(new RedirectAppealCommand(id, "Міська рада", day, day, "Дорога належить місту", await AppealRevisionAsync(id)));
+    private async Task<Result> RedirectAsync(Guid id, DateOnly day, TimeOnly? time = null)
+        => await Member(Manager).SendAsync(new RedirectAppealCommand(id, "Міська рада", day, day, "Дорога належить місту", await AppealRevisionAsync(id), time));
+
+    private async Task<Result> CloseAsync(Guid id, DateOnly answeredOn, TimeOnly time)
+        => await Member(Manager).SendAsync(new CloseAppealCommand(id, AppealOutcome.Satisfied, answeredOn, "Телефоном", await AppealRevisionAsync(id), time));
+
+    private async Task<Result> LinkAsync(User actor, Guid id, Guid document)
+        => await Member(actor).SendAsync(new LinkAppealAnswerCommand(id, document, await AppealRevisionAsync(id)));
+
+    private async Task SettleAsync()
+    {
+        await using var db = World.OpenContext();
+        _ = await World.As(Manager, db).Get<AppealAnswers>().SettleAsync(null, Token);
+    }
 }

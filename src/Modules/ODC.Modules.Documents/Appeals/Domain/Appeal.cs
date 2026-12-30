@@ -695,7 +695,8 @@ public sealed class Appeal : AuditableEntity
     /// <param name="calendar">The working days.</param>
     /// <param name="actorId">Who sends it on.</param>
     /// <param name="moment">When it is recorded.</param>
-    internal void Redirect(string addressee, DateOnly day, DateOnly informedOn, string note, WorkCalendar calendar, Guid actorId, DateTimeOffset moment)
+    /// <param name="time">The Kyiv time it was sent on; an urgent request needs it.</param>
+    internal void Redirect(string addressee, DateOnly day, DateOnly informedOn, string note, WorkCalendar calendar, Guid actorId, DateTimeOffset moment, TimeOnly? time = null)
     {
         EnsureOpen();
         EnsureNoAnswer();
@@ -703,11 +704,12 @@ public sealed class Appeal : AuditableEntity
         CheckPast(informedOn, moment, Texts.T("День, коли повідомили заявника, має бути між надходженням звернення та сьогодні."));
         var body = Guard.Text(addressee, BodyMaxLength, "Кому переслано");
         var text = Guard.Text(note, NoteMaxLength, "Чому це питання не ваше");
+        var fulfilled = MomentOf(day, time, moment);
         var last = AppealDeadlines.EndOf(AppealDeadlines.RedirectBy(Kind, ReceivedOn, calendar)).At;
         RedirectedTo = body;
         RedirectedOn = day;
         RedirectInformedOn = informedOn;
-        FulfilledAt = EndOrNow(day, moment);
+        FulfilledAt = fulfilled;
 
         // The hours of an urgent request go on until it is sent on.
         FinishBy = IsUrgent && DueAt < last ? DueAt : last;
@@ -720,12 +722,17 @@ public sealed class Appeal : AuditableEntity
     /// Names the document that answers it. One that is signed already answers it at once; another one as soon as it is.
     /// </summary>
     /// <param name="documentId">The document.</param>
-    /// <param name="completedAt">When its route was completed.</param>
+    /// <param name="completedAt">When its route was completed; nothing while it is not signed or approved.</param>
     /// <param name="actorId">Who names it.</param>
     /// <param name="moment">When.</param>
     internal void LinkAnswer(Guid documentId, DateTimeOffset? completedAt, Guid actorId, DateTimeOffset moment)
     {
         EnsureOpen();
+        if (completedAt is { } signed && (DeadlineRules.DayOf(signed) < ReceivedOn || signed < ReceivedAt))
+        {
+            throw new DomainException(Texts.T("Цей документ підписали ще до того, як надійшло звернення, тому відповіддю на нього він бути не може."));
+        }
+
         AnswerDocumentId = documentId;
         Touch(AppealActionKind.AnswerLinked, actorId, moment);
         if (completedAt is { } completed)
@@ -781,7 +788,8 @@ public sealed class Appeal : AuditableEntity
     /// <param name="note">How the answer was given; required without a document.</param>
     /// <param name="actorId">Who closes it.</param>
     /// <param name="moment">When.</param>
-    internal void Close(AppealOutcome outcome, DateOnly? answeredOn, string? note, Guid actorId, DateTimeOffset moment)
+    /// <param name="answeredTime">The Kyiv time of such an answer; an urgent request needs it.</param>
+    internal void Close(AppealOutcome outcome, DateOnly? answeredOn, string? note, Guid actorId, DateTimeOffset moment, TimeOnly? answeredTime = null)
     {
         var text = Guard.OptionalText(note, NoteMaxLength, "Примітка");
         if (outcome == AppealOutcome.Returned)
@@ -799,8 +807,8 @@ public sealed class Appeal : AuditableEntity
             }
 
             CheckPast(day, moment, Texts.T("День відповіді має бути між надходженням звернення та сьогодні."));
+            FulfilledAt = MomentOf(day, answeredTime, moment);
             AnsweredOn = day;
-            FulfilledAt = EndOrNow(day, moment);
         }
 
         Finish(AppealState.Closed, outcome, moment);
@@ -1081,6 +1089,35 @@ public sealed class Appeal : AuditableEntity
         {
             throw new DomainException(Texts.T("Дані заявника вилучено, тому додати документ не можна."));
         }
+    }
+
+    /// <summary>
+    /// The moment something that ends the work was done. The deadline of an urgent request is counted in hours, so its day
+    /// alone would make an answer given in time a late one (review R9-E12).
+    /// </summary>
+    /// <param name="day">The day, checked already.</param>
+    /// <param name="time">The Kyiv time; only an urgent request needs it.</param>
+    /// <param name="moment">Now.</param>
+    /// <returns>The moment.</returns>
+    private DateTimeOffset MomentOf(DateOnly day, TimeOnly? time, DateTimeOffset moment)
+    {
+        if (!IsUrgent)
+        {
+            return EndOrNow(day, moment);
+        }
+
+        if (time is not { } clock)
+        {
+            throw new DomainException(Texts.T("Строк термінового запиту рахується в годинах, тому вкажіть і час."));
+        }
+
+        var at = AppealDeadlines.MomentOf(day, clock);
+        if (at < ReceivedAt || at > moment)
+        {
+            throw new DomainException(Texts.T("Час має бути між надходженням запиту та поточною хвилиною."));
+        }
+
+        return at;
     }
 
     /// <summary>

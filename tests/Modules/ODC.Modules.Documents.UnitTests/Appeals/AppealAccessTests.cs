@@ -10,6 +10,9 @@ using ODC.Modules.Documents.Appeals.Queries.GetAppeal;
 using ODC.Modules.Documents.Appeals.Queries.GetAppealReport;
 using ODC.Modules.Documents.Appeals.Queries.SearchAppeals;
 using ODC.Modules.Documents.Appeals.Services;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Substitution.Domain;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -205,6 +208,33 @@ public sealed class AppealAccessTests(PostgresDatabase database) : AppealTestBas
         Assert.Equal(Applicant, names[open]);
     }
 
+    [Fact]
+    public async Task A_legal_hold_keeps_the_applicant_until_it_is_lifted()
+    {
+        // Review R5-E04: a court asked for the letter, and five years later the name was erased.
+        var letter = await ReceiveAsync("16");
+        var id = await TakeAsync(Manager, Received(World.World.A));
+        Assert.True((await Member(Manager).SendAsync(new LinkAppealFileCommand(id, letter, await AppealRevisionAsync(id)))).IsSuccess);
+        Assert.True((await CloseAsync(Manager, id, Today)).IsSuccess);
+        await using (var db = World.OpenContext())
+        {
+            db.LegalHolds.Add(new LegalHold(null, letter, "Судова справа", Manager.Id, World.Clock.Now));
+            await db.SaveChangesAsync(Token);
+        }
+
+        World.Clock.Now = DocumentWorld.Start.AddYears(6);
+        Assert.Equal(0, await SweepAsync());
+        Assert.Equal(LegalHolds.HeldCode, (await EraseAsync(id)).Error?.Code);
+        Assert.Equal(Applicant, (await CardAsync(Manager, id)).Applicant?.Name);
+
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.LegalHolds.ExecuteUpdateAsync(s => s.SetProperty(static h => h.LiftedAt, World.Clock.Now).SetProperty(static h => h.LiftedById, Manager.Id), Token);
+        }
+
+        Assert.Equal(1, await SweepAsync());
+    }
+
     private static async Task<bool> HasDutyAsync(DocumentWorld.Session person)
         => await person.Get<IEnumerable<IPersonalDuties>>().Single(static d => d.Code == AppealDuties.DutyCode).HasAnyAsync(Token);
 
@@ -221,7 +251,7 @@ public sealed class AppealAccessTests(PostgresDatabase database) : AppealTestBas
     {
         await using var db = World.OpenContext();
         var server = World.As(Manager, db);
-        var retention = new AppealRetention(db, server.Get<AppealDesk>(), server.Get<IAuditLogger>(), Options.Create(new AppealOptions()), World.Clock);
+        var retention = new AppealRetention(db, server.Get<AppealDesk>(), server.Get<LegalHolds>(), server.Get<IAuditLogger>(), Options.Create(new AppealOptions()), World.Clock);
         return await retention.SweepAsync(Token);
     }
 }

@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Appeals.Services;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Platform.Messaging;
@@ -30,14 +31,39 @@ internal sealed class LinkAppealAnswerHandler(AppealDesk desk, DocumentAccess ac
                     return Error.NotFound(Texts.T("Документ не знайдено."));
                 }
 
-                if (reading.Document.Flow == DocumentFlow.Incoming)
+                var document = reading.Document;
+                if (Check(document) is { } refusal)
                 {
-                    return Error.Validation(Texts.T("Відповіддю може бути лише документ організації, а не вхідний."));
+                    return refusal;
                 }
 
-                change.Appeal.LinkAnswer(reading.Document.Id, reading.Document.CompletedAt, change.UserId, change.Moment);
+                // A refused document may still be corrected and signed: until then it answers nothing (review R9-E01).
+                change.Appeal.LinkAnswer(document.Id, document.IsCompleted ? document.CompletedAt : null, change.UserId, change.Moment);
                 return null;
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Refuses a document that can never answer an appeal.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private static Error? Check(Document document)
+    {
+        if (document.Flow == DocumentFlow.Incoming)
+        {
+            return Error.Validation(Texts.T("Відповіддю може бути лише документ організації, а не вхідний."));
+        }
+
+        if (document.AnnulledAt is not null)
+        {
+            return Error.Validation(Texts.T("Цей документ анульовано, тому відповіддю він бути не може. Оберіть інший."));
+        }
+
+        // It never goes along a route here, so the appeal would wait for its signature for ever (review R9-E08).
+        return document.IsImported
+            ? Error.Validation(Texts.T("Цей документ підписали не в кабінеті, тому обрати його відповіддю не можна. Закрийте звернення без документа: вкажіть день відповіді та як її надали."))
+            : null;
     }
 }

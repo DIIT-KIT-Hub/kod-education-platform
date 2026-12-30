@@ -92,6 +92,12 @@
   "Вам передали звернення громадянина": "A citizen's appeal was given to you",
   "Наближається строк відповіді на звернення громадянина": "The deadline for answering a citizen's appeal is near",
   "Строк відповіді на звернення громадянина минув": "The deadline for answering a citizen's appeal has passed",
+  "Цей документ анульовано, тому відповіддю він бути не може. Оберіть інший.": "This document has been annulled, so it cannot be the answer. Choose another one.",
+  "Цей документ підписали не в кабінеті, тому обрати його відповіддю не можна. Закрийте звернення без документа: вкажіть день відповіді та як її надали.": "This document was not signed in the cabinet, so it cannot be chosen as the answer. Close the appeal without a document: enter the day of the answer and how it was given.",
+  "Цей документ підписали ще до того, як надійшло звернення, тому відповіддю на нього він бути не може.": "This document was signed before the appeal was received, so it cannot be the answer to it.",
+  "Строк термінового запиту рахується в годинах, тому вкажіть і час.": "The deadline of an urgent request is counted in hours, so enter the time as well.",
+  "Час має бути між надходженням запиту та поточною хвилиною.": "The time must be between the receipt of the request and the current minute.",
+  "Стерти дані заявника не можна: на документ цього звернення або на його справу діє правова заборона знищення.": "The applicant's data cannot be erased: a legal hold on destruction covers a document of this appeal or its case.",
   "Реєстрація звернень громадян і запитів на інформацію, призначення виконавців, продовження строків, закриття, теми, неробочі дні та вилучення персональних даних.": "Registering citizens' appeals and information requests, assigning executors, extending deadlines, closing, topics, non-working days and erasing personal data.",
   "Перегляд звернень громадян": "View citizens' appeals",
   "Перегляд звернень громадян і звіту про них у підрозділі, де діє посада, та вкладених підрозділах. Дані заявника видно лише за зверненнями, на які відповідає цей підрозділ.": "Viewing citizens' appeals and their report in the unit of the position and the units under it. The applicant's data is shown only for the appeals this unit answers."

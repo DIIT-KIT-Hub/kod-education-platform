@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Substitution.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Access;
@@ -64,7 +65,7 @@ internal sealed class AppealFacts(OrganizationDbContext db, Catalog catalog, Tim
 
     /// <summary>
     /// Who watches over an appeal: of the people who registered and assigned it those who still keep the appeals of its unit,
-    /// else everybody whose position grants it there.
+    /// else everybody who does. Somebody who moved to another unit reads this appeal no longer (review R2-E04).
     /// </summary>
     /// <param name="unitId">The unit that registered the appeal.</param>
     /// <param name="known">Who registered and assigned it.</param>
@@ -72,32 +73,10 @@ internal sealed class AppealFacts(OrganizationDbContext db, Catalog catalog, Tim
     /// <returns>The people.</returns>
     private async Task<IReadOnlyList<Guid>> GetManagersAsync(Guid unitId, IReadOnlyList<Guid> known, CancellationToken cancellationToken)
     {
-        var holders = await (await db.GetMembersWithAsync(catalog, Permissions.Appeals.Manage, cancellationToken))
-            .Where(static m => m.Positions.Any())
-            .Select(static m => m.Id)
-            .ToListAsync(cancellationToken);
-        List<Guid> told = [.. known.Distinct().Intersect(holders)];
-        if (told.Count > 0)
-        {
-            return told;
-        }
-
         // The unit with everything above it: a permission reaches down from the unit of the position.
-        var parents = (await UnitHierarchy.LoadAsync(db, catalog, cancellationToken)).Parents;
-        List<Guid> units = [];
-        for (Guid? unit = unitId; unit is { } id && !units.Contains(id); unit = parents.GetValueOrDefault(id))
-        {
-            units.Add(id);
-        }
-
-        var roles = await catalog.GetRolesAsync(cancellationToken);
-        var granting = roles.Values.Where(static r => r.Permissions.Contains(Permissions.Appeals.Manage)).Select(static r => r.Id).ToList();
-        return await db.StaffPositions.AsNoTracking()
-            .Where(p => units.Contains(p.OrganizationUnitId) && granting.Contains(p.RoleId) && holders.Contains(p.UserId))
-            .Select(static p => p.UserId)
-            .Distinct()
-            .OrderBy(static id => id)
-            .Take(MaxManagers)
-            .ToListAsync(cancellationToken);
+        var units = OrganizationTree.PathTo((await UnitHierarchy.LoadAsync(db, catalog, cancellationToken)).Parents, unitId).ToHashSet();
+        var positions = (await PermissionPosition.FindAsync(db, catalog, Permissions.Appeals.Manage, cancellationToken)).Where(p => units.Contains(p.UnitId)).ToList();
+        List<Guid> told = [.. known.Distinct().Where(id => positions.Exists(p => p.UserId == id))];
+        return told.Count > 0 ? told : PermissionPosition.Choose(positions, MaxManagers);
     }
 }
