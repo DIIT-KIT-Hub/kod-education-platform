@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
@@ -431,6 +432,39 @@ public sealed class DocumentLifecycleTests(PostgresDatabase database) : Document
         Assert.Contains(key, World.Files.Deleted);
         Assert.Contains(AuditActions.DocumentDeleted, World.Audit.Actions());
         Assert.Equal(ErrorType.NotFound, (await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(id))).Failure());
+    }
+
+    [Fact]
+    public async Task A_lost_answer_to_the_commit_creates_one_document()
+    {
+        // Review R9-E09: the strategy ran the body again and registered the same document twice, both naming one file.
+        var lost = new LostCommits(chooses: static db => db.ChangeTracker.Entries<Document>().Any());
+        await using var db = World.OpenContext(lost);
+
+        var id = (await World.As(World.AuthorA, db).SendAsync(Create([World.SignerA], submit: true))).Ok();
+
+        Assert.Equal(1, lost.Count);
+        Assert.Equal([id], await World.Db.Documents.IgnoreAutoIncludes().Select(static d => d.Id).ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Single(World.Files.In("documents"));
+        Assert.Equal(DocumentStatus.InSigning, (await GetAsync(World.AuthorA, id)).Status);
+    }
+
+    [Fact]
+    public async Task A_file_another_document_names_outlives_the_deleted_one()
+    {
+        // Review R9-E09: two documents that named one file; the deletion of the first left the second without it.
+        var first = await CreateAsync(submit: false);
+        var key = World.Files.In("documents").Single();
+        var second = await CreateAsync(submit: false);
+        await World.Db.Database.ExecuteSqlAsync($"UPDATE documents SET file_storage_key = {key} WHERE id = {second}", TestContext.Current.CancellationToken);
+        World.Db.ChangeTracker.Clear();
+
+        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(first))).IsSuccess);
+        Assert.DoesNotContain(key, World.Files.Deleted);
+
+        World.Db.ChangeTracker.Clear();
+        Assert.True((await World.As(World.AuthorA).SendAsync(new DeleteDocumentCommand(second))).IsSuccess);
+        Assert.Contains(key, World.Files.Deleted);
     }
 
     [Fact]

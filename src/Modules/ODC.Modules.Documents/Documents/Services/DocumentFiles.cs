@@ -1,5 +1,6 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -68,7 +69,8 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
         => quota.ReserveAsync(db, Kept, author, upload?.Length ?? 0, cancellationToken);
 
     /// <summary>
-    /// Deletes the files a saved change left without a use (<see cref="Document.Uses"/>), after the database agreed.
+    /// Deletes the files a saved change left without a use (<see cref="Document.Uses"/>, and no other row names them), after the
+    /// database agreed.
     /// </summary>
     /// <param name="document">The saved document, with its signatures, the annulled ones and the sent version loaded.</param>
     /// <param name="storageKeys">The keys of the files it had before the change.</param>
@@ -76,9 +78,10 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     public async Task DeleteUnusedAsync(Document document, IEnumerable<string> storageKeys)
     {
         ArgumentNullException.ThrowIfNull(document);
-        foreach (var storageKey in storageKeys.Distinct(StringComparer.Ordinal).Where(key => !document.Uses(key)))
+        List<string> unused = [.. storageKeys.Where(key => !document.Uses(key))];
+        if (unused.Count > 0)
         {
-            await storage.DeleteAsync(storageKey, CancellationToken.None);
+            await DeleteUnnamedAsync(unused);
         }
     }
 
@@ -89,22 +92,52 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     /// </summary>
     /// <param name="storageKey">The key of the file.</param>
     /// <returns>A task.</returns>
-    public async Task DeleteUnsavedAsync(string storageKey)
+    public Task DeleteUnsavedAsync(string storageKey)
+        => DeleteUnnamedAsync([storageKey]);
+
+    /// <summary>
+    /// Deletes the files of a deleted document no row names any more: another document or a template may hold the same stored
+    /// file. When the check itself fails they stay, for the sweep of the files nobody names.
+    /// </summary>
+    /// <param name="storageKeys">The keys of the files.</param>
+    /// <returns>A task.</returns>
+    public async Task DeleteUnnamedAsync(IReadOnlyCollection<string> storageKeys)
     {
+        ArgumentNullException.ThrowIfNull(storageKeys);
+        HashSet<string> used;
         try
         {
-            if (await db.Documents.AnyAsync(d => d.File.StorageKey == storageKey, CancellationToken.None)
-                || await db.DocumentSignatures.AnyAsync(s => s.File.StorageKey == storageKey, CancellationToken.None)
-                || await db.Set<DocumentImport>().AnyAsync(i => i.Container.StorageKey == storageKey, CancellationToken.None))
-            {
-                return;
-            }
+            used = await FindUsedAsync([.. storageKeys], CancellationToken.None);
         }
         catch (Exception exception) when (exception is DbException or InvalidOperationException)
         {
             return;
         }
 
-        await storage.DeleteAsync(storageKey, CancellationToken.None);
+        foreach (var storageKey in storageKeys.Distinct(StringComparer.Ordinal).Where(key => !used.Contains(key)))
+        {
+            await storage.DeleteAsync(storageKey, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Finds the files living documents, signatures, sent versions, imported containers, long-term copies or templates still use.
+    /// </summary>
+    /// <param name="keys">The storage keys.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those in use.</returns>
+    public async Task<HashSet<string>> FindUsedAsync(List<string> keys, CancellationToken cancellationToken)
+    {
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        used.UnionWith(await db.Documents.Where(d => keys.Contains(d.File.StorageKey)).Select(static d => d.File.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.SentVersions.Where(v => keys.Contains(v.File.StorageKey)).Select(static v => v.File.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.DocumentSignatures.Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.AnnulledSignatures.Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.AnnulledSignatures.Where(s => keys.Contains(s.SignedFile.StorageKey)).Select(static s => s.SignedFile.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.Set<DocumentImport>().Where(i => keys.Contains(i.Container.StorageKey)).Select(static i => i.Container.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.LongTermCopies.Where(c => c.StorageKey != null && keys.Contains(c.StorageKey)).Select(static c => c.StorageKey!).ToListAsync(cancellationToken));
+        used.UnionWith(await db.LongTermCopies.Where(c => c.PreviousStorageKey != null && keys.Contains(c.PreviousStorageKey)).Select(static c => c.PreviousStorageKey!).ToListAsync(cancellationToken));
+        used.UnionWith(await db.Set<DocumentTemplate>().Where(t => keys.Contains(t.File.StorageKey)).Select(static t => t.File.StorageKey).ToListAsync(cancellationToken));
+        return used;
     }
 }

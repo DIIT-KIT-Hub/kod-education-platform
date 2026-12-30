@@ -8,7 +8,6 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
-using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Results;
 
@@ -20,10 +19,10 @@ namespace ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 /// <param name="db">The database context.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The shared document rules.</param>
-/// <param name="fileStorage">The private file storage.</param>
+/// <param name="files">The stored files of documents.</param>
 /// <param name="packages">Records the deletion of every document.</param>
 /// <param name="domainEvents">Tells that the document is gone.</param>
-internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, IFileStorage fileStorage, DocumentPackages packages, DomainEvents domainEvents)
+internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUser currentUser, DocumentService desk, DocumentFiles files, DocumentPackages packages, DomainEvents domainEvents)
     : IRequestHandler<DeleteDocumentCommand, Result>
 {
     /// <inheritdoc />
@@ -78,10 +77,7 @@ internal sealed class DeleteDocumentHandler(OrganizationDbContext db, ICurrentUs
 
         if (result.IsSuccess)
         {
-            foreach (var storageKey in stored)
-            {
-                await fileStorage.DeleteAsync(storageKey, CancellationToken.None);
-            }
+            await files.DeleteUnnamedAsync(stored);
         }
 
         return result;

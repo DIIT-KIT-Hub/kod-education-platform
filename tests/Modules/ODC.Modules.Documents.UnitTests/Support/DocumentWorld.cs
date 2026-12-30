@@ -300,6 +300,14 @@ internal sealed class DocumentWorld : IDisposable
     }
 
     /// <summary>
+    /// Opens another context on the same store that loses the answer to a commit and runs the operation again.
+    /// </summary>
+    /// <param name="lost">The failure.</param>
+    /// <returns>The context.</returns>
+    public OrganizationDbContext OpenContext(LostCommits lost)
+        => new(lost.Retrying((DbContextOptions<OrganizationDbContext>)Db.GetService<IDbContextOptions>()));
+
+    /// <summary>
     /// Builds the services as seen by a user with the effective permissions of their roles.
     /// </summary>
     /// <param name="user">The current user.</param>

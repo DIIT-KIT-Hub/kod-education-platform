@@ -4,12 +4,11 @@ using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Links.Persistence;
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
-using ODC.Modules.Documents.Templates.Persistence;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
@@ -31,6 +30,7 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="holds">The legal holds.</param>
+/// <param name="documentFiles">Tells which files are still in use.</param>
 /// <param name="storage">The private files.</param>
 /// <param name="domainEvents">Tells that a document is gone.</param>
 /// <param name="audit">The audit logger.</param>
@@ -39,6 +39,7 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 internal sealed partial class DocumentDestruction(
     OrganizationDbContext db,
     LegalHolds holds,
+    DocumentFiles documentFiles,
     IFileStorage storage,
     DomainEvents domainEvents,
     IAuditLogger audit,
@@ -289,7 +290,7 @@ internal sealed partial class DocumentDestruction(
         var isDone = true;
         foreach (var batch in files.Chunk(FileBatchSize))
         {
-            var used = await FindUsedAsync([.. batch.Select(static f => f.StorageKey)], cancellationToken);
+            var used = await documentFiles.FindUsedAsync([.. batch.Select(static f => f.StorageKey)], cancellationToken);
             foreach (var file in batch)
             {
                 if (used.Contains(file.StorageKey))
@@ -316,27 +317,6 @@ internal sealed partial class DocumentDestruction(
         }
 
         return isDone;
-    }
-
-    /// <summary>
-    /// Finds the files living documents, signatures, sent versions, imported containers or templates still use.
-    /// </summary>
-    /// <param name="keys">The storage keys.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Those in use.</returns>
-    private async Task<HashSet<string>> FindUsedAsync(List<string> keys, CancellationToken cancellationToken)
-    {
-        var used = new HashSet<string>(StringComparer.Ordinal);
-        used.UnionWith(await db.Documents.Where(d => keys.Contains(d.File.StorageKey)).Select(static d => d.File.StorageKey).ToListAsync(cancellationToken));
-        used.UnionWith(await db.SentVersions.Where(v => keys.Contains(v.File.StorageKey)).Select(static v => v.File.StorageKey).ToListAsync(cancellationToken));
-        used.UnionWith(await db.DocumentSignatures.Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
-        used.UnionWith(await db.Set<AnnulledSignature>().Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
-        used.UnionWith(await db.Set<AnnulledSignature>().Where(s => keys.Contains(s.SignedFile.StorageKey)).Select(static s => s.SignedFile.StorageKey).ToListAsync(cancellationToken));
-        used.UnionWith(await db.DocumentImports.Where(i => keys.Contains(i.Container.StorageKey)).Select(static i => i.Container.StorageKey).ToListAsync(cancellationToken));
-        used.UnionWith(await db.LongTermCopies.Where(c => c.StorageKey != null && keys.Contains(c.StorageKey)).Select(static c => c.StorageKey!).ToListAsync(cancellationToken));
-        used.UnionWith(await db.LongTermCopies.Where(c => c.PreviousStorageKey != null && keys.Contains(c.PreviousStorageKey)).Select(static c => c.PreviousStorageKey!).ToListAsync(cancellationToken));
-        used.UnionWith(await db.DocumentTemplates.Where(t => keys.Contains(t.File.StorageKey)).Select(static t => t.File.StorageKey).ToListAsync(cancellationToken));
-        return used;
     }
 
     /// <summary>

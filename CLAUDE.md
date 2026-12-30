@@ -2594,7 +2594,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   deletes a package and records it in one transaction, the files after it; `DestructionService` finishes what was begun and begins
   nothing. The act and the record of every document stay for ever. A new state of unfinished work belongs into `Document.CanBeFiled` and
   `CaseFileDesk.FindUnfinishedAsync`, a new holder of a document's file into `DestroyedFiles.KeysOf` and
-  `DocumentDestruction.FindUsedAsync` (`DestructionBoundaryTests`). `CaseFileIntegrityService` (`Documents:LongTerm:Enabled`, off) reads the
+  `DocumentFiles.FindUsedAsync` (`DestructionBoundaryTests`). `CaseFileIntegrityService` (`Documents:LongTerm:Enabled`, off) reads the
   kept files again and degrades the readiness over a damaged one until it is noted.
   - **Evidence records** (`CaseFiles/Preservation`, RFC 4998; `Documents:LongTerm:TimeStamps:Enabled`, off): a hash tree over the files of
     every closed case, time-stamped and renewed while the case is kept. It proves that the files existed and have not changed
@@ -2828,7 +2828,9 @@ Client-only gotchas (CSS modules, CSP and Vite, Vitest cache, the manual) are in
   that cannot keep up —; a limit of how many rows there may be (webhooks, API keys, saved routes, types, templates,
   journals, links, resolutions: "at most N") is counted under its lock — `CountLimits.LockAsync(db, name, owner, ct)`
   inside the transaction of the count and the save, with `db.DiscardChanges()` and `audit.Discard()` at the top of
-  the repeated body —, or parallel requests count the same rows and pass it together (security test S5-01); what still fails for a passing reason answers 503 `database_busy` with `Retry-After`
+  the repeated body —, or parallel requests count the same rows and pass it together (security test S5-01); a transaction that
+  creates something takes the overload of `ModelRules.InTransactionAsync` with `wasSaved`: the answer to a `COMMIT` may be lost
+  after the database committed, and the body run again would create it twice (review R9-E09); what still fails for a passing reason answers 503 `database_busy` with `Retry-After`
   (`ApiExceptionHandler.IsDatabaseBusy`), logged as an error. A `catch (DbUpdateException)` names what it expects
   (`DatabaseErrors.IsRace`, `IsUniqueViolation`, `IsForeignKeyViolation`): a bare one hides a real failure. What failed is logged by the cabinet, not by EF
   (`UseFailureLog`): a unique index that decided a race by its name at Information, every other failure as an error. A retention

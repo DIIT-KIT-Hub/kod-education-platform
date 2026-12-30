@@ -36,7 +36,7 @@ public sealed partial class DestructionBoundaryTests
     public void Every_entity_with_a_stored_file_is_known_to_the_destruction()
     {
         // A new one here: DestroyedFiles.KeysOf must list its file when it belongs to a document, and
-        // DocumentDestruction.FindUsedAsync must ask it when it may share a file with one.
+        // DocumentFiles.FindUsedAsync must ask it when it may share a file with one.
         var holding = typeof(Document).Assembly.GetTypes()
             .SelectMany(static type => type.GetProperties())
             .Where(static property => property.PropertyType == typeof(StoredFile) && property.DeclaringType!.Namespace!.EndsWith(".Domain", StringComparison.Ordinal))

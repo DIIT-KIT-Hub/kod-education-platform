@@ -1,11 +1,11 @@
 using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Packages.Commands.RemoveAnnex;
@@ -17,14 +17,14 @@ namespace ODC.Modules.Documents.Documents.Packages.Commands.RemoveAnnex;
 /// <param name="db">The organization's database.</param>
 /// <param name="annexes">The rules of annexes.</param>
 /// <param name="packages">Records the removal.</param>
-/// <param name="fileStorage">The private file storage.</param>
+/// <param name="files">The stored files of documents.</param>
 /// <param name="domainEvents">Tells that the document is gone.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class RemoveAnnexHandler(
     OrganizationDbContext db,
     DocumentAnnexes annexes,
     DocumentPackages packages,
-    IFileStorage fileStorage,
+    DocumentFiles files,
     DomainEvents domainEvents,
     TimeProvider timeProvider) : IRequestHandler<RemoveAnnexCommand, Result>
 {
@@ -78,10 +78,7 @@ internal sealed class RemoveAnnexHandler(
 
         if (result.IsSuccess && deleted)
         {
-            foreach (var storageKey in stored)
-            {
-                await fileStorage.DeleteAsync(storageKey, CancellationToken.None);
-            }
+            await files.DeleteUnnamedAsync(stored);
         }
 
         return result;
