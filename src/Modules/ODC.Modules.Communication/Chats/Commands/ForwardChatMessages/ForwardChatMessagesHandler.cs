@@ -77,6 +77,7 @@ internal sealed class ForwardChatMessagesHandler(OrganizationDbContext db, IChat
                         again = true;
                         return await CopyAsync(request, ids, me, cleared.Value, ct);
                     },
+                    async (saved, ct) => saved.IsSuccess && await db.ChatMessages.AnyAsync(m => m.Id == saved.Value[0], ct),
                     cancellationToken);
             }
             catch (DbUpdateException exception) when (attempt < ChatService.SendAttempts && ChatService.IsNumberTaken(exception))

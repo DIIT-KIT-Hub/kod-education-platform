@@ -70,6 +70,7 @@ internal sealed class CreateSavedRouteHandler(OrganizationDbContext db, ICurrent
                 var saved = await routes.SaveAsync(route, AuditActions.SavedRouteCreated, ct);
                 return saved.IsSuccess ? route.Id : saved.Error;
             },
+            async (created, ct) => created.IsSuccess && await db.SavedRoutes.AnyAsync(r => r.Id == created.Value, ct),
             cancellationToken));
     }
 }

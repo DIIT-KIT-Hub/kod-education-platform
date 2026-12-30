@@ -40,6 +40,7 @@ internal sealed class CreateRegistrationJournalHandler(OrganizationDbContext db,
                 var saved = await desk.SaveAsync(journal, AuditActions.RegistrationJournalCreated, ct);
                 return saved.IsSuccess ? journal.Id : saved.Error;
             },
+            async (created, ct) => created.IsSuccess && await db.RegistrationJournals.AnyAsync(j => j.Id == created.Value, ct),
             cancellationToken));
     }
 }

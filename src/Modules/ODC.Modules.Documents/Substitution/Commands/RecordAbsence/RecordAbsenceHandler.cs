@@ -92,6 +92,7 @@ internal sealed class RecordAbsenceHandler(
                 await db.SaveChangesAsync(ct);
                 return absence.Id;
             },
+            async (created, ct) => created.IsSuccess && await db.MemberAbsences.AnyAsync(a => a.Id == created.Value, ct),
             cancellationToken));
     }
 }

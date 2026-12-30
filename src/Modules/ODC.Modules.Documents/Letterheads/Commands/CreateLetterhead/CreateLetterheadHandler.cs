@@ -47,6 +47,7 @@ internal sealed class CreateLetterheadHandler(OrganizationDbContext db, Letterhe
                 var saved = await letterheads.SaveAsync(letterhead, AuditActions.LetterheadCreated, ct);
                 return saved.IsSuccess ? letterhead.Id : saved.Error;
             },
+            async (created, ct) => created.IsSuccess && await db.Letterheads.AnyAsync(l => l.Id == created.Value, ct),
             cancellationToken));
     }
 }

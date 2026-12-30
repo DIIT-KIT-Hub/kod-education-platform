@@ -53,6 +53,7 @@ internal sealed class CreateCaseFileHandler(OrganizationDbContext db, CaseFileDe
                 var saved = await desk.SaveAsync(ct);
                 return saved.IsSuccess ? caseFile.Id : saved.Error;
             },
+            async (created, ct) => created.IsSuccess && await db.CaseFiles.AnyAsync(c => c.Id == created.Value, ct),
             cancellationToken));
     }
 }

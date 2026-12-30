@@ -133,7 +133,11 @@ internal sealed class JobOrders(
         Result<BackgroundJob> ordered;
         try
         {
-            ordered = await ModelRules.InTransactionAsync(db, OrderAsync, cancellationToken);
+            ordered = await ModelRules.InTransactionAsync(
+                db,
+                OrderAsync,
+                async (order, ct) => order.IsSuccess && await db.Set<BackgroundJob>().AnyAsync(j => j.Id == order.Value.Id, ct),
+                cancellationToken);
         }
         catch (DbUpdateException exception) when (requestKey is not null && DatabaseErrors.IsUniqueViolation(exception, BackgroundJobConfiguration.RequestIndex))
         {

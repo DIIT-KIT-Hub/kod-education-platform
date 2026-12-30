@@ -167,6 +167,44 @@ public static class ModelRules
     }
 
     /// <summary>
+    /// Runs an operation that creates something inside a database transaction. The answer to a <c>COMMIT</c> may be lost with
+    /// the connection although the database committed, and the execution strategy then runs the operation again: first it is
+    /// asked whether the time before was saved after all, so nothing is created twice (review R9-E09).
+    /// </summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="context">The context.</param>
+    /// <param name="operation">The operation to run.</param>
+    /// <param name="wasSaved">Whether the database holds what a run of the operation answered (never of a refusal).</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result of the run that was saved.</returns>
+    public static Task<T> InTransactionAsync<T>(
+        DbContext context,
+        Func<CancellationToken, Task<T>> operation,
+        Func<T, CancellationToken, Task<bool>> wasSaved,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        ArgumentNullException.ThrowIfNull(wasSaved);
+        var isCommitting = false;
+        T result = default!;
+        return InTransactionAsync(
+            context,
+            async ct =>
+            {
+                if (isCommitting && await wasSaved(result, ct))
+                {
+                    return result;
+                }
+
+                isCommitting = false;
+                result = await operation(ct);
+                isCommitting = true;
+                return result;
+            },
+            cancellationToken);
+    }
+
+    /// <summary>
     /// Whether a type is a configuration EF Core would apply to a database: a concrete class that configures only its
     /// entities.
     /// </summary>

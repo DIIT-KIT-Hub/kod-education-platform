@@ -40,6 +40,7 @@ internal sealed class CreateDocumentTypeHandler(OrganizationDbContext db, Docume
                 var saved = await types.SaveAsync(type, AuditActions.DocumentTypeCreated, ct);
                 return saved.IsSuccess ? type.Id : saved.Error;
             },
+            async (created, ct) => created.IsSuccess && await db.DocumentTypes.AnyAsync(t => t.Id == created.Value, ct),
             cancellationToken));
     }
 }

@@ -81,7 +81,11 @@ internal sealed class CreateApiKeyHandler(
             return Error.Validation(Texts.T("Ключ API може діяти від 1 до {0} днів.", options.Value.LongestLifetimeDays), LifetimeCode);
         }
 
-        return await DomainErrors.RunGuardedAsync(() => ModelRules.InTransactionAsync(db, ct => CreateAsync(me, request, scopes, ct), cancellationToken));
+        return await DomainErrors.RunGuardedAsync(() => ModelRules.InTransactionAsync(
+            db,
+            ct => CreateAsync(me, request, scopes, ct),
+            async (created, ct) => created.IsSuccess && await db.ApiKeys.AnyAsync(k => k.Id == created.Value.Id, ct),
+            cancellationToken));
     }
 
     /// <summary>

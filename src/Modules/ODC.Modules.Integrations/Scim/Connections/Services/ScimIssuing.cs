@@ -81,7 +81,7 @@ internal sealed class ScimIssuing(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The token.</returns>
     public Task<Result<ScimTokenDto>> IssueAsync(Guid me, Func<CancellationToken, Task<Result<ScimConnection>>> find, string action, int days, CancellationToken cancellationToken)
-        => DomainErrors.RunGuardedAsync(() => ChangeAsync<ScimTokenDto>(
+        => DomainErrors.RunGuardedAsync(() => SaveAsync<ScimTokenDto>(
             async ct =>
             {
                 await saves.EnsureSignInStandsAsync(me, SignInLock.FamilyAndAccount, ct);
@@ -103,6 +103,7 @@ internal sealed class ScimIssuing(
 
                 return new ScimTokenDto(connection.Id, token, address.Build(), connection.ExpiresAt);
             },
+            HasTokenAsync,
             cancellationToken));
 
     /// <summary>
@@ -114,6 +115,41 @@ internal sealed class ScimIssuing(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
     public Task<Result<T>> ChangeAsync<T>(Func<CancellationToken, Task<Result<T>>> change, CancellationToken cancellationToken)
+        => SaveAsync(change, static (_, _) => Task.FromResult(false), cancellationToken);
+
+    /// <summary>
+    /// Adds the entry of a change.
+    /// </summary>
+    /// <param name="action">The action.</param>
+    /// <param name="connection">The connection.</param>
+    /// <param name="more">What else to tell.</param>
+    public void Audit(string action, ScimConnection connection, string more)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+        audit.Add(action, nameof(ScimConnection), connection.Id.ToString(), $"З'єднання SCIM «{connection.Name}» ({ScimToken.ShowBeginning(connection.Id)}…){more}", AuditTrail.Organization);
+    }
+
+    /// <summary>
+    /// Whether a connection has the token an answer holds.
+    /// </summary>
+    /// <param name="issued">The answer.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether it was saved.</returns>
+    private async Task<bool> HasTokenAsync(ScimTokenDto issued, CancellationToken cancellationToken)
+    {
+        var hash = ScimToken.Read(issued.Token)?.SecretHash;
+        return hash is not null && await db.ScimConnections.AnyAsync(c => c.Id == issued.Id && c.TokenHash == hash, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs a change under the lock of the organization's connections and saves it in both databases.
+    /// </summary>
+    /// <typeparam name="T">What the change answers.</typeparam>
+    /// <param name="change">The change; nothing is saved when it refuses.</param>
+    /// <param name="wasSaved">Whether the change of an answer stands, when the answer to its commit was lost.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The result.</returns>
+    private Task<Result<T>> SaveAsync<T>(Func<CancellationToken, Task<Result<T>>> change, Func<T, CancellationToken, Task<bool>> wasSaved, CancellationToken cancellationToken)
         => ModelRules.InTransactionAsync(
             db,
             async ct =>
@@ -133,17 +169,6 @@ internal sealed class ScimIssuing(
 
                 return result;
             },
+            async (result, ct) => result.IsSuccess && await wasSaved(result.Value, ct),
             cancellationToken);
-
-    /// <summary>
-    /// Adds the entry of a change.
-    /// </summary>
-    /// <param name="action">The action.</param>
-    /// <param name="connection">The connection.</param>
-    /// <param name="more">What else to tell.</param>
-    public void Audit(string action, ScimConnection connection, string more)
-    {
-        ArgumentNullException.ThrowIfNull(connection);
-        audit.Add(action, nameof(ScimConnection), connection.Id.ToString(), $"З'єднання SCIM «{connection.Name}» ({ScimToken.ShowBeginning(connection.Id)}…){more}", AuditTrail.Organization);
-    }
 }

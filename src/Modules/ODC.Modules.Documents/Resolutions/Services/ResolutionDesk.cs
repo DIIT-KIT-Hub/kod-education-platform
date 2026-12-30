@@ -230,6 +230,7 @@ internal sealed class ResolutionDesk(
                 await db.SaveChangesAsync(ct);
                 return resolution.Id;
             },
+            async (created, ct) => created.IsSuccess && await db.Resolutions.AnyAsync(r => r.Id == created.Value, ct),
             cancellationToken));
     }
 

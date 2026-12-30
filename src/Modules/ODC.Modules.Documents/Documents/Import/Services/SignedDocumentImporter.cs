@@ -332,6 +332,7 @@ internal sealed class SignedDocumentImporter(
                         await db.SaveChangesAsync(ct);
                         return main;
                     },
+                    (main, ct) => db.Documents.AnyAsync(d => d.Id == main.Id, ct),
                     cancellationToken);
             }
             catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception, DocumentImportConfiguration.ContainerIndex))

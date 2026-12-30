@@ -112,6 +112,7 @@ internal sealed class CreateDocumentTemplateHandler(
                     var stored = await templates.SaveAsync(template, AuditActions.DocumentTemplateCreated, ct);
                     return stored.IsSuccess ? template.Id : stored.Error;
                 },
+                async (created, ct) => created.IsSuccess && await db.DocumentTemplates.AnyAsync(t => t.Id == created.Value, ct),
                 cancellationToken));
             saved = result.IsSuccess;
             return result;

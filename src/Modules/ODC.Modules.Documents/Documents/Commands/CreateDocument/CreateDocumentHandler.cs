@@ -247,6 +247,7 @@ internal sealed class CreateDocumentHandler(
                         await db.SaveChangesAsync(ct);
                         return document.Id;
                     },
+                    (id, ct) => db.Documents.AnyAsync(d => d.Id == id, ct),
                     cancellationToken);
             }
             catch (DbUpdateException exception) when (attempt < RegistrationAttempts && DatabaseErrors.IsUniqueViolation(exception, DocumentConfiguration.NumberIndex))

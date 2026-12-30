@@ -97,6 +97,7 @@ internal sealed class RegisterAppealHandler(OrganizationDbContext db, AppealDesk
                         again = true;
                         return await AddAsync(request, facts, journal, new Placement(unitId, unitCode, responsibleId, registrarId), calendar, ct);
                     },
+                    (id, ct) => db.Appeals.AnyAsync(a => a.Id == id, ct),
                     cancellationToken);
             }
             catch (DbUpdateException exception) when (attempt < Attempts && DatabaseErrors.IsUniqueViolation(exception, AppealConfiguration.IndexIndex))

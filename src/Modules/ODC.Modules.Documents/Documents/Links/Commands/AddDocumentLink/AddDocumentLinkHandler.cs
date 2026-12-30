@@ -98,6 +98,7 @@ internal sealed class AddDocumentLinkHandler(OrganizationDbContext db, DocumentL
                     return Exists();
                 }
             },
+            async (created, ct) => created.IsSuccess && await db.DocumentLinks.AnyAsync(l => l.Id == created.Value, ct),
             cancellationToken));
     }
 

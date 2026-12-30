@@ -53,6 +53,7 @@ internal sealed class CreateSignerGroupHandler(OrganizationDbContext db, SignerG
                 var saved = await groups.SaveAsync(group, AuditActions.SignerGroupCreated, ct);
                 return saved.IsSuccess ? group.Id : saved.Error;
             },
+            async (created, ct) => created.IsSuccess && await db.SignerGroups.AnyAsync(g => g.Id == created.Value, ct),
             cancellationToken));
     }
 }

@@ -67,6 +67,7 @@ internal sealed class CreateWebhookHandler(
                 var saved = await webhooks.SaveAsync(subscription, AuditActions.WebhookCreated, ct);
                 return saved.IsSuccess ? new WebhookSecretDto(subscription.Id, secret) : saved.Error;
             },
+            async (saved, ct) => saved.IsSuccess && await db.WebhookSubscriptions.AnyAsync(s => s.Id == saved.Value.Id, ct),
             cancellationToken));
         if (created.IsSuccess)
         {
