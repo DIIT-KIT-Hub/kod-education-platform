@@ -7,8 +7,8 @@ using ODC.Platform.Shared.Domain.Tenancy;
 namespace ODC.Platform.Infrastructure.Tenancy.Backups;
 
 /// <summary>
-/// Makes the backups the administrators asked for and, once a day at the hour of the schedule, those of the platform and of
-/// every active organization, one after another. With several servers only the one that holds
+/// Makes the backups the administrators asked for and, once a day at the hour of the schedule, those of every active
+/// organization and then of the platform, one after another. With several servers only the one that holds
 /// <see cref="MasterLocks.BackupWork"/> works; the others look again a minute later. A backup that failed does not stop the
 /// rest and waits for the next day; one a stopping server interrupted is made again, at most
 /// <see cref="MaxAttempts"/> times a day. A server that was off at the hour catches up when it starts.
@@ -77,6 +77,7 @@ internal sealed partial class BackupService(
         }
 
         await SettleInterruptedAsync(cancellationToken);
+        DeleteUnfinished();
         var begun = new HashSet<Guid>();
         while (true)
         {
@@ -168,6 +169,14 @@ internal sealed partial class BackupService(
     private static partial void LogPruningFailed(ILogger logger, Exception exception, string code);
 
     /// <summary>
+    /// Logs that the rest of killed backups was not deleted.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">Why.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "What killed backups left was not deleted; the next round of the backups tries again")]
+    private static partial void LogUnfinishedKept(ILogger logger, Exception exception);
+
+    /// <summary>
     /// The runs that cannot be under way any more once the lock is held.
     /// </summary>
     /// <param name="runs">The runs.</param>
@@ -211,6 +220,21 @@ internal sealed partial class BackupService(
     }
 
     /// <summary>
+    /// Deletes what backups that were killed left, before the disk is asked for more.
+    /// </summary>
+    private void DeleteUnfinished()
+    {
+        try
+        {
+            pruning.DeleteUnfinished();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogUnfinishedKept(logger, exception);
+        }
+    }
+
+    /// <summary>
     /// The oldest request that waits.
     /// </summary>
     /// <param name="begun">Those this round began already.</param>
@@ -232,7 +256,8 @@ internal sealed partial class BackupService(
     /// The targets whose backup of the last slot was not made yet.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The platform first: its database holds the keys of all the others.</returns>
+    /// <returns>The platform last: its database then knows whoever and whatever the organizations' hold — somebody who came
+    /// between the two backups would else have a position and no account (review R5-E08).</returns>
     private async Task<List<BackupTarget>> FindDueAsync(CancellationToken cancellationToken)
     {
         var schedule = options.Value.Schedule;
@@ -253,8 +278,8 @@ internal sealed partial class BackupService(
             .OrderBy(static o => o.Code)
             .Select(static o => new { o.Id, o.Code })
             .ToListAsync(cancellationToken);
-        var targets = new List<BackupTarget> { BackupTarget.Platform };
-        targets.AddRange(organizations.Select(static o => new BackupTarget(o.Id, o.Code)));
+        var targets = organizations.ConvertAll(static o => new BackupTarget(o.Id, o.Code));
+        targets.Add(BackupTarget.Platform);
         targets.RemoveAll(target =>
         {
             var runs = made.Where(r => r.OrganizationId == target.OrganizationId).ToList();

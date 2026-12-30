@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -12,7 +13,8 @@ namespace ODC.Platform.Infrastructure.Tenancy.Backups;
 /// <summary>
 /// Deletes the scheduled backups the keep rules let go. It touches only folders the schedule named itself, whose manifest
 /// reads and says they are of that very organization (or of this platform): a backup made by hand, one of another
-/// installation, a folder that is being written and a link to elsewhere stay. A backup that was found not to read neither
+/// installation, a folder that is being written and a link to elsewhere stay; what a scheduled backup that was killed left
+/// (<c>…-scheduled.tmp</c>) goes a day later (<see cref="DeleteUnfinished"/>). A backup that was found not to read neither
 /// counts as kept nor is deleted: the operator decides about it.
 /// </summary>
 /// <param name="scopes">Creates the scope of the records.</param>
@@ -20,6 +22,7 @@ namespace ODC.Platform.Infrastructure.Tenancy.Backups;
 /// <param name="organizationOptions">Where the backups are.</param>
 /// <param name="options">The keep rules.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class BackupPruning(
     IServiceScopeFactory scopes,
@@ -27,8 +30,14 @@ internal sealed partial class BackupPruning(
     IOptions<OrganizationOptions> organizationOptions,
     IOptions<BackupOptions> options,
     IHostEnvironment environment,
+    TimeProvider timeProvider,
     ILogger<BackupPruning> logger)
 {
+    /// <summary>
+    /// How old the folder of a scheduled backup without its final name must be: no backup under way is.
+    /// </summary>
+    private static readonly TimeSpan LongestBackup = TimeSpan.FromDays(1);
+
     /// <summary>
     /// Gets the folder of the backups.
     /// </summary>
@@ -43,6 +52,7 @@ internal sealed partial class BackupPruning(
     public async Task<List<string>> PruneAsync(BackupTarget target, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(target);
+        DeleteUnfinished();
         List<string> failed;
         await using (var scope = scopes.CreateAsyncScope())
         {
@@ -71,10 +81,36 @@ internal sealed partial class BackupPruning(
     }
 
     /// <summary>
-    /// The folder names the schedule gives.
+    /// Deletes what scheduled backups that were killed left, whoever they were of: each has the size of a whole backup, and a
+    /// disk they fill fails every next one (review R5-E05). The moment in the name decides, not the clock of the disk.
+    /// </summary>
+    public void DeleteUnfinished()
+    {
+        var root = new DirectoryInfo(Root);
+        if (!root.Exists)
+        {
+            return;
+        }
+
+        var before = timeProvider.GetUtcNow() - LongestBackup;
+        foreach (var folder in root.EnumerateDirectories("*" + BackupSchedule.FolderSuffix + OrganizationBackups.TemporarySuffix).Where(static f => f.LinkTarget is null).ToList())
+        {
+            var match = ScheduledName().Match(folder.Name[..^OrganizationBackups.TemporarySuffix.Length]);
+            if (match.Success
+                && DateTimeOffset.TryParseExact(match.Groups[1].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var begun)
+                && begun < before)
+            {
+                folder.Delete(recursive: true);
+                LogUnfinishedDeleted(logger, folder.Name);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The folder names the schedule gives, with the moment the backup began.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("""^.+-\d{8}-\d{6}-scheduled\z""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""^.+-(\d{8}-\d{6})-scheduled\z""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ScheduledName();
 
     /// <summary>
@@ -85,6 +121,14 @@ internal sealed partial class BackupPruning(
     /// <param name="folder">Its folder.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "The scheduled backup {Folder} of {Code} is older than the keep rules and was deleted")]
     private static partial void LogPruned(ILogger logger, string code, string folder);
+
+    /// <summary>
+    /// Logs what was deleted of a backup that never ended.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="folder">Its folder.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The scheduled backup {Folder} was never finished (its process was killed) and was deleted")]
+    private static partial void LogUnfinishedDeleted(ILogger logger, string folder);
 
     /// <summary>
     /// Logs a folder left alone.

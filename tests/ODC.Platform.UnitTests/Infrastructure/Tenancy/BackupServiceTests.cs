@@ -119,8 +119,9 @@ public sealed class BackupServiceTests : IClassFixture<PostgresDatabase>, IDispo
         Assert.Equal(3, await Service.RunOnceAsync(Token));
         Assert.Equal(0, await Service.RunOnceAsync(Token));
 
-        Assert.Equal(["platform", "BAD", "GOOD"], _work.Made);
-        Assert.Equal(["platform", "GOOD"], _work.Verified);
+        // The platform last (review round 14, R5-E08): its database knows everybody the organizations' name.
+        Assert.Equal(["BAD", "GOOD", "platform"], _work.Made);
+        Assert.Equal(["GOOD", "platform"], _work.Verified);
         var runs = await RunsAsync();
         Assert.All(runs, static r => Assert.Equal(BackupTrigger.Scheduled, r.Trigger));
         var bad = Assert.Single(runs, static r => r.Code == "BAD");
@@ -235,6 +236,35 @@ public sealed class BackupServiceTests : IClassFixture<PostgresDatabase>, IDispo
     }
 
     [Fact]
+    public async Task What_a_killed_backup_left_goes_with_the_next_pruning()
+    {
+        // Review round 14 (R5-E05): the folder has the size of a whole backup, and nothing ever deleted it.
+        var id = await AddOrganizationAsync("ORG");
+        var now = _clock.GetUtcNow();
+        _ = WriteBackup("org-20261225-000000-scheduled", id, now);
+        var left = WriteUnfinished("org-20201201-000000-scheduled");
+        var byHand = WriteUnfinished("org-20201201-000000");
+        var underWay = WriteUnfinished("fund-20261225-000500-scheduled");
+
+        _ = await _services.GetRequiredService<BackupPruning>().PruneAsync(new BackupTarget(id, "ORG"), Token);
+
+        Assert.False(Directory.Exists(left), "The rest of a killed backup stays.");
+        Assert.All([byHand, underWay], static folder => Assert.True(Directory.Exists(folder)));
+    }
+
+    [Fact]
+    public async Task What_a_killed_backup_left_goes_also_while_every_backup_fails()
+    {
+        // The rest of killed backups may be what fills the disk.
+        var left = WriteUnfinished("platform-20261223-000000-scheduled");
+        _work.Failures["platform"] = "no space left on device";
+
+        Assert.Equal(1, await Service.RunOnceAsync(Token));
+
+        Assert.False(Directory.Exists(left));
+    }
+
+    [Fact]
     public async Task What_is_missing_old_or_failed_needs_attention()
     {
         var id = await AddOrganizationAsync("ORG");
@@ -279,6 +309,18 @@ public sealed class BackupServiceTests : IClassFixture<PostgresDatabase>, IDispo
         var folder = Directory.CreateDirectory(Path.Combine(Root, name)).FullName;
         var manifest = new BackupManifest(3, Guid.NewGuid(), organization, "ORG", "Організація", "odc_org_org", null, at, null, null, []);
         File.WriteAllBytes(Path.Combine(folder, OrganizationBackups.ManifestFile), JsonSerializer.SerializeToUtf8Bytes(manifest, BackupFolder.Json));
+        return folder;
+    }
+
+    /// <summary>
+    /// Writes what a killed backup leaves.
+    /// </summary>
+    /// <param name="name">The name it would have got.</param>
+    /// <returns>The folder.</returns>
+    private string WriteUnfinished(string name)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Root, name + OrganizationBackups.TemporarySuffix)).FullName;
+        File.WriteAllText(Path.Combine(folder, OrganizationBackups.DumpFile), "half");
         return folder;
     }
 
