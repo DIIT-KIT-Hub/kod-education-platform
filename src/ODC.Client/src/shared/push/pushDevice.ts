@@ -9,6 +9,11 @@ import { pushApi } from "./pushApi";
 const cookieName = "__Host-odc.push";
 
 /**
+ * The lock of whoever changes the subscription of this browser: one tab at a time.
+ */
+const lockName = "odc-push";
+
+/**
  * How long signing out waits for the notifications to be turned off, in milliseconds.
  */
 const signOutPatience = 3000;
@@ -21,7 +26,8 @@ const signOutPatience = 3000;
 export async function turnPushOn(publicKey: string): Promise<NotificationPermission> {
     const permission = await Notification.requestPermission();
     if (permission === "granted") {
-        await subscribe(publicKey);
+        // Another tab must not take the new subscription for a stranger's before the server knows it.
+        await navigator.locks.request(lockName, () => subscribe(publicKey));
     }
 
     return permission;
@@ -54,29 +60,38 @@ export async function forgetPush(): Promise<void> {
 }
 
 /**
- * Brings the notifications back in a browser whose storage was emptied, when the signed-in person had them on here. Quiet:
- * a failure leaves them off, and the settings say so.
+ * Brings the notifications of this browser in line with the signed-in person: they come back in a browser whose storage was
+ * emptied when the person had them on here, and those of somebody else end (review R6-E02). Quiet: a failure leaves them as
+ * they are, and the settings say so.
  */
 export async function renewPush(): Promise<void> {
-    if (pushSupport() !== "supported" || Notification.permission !== "granted" || remembered() === null) {
+    if (pushSupport() !== "supported" || Notification.permission !== "granted") {
         return;
     }
 
     // One tab at a time: another one would take the browser just renewed for a stranger's.
-    await navigator.locks.request("odc-push", renew).catch(() => undefined);
+    await navigator.locks.request(lockName, renew).catch(() => undefined);
 }
 
 /**
- * Renews the subscription that {@link cookieName} names, if it is gone and the person's.
+ * Asks the server whose the subscription of this browser is. One that is not the person's goes away — whoever had it closed
+ * the browser without signing out, and the push service then tells the cabinet that it is gone —; a gone one that
+ * {@link cookieName} names is renewed, if it is the person's.
  */
 async function renew(): Promise<void> {
     const former = remembered();
-    const current = await findSubscription();
-    if (former === null || (current && (await fingerprintOf(current.endpoint)) === former)) {
+    const subscription = await findSubscription();
+    if (former === null && subscription === null) {
         return;
     }
 
     const { publicKey, devices } = await pushApi.settings();
+    const current = subscription ? await fingerprintOf(subscription.endpoint) : null;
+    if (devices.some((known) => known.fingerprint === current)) {
+        return;
+    }
+
+    await subscription?.unsubscribe();
     const device = devices.find((known) => known.fingerprint === former);
     if (!device || !publicKey) {
         // Turned off from another device, or somebody else signed in here.

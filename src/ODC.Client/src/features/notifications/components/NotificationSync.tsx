@@ -54,7 +54,8 @@ export function NotificationSync() {
     useLiveEvent("NotificationReceived", onReceived, () => void queryClient.invalidateQueries({ queryKey: notificationKeys.all }));
     useLiveEvent("NotificationsChanged", (unreadCount: number) => applyUnreadCount(queryClient, unreadCount));
 
-    // A sign-in that ended by itself took the notifications of this browser with it: they come back with the person.
+    // A sign-in that ended by itself took the notifications of this browser with it: they come back with the person, and
+    // those of whoever had them here before end (review R6-E02).
     useEffect(() => void renewPush(), []);
 
     return null;

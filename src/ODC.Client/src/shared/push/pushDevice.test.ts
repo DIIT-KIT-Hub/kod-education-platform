@@ -83,11 +83,12 @@ describe("renewPush", () => {
         await turnPushOn("public-key");
         const fingerprint = await fingerprintOf("https://push.example.com/new");
 
-        // The subscription stands: nobody is asked.
+        // The subscription stands and is the person's: nothing changes.
         vi.mocked(findSubscription).mockResolvedValue(makeSubscription("https://push.example.com/new"));
-        const reads = mockDevice(fingerprint);
+        mockDevice(fingerprint);
         await renewPush();
-        expect(reads).toHaveLength(0);
+        expect(subscriptions).toHaveLength(1);
+        expect(unsubscribe).not.toHaveBeenCalled();
 
         // It is gone.
         vi.mocked(findSubscription).mockResolvedValue(null);
@@ -101,6 +102,34 @@ describe("renewPush", () => {
         await renewPush();
         expect(others).toHaveLength(1);
         expect(subscriptions).toHaveLength(2);
+    });
+
+    it("ends the notifications of whoever had them here before (review R6-E02)", async () => {
+        const subscriptions = mockApi("post", "/api/v1/notifications/push");
+        await turnPushOn("public-key");
+
+        // They closed the browser without signing out, and somebody else signed in: the subscription still stands.
+        vi.mocked(findSubscription).mockResolvedValue(makeSubscription("https://push.example.com/new"));
+        const reads = mockDevice("another");
+        await renewPush();
+        expect(unsubscribe).toHaveBeenCalledOnce();
+        expect(subscriptions).toHaveLength(1);
+
+        // The cookie went with it: nothing is asked again.
+        vi.mocked(findSubscription).mockResolvedValue(null);
+        await renewPush();
+        expect(reads).toHaveLength(1);
+    });
+
+    it("ends a stranger's subscription without a cookie too, and leaves everything as it is when the server is silent", async () => {
+        vi.mocked(findSubscription).mockResolvedValue(makeSubscription("https://push.example.com/new"));
+        mockApi("get", "/api/v1/notifications/push", 503);
+        await renewPush();
+        expect(unsubscribe).not.toHaveBeenCalled();
+
+        mockDevice("another");
+        await renewPush();
+        expect(unsubscribe).toHaveBeenCalledOnce();
     });
 
     it("asks nothing in a browser that never had them", async () => {
