@@ -12,15 +12,18 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// certificate or a provider's server nobody trusted before (<see cref="TrustDecisions"/>): such a list is held in
 /// <c>pending/</c> until the operator approves it (<see cref="PublicApi.TrustListApproval"/>, the operator command
 /// <c>trust-list</c>; reviews R3-N01, R3-T06). The approvals themselves live in the master database, so every server
-/// takes an approved list; the held copy is this server's own.
+/// takes an approved list; the held copy is this server's own. A process that refreshes nothing itself (a worker) follows
+/// the copy another process of the machine keeps: its files are looked at once a minute (review R4-E02).
 /// </summary>
 /// <param name="environment">The host environment.</param>
 /// <param name="options">The signing options.</param>
 /// <param name="logger">The logger.</param>
+/// <param name="time">The clock (the system's by default).</param>
 internal sealed partial class TrustListStore(
     IWebHostEnvironment environment,
     IOptions<SigningOptions> options,
-    ILogger<TrustListStore> logger)
+    ILogger<TrustListStore> logger,
+    TimeProvider? time = null)
 {
     /// <summary>
     /// The provider list file name.
@@ -38,6 +41,16 @@ internal sealed partial class TrustListStore(
     private const string PendingFolderName = "pending";
 
     /// <summary>
+    /// How long the files of the last downloaded copy are not looked at again.
+    /// </summary>
+    private static readonly TimeSpan LookInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// The clock.
+    /// </summary>
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    /// <summary>
     /// Serializes the first load and the replacements.
     /// </summary>
     private readonly Lock _gate = new();
@@ -53,6 +66,16 @@ internal sealed partial class TrustListStore(
     private TrustList? _current;
 
     /// <summary>
+    /// When the files of the last downloaded copy were written, as this process last read or wrote them.
+    /// </summary>
+    private (DateTime Providers, DateTime Certificates) _written;
+
+    /// <summary>
+    /// When the files were last looked at (the timestamp of the clock).
+    /// </summary>
+    private long _lookedAt;
+
+    /// <summary>
     /// The held list (read from disk on first use).
     /// </summary>
     private TrustList? _pending;
@@ -65,7 +88,18 @@ internal sealed partial class TrustListStore(
     /// <summary>
     /// Gets the current trust list.
     /// </summary>
-    public TrustList Current => Volatile.Read(ref _current) ?? LoadInitial();
+    public TrustList Current
+    {
+        get
+        {
+            if (Volatile.Read(ref _current) is not { } current)
+            {
+                return LoadInitial();
+            }
+
+            return _time.GetElapsedTime(Volatile.Read(ref _lookedAt)) < LookInterval ? current : LookAgain();
+        }
+    }
 
     /// <summary>
     /// Gets the downloaded list held for the operator's approval, if any (gone as soon as its folder is: approved or
@@ -145,6 +179,7 @@ internal sealed partial class TrustListStore(
         lock (_gate)
         {
             Volatile.Write(ref _current, list);
+            _written = WrittenAt();
             DropPending();
         }
     }
@@ -280,6 +315,54 @@ internal sealed partial class TrustListStore(
     }
 
     /// <summary>
+    /// When the files of the last downloaded copy were written (a moment long past for one that is not there).
+    /// </summary>
+    /// <returns>The moments.</returns>
+    private (DateTime Providers, DateTime Certificates) WrittenAt()
+        => (File.GetLastWriteTimeUtc(Path.Combine(CacheFolder, ProvidersFile)), File.GetLastWriteTimeUtc(Path.Combine(CacheFolder, CertificatesFile)));
+
+    /// <summary>
+    /// Takes the last downloaded copy when another process wrote it since: a damaged one, or one that cannot be read
+    /// now, leaves the current list.
+    /// </summary>
+    /// <returns>The trust list.</returns>
+    private TrustList LookAgain()
+    {
+        lock (_gate)
+        {
+            if (_time.GetElapsedTime(_lookedAt) < LookInterval)
+            {
+                return _current!;
+            }
+
+            Volatile.Write(ref _lookedAt, _time.GetTimestamp());
+            try
+            {
+                // Asked before the files are read: one written meanwhile is read again in a minute.
+                var written = WrittenAt();
+                if (written == _written)
+                {
+                    return _current!;
+                }
+
+                if (TryLoad(CacheFolder, out var list) && (list!.ProvidersETag != _current!.ProvidersETag || list.CertificatesETag != _current.CertificatesETag))
+                {
+                    LogLoaded(logger, list.ProviderCount, list.CertificateCount, list.UpdatedAt);
+                    Volatile.Write(ref _current, list);
+                }
+
+                _written = written;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                LogInvalidCopy(logger, CacheFolder, exception.Message);
+            }
+
+            return _current!;
+        }
+    }
+
+    /// <summary>
     /// Loads the last downloaded copy or the bundled one.
     /// </summary>
     /// <returns>The trust list.</returns>
@@ -292,6 +375,8 @@ internal sealed partial class TrustListStore(
                 return loaded;
             }
 
+            Volatile.Write(ref _lookedAt, _time.GetTimestamp());
+            _written = WrittenAt();
             if (!TryLoad(CacheFolder, out var list) && !TryLoad(BundledFolder(environment), out list))
             {
                 throw new InvalidOperationException("No valid trust list (CAs.json, CACertificates.p7b) is available.");

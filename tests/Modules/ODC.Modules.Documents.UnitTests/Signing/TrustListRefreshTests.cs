@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Modules.Documents.Signing.Domain;
@@ -95,6 +96,40 @@ public sealed class TrustListRefreshTests : IClassFixture<PostgresDatabase>, IDi
         Assert.Same(newer, store.Current);
         Assert.Equal(newer.ProvidersETag, Store().Current.ProvidersETag);
         Assert.Empty(Directory.EnumerateFiles(Path.Combine(_folder.Path, "cache"), "*.tmp"));
+    }
+
+    [Fact]
+    public async Task A_process_that_refreshes_nothing_follows_the_list_of_the_others_within_a_minute_r4_e02()
+    {
+        var clock = new FakeTimeProvider();
+        var logger = new RecordingLogger<TrustListStore>();
+        var worker = new TrustListStore(new WebEnvironment(_folder.Path), Options.Create(_options), logger, clock);
+        var web = Store();
+        var bundled = worker.Current;
+        var newer = Changed(bundled);
+
+        await web.ReplaceAsync(newer, TestContext.Current.CancellationToken);
+        Assert.Same(bundled, worker.Current);
+
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Equal(newer.ProvidersETag, worker.Current.ProvidersETag);
+
+        // The files that did not change are not read again: whoever compares the snapshot keeps their work.
+        var taken = worker.Current;
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Same(taken, worker.Current);
+
+        // A damaged copy leaves the list, whatever was written there last.
+        var file = Path.Combine(_folder.Path, "cache", "CAs.json");
+        await File.WriteAllTextAsync(file, "<html>error</html>", TestContext.Current.CancellationToken);
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddMinutes(1));
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Same(taken, worker.Current);
+
+        // The same damaged copy is told once.
+        clock.Advance(TimeSpan.FromMinutes(1));
+        Assert.Same(taken, worker.Current);
+        Assert.Single(logger.Messages, static m => m.StartsWith("Ignoring the trust list in", StringComparison.Ordinal));
     }
 
     [Fact]
