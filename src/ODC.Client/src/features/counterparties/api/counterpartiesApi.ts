@@ -2,8 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { CounterpartyKind, CounterpartyRequestDto, ReportFormat, UpdateCounterpartyRequestDto } from "@/shared/api/schema";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
+import type { CounterpartyKind, CounterpartyRequestDto, JobDto, ReportFormat, UpdateCounterpartyRequestDto } from "@/shared/api/schema";
 import type { GridView } from "@/shared/lib/gridView";
 
 /**
@@ -130,16 +129,13 @@ export async function refreshCounterparties(queryClient: QueryClient): Promise<v
  * Exports what the directory shows (every page of it).
  * @param filters The filters.
  * @param format The format.
- * @returns How the export ended.
+ * @returns The job that makes the file.
  */
-export function exportCounterparties({ search, kind, isActive }: CounterpartyFilters, format: ReportFormat): Promise<ExportOutcome> {
-    return receiveExport(
-        api.GET("/api/v1/counterparties/export", {
-            params: { query: { search, kind, isActive, format } },
-            headers: inBackground,
-            parseAs: "blob",
+export function exportCounterparties({ search, kind, isActive }: CounterpartyFilters, format: ReportFormat): Promise<JobDto> {
+    return unwrap(
+        api.POST("/api/v1/counterparties/exports", {
+            body: { format, search, kind, isActive },
         }),
-        `counterparties.${format.toLowerCase()}`,
     );
 }
 

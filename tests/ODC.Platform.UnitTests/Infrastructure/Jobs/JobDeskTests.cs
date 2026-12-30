@@ -5,6 +5,7 @@ using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
@@ -35,9 +36,9 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task A_person_has_three_unfinished_jobs_at_most()
+    public async Task A_person_has_so_many_unfinished_jobs_at_most()
     {
-        using var world = new JobWorld(database);
+        using var world = new JobWorld(database, static o => o.UnfinishedPerPerson = 3);
         var first = await world.OrderExportAsync(world.People.HrA);
         await world.CheckedImportAsync(world.People.HrA);
         await world.OrderImportAsync(world.People.HrA);
@@ -62,14 +63,14 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
 
         Assert.Equal(JobOrders.LimitCode, (await world.TryOrderExportAsync(world.People.Shared)).Error?.Code);
 
-        await world.RunNextAsync(JobDirection.Export);
+        await world.RunNextAsync(JobLane.Exports);
         Assert.True((await world.TryOrderExportAsync(world.People.Shared)).IsSuccess);
     }
 
     [Fact]
     public async Task Orders_at_once_do_not_pass_the_limit_together()
     {
-        using var world = new JobWorld(database);
+        using var world = new JobWorld(database, static o => o.UnfinishedPerPerson = 3);
 
         var orders = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => world.TryOrderExportAsync(world.People.HrA)));
 
@@ -130,6 +131,61 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
         (await world.TryOrderExportAsync(world.People.HrA, requestKey: key)).Ok();
 
         Assert.Equal(JobOrders.RequestKeyCode, (await world.TryOrderImportAsync(world.People.HrA, JobWorld.Kind, key)).Error?.Code);
+    }
+
+    [Fact]
+    public async Task What_ended_is_new_until_its_owner_saw_it()
+    {
+        using var world = new JobWorld(database);
+        var (hr, admin) = (world.People.HrA, world.People.Admin);
+        var ready = await world.PreparedExportAsync(hr);
+        var import = await world.CheckedImportAsync(hr);
+        var waiting = await world.OrderExportAsync(hr);
+
+        Assert.Equal((1, 1), await UnseenAsync(hr));
+        Assert.Equal((0, 0), await UnseenAsync(admin));
+        var listed = (await world.AtDeskAsync(hr, desk => desk.ListAsync(null, new PageRequest(), Token))).Items.ToDictionary(static j => j.Id, static j => j.IsNew);
+        Assert.Equal((true, true, false), (listed[ready], listed[import], listed[waiting]));
+
+        // Nobody marks another person's job, and one that still waits is not seen ahead of its end.
+        await SeeAsync(admin, ready);
+        await SeeAsync(hr, ready, waiting);
+        Assert.Equal((0, 1), await UnseenAsync(hr));
+        await world.RunNextAsync(JobLane.Exports);
+        Assert.Equal((1, 1), await UnseenAsync(hr));
+
+        // A confirmed import ends once more, and that is news again.
+        await SeeAsync(hr, import, waiting);
+        Assert.Equal((0, 0), await UnseenAsync(hr));
+        (await world.ConfirmAsync(hr, import)).Ok();
+        Assert.Equal((0, 0), await UnseenAsync(hr));
+        await world.RunNextAsync(JobLane.Imports);
+        Assert.Equal((0, 1), await UnseenAsync(hr));
+
+        Task<(int Exports, int Imports)> UnseenAsync(User user) => world.AtDeskAsync(
+            user,
+            async desk => (await desk.CountUnseenAsync(JobDirection.Export, Token), await desk.CountUnseenAsync(JobDirection.Import, Token)));
+
+        Task<bool> SeeAsync(User user, params Guid[] ids) => world.AtDeskAsync(user, async desk =>
+        {
+            await desk.MarkSeenAsync(ids, Token);
+            return true;
+        });
+    }
+
+    [Fact]
+    public async Task Prepared_files_that_fill_the_quota_stop_new_exports()
+    {
+        using var world = new JobWorld(database, configure: static services => services.Configure<StorageQuotaOptions>(static o => o.JobsPersonMegabytes = 1));
+        var id = await world.PreparedExportAsync(world.People.HrA);
+        await world.SqlAsync($"UPDATE background_jobs SET result_size = 1048576 WHERE id = {id}");
+
+        Assert.Equal("storage_quota", (await world.TryOrderExportAsync(world.People.HrA)).Error?.Code);
+
+        // Another person still orders, and a removed file gives its room back.
+        Assert.True((await world.TryOrderExportAsync(world.People.Shared)).IsSuccess);
+        Assert.True((await world.AtDeskAsync(world.People.HrA, desk => desk.RemoveAsync(id, Token))).IsSuccess);
+        Assert.True((await world.TryOrderExportAsync(world.People.HrA)).IsSuccess);
     }
 
     [Fact]
@@ -232,7 +288,7 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
         var id = await world.OrderExportAsync(world.People.HrA);
         Assert.Equal(JobDesk.FileUnavailableCode, (await world.AtDeskAsync(world.People.HrA, desk => desk.OpenFileAsync(id, Token))).Error?.Code);
 
-        await world.RunNextAsync(JobDirection.Export);
+        await world.RunNextAsync(JobLane.Exports);
         await world.SqlAsync($"UPDATE background_jobs SET expires_at = clock_timestamp() - interval '1 second' WHERE id = {id}");
 
         Assert.False((await world.AtDeskAsync(world.People.HrA, desk => desk.FindAsync(id, Token))).Ok().CanDownload);
@@ -279,7 +335,7 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
 
         // One that does not ask is taken.
         Assert.True((await world.TryOrderImportAsync(world.People.HrA)).IsSuccess);
-        await world.RunNextAsync(JobDirection.Import);
+        await world.RunNextAsync(JobLane.Imports);
 
         world.StepUp.Confirmed = true;
         var id = await world.CheckedImportAsync(world.People.HrA, JobWorld.GuardedKind);
@@ -289,7 +345,7 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
 
         world.StepUp.Confirmed = true;
         Assert.True((await world.ConfirmAsync(world.People.HrA, id)).IsSuccess);
-        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobDirection.Import)).State);
+        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobLane.Imports)).State);
     }
 
     [Fact]
@@ -362,7 +418,7 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
         using var world = new JobWorld(database);
         var queued = await world.OrderImportAsync(world.People.HrA);
         Assert.Equal(JobDesk.NotConfirmableCode, (await world.ConfirmAsync(world.People.HrA, queued)).Error?.Code);
-        await world.RunNextAsync(JobDirection.Import);
+        await world.RunNextAsync(JobLane.Imports);
 
         Assert.True((await world.ConfirmAsync(world.People.HrA, queued)).IsSuccess);
         Assert.Equal(JobDesk.NotConfirmableCode, (await world.ConfirmAsync(world.People.HrA, queued)).Error?.Code);
@@ -408,7 +464,7 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
 
         // Giving up what is over already changes nothing.
         Assert.Equal(3, (await world.AuditAsync(AuditActions.JobCancelled)).Count);
-        Assert.Null(await world.ClaimAsync(JobDirection.Import));
+        Assert.Null(await world.ClaimAsync(JobLane.Imports));
     }
 
     [Fact]

@@ -407,11 +407,21 @@ through it.
   writing (503 `report_busy`). A search shows in a file only that there was one.
   A page has room for some eleven columns: a wider table marks the lesser ones `IsDetail`, which a PDF leaves out, the last
   first, naming them under the table (Excel and CSV hold all); look at the PDF of a new export with real data.
-- **A new export**: a query returning `DownloadableFile` that asks `ReportLimits` for its rows (10 000 at once, 2 000 of a
-  PDF, 50 000 in the background; beyond them `export_too_large`), an endpoint that answers through `IReportDesk`
-  (with `Prefer: respond-async` a too large one becomes 202 and a job; never for an API key or a guest), and
-  `AddReportJob<TQuery>(kind, version)`. A change of the query's shape takes a new version (else queued ones run as before;
-  `job_outdated` for another).
+- **Every export is a job** (the owner's decision of 2026-12-30), a short one too: the request only orders it (POST → 202 with the
+  job, through `IReportDesk.OrderAsync`), the worker makes it, and the person takes the file at `/exchange` alone. Nothing downloads by
+  itself. Never answer an export with a file. A blank import template and a stored original are no exports; a `GET` of a sheet with
+  `inline=true` only shows it for printing. Closed to API keys and guests, refused in read-only maintenance.
+- **There is no limit of rows** (`ReportExports.MakeAsync`): they are read in parts in one snapshot and spooled encrypted on the disk
+  (`ReportSpool`). An Excel sheet holds 1 048 575 rows, a book three sheets, a PDF 50 000 rows; what is longer becomes a ZIP of several files
+  (`ReportFileLimits`). What bounds it: `Jobs:MaxResultMegabytes`, `Jobs:MaxDuration`, the quotas and the disk.
+- **Two lanes**: above `ReportLimits.QuickRows` (10 000; a PDF `QuickPdfRows`, 2 000) a handler answers `ReportLimits.TooLarge()` and the job
+  starts again in the lane `Large`, which has a consumer of its own and one export at a time.
+- **A new export**: a query of plain values returning `DownloadableFile`, an endpoint that orders it, `AddReportJob<TQuery>(kind, version, format)`,
+  its name in the client's `subjectOf`, and an `IReportOrderCheck<TQuery>` when something must be refused before the order. A change of
+  the query's shape takes a new version (else queued ones run as before; `job_outdated` for another). An archive of an organization's own files
+  goes through `IReportWriter.PackAsync` (the case archive, `documents.case-archive`).
+- **The number in the menu**: `background_jobs.seen_at`; `GET /api/v1/jobs/unseen` counts what ended and was not seen, the page marks what it
+  shows (`POST /api/v1/jobs/seen`).
 - **A new import**: an `IImportJob` (permission, step-up, size, extensions; `RunAsync(input, apply)` answering problems
   per row) registered with `AddImportJob<TImport>`. It saves all at once and bears a second run. `POST /api/v1/imports/{kind}`
   checks size, extension, signature, quota and malware and stores the file encrypted; the worker only checks it, the person
@@ -419,13 +429,13 @@ through it.
 - **Tables of strangers** are read by `ITableReader` alone (the processing service when `Processing:Url` is set): no
   formula is evaluated, hidden data refuses the file, limits of size, rows, columns, characters and time.
 - **Jobs** (`Infrastructure/Jobs`, table `background_jobs` of the organization; addresses `/api/v1/jobs`, module
-  Integrations `Exchange/`): the worker claims rows (`SKIP LOCKED`, a lease; signal `job.due`), runs one export and one
-  import of an organization at a time and pauses in maintenance. **The row is no authority**: the order, the
+  Integrations `Exchange/`): the worker claims rows (`SKIP LOCKED`, a lease; signal `job.due`), runs one short export, one long
+  export and one import of an organization at a time and pauses in maintenance. **The row is no authority**: the order, the
   confirmation and the result are sealed with Data Protection and compared before anything runs; the work runs through
   the usual pipeline as the person (`OrganizationScopes.RunAsPersonAsync`, banned elsewhere) only while their security
   stamp stands; rights that change between making and saving, or before a download (409 `job_rights_changed`), fail it.
   Only the owner sees a job. Limits `Jobs:*`, `Storage:Quotas:Jobs*`, `RateLimits:Exchange`; prepared files live 72 h, an
-  import's source 24 h, rows 30 days; **backups leave jobs and their files out**; erasing a person or an appeal's
+  import's source 24 h, rows 30 days; **backups leave jobs and their files out**; a destruction of a case, erasing a person or an appeal's
   applicant expires the organization's prepared files. Metrics `odc.jobs.finished`, `odc.reports.written`.
 
 ### Maintenance mode

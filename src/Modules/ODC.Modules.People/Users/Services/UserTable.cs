@@ -12,17 +12,23 @@ internal static class UserTable
     /// Builds the table.
     /// </summary>
     /// <param name="title">What the file is, in the language of the reader.</param>
-    /// <param name="rows">The rows.</param>
+    /// <param name="rows">The rows (<see cref="RowOf"/>).</param>
     /// <param name="facts">The filters, or how the template is filled in.</param>
     /// <param name="isForImport">Whether the file is filled in and imported.</param>
     /// <returns>The table.</returns>
-    public static ReportTable Of(string title, IEnumerable<UserSheetRow> rows, IReadOnlyList<ReportFact> facts, bool isForImport = false)
-        => new(
-            title,
-            Columns(),
-            [.. rows.Select(IReadOnlyList<object?> (r) => [r.Email, r.LastName, r.FirstName, r.MiddleName, r.PhoneNumber, r.UnitCode, r.RoleCode, r.PositionTitle, r.Status, r.TaxNumber])],
-            facts,
-            IsForImport: isForImport);
+    public static ReportTable Of(string title, IReadOnlyList<IReadOnlyList<object?>> rows, IReadOnlyList<ReportFact> facts, bool isForImport = false)
+        => new(title, Columns(), rows, facts, IsForImport: isForImport);
+
+    /// <summary>
+    /// The values of a row in the order of the columns.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The values.</returns>
+    public static IReadOnlyList<object?> RowOf(UserSheetRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return [row.Email, row.LastName, row.FirstName, row.MiddleName, row.PhoneNumber, row.UnitCode, row.RoleCode, row.PositionTitle, row.Status, row.TaxNumber];
+    }
 
     /// <summary>
     /// The columns in their order. A file keeps these names whatever the language of the interface, so what one person

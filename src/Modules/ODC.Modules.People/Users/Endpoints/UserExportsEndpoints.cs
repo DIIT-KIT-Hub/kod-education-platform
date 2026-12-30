@@ -19,6 +19,5 @@ internal static class UserExportsEndpoints
             .WithTags("UserExports")
             .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
             .RequirePermission(Permissions.Users.Export)
-            .MapEndpoint<ExportUsersEndpoint>()
-            .MapEndpoint<ExportUserSearchEndpoint>();
+            .MapEndpoint<ExportUsersEndpoint>();
 }

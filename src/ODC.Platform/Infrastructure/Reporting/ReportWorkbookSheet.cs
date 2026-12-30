@@ -66,9 +66,10 @@ internal sealed partial class ReportWorkbookSheet(XmlWriter xml)
     /// <summary>
     /// Writes the sheet with the table: it begins in the first cell, so that the file can be imported again.
     /// </summary>
-    /// <param name="table">The table.</param>
+    /// <param name="table">The table, or the part of it that is on this sheet.</param>
+    /// <param name="isFirst">Whether the workbook opens at this sheet.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public void WriteTable(ReportTable table, CancellationToken cancellationToken)
+    public void WriteTable(ReportTable table, bool isFirst, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
         var widths = table.Columns.Select((column, index) => WidthOf(column, table.Rows, index)).ToList();
@@ -81,7 +82,7 @@ internal sealed partial class ReportWorkbookSheet(XmlWriter xml)
         End();
         Empty("dimension", ("ref", range));
         Start("sheetViews");
-        Start("sheetView", ("showGridLines", table.IsForImport ? "1" : "0"), ("tabSelected", "1"), ("workbookViewId", "0"));
+        Start("sheetView", ("showGridLines", table.IsForImport ? "1" : "0"), ("tabSelected", isFirst ? "1" : "0"), ("workbookViewId", "0"));
         Empty("pane", ("ySplit", "1"), ("topLeftCell", "A2"), ("activePane", "bottomLeft"), ("state", "frozen"));
         Empty("selection", ("pane", "bottomLeft"), ("activeCell", "A2"), ("sqref", "A2"));
         End();

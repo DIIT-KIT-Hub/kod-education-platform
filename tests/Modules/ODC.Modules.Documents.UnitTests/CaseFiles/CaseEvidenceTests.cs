@@ -16,7 +16,7 @@ using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Queries.GetCaseEvidence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
-using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
+using ODC.Modules.Documents.CaseFiles.Queries.ExportCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
@@ -293,9 +293,7 @@ public sealed class CaseEvidenceTests : CaseFileTestBase, IClassFixture<Postgres
         var (id, _) = await ClosedAsync();
         _ = await StampAsync();
 
-        using var content = new MemoryStream();
-        await (await Member(Keeper).SendAsync(new DownloadCaseArchiveQuery(id))).Ok().WriteAsync(content, Token);
-        content.Position = 0;
+        await using var content = (await Member(Keeper).SendAsync(new ExportCaseArchiveQuery(id))).Ok().Content;
         await using var zip = new ZipArchive(content, ZipArchiveMode.Read);
 
         Assert.Equal("manifest.json", zip.Entries[^1].FullName);

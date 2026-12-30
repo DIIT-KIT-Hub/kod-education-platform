@@ -32,6 +32,6 @@ internal sealed class GetCounterpartyImportTemplateHandler(IReportWriter writer)
             .Add(Texts.T("Стовпець «Код»"), Texts.T("Для юридичної особи — код ЄДРПОУ, для підприємця чи людини — РНОКПП."))
             .Add(Texts.T("Кілька контактних осіб"), Texts.T("Для кожної додайте окремий рядок і повторіть у ньому вид, назву й код контрагента."))
             .Items;
-        return writer.WriteAsync(CounterpartyTable.Of(Texts.T("Шаблон імпорту контрагентів"), sample, instructions, isForImport: true), ReportFormat.Xlsx, "counterparties-import-template", cancellationToken);
+        return writer.WriteAsync(CounterpartyTable.Of(Texts.T("Шаблон імпорту контрагентів"), Array.ConvertAll(sample, CounterpartyTable.RowOf), instructions, isForImport: true), ReportFormat.Xlsx, "counterparties-import-template", cancellationToken);
     }
 }

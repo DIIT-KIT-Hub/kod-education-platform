@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Dtos;
+using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Modules.Documents.Registration.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Reporting;
@@ -22,15 +23,13 @@ namespace ODC.Modules.Documents.Registration.Queries.ExportJournal;
 /// <param name="db">The organization's database.</param>
 /// <param name="journals">Whose books the user reads.</param>
 /// <param name="book">Reads the book.</param>
-/// <param name="limits">How many rows a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class ExportJournalHandler(
     OrganizationDbContext db,
     RegistrationJournalDesk journals,
     JournalBook book,
-    ReportLimits limits,
-    IReportWriter writer,
+    ReportExports exports,
     IAuditLogger audit) : IRequestHandler<ExportJournalQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -46,23 +45,13 @@ internal sealed class ExportJournalHandler(
         var export = request.Export;
         var format = export.Format!.Value;
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var max = limits.RowsOf(format);
-        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(journal.Id, journal.Name, export, max, token), cancellationToken);
-        if (!table.IsSuccess)
-        {
-            return table.Error;
-        }
-
-        var file = await writer.WriteAsync(table.Value, format, "journal", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(AuditActions.RegistrationBookExported, nameof(RegistrationJournal), journal.Id.ToString(), Describe(journal.Name, export, table.Value.Rows.Count));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return await exports.MakeAsync(
+            db,
+            format,
+            "journal",
+            (rows, token) => ReadAsync(journal.Id, journal.Name, export, rows, token),
+            count => audit.Add(AuditActions.RegistrationBookExported, nameof(RegistrationJournal), journal.Id.ToString(), Describe(journal.Name, export, count)),
+            cancellationToken);
     }
 
     /// <summary>
@@ -127,17 +116,16 @@ internal sealed class ExportJournalHandler(
     /// <param name="journalId">The journal.</param>
     /// <param name="journal">Its name.</param>
     /// <param name="export">The filters.</param>
-    /// <param name="max">The most rows of the file.</param>
+    /// <param name="rows">Takes the rows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The table, or why there is none.</returns>
-    private async Task<Result<ReportTable>> ReadAsync(Guid journalId, string journal, JournalExportRequestDto export, int max, CancellationToken cancellationToken)
+    private async Task<Result<ReportTable>> ReadAsync(Guid journalId, string journal, JournalExportRequestDto export, ReportRows rows, CancellationToken cancellationToken)
     {
-        // One line more than the file takes tells that there are too many, without counting them all.
         var found = await book.FindAsync(journalId, new JournalBookFilter(export.From, export.To, export.Correspondent, export.Search, Descending: false), cancellationToken);
-        var lines = await found.Take(max + 1).ToListAsync(cancellationToken);
-        if (lines.Count > max)
+        var tooLong = await exports.ReadInPartsAsync(found.Select(static r => r.DocumentId), export.Format!.Value, (part, token) => AddAsync(journalId, part, rows, token), cancellationToken);
+        if (tooLong is not null)
         {
-            return ReportRowLimits.TooLarge(max);
+            return tooLong;
         }
 
         ReportColumn[] columns =
@@ -152,9 +140,33 @@ internal sealed class ExportJournalHandler(
             new(Texts.T("Статус")),
             new(Texts.T("Зареєстрував")),
         ];
-        var entries = await book.ReadAsync(lines, cancellationToken);
-        List<IReadOnlyList<object?>> rows = [];
-        foreach (var entry in entries)
+
+        // Of the correspondent only that they were filtered by: the entered text may be a part of a person's name.
+        var facts = new ReportFactList()
+            .Add(Texts.T("Журнал"), journal)
+            .AddPeriod(Texts.T("Зареєстровано"), export.From, export.To)
+            .AddFlag(Texts.T("Відбір за кореспондентом"), !string.IsNullOrWhiteSpace(export.Correspondent))
+            .AddSearch(export.Search)
+            .Items;
+        return new ReportTable(Texts.T("Журнал реєстрації"), columns, rows, facts);
+    }
+
+    /// <summary>
+    /// Adds the rows of some lines in their order.
+    /// </summary>
+    /// <param name="journalId">The journal.</param>
+    /// <param name="documents">The documents of the lines: a document stands in a journal once.</param>
+    /// <param name="rows">Takes the rows.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task AddAsync(Guid journalId, Guid[] documents, ReportRows rows, CancellationToken cancellationToken)
+    {
+        var lines = await db.DocumentRegistrations.AsNoTracking()
+            .Where(r => r.JournalId == journalId && documents.Contains(r.DocumentId))
+            .OrderBy(static r => r.Year)
+            .ThenBy(static r => r.Number)
+            .ToListAsync(cancellationToken);
+        foreach (var entry in await book.ReadAsync(lines, cancellationToken))
         {
             rows.Add([
                 entry.Index,
@@ -168,14 +180,5 @@ internal sealed class ExportJournalHandler(
                 RegistrarOf(entry),
             ]);
         }
-
-        // Of the correspondent only that they were filtered by: the entered text may be a part of a person's name.
-        var facts = new ReportFactList()
-            .Add(Texts.T("Журнал"), journal)
-            .AddPeriod(Texts.T("Зареєстровано"), export.From, export.To)
-            .AddFlag(Texts.T("Відбір за кореспондентом"), !string.IsNullOrWhiteSpace(export.Correspondent))
-            .AddSearch(export.Search)
-            .Items;
-        return new ReportTable(Texts.T("Журнал реєстрації"), columns, rows, facts);
     }
 }

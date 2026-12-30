@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
-import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, makeUserRef, type Schemas } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { makeResolutionRow } from "@/features/documents/testing/resolutions";
 import { ControlBoardPage } from "./ControlBoardPage";
@@ -164,20 +163,19 @@ describe("ResolutionsPage", () => {
     });
 
     it("exports the list with its filters, and tells why it could not", async () => {
-        const saved = captureDownloads();
         mockApi("get", "/api/v1/resolutions", makePage([makeResolutionRow()]));
-        const exported = mockApi("post", "/api/v1/resolutions/exports", () => file("resolutions-2027.xlsx"));
+        const exported = mockApi("post", "/api/v1/resolutions/exports", makeOrdered);
         const { user } = renderLists("/documents/resolutions?scope=Controlled&state=Overdue");
         await screen.findByRole("table", { name: "На контролі" });
 
         await exportAs(user, "Excel");
-        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["resolutions-2027.xlsx"]));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
         expect(exported[0]?.body).toEqual({ format: "Xlsx", scope: "Controlled", state: "Overdue" });
 
-        mockApi("post", "/api/v1/resolutions/exports", () => problem(400, "export_too_large", "Доручень забагато для одного файлу."));
+        mockApi("post", "/api/v1/resolutions/exports", () => problem(409, "job_limit", "У Вас уже готується кілька файлів."));
         await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).toBeEnabled());
         await exportAs(user, "CSV");
-        expect(await screen.findByText("Доручень забагато для одного файлу.")).toBeInTheDocument();
+        expect(await screen.findByText("У Вас уже готується кілька файлів.")).toBeInTheDocument();
     });
 });
 

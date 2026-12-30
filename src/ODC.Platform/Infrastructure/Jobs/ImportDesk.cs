@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -52,20 +51,6 @@ internal sealed class ImportDesk(
     /// What the scan calls these files.
     /// </summary>
     private const string ScanKind = "import";
-
-    /// <summary>
-    /// The bytes the files of a job take.
-    /// </summary>
-    private static readonly Expression<Func<BackgroundJob, long?>> SizeOf = static j
-        => (j.SourceStorageKey == null ? 0 : j.SourceSize ?? 0) + (j.ResultStorageKey == null ? 0 : j.ResultSize ?? 0);
-
-    /// <summary>
-    /// Gets how much the files of the jobs take: the given ones and the prepared ones.
-    /// </summary>
-    private StoredSizes Kept => new(
-        StorageArea.Jobs,
-        async (owner, token) => await db.Set<BackgroundJob>().Where(j => j.RequestedById == owner).SumAsync(SizeOf, token) ?? 0,
-        async token => await db.Set<BackgroundJob>().SumAsync(SizeOf, token) ?? 0);
 
     /// <inheritdoc />
     public async Task<Result<JobDto>> OrderAsync(string kind, FileUpload upload, IReadOnlyDictionary<string, string> options, Guid? requestKey, CancellationToken cancellationToken)
@@ -162,7 +147,7 @@ internal sealed class ImportDesk(
     /// <returns>The job, or the refusal.</returns>
     private async Task<Result<JobDto>> TakeAsync(ImportJobKind kind, IImportJob import, FileUpload upload, string name, string parameters, Guid? requestKey, CancellationToken cancellationToken)
     {
-        var room = await quota.ReserveAsync(db, Kept, user.Id!.Value, upload.Length, cancellationToken);
+        var room = await quota.ReserveAsync(db, orders.Kept, user.Id!.Value, upload.Length, cancellationToken);
         if (!room.IsSuccess)
         {
             return room.Error;

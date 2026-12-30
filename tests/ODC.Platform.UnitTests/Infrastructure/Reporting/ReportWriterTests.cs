@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.IO.Compression;
+using ClosedXML.Excel;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Reporting;
 using ODC.SharedKernel.Results;
 
@@ -73,21 +76,102 @@ public sealed class ReportWriterTests
     }
 
     [Fact]
-    public async Task A_pdf_of_too_many_pages_advises_excel_and_gives_its_turn_back()
+    public async Task A_long_export_does_not_take_the_place_of_the_short_ones()
     {
         using var desk = new ReportDesk(new ReportLane(1, 0, TimeSpan.Zero));
+        desk.Limits.UseLargeLane();
+        using (await desk.Lane.EnterAsync(TestContext.Current.CancellationToken))
+        {
+            Assert.NotEmpty(await desk.WriteAsync(ReportSamples.Register(1), ReportFormat.Csv));
+        }
+    }
 
-        // Each line of the text takes a line of the page, which has fewer than 75 of them: 2 000 pages hold less than this.
-        var text = string.Concat(Enumerable.Repeat("я\n", 150_000));
-        var refused = await desk.Writer.WriteAsync(
-            new ReportTable("Довга", [new ReportColumn("Текст")], [[text]], []),
-            ReportFormat.Pdf,
-            "long",
-            TestContext.Current.CancellationToken);
+    [Theory]
+    [InlineData(ReportFormat.Xlsx, "xlsx")]
+    [InlineData(ReportFormat.Pdf, "pdf")]
+    public async Task A_list_too_long_for_one_file_is_an_archive_of_its_parts(ReportFormat format, string extension)
+    {
+        using var desk = new ReportDesk(divided: new ReportFileLimits(SheetRows: 4, BookSheets: 1, PdfRows: 4));
 
-        Assert.Equal((ReportLimits.TooLargeCode, ErrorType.Validation), (refused.Error!.Code, refused.Error.Type));
-        Assert.Contains("Excel", refused.Error.Message, StringComparison.Ordinal);
-        Assert.NotEmpty(await desk.WriteAsync(ReportSamples.Register(1), ReportFormat.Pdf));
+        var file = (await desk.Writer.WriteAsync(ReportSamples.Register(10), format, "documents", TestContext.Current.CancellationToken)).Ok();
+
+        Assert.Equal(("documents-20261229-1405.zip", "application/zip"), (file.FileName, file.ContentType));
+        await using var archive = new ZipArchive(file.Content, ZipArchiveMode.Read);
+        Assert.Equal(Enumerable.Range(1, 3).Select(i => $"documents-20261229-1405-{i}.{extension}"), archive.Entries.Select(static e => e.FullName));
+        using var last = new MemoryStream();
+        await using (var content = await archive.Entries[2].OpenAsync(TestContext.Current.CancellationToken))
+        {
+            await content.CopyToAsync(last, TestContext.Current.CancellationToken);
+        }
+
+        if (format == ReportFormat.Pdf)
+        {
+            Assert.Contains("Реєстр документів, частина 3 з 3", new ReportPdfFile(last.ToArray()).Pages[0].Text, StringComparison.Ordinal);
+            return;
+        }
+
+        last.Position = 0;
+        using var workbook = new XLWorkbook(last);
+        Assert.Equal((3, "2026/000010"), (workbook.Worksheets.First().LastRowUsed()!.RowNumber(), workbook.Worksheets.First().Cell("A3").GetText()));
+    }
+
+    [Fact]
+    public async Task A_long_list_goes_through_the_disk_and_comes_back_whole()
+    {
+        using var desk = new ReportDesk();
+        using var rows = desk.Writer.NewRows();
+        var moment = new DateTimeOffset(2026, 12, 29, 12, 5, 0, TimeSpan.Zero);
+        const int Count = ReportRows.Kept + (3 * ReportRows.BlockRows) + 7;
+        for (var i = 0; i < Count; i++)
+        {
+            rows.Add(RowOf(i));
+        }
+
+        Assert.Equal(Count, rows.Count);
+        Assert.Equal((ReportRows.Kept / ReportRows.BlockRows) + 3, rows.Spooled);
+        Assert.Equal(Enumerable.Range(0, Count).Select(RowOf), rows);
+        Assert.Equal(RowOf(Count - 1), rows[Count - 1]);
+        Assert.Equal(RowOf(3), rows[3]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => rows[Count]);
+
+        rows.Clear();
+        rows.Add(RowOf(1));
+        Assert.Equal([RowOf(1)], rows);
+
+        IReadOnlyList<object?> RowOf(int i) => [$"Рядок {i}", null, i, (long)i << 33, i / 100m, i / 8d, new DateOnly(2026, 1, 1).AddDays(i % 365), moment.AddMinutes(i)];
+    }
+
+    [Fact]
+    public void A_full_disk_stops_a_long_list()
+    {
+        using var desk = new ReportDesk();
+        using var rows = desk.Writer.NewRows();
+        desk.Space.IsLow = true;
+
+        Assert.Throws<StorageUnavailableException>(() =>
+        {
+            for (var i = 0; i < ReportRows.Kept; i++)
+            {
+                rows.Add([i]);
+            }
+        });
+    }
+
+    [Fact]
+    public async Task A_large_file_is_made_on_the_disk_and_read_from_any_place()
+    {
+        using var desk = new ReportDesk();
+        var text = new string('я', 1_000);
+        var table = new ReportTable("Довга", [new ReportColumn("Номер", ReportColumnKind.Number), new ReportColumn("Текст")], [.. Enumerable.Range(1, 6_000).Select(i => new object?[] { i, text })], []);
+
+        var file = (await desk.Writer.WriteAsync(table, ReportFormat.Csv, "long", TestContext.Current.CancellationToken)).Ok();
+
+        await using var content = Assert.IsType<ReportContent>(file.Content);
+        Assert.True(content.IsSpooled);
+        Assert.True(content.Length > 12_000_000);
+        content.Seek(-2_010, SeekOrigin.End);
+        using var reader = new StreamReader(content);
+        Assert.EndsWith("я\"\r\n", await reader.ReadToEndAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

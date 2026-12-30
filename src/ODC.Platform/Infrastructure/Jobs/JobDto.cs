@@ -18,6 +18,7 @@ namespace ODC.Platform.Infrastructure.Jobs;
 /// <param name="CreatedAt">When it was asked for.</param>
 /// <param name="FinishedAt">When it ended.</param>
 /// <param name="ExpiresAt">When its files are deleted.</param>
+/// <param name="IsNew">Whether it ended and its owner has not seen that yet.</param>
 public sealed record JobDto(
     Guid Id,
     JobDirection Direction,
@@ -33,4 +34,5 @@ public sealed record JobDto(
     string? Error,
     DateTimeOffset CreatedAt,
     DateTimeOffset? FinishedAt,
-    DateTimeOffset? ExpiresAt);
+    DateTimeOffset? ExpiresAt,
+    bool IsNew);

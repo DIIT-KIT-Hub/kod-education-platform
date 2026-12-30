@@ -4,7 +4,6 @@ import { toFormData } from "@/shared/api/formData";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type { JobDirection, JobDto } from "@/shared/api/schema";
-import { saveAnswer, type BlobAnswer } from "@/shared/lib/download";
 import { isUnderWay } from "./jobs";
 
 /** What a file can be imported into. */
@@ -22,24 +21,6 @@ export interface JobPageRequest {
     readonly pageSize: number;
 }
 
-/**
- * How an export ended: the file is saved, or it is too large for an answer and a job makes it in the background.
- */
-export type ExportOutcome =
-    | {
-          /** The name the file was saved under. */
-          readonly fileName: string;
-          /** No job. */
-          readonly job?: undefined;
-      }
-    | {
-          /** The job that makes the file. */
-          readonly job: JobDto;
-      };
-
-/** Says that the page can wait for a large export elsewhere: the server may answer with a job instead of the file. */
-export const inBackground = { Prefer: "respond-async" } as const;
-
 /** The first pause between two looks at a job, in milliseconds; it grows by as much with every look. */
 const firstPause = 2_000;
 
@@ -54,6 +35,7 @@ export const jobKeys = {
     lists: ["jobs", "list"] as const,
     list: (request: JobPageRequest) => ["jobs", "list", request] as const,
     details: (id: string) => ["jobs", "details", id] as const,
+    unseen: ["jobs", "unseen"] as const,
 };
 
 /**
@@ -102,6 +84,17 @@ export function jobQuery(id: string) {
 }
 
 /**
+ * How many exports and imports of the person ended and were not seen on their page yet: the number beside it in the menu.
+ * It is only a hint, so a failure to read it is told nobody.
+ */
+export const unseenJobsQuery = queryOptions({
+    queryKey: jobKeys.unseen,
+    queryFn: ({ signal }) => unwrap(api.GET("/api/v1/jobs/unseen", { signal })),
+    meta: { loadErrors: "quiet" },
+    refetchOnWindowFocus: true,
+});
+
+/**
  * Keeps what the server answered about a job and reads the lists again.
  * @param queryClient The query cache.
  * @param job The job.
@@ -119,6 +112,7 @@ export const jobsApi = {
         unwrap(api.POST("/api/v1/imports/{kind}", { params: { path: { kind } }, body: { file }, bodySerializer: toFormData })),
     confirm: (id: string): Promise<JobDto> => unwrap(api.POST("/api/v1/jobs/{id}/confirmation", { params: { path: { id } } })),
     cancel: (id: string) => unwrap(api.DELETE("/api/v1/jobs/{id}", { params: { path: { id } } })),
+    markSeen: (ids: readonly string[]) => unwrap(api.POST("/api/v1/jobs/seen", { body: { ids: [...ids] } })),
 };
 
 /**
@@ -137,19 +131,4 @@ export function jobFileUrl(id: string): string {
  */
 export function jobProblemsUrl(id: string): string {
     return apiUrl(`/api/v1/jobs/${id}/problems.xlsx`);
-}
-
-/**
- * Takes the answer of an export: saves the file, or reads the job that makes it. Fails with an `ApiError` when the server
- * refuses.
- * @param answer The call, made with `parseAs: "blob"` and the headers {@link inBackground}.
- * @param fallbackName The name to save under when the server gives none.
- * @returns How the export ended.
- */
-export async function receiveExport(answer: Promise<BlobAnswer>, fallbackName: string): Promise<ExportOutcome> {
-    const { response } = await answer;
-    const content = await unwrap(answer);
-    return response.status === 202
-        ? { job: JSON.parse(await content.text()) as JobDto }
-        : { fileName: saveAnswer(content, response, fallbackName) };
 }

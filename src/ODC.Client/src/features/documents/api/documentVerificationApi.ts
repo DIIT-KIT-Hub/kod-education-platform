@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
+import type { JobDto } from "@/shared/api/schema";
 
 /**
  * The keys of the protocol and of the public code of a document. They begin like every other key of the documents, so a
@@ -76,3 +77,21 @@ export const documentVerificationApi = {
     createCode: (id: string) => unwrap(api.POST("/api/v1/documents/{id}/verification-code", { params: { path: { id } } })),
     revokeCode: (id: string) => unwrap(api.DELETE("/api/v1/documents/{id}/verification-code", { params: { path: { id } } })),
 };
+
+/**
+ * Orders the sheet of signatures of a document as a PDF.
+ * @param id The document.
+ * @returns The job that makes the file.
+ */
+export function orderSignatureSheet(id: string): Promise<JobDto> {
+    return unwrap(api.POST("/api/v1/documents/{id}/sheet.pdf", { params: { path: { id } } }));
+}
+
+/**
+ * Orders the verification protocol of a document as a PDF.
+ * @param id The document.
+ * @returns The job that makes the file.
+ */
+export function orderVerificationProtocol(id: string): Promise<JobDto> {
+    return unwrap(api.POST("/api/v1/documents/{id}/protocol.pdf", { params: { path: { id } } }));
+}

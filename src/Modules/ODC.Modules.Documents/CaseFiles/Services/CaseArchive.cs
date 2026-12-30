@@ -16,6 +16,7 @@ using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -30,17 +31,21 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 
 /// <summary>
 /// Writes the archive package of a case (scoped): a ZIP with every document, its signatures as the cabinet keeps them, their long-term copies and the
-/// protocol of their verification, the evidence record of a stamped case, the inventory and a manifest with the digest of every entry. It is written straight into
-/// the answer, a file at a time, so a case of any size takes the memory of one buffer. A file that is not the registered one
-/// ends the answer before the package is whole: a broken package never opens.
+/// protocol of their verification, the evidence record of a stamped case, the inventory and a manifest with the digest of every entry. It is written
+/// a file at a time, so a case of any size takes the memory of one buffer. A file that is not the registered one ends the
+/// work before the package is whole.
 /// </summary>
 /// <param name="db">The organization's database.</param>
+/// <param name="desk">The shared rules of the cases.</param>
+/// <param name="visibility">Which documents the user sees.</param>
 /// <param name="storage">The private files.</param>
 /// <param name="verification">Reads the protocol of a document.</param>
 /// <param name="reports">Writes the inventory as a table.</param>
 /// <param name="time">The clock.</param>
 internal sealed class CaseArchive(
     OrganizationDbContext db,
+    CaseFileDesk desk,
+    DocumentVisibility visibility,
     IFileStorage storage,
     IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>> verification,
     IReportWriter reports,
@@ -50,6 +55,11 @@ internal sealed class CaseArchive(
     /// The version of the layout, named in the manifest.
     /// </summary>
     public const int FormatVersion = 1;
+
+    /// <summary>
+    /// The error code of a case with documents the user does not see.
+    /// </summary>
+    public const string HiddenCode = "casefile_documents_hidden";
 
     /// <summary>
     /// How many bytes are copied at once.
@@ -85,6 +95,32 @@ internal sealed class CaseArchive(
     {
         ArgumentNullException.ThrowIfNull(caseFile);
         return string.Create(CultureInfo.InvariantCulture, $"case-{caseFile.Year}-{SafeName(caseFile.Index, "case")}.zip");
+    }
+
+    /// <summary>
+    /// Finds a case whose package the user may have: it is closed, and they see every document of it.
+    /// </summary>
+    /// <param name="caseFileId">The case.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The case, or the refusal.</returns>
+    public async Task<Result<CaseFile>> FindAllowedAsync(Guid caseFileId, CancellationToken cancellationToken)
+    {
+        var found = await desk.FindKeptAsync(caseFileId, cancellationToken);
+        if (!found.IsSuccess)
+        {
+            return found;
+        }
+
+        if (found.Value.State is not (CaseFileState.Closed or CaseFileState.Transferred))
+        {
+            return Error.Validation(Texts.T("Архівний пакет можна завантажити лише для закритої або переданої справи."));
+        }
+
+        var documents = db.Documents.AsNoTracking().Where(d => d.CaseFileId == caseFileId);
+        var visible = await visibility.FilterVisibleAsync(documents, cancellationToken);
+        return await visible.CountAsync(cancellationToken) == await documents.CountAsync(cancellationToken)
+            ? found
+            : new Error(HiddenCode, Texts.T("У справі є документи, до яких Ви не маєте доступу. Архівний пакет може завантажити лише той, хто бачить їх усі."), ErrorType.Forbidden);
     }
 
     /// <summary>

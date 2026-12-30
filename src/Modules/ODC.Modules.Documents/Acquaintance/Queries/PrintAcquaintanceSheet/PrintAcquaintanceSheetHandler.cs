@@ -20,12 +20,10 @@ namespace ODC.Modules.Documents.Acquaintance.Queries.PrintAcquaintanceSheet;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="sheets">Reads the head of the sheet.</param>
-/// <param name="limits">How many rows a file takes.</param>
 /// <param name="writer">Writes the PDF.</param>
 internal sealed class PrintAcquaintanceSheetHandler(
     OrganizationDbContext db,
     IRequestHandler<GetAcquaintanceSheetQuery, Result<AcquaintanceSheetDto>> sheets,
-    ReportLimits limits,
     IReportWriter writer) : IRequestHandler<PrintAcquaintanceSheetQuery, Result<DownloadableFile>>
 {
     /// <summary>
@@ -141,10 +139,9 @@ internal sealed class PrintAcquaintanceSheetHandler(
             return sheet.Error;
         }
 
-        var max = limits.RowsOf(ReportFormat.Pdf);
+        // A round has 2 000 people at most, so they are read at once.
         var people = await ListAcquaintanceEntriesHandler.Select(db, request.RoundId, request.UnitId, request.State)
             .AsNoTracking()
-            .Take(max + 1)
             .Select(static e => new
             {
                 Name = e.Member!.LastName + " " + e.Member.FirstName + (e.Member.MiddleName != null ? " " + e.Member.MiddleName : string.Empty),
@@ -155,11 +152,6 @@ internal sealed class PrintAcquaintanceSheetHandler(
                 Issuer = e.Signature != null ? e.Signature.CertificateIssuer : null,
             })
             .ToListAsync(cancellationToken);
-        if (people.Count > max)
-        {
-            return ReportRowLimits.TooLarge(max);
-        }
-
         var isSigned = sheet.Value.Round.RequiresSignature;
         IReadOnlyList<IReadOnlyList<object?>> rows = people.ConvertAll(IReadOnlyList<object?> (p) =>
         {

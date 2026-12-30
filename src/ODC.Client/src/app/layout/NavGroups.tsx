@@ -13,7 +13,7 @@ import { NavLinks } from "./NavLinks";
 export interface NavGroupsProps {
     /** The sections. */
     readonly groups: readonly NavigationGroup[];
-    /** Numbers shown on entries by their route (unread chat messages). */
+    /** Numbers shown on entries by their route (unread chat messages, new files). */
     readonly counts?: Readonly<Record<string, number>>;
     /** Called when a link is chosen (closes the drawer). */
     readonly onNavigate?: () => void;
@@ -89,7 +89,7 @@ export function NavGroups({ groups, counts, onNavigate, onHint }: NavGroupsProps
                     <Icon icon={group.icon} />
                     <span>{text}</span>
                     {!expanded && hidden > 0 && (
-                        <span className={styles.count} aria-label={t`Непрочитаних: ${hidden}`}>
+                        <span className={styles.count} aria-label={t`Нових: ${hidden}`}>
                             {hidden > 99 ? "99+" : hidden}
                         </span>
                     )}

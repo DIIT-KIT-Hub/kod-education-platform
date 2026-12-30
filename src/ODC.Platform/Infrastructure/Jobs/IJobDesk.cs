@@ -28,6 +28,22 @@ public interface IJobDesk
     Task<Result<JobDto>> FindAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Counts one's own exports or imports that ended and were not seen yet.
+    /// </summary>
+    /// <param name="direction">Which of them.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Their number.</returns>
+    Task<int> CountUnseenAsync(JobDirection direction, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Marks ended jobs of one's own as seen; any other one is passed over.
+    /// </summary>
+    /// <param name="ids">The jobs.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    Task MarkSeenAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Confirms a checked import: a worker saves it.
     /// </summary>
     /// <param name="id">The job.</param>

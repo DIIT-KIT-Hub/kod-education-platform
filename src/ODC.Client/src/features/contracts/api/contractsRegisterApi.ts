@@ -1,8 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { ContractDisagreementState, ContractState, ReportFormat } from "@/shared/api/schema";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
+import type { ContractDisagreementState, ContractState, JobDto, ReportFormat } from "@/shared/api/schema";
 
 /** The shortest text a counterparty is looked for by. */
 export const minCounterpartyTerm = 2;
@@ -132,13 +131,13 @@ export function filterCounterpartyQuery(id: string | undefined) {
 }
 
 /**
- * Exports every contract the filters leave to a file and saves it.
+ * Exports every contract the filters leave to a file.
  * @param filters The filters and the sorting.
  * @param format The format.
- * @returns How the export ended.
+ * @returns The job that makes the file.
  */
-export function exportContracts(filters: ContractFilters, format: ReportFormat): Promise<ExportOutcome> {
-    return receiveExport(
+export function exportContracts(filters: ContractFilters, format: ReportFormat): Promise<JobDto> {
+    return unwrap(
         api.POST("/api/v1/contracts/exports", {
             body: {
                 format,
@@ -155,9 +154,6 @@ export function exportContracts(filters: ContractFilters, format: ReportFormat):
                 sortBy: filters.sortBy,
                 descending: filters.descending,
             },
-            headers: inBackground,
-            parseAs: "blob",
         }),
-        `contracts.${format.toLowerCase()}`,
     );
 }

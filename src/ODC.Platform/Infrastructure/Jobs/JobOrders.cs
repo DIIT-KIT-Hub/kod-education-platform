@@ -1,5 +1,7 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Configurations;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -24,6 +26,7 @@ namespace ODC.Platform.Infrastructure.Jobs;
 /// <param name="seals">Seals the orders.</param>
 /// <param name="store">The queue.</param>
 /// <param name="schedule">Wakes the workers.</param>
+/// <param name="quota">The room the files of the jobs may take.</param>
 /// <param name="audit">The audit log.</param>
 /// <param name="options">The settings.</param>
 internal sealed class JobOrders(
@@ -34,6 +37,7 @@ internal sealed class JobOrders(
     JobSeals seals,
     JobStore store,
     JobSchedule schedule,
+    StorageQuota quota,
     IAuditLogger audit,
     IOptions<JobOptions> options)
 {
@@ -51,6 +55,20 @@ internal sealed class JobOrders(
     /// The name of the lock the unfinished jobs are counted under.
     /// </summary>
     private const string LimitLock = "background-jobs";
+
+    /// <summary>
+    /// The bytes the files of a job take.
+    /// </summary>
+    private static readonly Expression<Func<BackgroundJob, long?>> SizeOf = static j
+        => (j.SourceStorageKey == null ? 0 : j.SourceSize ?? 0) + (j.ResultStorageKey == null ? 0 : j.ResultSize ?? 0);
+
+    /// <summary>
+    /// Gets how much the files of the jobs take: the given ones and the prepared ones.
+    /// </summary>
+    public StoredSizes Kept => new(
+        StorageArea.Jobs,
+        async (owner, token) => await db.Set<BackgroundJob>().Where(j => j.RequestedById == owner).SumAsync(SizeOf, token) ?? 0,
+        async token => await db.Set<BackgroundJob>().SumAsync(SizeOf, token) ?? 0);
 
     /// <summary>
     /// Gets a value indicating whether the person of the request may order anything here: they work in the organization or
@@ -204,6 +222,13 @@ internal sealed class JobOrders(
         if (await CheckLimitsAsync(cancellationToken) is { } refusal)
         {
             return refusal;
+        }
+
+        // How large the file of an export will be nobody knows yet, so it is only asked whether any room is left; the room for a
+        // given file is reserved already.
+        if (kind.Direction == JobDirection.Export && await quota.CheckAsync(db, Kept, person, 1, 1, cancellationToken) is { } full)
+        {
+            return full;
         }
 
         var now = await store.NowAsync(cancellationToken);

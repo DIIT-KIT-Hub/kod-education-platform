@@ -22,10 +22,9 @@ namespace ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">Who keeps the rounds of a document.</param>
-/// <param name="limits">How many rows a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, AcquaintanceDesk desk, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
+internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, AcquaintanceDesk desk, ReportExports exports, IAuditLogger audit)
     : IRequestHandler<ExportAcquaintanceQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -40,27 +39,17 @@ internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, Acquai
 
         var document = found.Value.Document;
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var max = limits.RowsOf(request.Format);
-        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request, document, max, token), cancellationToken);
-        if (!table.IsSuccess)
-        {
-            return table.Error;
-        }
-
-        var file = await writer.WriteAsync(table.Value, request.Format, "acquaintance", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(
-            AuditActions.AcquaintanceExported,
-            nameof(Document),
-            document.Id.ToString(),
-            string.Create(CultureInfo.InvariantCulture, $"{document.RegistrationNumber}; осіб: {table.Value.Rows.Count} ({request.Format})"));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return await exports.MakeAsync(
+            db,
+            request.Format,
+            "acquaintance",
+            (rows, token) => ReadAsync(request, document, rows, token),
+            count => audit.Add(
+                AuditActions.AcquaintanceExported,
+                nameof(Document),
+                document.Id.ToString(),
+                string.Create(CultureInfo.InvariantCulture, $"{document.RegistrationNumber}; осіб: {count} ({request.Format})")),
+            cancellationToken);
     }
 
     /// <summary>
@@ -76,15 +65,14 @@ internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, Acquai
     /// </summary>
     /// <param name="request">The round and the filters.</param>
     /// <param name="document">Its document.</param>
-    /// <param name="max">The most rows of the file.</param>
+    /// <param name="rows">Takes the rows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The table, or why there is none.</returns>
-    private async Task<Result<ReportTable>> ReadAsync(ExportAcquaintanceQuery request, Document document, int max, CancellationToken cancellationToken)
+    private async Task<Result<ReportTable>> ReadAsync(ExportAcquaintanceQuery request, Document document, ReportRows rows, CancellationToken cancellationToken)
     {
-        // One row more than the file takes tells that there are too many, without counting them all.
+        // A round has 2 000 people at most, so they are read at once.
         var people = await ListAcquaintanceEntriesHandler.Select(db, request.RoundId, request.UnitId, request.State)
             .AsNoTracking()
-            .Take(max + 1)
             .Select(static e => new
             {
                 Name = e.Member!.LastName + " " + e.Member.FirstName + (e.Member.MiddleName != null ? " " + e.Member.MiddleName : string.Empty),
@@ -97,11 +85,6 @@ internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, Acquai
                 Issuer = e.Signature != null ? e.Signature.CertificateIssuer : null,
             })
             .ToListAsync(cancellationToken);
-        if (people.Count > max)
-        {
-            return ReportRowLimits.TooLarge(max);
-        }
-
         ReportColumn[] columns =
         [
             new(Texts.T("Документ"), ReportColumnKind.Code),
@@ -114,18 +97,21 @@ internal sealed class ExportAcquaintanceHandler(OrganizationDbContext db, Acquai
             new(Texts.T("Серійний номер сертифіката"), ReportColumnKind.Code, 1.5),
             new(Texts.T("Видавець сертифіката")),
         ];
-        var rows = people.ConvertAll(IReadOnlyList<object?> (p) =>
-        [
-            document.RegistrationNumber,
-            p.Name,
-            StoredText.Display(p.Position),
-            p.UnitName,
-            NameOf(p.State),
-            p.AcknowledgedAt,
-            p.FileSha256,
-            p.Serial,
-            p.Issuer,
-        ]);
+        foreach (var p in people)
+        {
+            rows.Add([
+                document.RegistrationNumber,
+                p.Name,
+                StoredText.Display(p.Position),
+                p.UnitName,
+                NameOf(p.State),
+                p.AcknowledgedAt,
+                p.FileSha256,
+                p.Serial,
+                p.Issuer,
+            ]);
+        }
+
         var names = new FilterNames(db, rows.Count > 0);
         var facts = new ReportFactList()
             .Add(Texts.T("Документ"), document.RegistrationNumber)

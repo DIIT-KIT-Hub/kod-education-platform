@@ -1,14 +1,17 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
+    Archive,
     BookMarked,
     BookUser,
     ClipboardList,
+    FileCheck,
     FileText,
     Handshake,
     Mailbox,
     Package,
     ScrollText,
+    ShieldCheck,
     Stamp,
     Users,
     type LucideIcon,
@@ -79,6 +82,14 @@ const subjects: Readonly<Record<string, JobSubject>> = {
         stale: ["counterparties", "documents"],
     },
     "documents.acquaintance": { name: msg`Лист ознайомлення`, icon: BookUser },
+    "documents.acquaintance-sheet": { name: msg`Лист ознайомлення`, icon: BookUser },
+    "documents.signature-sheet": { name: msg`Аркуш підписів`, icon: FileCheck },
+    "documents.verification-protocol": { name: msg`Протокол перевірки`, icon: ShieldCheck },
+    "documents.case-archive": {
+        name: msg`Архівний пакет справи`,
+        icon: Archive,
+        page: { to: "/case-files", label: msg`До справ` },
+    },
     "documents.appeals": {
         name: msg`Звіт про звернення громадян`,
         icon: Mailbox,

@@ -9,18 +9,26 @@ export function Content() {
         <>
             <p>
                 You can save almost every list of the cabinet to a file, and add users and counterparties from one. The cabinet prepares
-                large files in the background and keeps them on the <Ui>Files and imports</Ui> page, in the “Organization” section of the
-                menu.
+                every file by itself and keeps it on the <Ui>Files and imports</Ui> page, in the “Organization” section of the menu.
             </p>
 
             <h2>Export a list</h2>
             <Steps>
                 <li>Open the list and, if you need to, narrow it down with the filters.</li>
                 <li>
-                    Click <Ui>Export</Ui> and choose a format.
+                    Click <Ui>Export</Ui> and choose a format. You can close the page or go on working.
+                </li>
+                <li>
+                    When the file is ready, a number appears beside <Ui>Files and imports</Ui> in the menu. Open that page.
+                </li>
+                <li>
+                    Find the file marked “New” and click <Ui>Download</Ui>.
                 </li>
             </Steps>
-            <p>A small file downloads by itself within seconds. It holds everything found, not only the current page of the list.</p>
+            <p>
+                A short list is ready within seconds. The file holds everything found, not only the current page of the list. No file
+                downloads by itself.
+            </p>
             <Table caption="Which format to choose" columns={["Format", "What for", "Details"]}>
                 <tr>
                     <th scope="row">Excel</th>
@@ -42,13 +50,28 @@ export function Content() {
                 </tr>
             </Table>
 
-            <h2>When the file is large</h2>
+            <h2>When there are very many records</h2>
             <p>
-                If there are more than 10,000 records, the cabinet prepares the file in the background. You can close the page: a
-                notification comes when the file is ready. Open <Ui>Files and imports</Ui>, click the row of the file and then{" "}
-                <Ui>Download</Ui>.
+                The number of records is not limited. A large file takes longer and is prepared apart from the smaller ones, so the other
+                exports don't wait for it. A notification tells you when a long one is ready.
             </p>
-            <p>One file holds up to 50,000 records. If there are more, narrow the list down, for example by dates, and save it in parts.</p>
+            <Table caption="How a large file is divided" columns={["Format", "When it is divided", "What you get"]}>
+                <tr>
+                    <th scope="row">Excel</th>
+                    <td>More than 1,048,575 records</td>
+                    <td>One workbook with several sheets; beyond three sheets, a ZIP archive with several workbooks.</td>
+                </tr>
+                <tr>
+                    <th scope="row">PDF</th>
+                    <td>More than 50,000 records</td>
+                    <td>A ZIP archive with several files.</td>
+                </tr>
+                <tr>
+                    <th scope="row">CSV</th>
+                    <td>Never</td>
+                    <td>One file.</td>
+                </tr>
+            </Table>
 
             <h2>Import a file</h2>
             <p>

@@ -8,7 +8,7 @@ import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format
 import { useOrganization } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
-import { documentVerificationQuery } from "@/features/documents/api/documentVerificationApi";
+import { documentVerificationQuery, orderVerificationProtocol } from "@/features/documents/api/documentVerificationApi";
 import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
 import { PaperImportedSignatures } from "@/features/documents/components/PaperImportedSignatures";
 import {
@@ -59,6 +59,7 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
             number={protocol.registrationNumber}
             title={t`Протокол перевірки`}
             pdf={`/api/v1/documents/${documentId}/protocol.pdf`}
+            order={() => orderVerificationProtocol(documentId)}
             organization={organization?.name}
             lead={
                 protocol.importedSignatures

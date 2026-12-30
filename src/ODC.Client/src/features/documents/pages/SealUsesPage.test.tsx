@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { captureDownloads } from "@/test/downloads";
 import type { Schemas } from "@/test/factories";
 import { makePage } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { file, mockApi } from "@/test/server";
+import { mockApi } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { SealUsesPage } from "./SealUsesPage";
 
@@ -59,15 +58,14 @@ describe("SealUsesPage", () => {
     });
 
     it("exports the journal", async () => {
-        const saved = captureDownloads();
         mockApi("get", "/api/v1/documents/seal-uses/people", []);
         mockApi("get", "/api/v1/documents/seal-uses", makePage([makeUse()]));
-        const exported = mockApi("post", "/api/v1/documents/seal-uses/exports", () => file("seal-uses-2026.pdf"));
+        const exported = mockApi("post", "/api/v1/documents/seal-uses/exports", makeOrdered);
         const { user } = renderPage(<SealUsesPage />, { path: "/documents/seal-uses" });
 
         await exportAs(user, "PDF");
 
-        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["seal-uses-2026.pdf"]));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
         expect(exported[0]?.body).toEqual({ format: "Pdf" });
     });
 

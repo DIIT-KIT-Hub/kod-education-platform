@@ -1,11 +1,12 @@
 import { i18n } from "@lingui/core";
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { emitLive } from "@/shared/realtime/fakeLive";
 import { lastPage } from "@/shared/lib/lastPage";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { makeAuthContext, makeUser } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { AppShell } from "./AppShell";
 import styles from "./AppShell.module.css";
 import { isCurrent, navigationFor } from "./navigation";
@@ -136,6 +137,12 @@ describe("navigationFor", () => {
 });
 
 describe("AppShell", () => {
+    /** The files of the person nobody has seen yet. */
+    let files = { exports: 0, imports: 0 };
+    beforeEach(() => {
+        files = { exports: 0, imports: 0 };
+    });
+
     /**
      * Renders the shell at an address for a user.
      * @param url The address.
@@ -143,6 +150,7 @@ describe("AppShell", () => {
      * @returns The rendered page.
      */
     function renderShell(url: string, permissions?: string[]) {
+        mockApi("get", "/api/v1/jobs/unseen", () => json(files));
         mockApi("get", "/api/v1/notifications/unread-count", { count: 2 });
         mockApi("get", "/api/v1/chats", [
             {
@@ -186,6 +194,21 @@ describe("AppShell", () => {
         expect(screen.queryByRole("navigation", { name: "Швидка навігація", hidden: true })).not.toBeInTheDocument();
         // Unread chats, which the folded menu hides, mark the burger.
         await waitFor(() => expect(burger.parentElement).toHaveAttribute("data-unread"));
+    });
+
+    it("counts the files that are ready beside their page as soon as one is, and marks the burger", async () => {
+        renderShell("/", [Permissions.documentsView]);
+        const menu = within(await screen.findByRole("complementary", { name: "Головне меню" }));
+        const burger = screen.getByRole("button", { name: "Меню" });
+        const link = menu.getByRole("link", { name: /Файли та імпорт/ });
+        expect(within(link).queryByLabelText(/Нових/u)).not.toBeInTheDocument();
+        expect(burger.parentElement).not.toHaveAttribute("data-unread");
+
+        files = { exports: 1, imports: 0 };
+        emitLive("JobChanged", "job-1");
+
+        expect(await within(link).findByLabelText("Нових: 1")).toHaveTextContent("1");
+        expect(burger.parentElement).toHaveAttribute("data-unread");
     });
 
     it("shows the citizens' appeals as soon as the person gets one to carry out", async () => {

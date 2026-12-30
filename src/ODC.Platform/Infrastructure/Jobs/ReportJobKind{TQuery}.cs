@@ -11,7 +11,8 @@ namespace ODC.Platform.Infrastructure.Jobs;
 /// <typeparam name="TQuery">The query.</typeparam>
 /// <param name="name">The name.</param>
 /// <param name="version">The version of the query.</param>
-internal sealed class ReportJobKind<TQuery>(string name, int version) : ReportJobKind(name, version)
+/// <param name="format">The format of a file whose query names none.</param>
+internal sealed class ReportJobKind<TQuery>(string name, int version, string format = "Pdf") : ReportJobKind(name, version, format)
     where TQuery : IQuery<Result<DownloadableFile>>
 {
     /// <inheritdoc />

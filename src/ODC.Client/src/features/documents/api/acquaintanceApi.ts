@@ -6,10 +6,10 @@ import type {
     AcquaintanceEntryDto,
     AcquaintanceEntryState,
     AcquaintanceRecipientDto,
+    JobDto,
     ReportFormat,
     StartAcquaintanceRequestDto,
 } from "@/shared/api/schema";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 
 /** The shortest text the recipients are looked for by (the server's rule). */
 export const minRecipientTerm = 2;
@@ -192,15 +192,19 @@ export const acquaintanceApi = {
     /** Closes a round. */
     close: (id: string, roundId: string) =>
         unwrap(api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/closure", { params: { path: { id, roundId } } })),
+    /** Orders the sheet with its filters as a PDF. */
+    orderSheet: (id: string, roundId: string, { unitId, state }: SheetFilters): Promise<JobDto> =>
+        unwrap(
+            api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf", {
+                params: { path: { id, roundId }, query: { unitId: unitId ?? undefined, state: state ?? undefined } },
+            }),
+        ),
     /** Exports the whole sheet with its filters. */
-    exportSheet: (id: string, roundId: string, filters: SheetFilters, format: ReportFormat): Promise<ExportOutcome> =>
-        receiveExport(
+    exportSheet: (id: string, roundId: string, filters: SheetFilters, format: ReportFormat): Promise<JobDto> =>
+        unwrap(
             api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", {
                 params: { path: { id, roundId } },
                 body: { format, ...filters },
-                headers: inBackground,
-                parseAs: "blob",
             }),
-            `acquaintance.${format.toLowerCase()}`,
         ),
 };

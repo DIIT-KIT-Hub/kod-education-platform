@@ -3,6 +3,7 @@ import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type {
+    JobDto,
     ReportFormat,
     ResolutionListScope,
     ResolutionListState,
@@ -10,7 +11,6 @@ import type {
     ResolutionReportRequestDto,
     ResolutionRequestDto,
 } from "@/shared/api/schema";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 
 /** The longest text of a resolution (matches Resolution.TextMaxLength). */
@@ -192,19 +192,16 @@ export function resolutionPeopleQuery(term: string) {
 }
 
 /**
- * Exports a list of resolutions (every page of it) to a file and saves it.
+ * Exports a list of resolutions (every page of it) to a file.
  * @param filters The filters.
  * @param format The format.
- * @returns How the export ended.
+ * @returns The job that makes the file.
  */
-export function exportResolutions(filters: ResolutionFilters, format: ReportFormat): Promise<ExportOutcome> {
-    return receiveExport(
+export function exportResolutions(filters: ResolutionFilters, format: ReportFormat): Promise<JobDto> {
+    return unwrap(
         api.POST("/api/v1/resolutions/exports", {
             body: { format, scope: filters.scope, state: filters.state, search: filters.search },
-            headers: inBackground,
-            parseAs: "blob",
         }),
-        `resolutions.${format.toLowerCase()}`,
     );
 }
 

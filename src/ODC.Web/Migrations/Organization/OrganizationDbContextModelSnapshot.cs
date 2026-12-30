@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230060808_AbsenceNotifications";
+    public override string LastMigrationId => "20261230100853_ExportLanes";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7383,6 +7383,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(64)")
                     .HasColumnName("kind");
 
+                b.Property<string>("Lane")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("lane");
+
                 b.Property<string>("Language")
                     .IsRequired()
                     .HasMaxLength(8)
@@ -7461,6 +7467,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(200)")
                     .HasColumnName("result_type");
 
+                b.Property<DateTimeOffset?>("SeenAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("seen_at");
+
                 b.Property<string>("SourceName")
                     .HasMaxLength(260)
                     .HasColumnType("character varying(260)")
@@ -7503,7 +7513,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .IsDescending(false, true)
                     .HasDatabaseName("ix_background_jobs_requested_by_id_created_at");
 
-                b.HasIndex(new[] { "Direction", "NextAttemptAt", "Id" }, "ix_background_jobs_due")
+                b.HasIndex(new[] { "Lane", "NextAttemptAt", "Id" }, "ix_background_jobs_due")
                     .HasDatabaseName("ix_background_jobs_due")
                     .HasFilter("state = 'Queued'");
 
@@ -7516,7 +7526,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_background_jobs_request")
                     .HasFilter("request_key IS NOT NULL");
 
-                b.HasIndex(new[] { "Direction" }, "ix_background_jobs_running")
+                b.HasIndex(new[] { "Lane" }, "ix_background_jobs_running")
                     .IsUnique()
                     .HasDatabaseName("ix_background_jobs_running")
                     .HasFilter("state = 'Running'");
@@ -7526,6 +7536,10 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_background_jobs_confirmation", "direction = 'Import' OR (confirmed_at IS NULL AND confirmation_seal IS NULL AND state <> 'AwaitingConfirmation')");
 
                         t.HasCheckConstraint("ck_background_jobs_direction", "\"direction\" IN ('Export', 'Import')");
+
+                        t.HasCheckConstraint("ck_background_jobs_lane", "\"lane\" IN ('Exports', 'Imports', 'LargeExports')");
+
+                        t.HasCheckConstraint("ck_background_jobs_lanes", "(direction = 'Import') = (lane = 'Imports')");
 
                         t.HasCheckConstraint("ck_background_jobs_lease", "(state = 'Running') = (lease_token IS NOT NULL) AND (lease_token IS NULL) = (leased_until IS NULL)");
 

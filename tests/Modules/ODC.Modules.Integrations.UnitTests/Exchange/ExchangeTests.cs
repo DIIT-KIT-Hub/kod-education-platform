@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Integrations.Exchange.Commands.ConfirmImport;
+using ODC.Modules.Integrations.Exchange.Commands.MarkJobsSeen;
 using ODC.Modules.Integrations.Exchange.Commands.OrderImport;
 using ODC.Modules.Integrations.Exchange.Commands.RemoveJob;
+using ODC.Modules.Integrations.Exchange.Queries.CountUnseenJobs;
 using ODC.Modules.Integrations.Exchange.Queries.DownloadJobFile;
 using ODC.Modules.Integrations.Exchange.Queries.ExportJobProblems;
 using ODC.Modules.Integrations.Exchange.Queries.GetJob;
@@ -98,6 +100,25 @@ public sealed class ExchangeTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(ErrorType.NotFound, (await other.SendAsync(new DownloadJobFileQuery(job))).Failure());
         Assert.Equal(ErrorType.NotFound, (await other.SendAsync(new ExportJobProblemsQuery(job))).Failure());
         Assert.Empty((await other.SendAsync(new ListJobsQuery())).Ok().Items);
+    }
+
+    [Fact]
+    public async Task The_page_that_showed_how_jobs_ended_takes_them_out_of_the_count()
+    {
+        var ready = await AddExportAsync(_cabinet.HrA, ago: TimeSpan.FromHours(1), prepared: true);
+        await AddExportAsync(_cabinet.HrA, ago: TimeSpan.Zero);
+        var mine = As(_cabinet.HrA);
+        Assert.Equal(1, (await mine.SendAsync(new CountUnseenJobsQuery())).Ok().Exports);
+
+        // Another person counts and marks only their own.
+        var other = As(_cabinet.EmployeeA);
+        Assert.Equal(0, (await other.SendAsync(new CountUnseenJobsQuery())).Ok().Exports);
+        Assert.True((await other.SendAsync(new MarkJobsSeenCommand([ready.Id]))).IsSuccess);
+        Assert.True((await mine.SendAsync(new ListJobsQuery())).Ok().Items.Single(j => j.Id == ready.Id).IsNew);
+
+        Assert.True((await mine.SendAsync(new MarkJobsSeenCommand([ready.Id, ready.Id]))).IsSuccess);
+        Assert.Equal(0, (await mine.SendAsync(new CountUnseenJobsQuery())).Ok().Exports);
+        Assert.DoesNotContain((await mine.SendAsync(new ListJobsQuery())).Ok().Items, static j => j.IsNew);
     }
 
     [Fact]

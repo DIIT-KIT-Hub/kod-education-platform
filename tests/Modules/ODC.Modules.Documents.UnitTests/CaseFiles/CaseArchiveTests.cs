@@ -1,10 +1,13 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Commands.TransferCaseFile;
 using ODC.Modules.Documents.CaseFiles.Domain;
-using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
+using ODC.Modules.Documents.CaseFiles.Queries.ExportCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Platform.Infrastructure.Jobs;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
 
@@ -23,12 +26,9 @@ public sealed class CaseArchiveTests(PostgresDatabase database) : CaseFileTestBa
         Assert.True((await Member(Keeper).SendAsync(new TransferCaseFileCommand(id))).IsSuccess);
         Assert.Equal(CaseFileState.Transferred, (await CaseAsync(id)).State);
 
-        using var content = new MemoryStream();
-        var download = (await Member(Keeper).SendAsync(new DownloadCaseArchiveQuery(id))).Ok();
-        Assert.Equal("case-2026-01-05.zip", download.FileName);
-        await download.WriteAsync(content, Token);
-
-        content.Position = 0;
+        var file = (await Member(Keeper).SendAsync(new ExportCaseArchiveQuery(id))).Ok();
+        Assert.Equal(("case-2026-01-05.zip", "application/zip"), (file.FileName, file.ContentType));
+        await using var content = file.Content;
         await using var zip = new ZipArchive(content, ZipArchiveMode.Read);
         var names = zip.Entries.Select(static e => e.FullName).ToList();
         Assert.Equal("manifest.json", names[^1]);
@@ -49,17 +49,12 @@ public sealed class CaseArchiveTests(PostgresDatabase database) : CaseFileTestBa
     }
 
     [Fact]
-    public async Task A_damaged_file_gives_no_whole_package()
+    public async Task A_damaged_file_gives_no_package()
     {
         var (id, documents) = await ExpiredAsync();
         World.Files.Stored[await KeyAsync(documents[0])] = "інший вміст"u8.ToArray();
 
-        using var content = new MemoryStream();
-        var download = (await Member(Keeper).SendAsync(new DownloadCaseArchiveQuery(id))).Ok();
-        await Assert.ThrowsAsync<InvalidDataException>(() => download.WriteAsync(content, Token));
-
-        content.Position = 0;
-        Assert.Throws<InvalidDataException>(() => new ZipArchive(content, ZipArchiveMode.Read, leaveOpen: true).Entries);
+        Assert.Equal(ExportCaseArchiveHandler.DamagedCode, (await Member(Keeper).SendAsync(new ExportCaseArchiveQuery(id))).Error?.Code);
     }
 
     [Fact]
@@ -67,12 +62,29 @@ public sealed class CaseArchiveTests(PostgresDatabase database) : CaseFileTestBa
     {
         var id = await OpenCaseAsync();
         await FileAsync(await SignedAsync(), id);
-        Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new DownloadCaseArchiveQuery(id))).Failure());
+        Assert.Equal(ErrorType.Validation, (await Member(Keeper).SendAsync(new ExportCaseArchiveQuery(id))).Failure());
         await CloseAsync(id);
         var narrow = World.Person("narrow.a@example.com", "Руденко", "Роман", World.World.A, AddRole("narrow-keeper", Permissions.Documents.View, Permissions.Documents.KeepCaseFiles));
 
-        Assert.Equal(DownloadCaseArchiveHandler.HiddenCode, (await Member(narrow).SendAsync(new DownloadCaseArchiveQuery(id))).Error?.Code);
-        Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new DownloadCaseArchiveQuery(id))).Failure());
+        Assert.Equal(CaseArchive.HiddenCode, (await Member(narrow).SendAsync(new ExportCaseArchiveQuery(id))).Error?.Code);
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new ExportCaseArchiveQuery(id))).Failure());
+    }
+
+    [Fact]
+    public async Task A_large_case_is_left_to_the_large_lane_and_a_refused_one_is_never_ordered()
+    {
+        var (id, documents) = await ExpiredAsync();
+        await World.Db.Database.ExecuteSqlAsync($"UPDATE documents SET file_size = 100000000 WHERE id = {documents[0]}", Token);
+        var keeper = Member(Keeper);
+        Assert.Equal(ReportLimits.TooLargeCode, (await keeper.SendAsync(new ExportCaseArchiveQuery(id))).Error?.Code);
+        keeper.Get<ReportLimits>().UseLargeLane();
+        await (await keeper.SendAsync(new ExportCaseArchiveQuery(id))).Ok().Content.DisposeAsync();
+
+        var open = await OpenCaseAsync(Details("01-06"));
+        var check = keeper.Get<IReportOrderCheck<ExportCaseArchiveQuery>>();
+        Assert.Null(await check.CheckAsync(new ExportCaseArchiveQuery(id), Token));
+        Assert.Equal(ErrorType.Validation, (await check.CheckAsync(new ExportCaseArchiveQuery(open), Token))?.Type);
+        Assert.Equal(ErrorType.NotFound, (await check.CheckAsync(new ExportCaseArchiveQuery(Guid.NewGuid()), Token))?.Type);
     }
 
     [Theory]

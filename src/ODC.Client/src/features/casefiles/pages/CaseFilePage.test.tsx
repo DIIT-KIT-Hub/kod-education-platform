@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { captureDownloads } from "@/test/downloads";
 import { makePage, type Schemas } from "@/test/factories";
+import { makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { makeCase } from "@/features/casefiles/testing/helpers";
 import { CaseFilePage } from "./CaseFilePage";
 
@@ -109,14 +109,14 @@ describe("CaseFilePage", () => {
         expect(await screen.findByText("Документ 2026/000001 ще не завершено.")).toBeInTheDocument();
     });
 
-    it("downloads the archive package of a closed case and records its transfer", async () => {
-        const saved = captureDownloads();
-        mockApi("get", "/api/v1/case-files/{id}/archive", file("case.zip"));
+    it("orders the archive package of a closed case and records its transfer", async () => {
+        const ordered = mockApi("post", "/api/v1/case-files/{id}/archive", makeOrdered);
         const transferred = mockApi("post", "/api/v1/case-files/{id}/transfer", 204);
         const { user } = renderCase(makeCase({ state: "Closed", closedAt: "2026-12-20T09:00:00Z" }));
 
-        await user.click(await screen.findByRole("button", { name: "Завантажити архівний пакет" }));
-        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["case.zip"]));
+        await user.click(await screen.findByRole("button", { name: "Підготувати архівний пакет" }));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
+        expect(ordered.map(({ path }) => path)).toEqual(["/api/v1/case-files/case-1/archive"]);
 
         await user.click(screen.getByRole("button", { name: "Передано до архіву" }));
         await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Позначити переданою" }));

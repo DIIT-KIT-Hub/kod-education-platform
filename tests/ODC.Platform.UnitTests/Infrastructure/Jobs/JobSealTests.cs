@@ -17,7 +17,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
 
     [Theory]
     [InlineData("requested_by_id = (SELECT id FROM members WHERE email = 'employee.a@example.com')")]
-    [InlineData("direction = 'Import'")]
+    [InlineData("direction = 'Import', lane = 'Imports'")]
     [InlineData("format = 'pdf'")]
     [InlineData("parameters_version = 2")]
     [InlineData("parameters = 'somebody wrote it'")]
@@ -30,7 +30,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         var id = await world.OrderExportAsync(world.People.HrA);
         await ChangeAsync(world, id, change);
 
-        var job = await world.RunNextAsync((await world.JobAsync(id)).Direction);
+        var job = await world.RunNextAsync((await world.JobAsync(id)).Lane);
 
         AssertRefused(world, job);
         Assert.Empty(world.StoredFiles());
@@ -48,7 +48,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         var id = await world.OrderImportAsync(world.People.HrA);
         await ChangeAsync(world, id, change);
 
-        AssertRefused(world, await world.RunNextAsync(JobDirection.Import));
+        AssertRefused(world, await world.RunNextAsync(JobLane.Imports));
     }
 
     [Fact]
@@ -60,11 +60,11 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         await world.SqlAsync($"UPDATE background_jobs AS j SET parameters = o.parameters, order_seal = o.order_seal FROM background_jobs AS o WHERE j.id = {id} AND o.id = {other}");
         await world.SqlAsync($"UPDATE background_jobs SET next_attempt_at = clock_timestamp() + interval '1 hour' WHERE id = {other}");
 
-        AssertRefused(world, await world.RunNextAsync(JobDirection.Export));
+        AssertRefused(world, await world.RunNextAsync(JobLane.Exports));
 
         // The other one, which nobody touched, is prepared as ordered.
         await world.MakeDueAsync();
-        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobDirection.Export)).State);
+        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobLane.Exports)).State);
         Assert.Equal(["other"], world.Script.Exports);
     }
 
@@ -77,7 +77,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         await world.SqlAsync($"INSERT INTO background_jobs SELECT (jsonb_populate_record(b, jsonb_build_object('id', {forged}))).* FROM background_jobs AS b WHERE b.id = {id}");
         await world.SqlAsync($"UPDATE background_jobs SET next_attempt_at = clock_timestamp() + interval '1 hour' WHERE id = {id}");
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal(forged, job.Id);
         AssertRefused(world, job);
@@ -92,7 +92,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         await world.SqlAsync($"UPDATE background_jobs AS j SET source_storage_key = o.source_storage_key FROM background_jobs AS o WHERE j.id = {id} AND o.id = {other}");
         await world.SqlAsync($"UPDATE background_jobs SET next_attempt_at = clock_timestamp() + interval '1 hour' WHERE id = {other}");
 
-        AssertRefused(world, await world.RunNextAsync(JobDirection.Import));
+        AssertRefused(world, await world.RunNextAsync(JobLane.Imports));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         var id = await world.OrderImportAsync(world.People.HrA);
         await ChangeAsync(world, id, "source_storage_key = 'documents/2026/12/0123456789abcdef0123456789abcdef'");
 
-        AssertRefused(world, await world.RunNextAsync(JobDirection.Import));
+        AssertRefused(world, await world.RunNextAsync(JobLane.Imports));
 
         // Only the file of the job itself was there, and the worker deletes nothing by a name it did not give.
         Assert.Single(world.StoredFiles());
@@ -121,7 +121,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
         world.Script.Imports.Clear();
         await ChangeAsync(world, id, change);
 
-        AssertRefused(world, await world.RunNextAsync(JobDirection.Import));
+        AssertRefused(world, await world.RunNextAsync(JobLane.Imports));
     }
 
     [Fact]
@@ -140,7 +140,7 @@ public sealed class JobSealTests(PostgresDatabase database) : IClassFixture<Post
             WHERE j.id = {id} AND o.id = {other}
             """);
 
-        AssertRefused(world, await world.RunNextAsync(JobDirection.Import));
+        AssertRefused(world, await world.RunNextAsync(JobLane.Imports));
     }
 
     [Fact]

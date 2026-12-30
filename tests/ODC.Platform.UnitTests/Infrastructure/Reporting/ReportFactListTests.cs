@@ -1,6 +1,5 @@
 using System.Globalization;
 using ODC.Platform.Infrastructure.Reporting;
-using ODC.SharedKernel.Results;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Reporting;
 
@@ -52,23 +51,14 @@ public sealed class ReportFactListTests
     public void A_size_is_told_as_the_pages_tell_it(long bytes, string expected) => Assert.Equal(expected, ReportValues.Size(bytes));
 
     [Fact]
-    public void A_person_waits_for_fewer_rows_than_a_job_takes()
+    public void Only_the_quick_lane_has_a_limit_of_rows()
     {
         var limits = new ReportLimits();
-        Assert.Equal((ReportLimits.InstantRows, ReportLimits.InstantRows, ReportRowLimits.InstantPdfRows), (limits.RowsOf(ReportFormat.Xlsx), limits.RowsOf(ReportFormat.Csv), limits.RowsOf(ReportFormat.Pdf)));
+        Assert.Equal((ReportLimits.QuickRows, ReportLimits.QuickRows, ReportLimits.QuickPdfRows), (limits.RowsOf(ReportFormat.Xlsx), limits.RowsOf(ReportFormat.Csv), limits.RowsOf(ReportFormat.Pdf)));
 
-        limits.UseBackground();
+        limits.UseLargeLane();
 
-        Assert.All(Enum.GetValues<ReportFormat>(), format => Assert.Equal(ReportLimits.BackgroundRows, limits.RowsOf(format)));
-    }
-
-    [Fact]
-    public void A_refusal_names_the_limit_and_the_code_a_job_is_made_by()
-    {
-        var error = ReportRowLimits.TooLarge(2_000);
-
-        Assert.Equal((ErrorType.Validation, ReportLimits.TooLargeCode), (error.Type, error.Code));
-        Assert.Contains("2000", error.Message, StringComparison.Ordinal);
+        Assert.All(Enum.GetValues<ReportFormat>(), format => Assert.Null(limits.RowsOf(format)));
     }
 
     /// <summary>

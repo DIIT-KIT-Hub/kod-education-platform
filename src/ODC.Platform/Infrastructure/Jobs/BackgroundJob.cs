@@ -91,6 +91,7 @@ public sealed class BackgroundJob : Entity
     {
         Id = id;
         Direction = direction;
+        Lane = direction == JobDirection.Import ? JobLane.Imports : JobLane.Exports;
         Kind = kind;
         ParametersVersion = version;
         RequestedById = requestedById;
@@ -114,6 +115,11 @@ public sealed class BackgroundJob : Entity
     /// Gets whether a file is made or read.
     /// </summary>
     public JobDirection Direction { get; private set; }
+
+    /// <summary>
+    /// Gets the lane it waits in.
+    /// </summary>
+    public JobLane Lane { get; private set; }
 
     /// <summary>
     /// Gets the kind (<see cref="JobKinds"/>).
@@ -283,6 +289,13 @@ public sealed class BackgroundJob : Entity
     public DateTimeOffset? ExpiresAt { get; private set; }
 
     /// <summary>
+    /// Gets when its owner saw how it ended; until then the menu counts it.
+    /// </summary>
+#pragma warning disable S1144 // Entity Framework reads the column into it; one statement writes it for several jobs.
+    public DateTimeOffset? SeenAt { get; private set; }
+#pragma warning restore S1144
+
+    /// <summary>
     /// Gets a value indicating whether an import is being saved (or waits for that): it can no longer be given up.
     /// </summary>
     public bool IsApplying => Direction == JobDirection.Import && ConfirmedAt is not null && State is JobState.Queued or JobState.Running;
@@ -351,6 +364,7 @@ public sealed class BackgroundJob : Entity
         Postponed = 0;
         FinishedAt = null;
         ExpiresAt = null;
+        SeenAt = null;
     }
 
     /// <summary>
@@ -454,6 +468,25 @@ public sealed class BackgroundJob : Entity
             Attempts = Math.Max(0, Attempts - 1);
             Postponed++;
         }
+    }
+
+    /// <summary>
+    /// Puts an export that turned out to be long over to the lane of such ones. The attempt that found it out does not count.
+    /// </summary>
+    /// <param name="now">The moment.</param>
+    public void MoveToLargeLane(DateTimeOffset now)
+    {
+        if (Lane != JobLane.Exports)
+        {
+            throw new InvalidOperationException("Only an export of the quick lane goes over to the large one.");
+        }
+
+        ReleaseLease();
+        State = JobState.Queued;
+        Lane = JobLane.LargeExports;
+        NextAttemptAt = now;
+        Attempts = Math.Max(0, Attempts - 1);
+        Postponed = 0;
     }
 
     /// <summary>

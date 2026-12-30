@@ -35,6 +35,6 @@ internal sealed class GetUserImportTemplateHandler(IReportWriter writer) : IRequ
             .Add(Texts.T("Порожні клітинки"), Texts.T("По батькові, телефон і посада, які вже є в кабінеті, лишаються. Щоб стерти таке значення, впишіть «-»."))
             .Items;
         var format = request.Format == SpreadsheetFormat.Csv ? ReportFormat.Csv : ReportFormat.Xlsx;
-        return writer.WriteAsync(UserTable.Of(Texts.T("Шаблон імпорту користувачів"), sample, instructions, isForImport: true), format, "users-import-template", cancellationToken);
+        return writer.WriteAsync(UserTable.Of(Texts.T("Шаблон імпорту користувачів"), Array.ConvertAll(sample, UserTable.RowOf), instructions, isForImport: true), format, "users-import-template", cancellationToken);
     }
 }

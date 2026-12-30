@@ -66,25 +66,13 @@ async function fetchFile(url: string, signal?: AbortSignal): Promise<Response> {
 }
 
 /**
- * The answer of an API call made with `parseAs: "blob"`.
- */
-export interface BlobAnswer {
-    /** The content of a successful answer. */
-    readonly data?: Blob;
-    /** The problem of a refusal. */
-    readonly error?: unknown;
-    /** The answer itself. */
-    readonly response: Response;
-}
-
-/**
  * Saves the content of an answer under the name the server gave it.
  * @param blob The content.
  * @param response The answer.
  * @param fallbackName The name to save under when the server gives none.
  * @returns The name the file was saved under.
  */
-export function saveAnswer(blob: Blob, response: Response, fallbackName: string): string {
+function saveAnswer(blob: Blob, response: Response, fallbackName: string): string {
     const name = fileNameOf(response.headers.get("Content-Disposition")) ?? fallbackName;
     saveBlob(blob, name);
     return name;

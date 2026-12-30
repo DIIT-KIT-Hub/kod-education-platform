@@ -17,15 +17,16 @@ public static class JobServiceCollectionExtensions
     extension(IServiceCollection services)
     {
         /// <summary>
-        /// Lets an export be prepared by a worker when it is too large to be waited for (<see cref="IReportDesk"/>).
+        /// Adds an export: ordered through <see cref="IReportDesk"/>, prepared by a worker.
         /// </summary>
         /// <typeparam name="TQuery">The query: a record whose values are read back as they were written.</typeparam>
         /// <param name="kind">The name of the kind; it never changes.</param>
         /// <param name="version">Raised when a query kept by the version before would mean something else.</param>
+        /// <param name="format">The format of a file whose query names none.</param>
         /// <returns>The services.</returns>
-        public IServiceCollection AddReportJob<TQuery>(string kind, int version = 1)
+        public IServiceCollection AddReportJob<TQuery>(string kind, int version = 1, string format = "Pdf")
             where TQuery : IQuery<Result<DownloadableFile>>
-            => services.AddKind(new ReportJobKind<TQuery>(kind, version));
+            => services.AddKind(new ReportJobKind<TQuery>(kind, version, format));
 
         /// <summary>
         /// Adds an import: a file given at <c>/api/v1/imports/{kind}</c>, checked and saved by a worker.

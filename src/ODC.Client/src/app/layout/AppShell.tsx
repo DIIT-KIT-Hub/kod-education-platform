@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { ChevronLeft, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type TransitionEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router";
+import { useUnseenJobs } from "@/shared/exchange/useJob";
 import { rememberPage } from "@/shared/lib/lastPage";
 import { toggleSidebar, useSidebarCollapsed } from "@/shared/lib/preferences";
 import { ChatSync, useUnreadChats } from "@/features/chats/components/ChatSync";
@@ -57,7 +58,8 @@ export function AppShell() {
     const { duties, organization } = useAuthContext();
     const navigation = navigationFor(user, duties, organization?.access === "Guest");
     const canChat = hasPermission(user, Permissions.chatsUse);
-    const counts = { "/chats": useUnreadChats(canChat) };
+    const hasFiles = navigation.groups.some((group) => group.items.some((item) => item.to === "/exchange"));
+    const counts = { "/chats": useUnreadChats(canChat), "/exchange": useUnseenJobs(hasFiles) };
     const collapsed = useSidebarCollapsed();
     const drawer = useRef<HTMLDivElement>(null);
     const [tip, setTip] = useState<RailTip | null>(null);
@@ -186,9 +188,9 @@ export function AppShell() {
 
                 <header className={styles.topbar}>
                     <div className={styles.topbarStart}>
-                        {/* The burger: the only way to the menu below 1024 px. The dot tells of unread chats, which the
-                            folded menu would hide. */}
-                        <span className={styles.menuButton} data-unread={counts["/chats"] > 0 ? "" : undefined}>
+                        {/* The burger: the only way to the menu below 1024 px. The dot tells of unread chats and of new
+                            files, which the folded menu would hide. */}
+                        <span className={styles.menuButton} data-unread={Object.values(counts).some((count) => count > 0) ? "" : undefined}>
                             <Button variant="ghost" iconOnly icon={Menu} popoverTarget="app-drawer">
                                 {t`Меню`}
                             </Button>

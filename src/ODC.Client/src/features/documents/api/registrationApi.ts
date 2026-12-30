@@ -6,12 +6,12 @@ import type {
     CreateRegistrationJournalRequestDto,
     DocumentFieldInputDto,
     IncomingDuplicateRequestDto,
+    JobDto,
     RegisterDocumentRequestDto,
     RegistrationFactsRequestDto,
     ReportFormat,
     UpdateRegistrationJournalRequestDto,
 } from "@/shared/api/schema";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 import { documentKeys, refreshDocuments } from "@/features/documents/api/documentsApi";
 
@@ -121,14 +121,14 @@ export function journalEntriesQuery(id: string, request: JournalPageRequest) {
 }
 
 /**
- * Exports the book with its filters (every page of it) to a file and saves it.
+ * Exports the book with its filters (every page of it) to a file.
  * @param id The journal.
  * @param filters The filters.
  * @param format The format.
- * @returns How the export ended.
+ * @returns The job that makes the file.
  */
-export function exportJournal(id: string, filters: JournalFilters, format: ReportFormat): Promise<ExportOutcome> {
-    return receiveExport(
+export function exportJournal(id: string, filters: JournalFilters, format: ReportFormat): Promise<JobDto> {
+    return unwrap(
         api.POST("/api/v1/registration-journals/{id}/exports", {
             params: { path: { id } },
             body: {
@@ -138,10 +138,7 @@ export function exportJournal(id: string, filters: JournalFilters, format: Repor
                 correspondent: filters.correspondent,
                 search: filters.search,
             },
-            headers: inBackground,
-            parseAs: "blob",
         }),
-        `journal.${format.toLowerCase()}`,
     );
 }
 

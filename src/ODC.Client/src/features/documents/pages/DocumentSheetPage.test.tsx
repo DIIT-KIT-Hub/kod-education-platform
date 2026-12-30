@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { captureDownloads } from "@/test/downloads";
+import { authContextQuery } from "@/shared/session/session";
 import { makeUserRef, type Schemas } from "@/test/factories";
+import { makeOrdered, orderedText } from "@/test/jobs";
 import { renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { DocumentSheetPage } from "./DocumentSheetPage";
 
 /** The public address of the code in these tests. */
@@ -218,22 +219,35 @@ describe("DocumentSheetPage", () => {
         expect(open).toHaveBeenCalledWith("/api/v1/documents/doc-1/sheet.pdf?inline=true", "_blank", "noopener,noreferrer");
     });
 
-    it("saves the sheet as the server's PDF, and says why it could not", async () => {
-        const saved = captureDownloads();
+    it("orders the sheet as the server's PDF, and says why it could not", async () => {
         mockApi("get", "/api/v1/documents/{id}", makeDocument());
         mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode());
-        const calls = mockApi("get", "/api/v1/documents/{id}/sheet.pdf", () => file("sheet-2026-0001.pdf"));
+        const calls = mockApi("post", "/api/v1/documents/{id}/sheet.pdf", makeOrdered);
         const { user } = renderSheet();
 
-        await user.click(await screen.findByRole("button", { name: "Завантажити PDF" }));
-        expect(await screen.findByText("Файл sheet-2026-0001.pdf завантажено.")).toBeInTheDocument();
-        expect(calls[0]?.query.size).toBe(0);
-        expect(saved.map(({ name }) => name)).toEqual(["sheet-2026-0001.pdf"]);
+        await user.click(await screen.findByRole("button", { name: "Підготувати PDF" }));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
+        expect(calls.map(({ path }) => path)).toEqual(["/api/v1/documents/doc-1/sheet.pdf"]);
 
-        mockApi("get", "/api/v1/documents/{id}/sheet.pdf", () => problem(503, "report_busy", "Кабінет уже готує кілька файлів."));
-        await user.click(screen.getByRole("button", { name: "Завантажити PDF" }));
-        expect(await screen.findByText("Кабінет уже готує кілька файлів.")).toBeInTheDocument();
-        expect(saved).toHaveLength(1);
+        mockApi("post", "/api/v1/documents/{id}/sheet.pdf", () => problem(409, "job_limit", "У Вас уже готується кілька файлів."));
+        await user.click(screen.getByRole("button", { name: "Підготувати PDF" }));
+        expect(await screen.findByText("У Вас уже готується кілька файлів.")).toBeInTheDocument();
+    });
+
+    it("leaves a guest the printing alone: they have no page of files", async () => {
+        mockApi("get", "/api/v1/documents/{id}", makeDocument());
+        mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode());
+        const { queryClient } = renderSheet();
+        await screen.findByRole("button", { name: "Підготувати PDF" });
+
+        act(() => {
+            queryClient.setQueryData(authContextQuery.queryKey, (context) =>
+                context?.organization ? { ...context, organization: { ...context.organization, access: "Guest" as const } } : context,
+            );
+        });
+
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Підготувати PDF" })).not.toBeInTheDocument());
+        expect(screen.getByRole("button", { name: "Друкувати" })).toBeInTheDocument();
     });
 
     it("marks the sheet of an annulled document with the day and the act", async () => {

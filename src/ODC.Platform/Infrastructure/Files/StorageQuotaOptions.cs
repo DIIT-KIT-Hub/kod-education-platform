@@ -62,13 +62,13 @@ public sealed class StorageQuotaOptions
     /// Gets or sets how many megabytes the files of one person's imports and exports may take in an organization.
     /// </summary>
     [Range(1, 1_048_576)]
-    public int JobsPersonMegabytes { get; set; } = 1_024;
+    public int JobsPersonMegabytes { get; set; } = 10_240;
 
     /// <summary>
     /// Gets or sets how many megabytes the files of an organization's imports and exports may take.
     /// </summary>
     [Range(1, 104_857_600)]
-    public int JobsOrganizationMegabytes { get; set; } = 10_240;
+    public int JobsOrganizationMegabytes { get; set; } = 51_200;
 
     /// <summary>
     /// Gets the quotas of an area.

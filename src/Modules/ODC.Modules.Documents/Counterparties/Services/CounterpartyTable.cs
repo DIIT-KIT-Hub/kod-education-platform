@@ -11,12 +11,23 @@ internal static class CounterpartyTable
     /// Builds the table.
     /// </summary>
     /// <param name="title">What the file is, in the language of the reader.</param>
-    /// <param name="rows">The rows.</param>
+    /// <param name="rows">The rows (<see cref="RowOf"/>).</param>
     /// <param name="facts">The filters, or how the template is filled in.</param>
     /// <param name="isForImport">Whether the file is filled in and imported.</param>
     /// <returns>The table.</returns>
-    public static ReportTable Of(string title, IEnumerable<CounterpartySheetRow> rows, IReadOnlyList<ReportFact> facts, bool isForImport = false)
-        => new(title, Columns(), [.. rows.Select(IReadOnlyList<object?> (r) => [r.Kind, r.Name, r.ShortName, r.Code, r.Address, r.ContactName, r.Position, r.Email, r.Phone])], facts, IsForImport: isForImport);
+    public static ReportTable Of(string title, IReadOnlyList<IReadOnlyList<object?>> rows, IReadOnlyList<ReportFact> facts, bool isForImport = false)
+        => new(title, Columns(), rows, facts, IsForImport: isForImport);
+
+    /// <summary>
+    /// The values of a row in the order of the columns.
+    /// </summary>
+    /// <param name="row">The row.</param>
+    /// <returns>The values.</returns>
+    public static IReadOnlyList<object?> RowOf(CounterpartySheetRow row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return [row.Kind, row.Name, row.ShortName, row.Code, row.Address, row.ContactName, row.Position, row.Email, row.Phone];
+    }
 
     /// <summary>
     /// The columns in their order. A file keeps these names whatever the language of the interface, so what one person

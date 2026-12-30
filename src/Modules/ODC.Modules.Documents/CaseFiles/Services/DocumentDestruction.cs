@@ -11,6 +11,7 @@ using ODC.Modules.Documents.Documents.Packages.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Notifications.Contracts.Events;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
@@ -360,6 +361,9 @@ internal sealed partial class DocumentDestruction(
 
         // The evidence record proves files that are gone; the act and the records of the destroyed documents stay.
         _ = await db.CaseEvidence.Where(e => e.CaseFileId == caseFileId).ExecuteDeleteAsync(cancellationToken);
+
+        // A package of the case prepared for somebody still holds its documents.
+        await PreparedFiles.ExpireAllAsync(db, cancellationToken);
 
         var act = await db.DestructionActs.Include(static a => a.Cases).SingleAsync(a => a.Id == actId, cancellationToken);
         var caseFile = await db.CaseFiles.SingleAsync(c => c.Id == caseFileId, cancellationToken);

@@ -4,25 +4,28 @@ import { ArrowRight, FolderDown, FolderUp, Upload } from "lucide-react";
 import type { JobDirection, JobDto } from "@/shared/api/schema";
 import { JobStateBadge } from "@/shared/exchange/JobStateBadge";
 import { subjectOf } from "@/shared/exchange/jobs";
-import { jobsQuery } from "@/shared/exchange/jobsApi";
+import { jobsQuery, unseenJobsQuery } from "@/shared/exchange/jobsApi";
 import { useJobChanges } from "@/shared/exchange/useJob";
+import { useSeenJobs } from "@/shared/exchange/useSeenJobs";
 import { formatDateTime } from "@/shared/i18n/format";
 import { readGridView } from "@/shared/lib/gridView";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
+import { Badge } from "@/shared/ui/Badge";
 import { ButtonLink } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
+import { DownloadJob } from "@/features/exchange/components/DownloadJob";
 
 /** Why no column sorts: the server keeps one order of the jobs. */
 const newestFirst = "The jobs are few and short-lived, the server lists them the newest first.";
 
 /**
- * The exports and imports of the person: files the cabinet made in the background and files given to it, with what each of
- * them waits for.
+ * The exports and imports of the person: every file the cabinet made for them, taken here alone, and the files given to it,
+ * with what each of them waits for. What ended since the last visit is marked as new.
  * @returns The page.
  */
 export function ExchangePage() {
@@ -31,6 +34,8 @@ export function ExchangePage() {
     const direction: JobDirection = params.get("tab") === "import" ? "Import" : "Export";
     const { page, pageSize } = readGridView(params);
     const jobs = useQuery(jobsQuery({ direction, page, pageSize }));
+    const unseen = useQuery(unseenJobsQuery);
+    const fresh = useSeenJobs(jobs.data?.items ?? []);
     useJobChanges();
     const imports = direction === "Import";
     const listed = (jobs.data?.totalCount ?? 0) > 0;
@@ -49,7 +54,18 @@ export function ExchangePage() {
             unsorted: newestFirst,
             render: (job) => i18n._(subjectOf(job.kind).name),
         },
-        { key: "state", title: t`Статус`, unsorted: newestFirst, render: (job) => <JobStateBadge job={job} /> },
+        {
+            key: "state",
+            title: t`Статус`,
+            unsorted: newestFirst,
+            // A new file is ready by itself, so one mark says both; any other end keeps its state beside the mark.
+            render: (job) => (
+                <>
+                    {!(fresh.has(job.id) && job.canDownload) && <JobStateBadge job={job} />}{" "}
+                    {fresh.has(job.id) && <Badge tone="inverse">{t({ message: "Новий", context: "job" })}</Badge>}
+                </>
+            ),
+        },
         {
             key: "created",
             title: imports ? t({ message: "Передано", context: "job" }) : t({ message: "Замовлено", context: "job" }),
@@ -63,24 +79,29 @@ export function ExchangePage() {
             render: (job) => (job.expiresAt && job.state !== "Expired" ? formatDateTime(job.expiresAt) : "—"),
         },
     ];
+    if (!imports) {
+        columns.push({ key: "file-actions", title: t`Дії`, actions: true, render: (job) => job.canDownload && <DownloadJob job={job} /> });
+    }
 
     return (
         <>
             <PageHeader
                 width="wide"
                 title={t`Файли та імпорт`}
-                subtitle={t`Файли, які кабінет готував у фоні, і файли, які Ви передали на імпорт. Їх бачите лише Ви.`}
+                subtitle={t`Файли, які кабінет готує на Ваш запит, і файли, які Ви передали на імпорт. Їх бачите лише Ви.`}
                 actions={imports && listed && <ImportWays />}
             />
             <Tabs label={t`Файли та імпорт`}>
                 <Tab to="?tab=export" active={!imports} icon={FolderDown}>
                     {t`Експорт`}
+                    <NewCount count={unseen.data?.exports ?? 0} />
                 </Tab>
                 <Tab to="?tab=import" active={imports} icon={FolderUp}>
                     {t`Імпорт`}
+                    <NewCount count={unseen.data?.imports ?? 0} />
                 </Tab>
             </Tabs>
-            {jobs.isPending && <SkeletonTable rows={6} columns={5} />}
+            {jobs.isPending && <SkeletonTable rows={6} columns={imports ? 5 : 6} />}
             {jobs.data && (
                 <DataGrid
                     columns={columns}
@@ -88,16 +109,32 @@ export function ExchangePage() {
                     rowKey={(job) => job.id}
                     caption={imports ? t`Імпорт` : t`Експорт`}
                     emptyIcon={imports ? FolderUp : FolderDown}
-                    emptyTitle={imports ? t`Файлів на імпорт ще не було` : t`Великих файлів ще не було`}
+                    emptyTitle={imports ? t`Файлів на імпорт ще не було` : t`Експортів ще не було`}
                     emptyText={
                         imports
                             ? t`Тут з'явиться кожен файл, який Ви передасте на імпорт: зі звітом перевірки та результатом.`
-                            : t`Невеликий файл завантажується одразу після натискання «Експорт» у потрібному переліку. Великий кабінет готує у фоні, і він з'явиться тут.`
+                            : t`Натисніть «Експорт» у потрібному переліку. Кабінет підготує файл, і Ви завантажите його звідси.`
                     }
                     emptyAction={imports ? <ImportWays /> : <ExportWay />}
                 />
             )}
         </>
+    );
+}
+
+/**
+ * How many files of a tab ended and were not seen yet.
+ * @param props The number.
+ * @returns The number, or nothing for none.
+ */
+function NewCount({ count }: { readonly count: number }) {
+    const { t } = useLingui();
+    return (
+        count > 0 && (
+            <Badge tone="inverse">
+                <span aria-label={t`Нових: ${count}`}>{count}</span>
+            </Badge>
+        )
     );
 }
 

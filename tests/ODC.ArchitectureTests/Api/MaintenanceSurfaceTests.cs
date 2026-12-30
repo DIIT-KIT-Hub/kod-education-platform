@@ -35,6 +35,7 @@ public sealed class MaintenanceSurfaceTests : IAsyncDisposable
         ["GET /api/v1/maintenance"] = MaintenanceReach.Always,
         ["GET /api/v1/maintenance/limits"] = MaintenanceReach.Always,
         ["GET /api/v1/maintenance/windows"] = MaintenanceReach.Always,
+        ["POST /api/v1/jobs/seen"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/maintenance/windows"] = MaintenanceReach.Always,
         ["PUT /api/v1/maintenance/windows/{id:guid}"] = MaintenanceReach.Always,
         ["POST /api/v1/maintenance/windows/{id:guid}/end"] = MaintenanceReach.Always,
@@ -80,15 +81,10 @@ public sealed class MaintenanceSurfaceTests : IAsyncDisposable
 
         // Reads and checks sent as another method than GET.
         ["POST /api/v1/appeals/duplicate-searches"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/appeals/report-exports"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/appeals/searches"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/case-files/{id:guid}/evidence/verification"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/contracts/exports"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/document-exports"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/documents/readings"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/documents/seal-uses/exports"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/documents/{id:guid}/acquaintance/recipient-counts"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/documents/{id:guid}/acquaintance/rounds/{roundId:guid}/exports"] = MaintenanceReach.ReadOnly,
         ["GET /api/v1/eusign/proxy"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/eusign/proxy"] = MaintenanceReach.ReadOnly,
         ["GET /api/v1/public-signing/eusign/proxy"] = MaintenanceReach.ReadOnly,
@@ -100,9 +96,6 @@ public sealed class MaintenanceSurfaceTests : IAsyncDisposable
         ["POST /api/v1/incoming-documents/readings"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/letterheads/preview"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/mcp"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/registration-journals/{id:guid}/exports"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/resolutions/exports"] = MaintenanceReach.ReadOnly,
-        ["POST /api/v1/user-exports"] = MaintenanceReach.ReadOnly,
         ["POST /api/v1/users/searches"] = MaintenanceReach.ReadOnly,
     };
 

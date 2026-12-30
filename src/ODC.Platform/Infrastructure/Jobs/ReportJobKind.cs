@@ -10,8 +10,14 @@ namespace ODC.Platform.Infrastructure.Jobs;
 /// </summary>
 /// <param name="name">The name.</param>
 /// <param name="version">The version of the query.</param>
-internal abstract class ReportJobKind(string name, int version) : JobKind(name, version, JobDirection.Export)
+/// <param name="format">The format of a file whose query names none.</param>
+internal abstract class ReportJobKind(string name, int version, string format) : JobKind(name, version, JobDirection.Export)
 {
+    /// <summary>
+    /// Gets the format of a file whose query names none: the sheet of one document is always a PDF.
+    /// </summary>
+    public string Format { get; } = format;
+
     /// <summary>
     /// Whether a person holds the permissions of the export now: the pipeline asks for them as the query runs, and the desk
     /// again before the file is given.

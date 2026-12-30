@@ -43,7 +43,7 @@ public sealed class JobHygieneTests(PostgresDatabase database) : IClassFixture<P
         using var world = new JobWorld(database);
         var id = await world.CheckedImportAsync(world.People.HrA);
         (await world.ConfirmAsync(world.People.HrA, id)).Ok();
-        await world.RunNextAsync(JobDirection.Import);
+        await world.RunNextAsync(JobLane.Imports);
         await world.SqlAsync($"UPDATE background_jobs SET expires_at = clock_timestamp() - interval '1 second' WHERE id = {id}");
 
         await world.TidyAsync();
@@ -107,7 +107,7 @@ public sealed class JobHygieneTests(PostgresDatabase database) : IClassFixture<P
 
         // What nobody prepared yet will no longer hold them.
         Assert.Equal(JobState.Queued, (await world.JobAsync(othersQueued)).State);
-        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobDirection.Export)).State);
+        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobLane.Exports)).State);
     }
 
     [Fact]
@@ -140,12 +140,12 @@ public sealed class JobHygieneTests(PostgresDatabase database) : IClassFixture<P
             return JobScript.File("the data of before");
         };
 
-        var interrupted = await world.RunNextAsync(JobDirection.Export);
+        var interrupted = await world.RunNextAsync(JobLane.Exports);
         Assert.Equal(JobState.Queued, interrupted.State);
         Assert.Empty(world.StoredFiles());
 
         world.Script.Export = static (_, _) => Task.FromResult(JobScript.File());
-        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobDirection.Export)).State);
+        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobLane.Exports)).State);
         var file = (await world.AtDeskAsync(world.People.HrA, desk => desk.OpenFileAsync(id, Token))).Ok();
         Assert.Equal(JobScript.FileText, await JobWorld.TextOfAsync(file.Content));
     }
@@ -170,7 +170,7 @@ public sealed class JobHygieneTests(PostgresDatabase database) : IClassFixture<P
         Assert.Equal((JobState.Expired, JobState.Cancelled), ((await world.JobAsync(prepared)).State, (await world.JobAsync(queued)).State));
         Assert.Equal(JobState.Succeeded, (await world.JobAsync(others)).State);
         Assert.Single(world.StoredFiles());
-        Assert.Null(await world.ClaimAsync(JobDirection.Import));
+        Assert.Null(await world.ClaimAsync(JobLane.Imports));
     }
 
     [Fact]
@@ -185,7 +185,7 @@ public sealed class JobHygieneTests(PostgresDatabase database) : IClassFixture<P
             return JobScript.File();
         };
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Cancelled, (string?)null), (job.State, job.ResultStorageKey));
         Assert.Empty(world.StoredFiles());

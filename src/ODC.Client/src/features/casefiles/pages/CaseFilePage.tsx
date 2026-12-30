@@ -6,9 +6,9 @@ import { Link, useParams } from "react-router";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { CaseFileDetailsDto } from "@/shared/api/schema";
+import { useFileOrder } from "@/shared/exchange/useFileOrder";
 import { caseFileStateNames } from "@/shared/i18n/display";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
-import { downloadFile } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
@@ -19,7 +19,7 @@ import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { caseArchiveUrl, caseFileQuery, caseFilesApi, refreshCaseFiles } from "@/features/casefiles/api/caseFilesApi";
+import { caseFileQuery, caseFilesApi, orderCaseArchive, refreshCaseFiles } from "@/features/casefiles/api/caseFilesApi";
 import { CaseEvidence } from "@/features/casefiles/components/CaseEvidence";
 import { CaseHolds } from "@/features/casefiles/components/CaseHolds";
 import { CaseInventory } from "@/features/casefiles/components/CaseInventory";
@@ -63,7 +63,8 @@ interface CaseProps {
 function CaseView({ caseFile }: CaseProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
-    const [running, setRunning] = useState<"close" | "transfer" | "download" | null>(null);
+    const [running, setRunning] = useState<"close" | "transfer" | null>(null);
+    const files = useFileOrder();
     const { id, index, year, state, canKeep, canHold } = caseFile;
     const kept = state === "Closed" || state === "Transferred";
 
@@ -117,21 +118,6 @@ function CaseView({ caseFile }: CaseProps) {
         }
     }
 
-    /**
-     * Downloads the archive package.
-     */
-    async function download(): Promise<void> {
-        setRunning("download");
-        try {
-            const name = await downloadFile(caseArchiveUrl(id), "case-file.zip");
-            toast(t`Файл ${name} завантажено.`);
-        } catch (failure) {
-            toast(describeError(failure, t`Не вдалося завантажити архівний пакет. Спробуйте ще раз.`), { tone: "error" });
-        } finally {
-            setRunning(null);
-        }
-    }
-
     return (
         <>
             <PageHeader
@@ -170,11 +156,11 @@ function CaseView({ caseFile }: CaseProps) {
                             {kept && (
                                 <Button
                                     icon={Download}
-                                    busy={running === "download"}
+                                    busy={files.busy}
                                     disabled={running !== null}
-                                    onClick={() => void download()}
+                                    onClick={() => void files.order(() => orderCaseArchive(id))}
                                 >
-                                    {t`Завантажити архівний пакет`}
+                                    {t`Підготувати архівний пакет`}
                                 </Button>
                             )}
                         </>

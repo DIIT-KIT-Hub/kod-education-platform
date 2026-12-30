@@ -18,10 +18,9 @@ namespace ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
 /// </summary>
 /// <param name="db">The organization's database (its trail).</param>
 /// <param name="journal">The journal.</param>
-/// <param name="limits">How many rows a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJournal journal, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
+internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJournal journal, ReportExports exports, IAuditLogger audit)
     : IRequestHandler<ExportSealUsesQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -29,23 +28,13 @@ internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJourna
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var max = limits.RowsOf(request.Format);
-        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request, max, token), cancellationToken);
-        if (!table.IsSuccess)
-        {
-            return table.Error;
-        }
-
-        var file = await writer.WriteAsync(table.Value, request.Format, "seal-uses", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(AuditActions.SealUsesExported, details: Describe(request, table.Value.Rows.Count));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return await exports.MakeAsync(
+            db,
+            request.Format,
+            "seal-uses",
+            (rows, token) => ReadAsync(request, rows, token),
+            count => audit.Add(AuditActions.SealUsesExported, details: Describe(request, count)),
+            cancellationToken);
     }
 
     /// <summary>
@@ -79,17 +68,16 @@ internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJourna
     /// Reads the uses of the file.
     /// </summary>
     /// <param name="request">The filters.</param>
-    /// <param name="max">The most rows of the file.</param>
+    /// <param name="rows">Takes the rows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The table, or why there is none.</returns>
-    private async Task<Result<ReportTable>> ReadAsync(ExportSealUsesQuery request, int max, CancellationToken cancellationToken)
+    private async Task<Result<ReportTable>> ReadAsync(ExportSealUsesQuery request, ReportRows rows, CancellationToken cancellationToken)
     {
-        // One row more than the file takes tells that there are too many, without counting them all.
         var selected = await journal.SelectAsync(request.From, request.To, request.UserId, cancellationToken);
-        var found = await selected.Take(max + 1).ToListAsync(cancellationToken);
-        if (found.Count > max)
+        var tooLong = await exports.ReadInPartsAsync(selected.Select(static u => u.Id), request.Format, (part, token) => AddAsync(part, selected, rows, token), cancellationToken);
+        if (tooLong is not null)
         {
-            return ReportRowLimits.TooLarge(max);
+            return tooLong;
         }
 
         ReportColumn[] columns =
@@ -104,7 +92,25 @@ internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJourna
             new(Texts.T("Видавець сертифіката")),
             new(Texts.T("Статус")),
         ];
-        List<IReadOnlyList<object?>> rows = [];
+        var names = new FilterNames(db, rows.Count > 0);
+        var facts = new ReportFactList()
+            .AddPeriod(Texts.T("Накладено"), request.From, request.To)
+            .Add(Texts.T("Наклав(ла)"), await names.OfPersonAsync(request.UserId, cancellationToken))
+            .Items;
+        return new ReportTable(Texts.T("Журнал печатки"), columns, rows, facts);
+    }
+
+    /// <summary>
+    /// Adds the rows of some uses in their order.
+    /// </summary>
+    /// <param name="ids">The uses.</param>
+    /// <param name="selected">The uses of the journal in the order of the file.</param>
+    /// <param name="rows">Takes the rows.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task AddAsync(Guid[] ids, IQueryable<SealUseRow> selected, ReportRows rows, CancellationToken cancellationToken)
+    {
+        var found = await selected.Where(u => ids.Contains(u.Id)).ToListAsync(cancellationToken);
         foreach (var use in await journal.DescribeAsync(found, cancellationToken))
         {
             rows.Add([
@@ -119,12 +125,5 @@ internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJourna
                 use.IsAnnulled ? Texts.In("seal", "Анульовано") : Texts.In("seal", "Чинна"),
             ]);
         }
-
-        var names = new FilterNames(db, rows.Count > 0);
-        var facts = new ReportFactList()
-            .AddPeriod(Texts.T("Накладено"), request.From, request.To)
-            .Add(Texts.T("Наклав(ла)"), await names.OfPersonAsync(request.UserId, cancellationToken))
-            .Items;
-        return new ReportTable(Texts.T("Журнал печатки"), columns, rows, facts);
     }
 }

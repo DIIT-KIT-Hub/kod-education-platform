@@ -68,6 +68,14 @@ describe("an export", () => {
         expect(screen.queryByRole("button", { name: "Скасувати" })).not.toBeInTheDocument();
     });
 
+    it("tells the server that an ended job was seen, and nothing of the others", async () => {
+        const seen = mockApi("post", "/api/v1/jobs/seen", 204);
+        show(makeJob({ id: "job-2" }));
+        show(makeJob({ isNew: true }));
+
+        await waitFor(() => expect(seen.map(({ body }) => body)).toEqual([{ ids: ["job-1"] }]));
+    });
+
     it("says that the person's rights changed since the file was made", async () => {
         const saved = captureDownloads();
         mockApi("get", "/api/v1/jobs/{id}/file", () => problem(409, "job_rights_changed", "Ваші права змінилися. Зробіть файл знову."));

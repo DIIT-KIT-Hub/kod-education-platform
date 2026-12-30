@@ -1,8 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
-import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { CaseFileRequestDto, CaseFileState, RollOverResultDto, UpdateCaseFileRequestDto } from "@/shared/api/schema";
+import type { CaseFileRequestDto, CaseFileState, JobDto, RollOverResultDto, UpdateCaseFileRequestDto } from "@/shared/api/schema";
 import type { GridView } from "@/shared/lib/gridView";
 
 /**
@@ -148,12 +147,12 @@ export async function refreshCaseFiles(queryClient: QueryClient): Promise<void> 
 }
 
 /**
- * The address of the archive package of a case.
+ * Orders the archive package of a case.
  * @param id The case.
- * @returns The address.
+ * @returns The job that makes the file.
  */
-export function caseArchiveUrl(id: string): string {
-    return apiUrl(`/api/v1/case-files/${id}/archive`);
+export function orderCaseArchive(id: string): Promise<JobDto> {
+    return unwrap(api.POST("/api/v1/case-files/{id}/archive", { params: { path: { id } } }));
 }
 
 /**

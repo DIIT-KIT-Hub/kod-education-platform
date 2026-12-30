@@ -41,14 +41,14 @@ internal sealed class JobSchedule : IDisposable
     private readonly Lock _gate = new();
 
     /// <summary>
-    /// When each organization is expected to have a job of each direction.
+    /// When each organization is expected to have a job of each lane.
     /// </summary>
-    private readonly Dictionary<(Guid Organization, JobDirection Direction), DateTimeOffset> _due = [];
+    private readonly Dictionary<(Guid Organization, JobLane Lane), DateTimeOffset> _due = [];
 
     /// <summary>
-    /// The organization served last, by direction.
+    /// The organization served last, by lane.
     /// </summary>
-    private readonly Dictionary<JobDirection, Guid> _served = [];
+    private readonly Dictionary<JobLane, Guid> _served = [];
 
     /// <summary>
     /// Completed when something new is expected, and replaced then.
@@ -83,9 +83,9 @@ internal sealed class JobSchedule : IDisposable
     /// Expects a job of an organization in a while; an earlier expectation stays.
     /// </summary>
     /// <param name="organizationId">The organization.</param>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lane">The lane.</param>
     /// <param name="wait">In how long.</param>
-    public void Expect(Guid organizationId, JobDirection direction, TimeSpan wait)
+    public void Expect(Guid organizationId, JobLane lane, TimeSpan wait)
     {
         if (!_runs)
         {
@@ -95,9 +95,9 @@ internal sealed class JobSchedule : IDisposable
         var due = _time.GetUtcNow() + wait;
         lock (_gate)
         {
-            if (!_due.TryGetValue((organizationId, direction), out var known) || due < known)
+            if (!_due.TryGetValue((organizationId, lane), out var known) || due < known)
             {
-                _due[(organizationId, direction)] = due;
+                _due[(organizationId, lane)] = due;
                 Pulse();
             }
         }
@@ -106,32 +106,43 @@ internal sealed class JobSchedule : IDisposable
     /// <summary>
     /// Takes the next organization that is due, in turn, and forgets it: whoever takes it tells when it is due again.
     /// </summary>
-    /// <param name="first">The direction looked for first, in all the organizations.</param>
-    /// <returns>The organization and the direction, or <see langword="null"/> when none is due.</returns>
-    public (Guid Organization, JobDirection Direction)? Take(JobDirection first)
+    /// <param name="lanes">The lanes of the worker, in the order it looks into them, each in all the organizations.</param>
+    /// <returns>The organization and the lane, or <see langword="null"/> when none is due.</returns>
+    public (Guid Organization, JobLane Lane)? Take(IReadOnlyList<JobLane> lanes)
     {
+        ArgumentNullException.ThrowIfNull(lanes);
         var now = _time.GetUtcNow();
         lock (_gate)
         {
-            return TakeOf(first, now) ?? TakeOf(first == JobDirection.Export ? JobDirection.Import : JobDirection.Export, now);
+            foreach (var lane in lanes)
+            {
+                if (TakeOf(lane, now) is { } next)
+                {
+                    return next;
+                }
+            }
         }
+
+        return null;
     }
 
     /// <summary>
-    /// Waits until something is due or newly expected.
+    /// Waits until something is due in the lanes of a worker, or newly expected in any.
     /// </summary>
+    /// <param name="lanes">The lanes of the worker.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    public async Task WaitAsync(CancellationToken cancellationToken)
+    public async Task WaitAsync(IReadOnlyList<JobLane> lanes, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(lanes);
         Task pulse;
         var wait = LongestWait;
         lock (_gate)
         {
             pulse = _pulse.Task;
-            if (_due.Count > 0)
+            if (EarliestOf(lanes) is { } earliest)
             {
-                var left = _due.Values.Min() - _time.GetUtcNow();
+                var left = earliest - _time.GetUtcNow();
                 wait = left < wait ? left : wait;
             }
         }
@@ -148,14 +159,16 @@ internal sealed class JobSchedule : IDisposable
     }
 
     /// <summary>
-    /// How long the longest expected job is overdue: the workers are all busy, or none works.
+    /// How long the longest expected job of some lanes is overdue: their workers are all busy, or none works.
     /// </summary>
+    /// <param name="lanes">The lanes.</param>
     /// <returns>The time; none when nothing is overdue.</returns>
-    public TimeSpan FindDelay()
+    public TimeSpan FindDelay(params IReadOnlyList<JobLane> lanes)
     {
+        ArgumentNullException.ThrowIfNull(lanes);
         lock (_gate)
         {
-            var late = _due.Count == 0 ? TimeSpan.Zero : _time.GetUtcNow() - _due.Values.Min();
+            var late = EarliestOf(lanes) is { } earliest ? _time.GetUtcNow() - earliest : TimeSpan.Zero;
             return late > TimeSpan.Zero ? late : TimeSpan.Zero;
         }
     }
@@ -170,42 +183,63 @@ internal sealed class JobSchedule : IDisposable
     private static TaskCompletionSource NewPulse() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>
-    /// Expects jobs of both directions at once.
+    /// Expects jobs of every lane at once.
     /// </summary>
     /// <param name="organizationIds">The organizations.</param>
     private void ExpectNow(IReadOnlyList<Guid> organizationIds)
     {
         foreach (var id in organizationIds)
         {
-            Expect(id, JobDirection.Export, TimeSpan.Zero);
-            Expect(id, JobDirection.Import, TimeSpan.Zero);
+            foreach (var lane in Enum.GetValues<JobLane>())
+            {
+                Expect(id, lane, TimeSpan.Zero);
+            }
         }
     }
 
     /// <summary>
-    /// Takes the next due organization of a direction: the first one after the one served last.
+    /// When the first job of some lanes is expected; called under the lock.
     /// </summary>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lanes">The lanes.</param>
+    /// <returns>The moment, or <see langword="null"/> when none is.</returns>
+    private DateTimeOffset? EarliestOf(IReadOnlyList<JobLane> lanes)
+    {
+        DateTimeOffset? earliest = null;
+        foreach (var (key, due) in _due)
+        {
+            if (lanes.Contains(key.Lane) && (earliest is null || due < earliest))
+            {
+                earliest = due;
+            }
+        }
+
+        return earliest;
+    }
+
+    /// <summary>
+    /// Takes the next due organization of a lane: the first one after the one served last.
+    /// </summary>
+    /// <param name="lane">The lane.</param>
     /// <param name="now">The moment.</param>
     /// <returns>The organization, or <see langword="null"/>.</returns>
-    private (Guid Organization, JobDirection Direction)? TakeOf(JobDirection direction, DateTimeOffset now)
+    private (Guid Organization, JobLane Lane)? TakeOf(JobLane lane, DateTimeOffset now)
     {
-        var due = _due.Where(d => d.Key.Direction == direction && d.Value <= now).Select(static d => d.Key.Organization).Order().ToList();
+        var due = _due.Where(d => d.Key.Lane == lane && d.Value <= now).Select(static d => d.Key.Organization).Order().ToList();
         if (due.Count == 0)
         {
             return null;
         }
 
-        var last = _served.GetValueOrDefault(direction);
+        var last = _served.GetValueOrDefault(lane);
         var next = due.Find(id => id.CompareTo(last) > 0);
         if (next == Guid.Empty)
         {
             next = due[0];
         }
 
-        _served[direction] = next;
-        _due.Remove((next, direction));
-        return (next, direction);
+        _served[lane] = next;
+        _due.Remove((next, lane));
+        return (next, lane);
     }
 
     /// <summary>

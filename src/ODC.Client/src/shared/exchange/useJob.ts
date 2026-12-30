@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLiveEvent } from "@/shared/realtime/live";
 import { subjectOf } from "./jobs";
-import { jobKeys, jobQuery } from "./jobsApi";
+import { jobKeys, jobQuery, unseenJobsQuery } from "./jobsApi";
 
 /**
  * Listens to the changes of the person's jobs: the server names the one that changed, and what the page shows of it is read
@@ -18,6 +18,19 @@ export function useJobChanges(): void {
         },
         () => void queryClient.invalidateQueries({ queryKey: jobKeys.all }),
     );
+}
+
+/**
+ * The number beside the page of the files in the menu, read again whenever a job changes.
+ * @param enabled Whether the person has that page.
+ * @returns How many exports and imports ended and were not seen yet.
+ */
+export function useUnseenJobs(enabled: boolean): number {
+    const queryClient = useQueryClient();
+    const { data } = useQuery({ ...unseenJobsQuery, enabled });
+    const refresh = () => void queryClient.invalidateQueries({ queryKey: jobKeys.unseen });
+    useLiveEvent("JobChanged", refresh, refresh);
+    return enabled && data ? data.exports + data.imports : 0;
 }
 
 /**

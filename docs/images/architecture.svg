@@ -79,10 +79,10 @@
 <rect x="672" y="552" width="192" height="122" rx="10" fill="#fbf0fc" stroke="#a21caf" stroke-width="1.6"/>
 <path transform="translate(684 563) scale(0.8333333333333334)" fill="none" stroke="#a21caf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 3h16v18H4zM8 17v-4M12 17V8M16 17v-6"/>
 <text x="711" y="579" font-size="13.5" font-weight="700" fill="#111" text-anchor="start">Сервіс звітів</text>
-<text x="684" y="602" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">Excel, PDF і CSV</text>
-<text x="684" y="619" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">у фірмовому стилі;</text>
-<text x="684" y="636" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">до 10 000 рядків —</text>
-<text x="684" y="653" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">одразу у відповідь</text>
+<text x="684" y="602" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">лише приймає</text>
+<text x="684" y="619" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">замовлення файлу</text>
+<text x="684" y="636" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">й ставить завдання</text>
+<text x="684" y="653" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">в чергу</text>
 <rect x="874" y="552" width="192" height="122" rx="10" fill="#fbf0fc" stroke="#a21caf" stroke-width="1.6"/>
 <path transform="translate(886 563) scale(0.8333333333333334)" fill="none" stroke="#a21caf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
 <text x="913" y="579" font-size="13.5" font-weight="700" fill="#111" text-anchor="start">Сервіс завантаження</text>
@@ -101,10 +101,10 @@
 <rect x="672" y="896" width="192" height="122" rx="10" fill="#fbf0fc" stroke="#a21caf" stroke-width="1.6"/>
 <path transform="translate(684 907) scale(0.8333333333333334)" fill="none" stroke="#a21caf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 3h16v18H4zM8 17v-4M12 17V8M16 17v-6"/>
 <text x="711" y="923" font-size="13.5" font-weight="700" fill="#111" text-anchor="start">Сервіс звітів</text>
-<text x="684" y="946" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">великі вивантаження,</text>
-<text x="684" y="963" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">до 50 000 рядків;</text>
-<text x="684" y="980" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">готовий файл лежить</text>
-<text x="684" y="997" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">3 доби</text>
+<text x="684" y="946" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">робить усі файли:</text>
+<text x="684" y="963" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">Excel, PDF, CSV і ZIP,</text>
+<text x="684" y="980" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">без межі рядків;</text>
+<text x="684" y="997" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">зберігає 3 доби</text>
 <rect x="874" y="896" width="192" height="122" rx="10" fill="#fbf0fc" stroke="#a21caf" stroke-width="1.6"/>
 <path transform="translate(886 907) scale(0.8333333333333334)" fill="none" stroke="#a21caf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
 <text x="913" y="923" font-size="13.5" font-weight="700" fill="#111" text-anchor="start">Сервіс завантаження</text>
@@ -291,9 +291,9 @@
 <text x="246" y="1605" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">у потрібному переліку</text>
 <rect x="548" y="1562" width="324" height="62" rx="10" fill="#fff" stroke="#a21caf" stroke-width="1.2"/><circle cx="570" cy="1593" r="12" fill="#a21caf"/>
 <text x="570" y="1597.5" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">2</text>
-<text x="594" y="1581" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">web рахує рядки: малий файл</text>
-<text x="594" y="1597" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">віддає одразу, великий —</text>
-<text x="594" y="1613" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">завдання в базі організації</text>
+<text x="594" y="1581" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">web перевіряє права</text>
+<text x="594" y="1597" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">і ставить завдання</text>
+<text x="594" y="1613" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">в базі організації</text>
 <polyline points="524,1593 548,1593" fill="none" stroke="#a21caf" stroke-width="2" stroke-linejoin="round" marker-end="url(#a-jobs)"/>
 <rect x="896" y="1562" width="324" height="62" rx="10" fill="#fff" stroke="#a21caf" stroke-width="1.2"/><circle cx="918" cy="1593" r="12" fill="#a21caf"/>
 <text x="918" y="1597.5" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">3</text>
@@ -304,13 +304,14 @@
 <rect x="1244" y="1562" width="324" height="62" rx="10" fill="#fff" stroke="#a21caf" stroke-width="1.2"/><circle cx="1266" cy="1593" r="12" fill="#a21caf"/>
 <text x="1266" y="1597.5" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">4</text>
 <text x="1290" y="1581" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">файл зашифровано лежить</text>
-<text x="1290" y="1597" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">3 доби; про довгу роботу</text>
-<text x="1290" y="1613" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">приходить сповіщення</text>
+<text x="1290" y="1597" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">3 доби; у меню з'являється</text>
+<text x="1290" y="1613" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">лічильник нових файлів</text>
 <polyline points="1220,1593 1244,1593" fill="none" stroke="#a21caf" stroke-width="2" stroke-linejoin="round" marker-end="url(#a-jobs)"/>
 <rect x="1592" y="1562" width="324" height="62" rx="10" fill="#fff" stroke="#a21caf" stroke-width="1.2"/><circle cx="1614" cy="1593" r="12" fill="#a21caf"/>
 <text x="1614" y="1597.5" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">5</text>
-<text x="1638" y="1589" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">завантажує його лише вона;</text>
-<text x="1638" y="1605" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">права перевіряються ще раз</text>
+<text x="1638" y="1581" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">вона завантажує його з</text>
+<text x="1638" y="1597" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">«Файли та імпорт»; права</text>
+<text x="1638" y="1613" font-size="12" font-weight="400" fill="#5c5c5c" text-anchor="start">перевіряються ще раз</text>
 <polyline points="1568,1593 1592,1593" fill="none" stroke="#a21caf" stroke-width="2" stroke-linejoin="round" marker-end="url(#a-jobs)"/>
 <path transform="translate(42 1652) scale(1)" fill="none" stroke="#a21caf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
 <text x="76" y="1669" font-size="14" font-weight="700" fill="#111" text-anchor="start">Імпорт</text>

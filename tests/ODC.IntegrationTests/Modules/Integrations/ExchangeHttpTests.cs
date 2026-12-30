@@ -3,22 +3,25 @@ using System.Net;
 using System.Text;
 using ClosedXML.Excel;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Counterparties.Queries.ExportCounterparties;
+using ODC.Modules.Integrations.Exchange.Commands.MarkJobsSeen;
+using ODC.Modules.Integrations.Exchange.Queries.CountUnseenJobs;
 using ODC.Platform.Infrastructure.Jobs;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.SharedKernel.Paging;
 
 namespace ODC.IntegrationTests.Modules.Integrations;
 
 /// <summary>
-/// Imports and large exports over HTTP, done by the background work of the running application: an import is checked,
-/// confirmed and saved, a repeated order answers with the first job, and a file too large to be made while the person
-/// waits is made by a job and downloaded later.
+/// Imports and exports over HTTP, done by the background work of the running application: an import is checked, confirmed
+/// and saved, a repeated order answers with the first job, and an export is kept among the person's jobs and downloaded there.
 /// </summary>
 /// <param name="app">The application.</param>
 [Collection(IntegrationCollection.Name)]
 public sealed class ExchangeHttpTests(OdcApplication app)
 {
     /// <summary>
-    /// More rows than a PDF takes while the person waits.
+    /// More rows than a PDF takes in the quick lane.
     /// </summary>
     private const int Rows = 2_001;
 
@@ -28,17 +31,12 @@ public sealed class ExchangeHttpTests(OdcApplication app)
     private const string Imports = "/api/v1/imports/documents.counterparties";
 
     /// <summary>
-    /// How long the background work may take.
-    /// </summary>
-    private static readonly TimeSpan Patience = TimeSpan.FromMinutes(3);
-
-    /// <summary>
     /// Gets the cancellation token of the test.
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task An_import_is_checked_confirmed_and_saved_and_a_large_export_is_made_by_a_job()
+    public async Task An_import_is_checked_confirmed_and_saved_and_an_export_is_kept_among_the_jobs()
     {
         using var admin = await app.Accounts.AdminAsync();
         await admin.RefreshContextAsync();
@@ -51,7 +49,7 @@ public sealed class ExchangeHttpTests(OdcApplication app)
         var repeated = await OrderAsync(admin, workbook, key);
         Assert.Equal(ordered.Id, repeated.Id);
 
-        var checkedJob = await WaitForAsync(admin, ordered.Id, JobState.AwaitingConfirmation);
+        var checkedJob = await JobFiles.WaitForAsync(admin, ordered.Id, JobState.AwaitingConfirmation);
         Assert.True(checkedJob.CanConfirm);
         Assert.NotNull(checkedJob.Report);
         Assert.Empty(checkedJob.Report.Problems);
@@ -65,7 +63,7 @@ public sealed class ExchangeHttpTests(OdcApplication app)
             await ApiClient.ExpectAsync(confirmed, HttpStatusCode.OK);
         }
 
-        var saved = await WaitForAsync(admin, ordered.Id, JobState.Succeeded);
+        var saved = await JobFiles.WaitForAsync(admin, ordered.Id, JobState.Succeeded);
         Assert.True(saved.Report?.Applied);
         Assert.Equal(Rows, (await admin.GetAsync<PagedResult<CounterpartyListItemDto>>(search)).TotalCount);
 
@@ -73,25 +71,25 @@ public sealed class ExchangeHttpTests(OdcApplication app)
         Assert.Equal(ordered.Id, (await OrderAsync(admin, workbook, key)).Id);
         Assert.Equal(Rows, (await admin.GetAsync<PagedResult<CounterpartyListItemDto>>(search)).TotalCount);
 
-        var export = $"/api/v1/counterparties/export?format=Pdf&search={Uri.EscapeDataString(prefix)}";
-        using (var refused = await admin.GetAsync(export))
-        {
-            Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
-            Assert.Equal("export_too_large", await ApiClient.ProblemCodeAsync(refused));
-        }
-
-        using var request = new HttpRequestMessage(HttpMethod.Get, export);
-        request.Headers.Add("Prefer", "respond-async");
-        using var accepted = await admin.Http.SendAsync(request, Token);
+        // The answer never holds the file, however short the list is.
+        using var accepted = await admin.PostAsync("/api/v1/counterparties/exports", new CounterpartyExportRequestDto(ReportFormat.Pdf, prefix));
         await ApiClient.ExpectAsync(accepted, HttpStatusCode.Accepted);
         var job = (await accepted.Content.ReadFromJsonAsync<JobDto>(ApiClient.Json, Token))!;
-        Assert.Equal(JobDirection.Export, job.Direction);
+        Assert.Equal((JobDirection.Export, false), (job.Direction, job.IsNew));
 
-        var made = await WaitForAsync(admin, job.Id, JobState.Succeeded);
+        var made = await JobFiles.WaitForAsync(admin, job.Id, JobState.Succeeded);
         Assert.True(made.CanDownload);
-        using var download = await admin.GetAsync($"/api/v1/jobs/{job.Id}/file");
-        await ApiClient.ExpectAsync(download, HttpStatusCode.OK);
-        var content = await download.Content.ReadAsByteArrayAsync(Token);
+
+        // The menu counts it until the page showed it.
+        Assert.True((await admin.GetAsync<PagedResult<JobDto>>("/api/v1/jobs")).Items.Single(j => j.Id == job.Id).IsNew);
+        Assert.True((await admin.GetAsync<UnseenJobsDto>("/api/v1/jobs/unseen")).Exports >= 1);
+        using (var seen = await admin.PostAsync("/api/v1/jobs/seen", new SeenJobsRequestDto([job.Id, ordered.Id])))
+        {
+            await ApiClient.ExpectAsync(seen, HttpStatusCode.NoContent);
+        }
+
+        Assert.False((await admin.GetAsync<PagedResult<JobDto>>("/api/v1/jobs")).Items.Single(j => j.Id == job.Id).IsNew);
+        var content = await JobFiles.DownloadAsync(admin, job.Id);
         Assert.StartsWith("%PDF", Encoding.ASCII.GetString(content, 0, 4), StringComparison.Ordinal);
     }
 
@@ -134,23 +132,4 @@ public sealed class ExchangeHttpTests(OdcApplication app)
         await ApiClient.ExpectAsync(response, HttpStatusCode.Accepted);
         return (await response.Content.ReadFromJsonAsync<JobDto>(ApiClient.Json, Token))!;
     }
-
-    /// <summary>
-    /// Waits for a job to reach a state, asking once a second so that the limit of requests is never met; a job that ended
-    /// otherwise fails at once.
-    /// </summary>
-    /// <param name="client">The owner.</param>
-    /// <param name="id">The job.</param>
-    /// <param name="state">The state awaited.</param>
-    /// <returns>The job in that state.</returns>
-    private static Task<JobDto> WaitForAsync(ApiClient client, Guid id, JobState state) => Eventually.GetAsync(
-        async () =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(1), Token);
-            var job = await client.GetAsync<JobDto>($"/api/v1/jobs/{id}");
-            Assert.False(job.State is JobState.Failed or JobState.Cancelled or JobState.Expired, $"The job ended as {job.State}: {job.Error}");
-            return job.State == state ? job : null;
-        },
-        Patience,
-        $"Job {id} is {state}");
 }

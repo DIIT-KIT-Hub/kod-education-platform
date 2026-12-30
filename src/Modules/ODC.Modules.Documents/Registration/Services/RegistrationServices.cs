@@ -24,6 +24,7 @@ internal static class RegistrationServices
         services.AddScoped<RegistrationDesk>();
         services.AddScoped<JournalBook>();
         services.AddReportJob<ExportJournalQuery>("documents.journal");
+        services.AddScoped<IReportOrderCheck<ExportJournalQuery>, ExportJournalCheck>();
 
         services.AddOptions<RegistrationRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RegistrationRateLimitOptions>>(static (options, settings) =>

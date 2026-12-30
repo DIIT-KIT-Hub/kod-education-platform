@@ -1,33 +1,58 @@
+using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
+
 namespace ODC.Platform.Infrastructure.Reporting;
 
 /// <summary>
-/// How many rows an export of this unit of work may take (scoped): a request that waits for its file fewer, a job in the
-/// background more. A handler reads one row more than <see cref="MaxRows"/> and refuses with <see cref="TooLargeCode"/>.
+/// In which lane the export of this unit of work is made (scoped). A list of any length can be exported: the quick lane only
+/// takes the short ones, so a register of a million rows keeps no colleague waiting. A longer list is put over to the large
+/// lane by the refusal <see cref="TooLargeCode"/>, which the runner of the jobs takes and no person sees.
 /// </summary>
 public sealed class ReportLimits
 {
     /// <summary>
-    /// The error code of an export of more rows than a file takes. A request that allows it is then made as a job.
+    /// The error code of a list too long for the quick lane.
     /// </summary>
     public const string TooLargeCode = "export_too_large";
 
     /// <summary>
-    /// The most rows of a file made while the person waits.
+    /// The most rows of a file made in the quick lane.
     /// </summary>
-    public const int InstantRows = 10_000;
+    public const int QuickRows = 10_000;
 
     /// <summary>
-    /// The most rows of a file made in the background.
+    /// The most rows of a PDF made in the quick lane: it is laid out page by page.
     /// </summary>
-    public const int BackgroundRows = 50_000;
+    public const int QuickPdfRows = 2_000;
 
     /// <summary>
-    /// Gets the most rows.
+    /// Gets a value indicating whether this unit of work is in the large lane, where a list has no limit.
     /// </summary>
-    public int MaxRows { get; private set; } = InstantRows;
+    public bool IsLarge { get; private set; }
 
     /// <summary>
-    /// Lets this unit of work take as many rows as a job may.
+    /// The refusal that puts an export over to the large lane.
     /// </summary>
-    public void UseBackground() => MaxRows = BackgroundRows;
+    /// <returns>The error.</returns>
+    public static Error TooLarge() => Error.Validation(Texts.T("Перелік великий, тож його файл готується окремо від менших."), TooLargeCode);
+
+    /// <summary>
+    /// Puts this unit of work in the large lane.
+    /// </summary>
+    public void UseLargeLane() => IsLarge = true;
+
+    /// <summary>
+    /// How many rows a file takes in the lane of this unit of work.
+    /// </summary>
+    /// <param name="format">The format of the file.</param>
+    /// <returns>The number, or <see langword="null"/> when there is no limit.</returns>
+    public int? RowsOf(ReportFormat format)
+    {
+        if (IsLarge)
+        {
+            return null;
+        }
+
+        return format == ReportFormat.Pdf ? QuickPdfRows : QuickRows;
+    }
 }

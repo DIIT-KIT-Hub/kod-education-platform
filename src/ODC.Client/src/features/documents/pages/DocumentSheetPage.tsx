@@ -15,7 +15,12 @@ import { useOrganization } from "@/shared/session/session";
 import { signatureName } from "@/shared/signing/formats";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { documentQuery } from "@/features/documents/api/documentsApi";
-import { documentVerificationQuery, qrCodeUrl, verificationCodeQuery } from "@/features/documents/api/documentVerificationApi";
+import {
+    documentVerificationQuery,
+    orderSignatureSheet,
+    qrCodeUrl,
+    verificationCodeQuery,
+} from "@/features/documents/api/documentVerificationApi";
 import { PaperAnnexes } from "@/features/documents/components/PaperAnnexes";
 import { PaperImportedSignatures } from "@/features/documents/components/PaperImportedSignatures";
 import {
@@ -97,6 +102,7 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
             number={document.registrationNumber}
             title={t`Аркуш підписів`}
             pdf={`/api/v1/documents/${document.id}/sheet.pdf`}
+            order={() => orderSignatureSheet(document.id)}
             organization={organization?.name}
             lead={t`Додаток до паперової копії електронного документа`}
             tools={code && <VerificationCodeTools documentId={document.id} code={code} />}

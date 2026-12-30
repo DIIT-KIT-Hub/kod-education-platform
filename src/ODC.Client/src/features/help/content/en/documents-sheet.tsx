@@ -27,7 +27,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                To save the sheet as a file, click <Ui>Download PDF</Ui>.
+                To save the sheet as a file, click <Ui>Prepare PDF</Ui>, then download it on the <Ref to="exchange">Files and imports</Ref>{" "}
+                page.
             </p>
             <Note>
                 The paper is only a copy. The original is the electronic document with its signatures:{" "}

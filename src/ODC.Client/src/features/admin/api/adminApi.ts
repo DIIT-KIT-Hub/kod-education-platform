@@ -2,8 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { unwrap } from "@/shared/api/problem";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type {
+    JobDto,
     ReportFormat,
     RoleFormDto,
     UnitFormDto,
@@ -172,7 +172,8 @@ export function userListQuery(filters: UserFilters) {
                       api.POST("/api/v1/users/searches", {
                           signal,
                           body: {
-                              ...userFilterBody(filters, filters.taxNumber),
+                              ...userFilterBody(filters),
+                              taxNumber: filters.taxNumber,
                               page: filters.page,
                               pageSize: filters.pageSize,
                               sortBy: filters.sortBy ?? null,
@@ -198,55 +199,30 @@ export function userListQuery(filters: UserFilters) {
 }
 
 /**
- * The filters of the user list as the body of a POST, with the taxpayer number.
- * @param filters The filters.
- * @param taxNumber The number.
+ * The filters of the user list as the body of a POST, but the taxpayer number.
+ * @param filters The filters, or nothing for everyone.
  * @returns The fields the search and the export share.
  */
-function userFilterBody(filters: UserFilters, taxNumber: string) {
+function userFilterBody(filters: UserFilters | undefined) {
     return {
-        taxNumber,
-        search: filters.search ?? null,
-        status: filters.status,
-        unitId: filters.unitId ?? null,
-        roleId: filters.roleId ?? null,
+        search: filters?.search ?? null,
+        status: filters?.status ?? "All",
+        unitId: filters?.unitId ?? null,
+        roleId: filters?.roleId ?? null,
     };
 }
 
 /**
- * Exports the users of the list: by an address, or with a POST when the filters name a taxpayer number.
+ * Exports the users of the list. The filters stand in the body: they may name a taxpayer number.
  * @param filters The filters of the list, or nothing for everyone.
  * @param format The file format.
- * @returns How the export ended.
+ * @returns The job that makes the file.
  */
-export function exportUsers(filters: UserFilters | undefined, format: ReportFormat): Promise<ExportOutcome> {
-    const fallbackName = `users.${format.toLowerCase()}`;
-    if (filters?.taxNumber) {
-        return receiveExport(
-            api.POST("/api/v1/user-exports", {
-                body: { ...userFilterBody(filters, filters.taxNumber), format },
-                headers: inBackground,
-                parseAs: "blob",
-            }),
-            fallbackName,
-        );
-    }
-
-    return receiveExport(
-        api.GET("/api/v1/user-exports", {
-            params: {
-                query: {
-                    format,
-                    Status: filters?.status,
-                    Search: filters?.search,
-                    UnitId: filters?.unitId,
-                    RoleId: filters?.roleId,
-                },
-            },
-            headers: inBackground,
-            parseAs: "blob",
+export function exportUsers(filters: UserFilters | undefined, format: ReportFormat): Promise<JobDto> {
+    return unwrap(
+        api.POST("/api/v1/user-exports", {
+            body: { ...userFilterBody(filters), taxNumber: filters?.taxNumber ?? null, format },
         }),
-        fallbackName,
     );
 }
 

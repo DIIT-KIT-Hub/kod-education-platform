@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage, type RenderOptions } from "@/test/render";
 import { captureDownloads } from "@/test/downloads";
-import { file, mockApi, problem, type RecordedRequest } from "@/test/server";
+import { mockApi, problem, type RecordedRequest } from "@/test/server";
 import { formatDateTime } from "@/shared/i18n/format";
 import { Permissions } from "@/shared/session/session";
 import {
@@ -127,9 +127,7 @@ describe("UsersPage", () => {
     it("exports the holders of a taxpayer number with a POST, the number only in its body (review R2-Z01)", async () => {
         mockUsers();
         mockApi("post", "/api/v1/users/searches", makePage([makeUserListItem({ fullName: "Власник Номера" })]));
-        const saved = captureDownloads();
-        const byAddress = mockApi("get", "/api/v1/user-exports", () => file("users.csv"));
-        const exports = mockApi("post", "/api/v1/user-exports", () => file("users-20261109-1000.csv"));
+        const exports = mockApi("post", "/api/v1/user-exports", makeOrdered);
         const { user } = renderUsers({
             user: userWith(Permissions.administrationAll, Permissions.usersView, Permissions.usersExport),
             state: { view: "status=Blocked" },
@@ -140,13 +138,11 @@ describe("UsersPage", () => {
         await screen.findByRole("link", { name: "Власник Номера" });
         await exportAs(user, "CSV");
 
-        expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
         expect(exports.map(({ body }) => body)).toEqual([
             { taxNumber: "1234567899", format: "Csv", search: null, status: "Blocked", unitId: null, roleId: null },
         ]);
         expect(exports[0]?.query.size).toBe(0);
-        expect(byAddress).toHaveLength(0);
-        expect(saved.map(({ name }) => name)).toEqual(["users-20261109-1000.csv"]);
     });
 
     it("offers no taxpayer number filter to an organization's administrator", async () => {
@@ -482,97 +478,51 @@ describe("UsersPage", () => {
         expect(viewOf(router).has("page")).toBe(false);
     });
 
-    it("exports with the current filters and reports the start and the end with toasts", async () => {
+    it("orders an export with the current filters and saves nothing by itself", async () => {
         mockUsers();
         const saved = captureDownloads();
-        const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.xlsx"));
+        const exports = mockApi("post", "/api/v1/user-exports", makeOrdered);
         const { user } = renderUsers({ state: { view: `search=ivan&status=Blocked&unit=${ids.department}&role=${ids.role}&page=2` } });
 
         await exportAs(user, "Excel");
 
-        expect(await screen.findByText("Експорт розпочато. Файл завантажиться, щойно буде готовий.")).toBeInTheDocument();
-        expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.xlsx завантажено.")).toBeInTheDocument();
-        expect(Object.fromEntries(exports[0]?.query ?? [])).toEqual({
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
+        expect(exports[0]?.body).toEqual({
             format: "Xlsx",
-            Status: "Blocked",
-            Search: "ivan",
-            UnitId: ids.department,
-            RoleId: ids.role,
+            taxNumber: null,
+            search: "ivan",
+            status: "Blocked",
+            unitId: ids.department,
+            roleId: ids.role,
         });
-        expect(saved).toEqual([{ name: "users-20261109-1000.xlsx", href: expect.stringMatching(/^blob:/) as unknown }]);
+        expect(saved).toEqual([]);
         expect(screen.getByRole("button", { name: "Експорт" })).toBeEnabled();
     });
 
-    it("exports every user as CSV without filters", async () => {
+    it("exports the awaiting accounts when that filter is chosen, and every user without filters", async () => {
         mockUsers();
-        const saved = captureDownloads();
-        const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.csv"));
+        const exports = mockApi("post", "/api/v1/user-exports", makeOrdered);
         const { user } = renderUsers();
 
         await exportAs(user, "CSV");
-
-        expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
-        expect(Object.fromEntries(exports[0]?.query ?? [])).toEqual({ format: "Csv", Status: "All" });
-        expect(saved.map(({ name }) => name)).toEqual(["users-20261109-1000.csv"]);
-    });
-
-    it("exports the awaiting accounts when that filter is chosen", async () => {
-        mockUsers();
-        captureDownloads();
-        const exports = mockApi("get", "/api/v1/user-exports", () => file("users.csv"));
-        const { user } = renderUsers();
-
-        await choose(user, await screen.findByRole("combobox", { name: "Статус" }), "Очікують активації");
+        await waitFor(() =>
+            expect(exports[0]?.body).toMatchObject({ format: "Csv", search: null, status: "All", unitId: null, roleId: null }),
+        );
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).not.toHaveAttribute("aria-disabled"));
+        await choose(user, screen.getByRole("combobox", { name: "Статус" }), "Очікують активації");
         await exportAs(user, "CSV");
-
-        await waitFor(() => expect(exports[0]?.query.get("Status")).toBe("AwaitingActivation"));
+        await waitFor(() => expect(exports[1]?.body).toMatchObject({ status: "AwaitingActivation" }));
     });
 
-    it("keeps the button busy while the export is prepared", async () => {
+    it("says why the export was refused", async () => {
         mockUsers();
-        captureDownloads();
-        let finish: () => void = () => undefined;
-        const ready = new Promise<void>((resolve) => {
-            finish = resolve;
-        });
-        mockApi("get", "/api/v1/user-exports", async () => {
-            await ready;
-            return file("users.xlsx");
-        });
-        const { user } = renderUsers();
-
-        await exportAs(user, "Excel");
-        // A busy button keeps the focus: it is unavailable by aria-disabled, not by the attribute that would drop it.
-        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).toHaveAttribute("aria-disabled", "true"));
-        expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
-
-        finish();
-        expect(await screen.findByText("Експорт завершено: файл users.xlsx завантажено.")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Експорт" })).not.toHaveAttribute("aria-disabled");
-    });
-
-    it("says why the export failed and saves nothing", async () => {
-        mockUsers();
-        const saved = captureDownloads();
-        mockApi("get", "/api/v1/user-exports", () => problem(403, "forbidden", "Недостатньо прав для експорту."));
+        mockApi("post", "/api/v1/user-exports", () => problem(403, "forbidden", "Недостатньо прав для експорту."));
         const { user } = renderUsers();
 
         await exportAs(user, "Excel");
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Недостатньо прав для експорту.");
-        expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
-        expect(saved).toEqual([]);
-    });
-
-    it("falls back to a general message when the export cannot be reached", async () => {
-        mockUsers();
-        captureDownloads();
-        mockApi("get", "/api/v1/user-exports", () => Response.error());
-        const { user } = renderUsers();
-
-        await exportAs(user, "CSV");
-
-        expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося експортувати дані. Спробуйте ще раз.");
+        expect(screen.queryByText(orderedText)).not.toBeInTheDocument();
     });
 
     it("offers export, import and creation to a user with every permission", async () => {

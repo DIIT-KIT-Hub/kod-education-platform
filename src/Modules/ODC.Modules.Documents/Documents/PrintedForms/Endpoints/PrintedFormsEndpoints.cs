@@ -21,5 +21,7 @@ internal static class PrintedFormsEndpoints
             .RequirePermission(Permissions.Documents.View)
             .RequireRateLimiting(RateLimitPolicies.ExpensiveReads)
             .MapEndpoint<PrintSignatureSheetEndpoint>()
+            .MapEndpoint<OrderSignatureSheetEndpoint>()
+            .MapEndpoint<OrderVerificationProtocolEndpoint>()
             .MapEndpoint<PrintVerificationProtocolEndpoint>();
 }

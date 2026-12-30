@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Infrastructure.Jobs;
@@ -14,6 +15,21 @@ namespace ODC.Platform.UnitTests.Infrastructure.Jobs;
 /// </summary>
 public sealed class JobScheduleTests
 {
+    /// <summary>
+    /// The lanes of a consumer that looks for exports first.
+    /// </summary>
+    private static readonly JobLane[] ExportsFirst = [JobLane.Exports, JobLane.Imports];
+
+    /// <summary>
+    /// The lane of the imports alone.
+    /// </summary>
+    private static readonly JobLane[] ImportsOnly = [JobLane.Imports];
+
+    /// <summary>
+    /// The lane of the consumer of the long exports.
+    /// </summary>
+    private static readonly JobLane[] LargeOnly = [JobLane.LargeExports];
+
     /// <summary>
     /// The first organization.
     /// </summary>
@@ -40,17 +56,49 @@ public sealed class JobScheduleTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void The_direction_asked_for_comes_first_in_every_organization_and_then_the_other()
+    public void The_lane_asked_for_comes_first_in_every_organization_and_then_the_other()
     {
         using var schedule = new JobSchedule(_time);
-        schedule.Expect(One, JobDirection.Import, TimeSpan.Zero);
-        schedule.Expect(Two, JobDirection.Export, TimeSpan.Zero);
-        schedule.Expect(One, JobDirection.Export, TimeSpan.Zero);
+        schedule.Expect(One, JobLane.Imports, TimeSpan.Zero);
+        schedule.Expect(Two, JobLane.Exports, TimeSpan.Zero);
+        schedule.Expect(One, JobLane.Exports, TimeSpan.Zero);
 
-        Assert.Equal((One, JobDirection.Export), schedule.Take(JobDirection.Export));
-        Assert.Equal((Two, JobDirection.Export), schedule.Take(JobDirection.Export));
-        Assert.Equal((One, JobDirection.Import), schedule.Take(JobDirection.Export));
-        Assert.Null(schedule.Take(JobDirection.Export));
+        Assert.Equal((One, JobLane.Exports), schedule.Take(ExportsFirst));
+        Assert.Equal((Two, JobLane.Exports), schedule.Take(ExportsFirst));
+        Assert.Equal((One, JobLane.Imports), schedule.Take(ExportsFirst));
+        Assert.Null(schedule.Take(ExportsFirst));
+    }
+
+    [Fact]
+    public async Task A_long_export_due_neither_holds_nor_wakes_the_consumers_of_the_short_ones()
+    {
+        using var schedule = new JobSchedule(_time);
+        schedule.Expect(One, JobLane.LargeExports, TimeSpan.Zero);
+
+        // Its own consumer is busy: the others see nothing to do and sleep, instead of asking again and again.
+        Assert.Null(schedule.Take(ExportsFirst));
+        var waiting = schedule.WaitAsync(ExportsFirst, Token);
+        Assert.False(waiting.IsCompleted);
+        Assert.True(schedule.WaitAsync(LargeOnly, Token).IsCompletedSuccessfully);
+
+        schedule.Expect(Two, JobLane.Exports, TimeSpan.Zero);
+        await waiting.WaitAsync(Limit, Token);
+        Assert.Equal((Two, JobLane.Exports), schedule.Take(ExportsFirst));
+        Assert.Equal((One, JobLane.LargeExports), schedule.Take(LargeOnly));
+    }
+
+    [Fact]
+    public async Task A_long_export_may_wait_for_another_as_long_as_one_may_take()
+    {
+        using var schedule = new JobSchedule(_time);
+        var check = new JobHealthCheck(schedule, Options.Create(new JobOptions { MaxDuration = TimeSpan.FromHours(2) }));
+        var context = new HealthCheckContext();
+        schedule.Expect(One, JobLane.LargeExports, TimeSpan.Zero);
+
+        _time.Advance(TimeSpan.FromHours(2));
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(context, Token)).Status);
+        _time.Advance(TimeSpan.FromMinutes(16));
+        Assert.Equal(HealthStatus.Degraded, (await check.CheckHealthAsync(context, Token)).Status);
     }
 
     [Fact]
@@ -61,9 +109,9 @@ public sealed class JobScheduleTests
         for (var i = 0; i < 4; i++)
         {
             // Both have always one more to do.
-            schedule.Expect(One, JobDirection.Export, TimeSpan.Zero);
-            schedule.Expect(Two, JobDirection.Export, TimeSpan.Zero);
-            served.Add(schedule.Take(JobDirection.Export)!.Value.Organization);
+            schedule.Expect(One, JobLane.Exports, TimeSpan.Zero);
+            schedule.Expect(Two, JobLane.Exports, TimeSpan.Zero);
+            served.Add(schedule.Take(ExportsFirst)!.Value.Organization);
         }
 
         Assert.Equal([One, Two, One, Two], served);
@@ -73,22 +121,22 @@ public sealed class JobScheduleTests
     public void What_is_not_due_yet_waits_and_the_earlier_moment_counts()
     {
         using var schedule = new JobSchedule(_time);
-        schedule.Expect(One, JobDirection.Export, TimeSpan.FromMinutes(2));
-        schedule.Expect(One, JobDirection.Export, TimeSpan.FromMinutes(10));
-        Assert.Null(schedule.Take(JobDirection.Export));
+        schedule.Expect(One, JobLane.Exports, TimeSpan.FromMinutes(2));
+        schedule.Expect(One, JobLane.Exports, TimeSpan.FromMinutes(10));
+        Assert.Null(schedule.Take(ExportsFirst));
 
         _time.Advance(TimeSpan.FromMinutes(2));
 
-        Assert.Equal((One, JobDirection.Export), schedule.Take(JobDirection.Export));
-        Assert.Null(schedule.Take(JobDirection.Export));
+        Assert.Equal((One, JobLane.Exports), schedule.Take(ExportsFirst));
+        Assert.Null(schedule.Take(ExportsFirst));
     }
 
     [Fact]
     public async Task A_consumer_waits_for_the_next_due_moment()
     {
         using var schedule = new JobSchedule(_time);
-        schedule.Expect(One, JobDirection.Export, TimeSpan.FromMinutes(2));
-        var waiting = schedule.WaitAsync(Token);
+        schedule.Expect(One, JobLane.Exports, TimeSpan.FromMinutes(2));
+        var waiting = schedule.WaitAsync(ExportsFirst, Token);
 
         _time.Advance(TimeSpan.FromMinutes(1));
         Assert.False(waiting.IsCompleted);
@@ -96,21 +144,21 @@ public sealed class JobScheduleTests
         await waiting.WaitAsync(Limit, Token);
 
         // What is due already is not waited for.
-        Assert.True(schedule.WaitAsync(Token).IsCompletedSuccessfully);
+        Assert.True(schedule.WaitAsync(ExportsFirst, Token).IsCompletedSuccessfully);
     }
 
     [Fact]
     public async Task A_consumer_with_nothing_to_do_wakes_with_an_order_or_after_a_while()
     {
         using var schedule = new JobSchedule(_time);
-        var byOrder = schedule.WaitAsync(Token);
+        var byOrder = schedule.WaitAsync(ExportsFirst, Token);
         Assert.False(byOrder.IsCompleted);
         schedule.Request(One);
         await byOrder.WaitAsync(Limit, Token);
-        Assert.NotNull(schedule.Take(JobDirection.Export));
-        Assert.NotNull(schedule.Take(JobDirection.Import));
+        Assert.NotNull(schedule.Take(ExportsFirst));
+        Assert.NotNull(schedule.Take(ImportsOnly));
 
-        var byTime = schedule.WaitAsync(Token);
+        var byTime = schedule.WaitAsync(ExportsFirst, Token);
         _time.Advance(TimeSpan.FromMinutes(5));
         await byTime.WaitAsync(Limit, Token);
     }
@@ -120,7 +168,7 @@ public sealed class JobScheduleTests
     {
         using var schedule = new JobSchedule(_time);
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Token);
-        var waiting = schedule.WaitAsync(stopping.Token);
+        var waiting = schedule.WaitAsync(ExportsFirst, stopping.Token);
 
         await stopping.CancelAsync();
 
@@ -140,11 +188,11 @@ public sealed class JobScheduleTests
 
         // The web process does nothing itself and remembers nothing.
         Assert.Equal(SignalNames.JobDue, name);
-        Assert.Null(web.Take(JobDirection.Export));
-        Assert.Equal(TimeSpan.Zero, web.FindDelay());
+        Assert.Null(web.Take(ExportsFirst));
+        Assert.Equal(TimeSpan.Zero, web.FindDelay(ExportsFirst));
         Assert.Equal(0, told.Listeners);
-        Assert.Equal((One, JobDirection.Export), worker.Take(JobDirection.Export));
-        Assert.Equal((One, JobDirection.Import), worker.Take(JobDirection.Export));
+        Assert.Equal((One, JobLane.Exports), worker.Take(ExportsFirst));
+        Assert.Equal((One, JobLane.Imports), worker.Take(ExportsFirst));
     }
 
     [Fact]
@@ -163,16 +211,16 @@ public sealed class JobScheduleTests
     public async Task A_job_nobody_takes_for_a_quarter_of_an_hour_degrades_the_readiness()
     {
         using var schedule = new JobSchedule(_time);
-        var check = new JobHealthCheck(schedule);
+        var check = new JobHealthCheck(schedule, Options.Create(new JobOptions()));
         var context = new HealthCheckContext();
-        schedule.Expect(One, JobDirection.Export, TimeSpan.FromMinutes(1));
+        schedule.Expect(One, JobLane.Exports, TimeSpan.FromMinutes(1));
         _time.Advance(TimeSpan.FromMinutes(16));
         Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(context, Token)).Status);
 
         _time.Advance(TimeSpan.FromMinutes(1));
         Assert.Equal(HealthStatus.Degraded, (await check.CheckHealthAsync(context, Token)).Status);
 
-        Assert.NotNull(schedule.Take(JobDirection.Export));
+        Assert.NotNull(schedule.Take(ExportsFirst));
         Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(context, Token)).Status);
     }
 

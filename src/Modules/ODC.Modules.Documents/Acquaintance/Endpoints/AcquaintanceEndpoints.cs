@@ -45,6 +45,7 @@ internal static class AcquaintanceEndpoints
             .MapEndpoint<RemindAcquaintanceEndpoint>()
             .MapEndpoint<CloseAcquaintanceEndpoint>()
             .MapEndpoint<PrintAcquaintanceSheetEndpoint>()
+            .MapEndpoint<OrderAcquaintanceSheetEndpoint>()
             .MapEndpoint<ExportAcquaintanceEndpoint>();
         endpoints.MapGroup($"{ApiRoutes.Root}/acquaintance-recipients")
             .WithTags("Acquaintance")

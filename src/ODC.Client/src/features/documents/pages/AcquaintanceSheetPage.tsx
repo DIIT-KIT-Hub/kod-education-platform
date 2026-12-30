@@ -8,7 +8,12 @@ import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
 import { useOrganization } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { SkeletonList, SkeletonPage } from "@/shared/ui/Skeleton";
-import { acquaintanceEntriesQuery, acquaintanceSheetQuery, type SheetFilters } from "@/features/documents/api/acquaintanceApi";
+import {
+    acquaintanceApi,
+    acquaintanceEntriesQuery,
+    acquaintanceSheetQuery,
+    type SheetFilters,
+} from "@/features/documents/api/acquaintanceApi";
 import { AcquaintanceTable } from "@/features/documents/components/AcquaintanceTable";
 import { AcquaintanceTools } from "@/features/documents/components/AcquaintanceTools";
 import { PaperFacts, PaperPage, PaperSection, PaperUnavailable } from "@/features/documents/components/PaperPage";
@@ -115,6 +120,7 @@ function Sheet({ documentId, sheet }: SheetProps) {
                 number={sheet.registrationNumber}
                 title={t`Лист ознайомлення`}
                 pdf={sheetPdf(documentId, round.id, filters)}
+                order={() => acquaintanceApi.orderSheet(documentId, round.id, filters)}
                 organization={organization?.name}
                 lead={t`Ознайомлення працівників з електронним документом`}
                 tools={<AcquaintanceTools documentId={documentId} sheet={sheet} filters={filters} onFilter={filter} />}

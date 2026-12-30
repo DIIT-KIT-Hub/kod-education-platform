@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Dtos;
+using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Modules.Documents.Resolutions.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Reporting;
@@ -22,18 +23,16 @@ namespace ODC.Modules.Documents.Resolutions.Queries.ExportResolutions;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="register">Finds the resolutions.</param>
-/// <param name="rows">Describes them.</param>
+/// <param name="descriptions">Describes them.</param>
 /// <param name="visibility">Whether the user is a guest, who exports nothing.</param>
-/// <param name="limits">How many rows a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class ExportResolutionsHandler(
     OrganizationDbContext db,
     ResolutionRegister register,
-    ResolutionRows rows,
+    ResolutionRows descriptions,
     DocumentVisibility visibility,
-    ReportLimits limits,
-    IReportWriter writer,
+    ReportExports exports,
     IAuditLogger audit) : IRequestHandler<ExportResolutionsQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -47,23 +46,13 @@ internal sealed class ExportResolutionsHandler(
 
         var search = string.IsNullOrWhiteSpace(request.Search) ? null : request.Search.Trim();
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var max = limits.RowsOf(request.Format);
-        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request, search, max, token), cancellationToken);
-        if (!table.IsSuccess)
-        {
-            return table.Error;
-        }
-
-        var file = await writer.WriteAsync(table.Value, request.Format, "resolutions", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(AuditActions.ResolutionsExported, details: Describe(request, search, table.Value.Rows.Count));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return await exports.MakeAsync(
+            db,
+            request.Format,
+            "resolutions",
+            (rows, token) => ReadAsync(request, search, rows, token),
+            count => audit.Add(AuditActions.ResolutionsExported, details: Describe(request, search, count)),
+            cancellationToken);
     }
 
     /// <summary>
@@ -166,17 +155,16 @@ internal sealed class ExportResolutionsHandler(
     /// </summary>
     /// <param name="request">The filters.</param>
     /// <param name="search">The searched text.</param>
-    /// <param name="max">The most rows of the file.</param>
+    /// <param name="rows">Takes the rows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The table, or why there is none.</returns>
-    private async Task<Result<ReportTable>> ReadAsync(ExportResolutionsQuery request, string? search, int max, CancellationToken cancellationToken)
+    private async Task<Result<ReportTable>> ReadAsync(ExportResolutionsQuery request, string? search, ReportRows rows, CancellationToken cancellationToken)
     {
-        // One row more than the file takes tells that there are too many, without counting them all.
         var found = await register.FindAsync(request.Scope, request.State, search, cancellationToken);
-        var resolutions = await found.Take(max + 1).ToListAsync(cancellationToken);
-        if (resolutions.Count > max)
+        var tooLong = await exports.ReadInPartsAsync(found.Select(static r => r.Id), request.Format, (part, token) => AddAsync(part, rows, token), cancellationToken);
+        if (tooLong is not null)
         {
-            return ReportRowLimits.TooLarge(max);
+            return tooLong;
         }
 
         ReportColumn[] columns =
@@ -195,11 +183,28 @@ internal sealed class ExportResolutionsHandler(
             new(Texts.T("Робочих днів прострочення"), ReportColumnKind.Number, IsDetail: true),
             new(Texts.T("Підпис автора"), IsDetail: true),
         ];
-        List<IReadOnlyList<object?>> lines = [];
-        foreach (var item in await rows.DescribeAsync(resolutions, cancellationToken))
+        var facts = new ReportFactList()
+            .Add(Texts.T("Розділ"), NameOf(request.Scope))
+            .Add(Texts.T("Статус"), request.State is { } state ? NameOf(state) : null)
+            .AddSearch(search)
+            .Items;
+        return new ReportTable(Texts.T("Доручення"), columns, rows, facts);
+    }
+
+    /// <summary>
+    /// Adds the rows of some resolutions in their order.
+    /// </summary>
+    /// <param name="ids">The resolutions.</param>
+    /// <param name="rows">Takes the rows.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task AddAsync(Guid[] ids, ReportRows rows, CancellationToken cancellationToken)
+    {
+        var resolutions = await db.Resolutions.AsNoTracking().Where(r => ids.Contains(r.Id)).ToDictionaryAsync(static r => r.Id, cancellationToken);
+        foreach (var item in await descriptions.DescribeAsync([.. ids.Select(id => resolutions[id])], cancellationToken))
         {
             var isLate = item.IsOverdue || item.IsLate;
-            lines.Add([
+            rows.Add([
                 item.RegistrationNumber,
                 item.DocumentTitle,
                 item.Text,
@@ -215,12 +220,5 @@ internal sealed class ExportResolutionsHandler(
                 SignatureOf(item),
             ]);
         }
-
-        var facts = new ReportFactList()
-            .Add(Texts.T("Розділ"), NameOf(request.Scope))
-            .Add(Texts.T("Статус"), request.State is { } state ? NameOf(state) : null)
-            .AddSearch(search)
-            .Items;
-        return new ReportTable(Texts.T("Доручення"), columns, lines, facts);
     }
 }

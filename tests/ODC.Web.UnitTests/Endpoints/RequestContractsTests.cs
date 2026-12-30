@@ -154,7 +154,7 @@ public sealed class RequestContractsTests
         Assert.Equal("Поле «Формат підпису» є обов'язковим.", Refusal(new SignatureUploadFormDto { Packaging = SignaturePackaging.Detached, KeyMedia = KeyMediaType.File }));
         Assert.Equal("Поле «Розміщення підпису» є обов'язковим.", Refusal(new SignedFileFormDto { Format = SignatureFormat.CAdES }));
         Assert.Equal("Поле «Вид ключа» є обов'язковим.", Refusal(new SignatureUploadFormDto { Format = SignatureFormat.CAdES, Packaging = SignaturePackaging.Detached }));
-        Assert.Equal("Поле «Формат файлу» є обов'язковим.", Refusal(new UserExportRequestDto("1234567899", null)));
+        Assert.Equal("Поле «Формат файлу» є обов'язковим.", Refusal(new UserExportRequestDto(null, "1234567899")));
         Assert.Equal("Поле «Статус» є обов'язковим.", Refusal(new UserStatusRequestDto(null)));
         Assert.Null(Refusal(new UserStatusRequestDto(false)));
     }

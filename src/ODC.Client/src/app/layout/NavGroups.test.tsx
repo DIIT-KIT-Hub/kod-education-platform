@@ -139,21 +139,21 @@ describe("NavGroups", () => {
     it("sums the unread counts of a folded section and shows them on the entry of an open one", () => {
         renderMenu("/documents", { counts: { "/chats": 3, "/news": 4 } });
 
-        expect(within(header("Спілкування")).getByLabelText("Непрочитаних: 7")).toHaveTextContent("7");
-        expect(within(header("Документообіг")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
+        expect(within(header("Спілкування")).getByLabelText("Нових: 7")).toHaveTextContent("7");
+        expect(within(header("Документообіг")).queryByLabelText(/Нових/u)).not.toBeInTheDocument();
     });
 
     it("caps a large count and moves it from the header to the entry when the section is open", () => {
         renderMenu("/chats", { counts: { "/chats": 150 } });
 
-        expect(within(header("Спілкування")).queryByLabelText(/Непрочитаних/u)).not.toBeInTheDocument();
-        expect(within(body("Спілкування")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
+        expect(within(header("Спілкування")).queryByLabelText(/Нових/u)).not.toBeInTheDocument();
+        expect(within(body("Спілкування")).getByLabelText("Нових: 150")).toHaveTextContent("99+");
     });
 
     it("caps the count of a folded section at 99+", () => {
         renderMenu("/documents", { counts: { "/chats": 150 } });
 
-        expect(within(header("Спілкування")).getByLabelText("Непрочитаних: 150")).toHaveTextContent("99+");
+        expect(within(header("Спілкування")).getByLabelText("Нових: 150")).toHaveTextContent("99+");
     });
 
     it("names a section beside its icon, like an entry (the collapsed rail shows no labels)", () => {

@@ -41,12 +41,12 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
 - Imports `src/ODC.Server.props` (ASP.NET Core and the web SDK's global usings). Packages only it needs go into its
   project (`QRCoder` in Identity and Documents; `AllowUnsafeBlocks` in Documents for the IIT library); the rest comes with
   the platform.
-- **An export makes no file itself**: its handler reads the rows (one more than `ReportLimits` takes for the format:
-  `RowsOf`, `ReportRowLimits.TooLarge`), describes them as a `ReportTable` — typed values, the filters in words as facts
-  (`ReportFactList`: never a searched text or a taxpayer number) — and gives it to `IReportWriter` after the last read. Its
-  endpoint answers through `IReportDesk`, and its query is registered with `AddReportJob<TQuery>(kind)`, so it holds plain
-  values alone. A printed sheet is a `ReportPaper` read by the very classes its page reads (`Documents/PrintedForms`,
-  `PrintAcquaintanceSheet`), under the limit `ExpensiveReads`, and says no more than the page does.
+- **An export makes no file itself, and no request answers with one**: its endpoint orders a job (`IReportDesk.OrderAsync`, 202), registered with
+  `AddReportJob<TQuery>(kind)`, so the query holds plain values alone. Its handler gives `ReportExports.MakeAsync` the way to read a part
+  of the rows (`RowRange`, a stable order) and what the table is: a `ReportTable` of typed values, the filters in words as facts
+  (`ReportFactList`: never a searched text or a taxpayer number). There is no limit of rows. A refusal the person should hear at once is an
+  `IReportOrderCheck<TQuery>`. A printed sheet is a `ReportPaper` read by the very classes its page reads (`Documents/PrintedForms`,
+  `PrintAcquaintanceSheet`) and says no more than the page does; its `GET` with `inline=true` only shows it for printing.
 - **An import is a job** (`IImportJob`, `AddImportJob`; `ImportUsers`, `ImportCounterparties`): a command of the module run
   twice by the worker — the check, then `apply` — as the person who ordered it. It reads the file with `ITableReader`,
   reports problems per row, saves all at once and bears a second run; it has no upload address of its own.
@@ -72,7 +72,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   from the event and the database: no singleton the request filled, no file under a temporary folder, no `HttpContext`.
   A cache or a queue of a module that another process must notice publishes a signal after the commit (`ISignals`:
   `WebhookSchedule`, `DocumentIndexQueue`, `DestructionSignal`), and its service still looks by itself in its own round.
-- **An endpoint is refused during a maintenance unless it says why not**: a read sent by POST (a search, an export) or a mark of
+- **An endpoint is refused during a maintenance unless it says why not**: a read sent by POST (a search; an export writes a job, so it is refused) or a mark of
   what was read adds `.WorksWhileReadOnly("why")` in its `Map` (`MaintenanceSurfaceTests`).
 - **Strangers' bytes are not parsed by a new native library here**: such work goes to the processing service
   (`services/processing`), like `RemoteDocumentConverter` beside `LibreOfficeConverter` (`IDocumentConverter`), or

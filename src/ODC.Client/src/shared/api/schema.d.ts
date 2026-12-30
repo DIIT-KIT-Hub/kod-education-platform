@@ -1350,44 +1350,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: {
-            parameters: {
-                query?: {
-                    /** @description Gets the account state filter (all accounts when not given). */
-                    Status?: components["schemas"]["UserStatusFilter"];
-                    /** @description Gets the unit filter; users with a position in the unit or any of its descendants match. */
-                    UnitId?: string;
-                    /** @description Gets the role filter. */
-                    RoleId?: string;
-                    /** @description Gets the 1-based page number. */
-                    Page?: number;
-                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
-                    PageSize?: number;
-                    /** @description Gets the free-text search term. */
-                    Search?: string;
-                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
-                    SortBy?: string;
-                    /** @description Gets a value indicating whether sorting is descending. */
-                    Descending?: boolean;
-                    format?: components["schemas"]["ReportFormat"];
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description Accepted */
-                202: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["JobDto"];
-                    };
-                };
-            };
-        };
+        get?: never;
         put?: never;
         post: {
             parameters: {
@@ -7992,7 +7955,28 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8029,7 +8013,28 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -8259,26 +8264,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/counterparties/export": {
+    "/api/v1/counterparties/exports": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get: {
+        get?: never;
+        put?: never;
+        post: {
             parameters: {
-                query?: {
-                    search?: string;
-                    kind?: components["schemas"]["CounterpartyKind"];
-                    isActive?: boolean;
-                    format?: components["schemas"]["ReportFormat"];
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CounterpartyExportRequestDto"];
+                };
+            };
             responses: {
                 /** @description Accepted */
                 202: {
@@ -8291,8 +8297,6 @@ export interface paths {
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10154,7 +10158,32 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: {
+                    unitId?: string;
+                    state?: components["schemas"]["AcquaintanceEntryState"];
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    roundId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -11957,7 +11986,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: {
+        get?: never;
+        put?: never;
+        post: {
             parameters: {
                 query?: never;
                 header?: never;
@@ -11968,17 +11999,17 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description Accepted */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16705,6 +16736,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/unseen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UnseenJobsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SeenJobsRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{id}": {
         parameters: {
             query?: never;
@@ -20182,6 +20285,15 @@ export interface components {
             /** @description The revision a change of the counterparty names. */
             revision: string;
         };
+        /** @description Body of `POST /api/v1/counterparties/exports`: the filters never travel in an address. */
+        CounterpartyExportRequestDto: {
+            format: null | components["schemas"]["ReportFormat"];
+            /** @description A part of a name or of the public code. */
+            search?: null | string;
+            kind?: null | components["schemas"]["CounterpartyKind"];
+            /** @description The state filter. */
+            isActive?: null | boolean;
+        };
         /**
          * @description Who a counterparty is, which decides the code it is known by.
          * @enum {unknown}
@@ -22772,6 +22884,8 @@ export interface components {
              * @description When its files are deleted.
              */
             expiresAt: null | string;
+            /** @description Whether it ended and its owner has not seen that yet. */
+            isNew: boolean;
         };
         /**
          * @description The states of a job.
@@ -25743,10 +25857,7 @@ export interface components {
             /** @description The reason of the rejection. */
             reason: string;
         };
-        /**
-         * @description The formats of a file the cabinet makes.
-         * @enum {unknown}
-         */
+        /** @enum {unknown} */
         ReportFormat: "Xlsx" | "Csv" | "Pdf";
         /** @description Body of `POST /api/v1/resolutions/{id}/reports/{userId}/return`. */
         ReportReturnRequestDto: {
@@ -26692,6 +26803,11 @@ export interface components {
              * @description The files whose text could not be read.
              */
             failed: number;
+        };
+        /** @description The jobs whose end the page showed. */
+        SeenJobsRequestDto: {
+            /** @description The jobs, those of a page of the list at most. */
+            ids: string[];
         };
         /** @description Multipart form of `POST /api/v1/chats/{id}/messages`. */
         SendChatMessageFormDto: {
@@ -27900,6 +28016,19 @@ export interface components {
              */
             count: number;
         };
+        /** @description The numbers beside the page of the files in the menu and beside its tabs. */
+        UnseenJobsDto: {
+            /**
+             * Format: int32
+             * @description How many exports ended and were not seen yet.
+             */
+            exports: number;
+            /**
+             * Format: int32
+             * @description How many imports ended or wait for the confirmation and were not seen yet.
+             */
+            imports: number;
+        };
         /** @description Answer of `POST /api/v1/notifications/unsubscribe`: what the link stops, and nothing of the account. */
         UnsubscribedDto: {
             category: null | components["schemas"]["NotificationCategory"];
@@ -28398,11 +28527,14 @@ export interface components {
             /** @description The revision a change of the card names. */
             revision: string;
         };
-        /** @description Body of `POST /api/v1/user-exports`: the taxpayer number with the filters of the user grid and the file format. */
+        /**
+         * @description Body of `POST /api/v1/user-exports`: the file format and the filters of the user grid, by a
+         *     taxpayer number too.
+         */
         UserExportRequestDto: {
-            /** @description The exact taxpayer number (РНОКПП, ten digits) the accounts hold, confirmed or not. */
-            taxNumber: string;
             format: null | components["schemas"]["ReportFormat"];
+            /** @description The exact taxpayer number (РНОКПП, ten digits) the accounts hold, confirmed or not. */
+            taxNumber?: null | string;
             /** @description The free-text search term. */
             search?: null | string;
             status?: null | components["schemas"]["UserStatusFilter"];
@@ -29004,6 +29136,7 @@ export type CounterpartyContactDto = components['schemas']['CounterpartyContactD
 export type CounterpartyContactInputDto = components['schemas']['CounterpartyContactInputDto'];
 export type CounterpartyContactOptionDto = components['schemas']['CounterpartyContactOptionDto'];
 export type CounterpartyDetailsDto = components['schemas']['CounterpartyDetailsDto'];
+export type CounterpartyExportRequestDto = components['schemas']['CounterpartyExportRequestDto'];
 export type CounterpartyKind = components['schemas']['CounterpartyKind'];
 export type CounterpartyListItemDto = components['schemas']['CounterpartyListItemDto'];
 export type CounterpartyOptionDto = components['schemas']['CounterpartyOptionDto'];
@@ -29326,6 +29459,7 @@ export type SealingOrganizationDto = components['schemas']['SealingOrganizationD
 export type SealUseDto = components['schemas']['SealUseDto'];
 export type SealUsesExportRequestDto = components['schemas']['SealUsesExportRequestDto'];
 export type SearchIndexDto = components['schemas']['SearchIndexDto'];
+export type SeenJobsRequestDto = components['schemas']['SeenJobsRequestDto'];
 export type SendChatMessageFormDto = components['schemas']['SendChatMessageFormDto'];
 export type SendEmailConfirmationRequestDto = components['schemas']['SendEmailConfirmationRequestDto'];
 export type SessionCredentialDto = components['schemas']['SessionCredentialDto'];
@@ -29412,6 +29546,7 @@ export type UnitTypeFormDto = components['schemas']['UnitTypeFormDto'];
 export type UnitTypeItemDto = components['schemas']['UnitTypeItemDto'];
 export type UnitTypeRefDto = components['schemas']['UnitTypeRefDto'];
 export type UnreadCountResponseDto = components['schemas']['UnreadCountResponseDto'];
+export type UnseenJobsDto = components['schemas']['UnseenJobsDto'];
 export type UnsubscribedDto = components['schemas']['UnsubscribedDto'];
 export type UpdateAnnexFormDto = components['schemas']['UpdateAnnexFormDto'];
 export type UpdateCaseFileRequestDto = components['schemas']['UpdateCaseFileRequestDto'];

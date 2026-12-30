@@ -4,6 +4,8 @@ using ODC.Modules.Documents.Documents.Comments.Services;
 using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Packages.Services;
+using ODC.Modules.Documents.Documents.PrintedForms.Queries.PrintSignatureSheet;
+using ODC.Modules.Documents.Documents.PrintedForms.Queries.PrintVerificationProtocol;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Views.Services;
@@ -31,6 +33,10 @@ internal static class DocumentCard
         services.AddScoped<DocumentPackages>();
         services.AddScoped<DocumentAnnexes>();
         services.AddReportJob<ExportDocumentsQuery>("documents.register");
+        services.AddReportJob<PrintSignatureSheetQuery>("documents.signature-sheet");
+        services.AddReportJob<PrintVerificationProtocolQuery>("documents.verification-protocol");
+        services.AddScoped<IReportOrderCheck<PrintSignatureSheetQuery>, PrintSignatureSheetCheck>();
+        services.AddScoped<IReportOrderCheck<PrintVerificationProtocolQuery>, PrintVerificationProtocolCheck>();
 
         services.AddOptions<DocumentCardRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<DocumentCardRateLimitOptions>>(static (options, settings) =>

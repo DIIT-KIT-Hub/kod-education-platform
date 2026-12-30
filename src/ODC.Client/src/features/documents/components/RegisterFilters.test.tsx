@@ -1,11 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContextQuery } from "@/shared/session/session";
-import { captureDownloads } from "@/test/downloads";
 import { makeAuthContext, makeOrganization, makePage } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
 import { makeCaseOption, makeTypeOptions } from "@/features/documents/testing/helpers";
 import { RegisterFilters } from "./RegisterFilters";
@@ -230,8 +229,7 @@ describe("RegisterFilters", () => {
     });
 
     it("exports what the filters find", async () => {
-        const saved = captureDownloads();
-        const calls = mockApi("post", "/api/v1/document-exports", () => file("documents-20261109-1200.csv"));
+        const calls = mockApi("post", "/api/v1/document-exports", makeOrdered);
         const { user } = renderFilters({ createdTo: "2026-11-05", status: "Signed", search: "наказ" });
 
         await exportAs(user, "CSV");
@@ -245,17 +243,16 @@ describe("RegisterFilters", () => {
             search: "наказ",
             descending: false,
         });
-        expect(await screen.findByText(/Експорт завершено/)).toBeInTheDocument();
-        expect(saved.map((item) => item.name)).toEqual(["documents-20261109-1200.csv"]);
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
     });
 
     it("says why an export was refused and offers it again", async () => {
-        mockApi("post", "/api/v1/document-exports", () => problem(400, "export_too_large", "Знайдено понад 50000 документів."));
+        mockApi("post", "/api/v1/document-exports", () => problem(409, "job_limit", "У Вас уже готується кілька файлів."));
         const { user } = renderFilters();
 
         await exportAs(user, "Excel");
 
-        expect(await screen.findByText("Знайдено понад 50000 документів.")).toBeInTheDocument();
+        expect(await screen.findByText("У Вас уже готується кілька файлів.")).toBeInTheDocument();
         await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).toBeEnabled());
     });
 

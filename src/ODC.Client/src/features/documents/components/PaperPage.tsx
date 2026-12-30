@@ -1,19 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
 import { ArrowLeft, Download, FileX, Printer } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { isRefusal } from "@/shared/api/loadErrors";
-import { apiUrl } from "@/shared/api/organization";
-import { describeError } from "@/shared/api/problem";
+import type { JobDto } from "@/shared/api/schema";
 import { openPrintable } from "@/shared/exchange/print";
+import { useFileOrder } from "@/shared/exchange/useFileOrder";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
-import { downloadFile } from "@/shared/lib/download";
+import { useOrganization } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { toast } from "@/shared/ui/Toast";
 import styles from "./PaperPage.module.css";
 
 /**
@@ -28,6 +27,8 @@ export interface PaperPageProps {
     readonly title: string;
     /** The address of the same paper as a PDF of the server (`/api/v1/documents/{id}/sheet.pdf`). */
     readonly pdf: string;
+    /** Orders that PDF as a file to keep. */
+    readonly order: () => Promise<JobDto>;
     /** The organization the document belongs to. */
     readonly organization: string | undefined;
     /** A line under the title on the paper. */
@@ -39,12 +40,12 @@ export interface PaperPageProps {
 }
 
 /**
- * A page made for paper: the sheet on the screen, and above it the ways to take it as the server's PDF or to print that PDF.
+ * A page made for paper: the sheet on the screen, and above it the ways to order the server's PDF or to print it.
  * The browser's own printing of the page leaves the sheet alone too.
  * @param props The props.
  * @returns The page.
  */
-export function PaperPage({ documentId, number, title, pdf, organization, lead, tools, children }: PaperPageProps) {
+export function PaperPage({ documentId, number, title, pdf, order, organization, lead, tools, children }: PaperPageProps) {
     const { t } = useLingui();
     return (
         <div className={layout.stackLg}>
@@ -58,7 +59,7 @@ export function PaperPage({ documentId, number, title, pdf, organization, lead, 
                         { text: t(numberLabel(number)), to: `/documents/${documentId}` },
                         { text: title },
                     ]}
-                    actions={<PaperActions pdf={pdf} title={title} />}
+                    actions={<PaperActions pdf={pdf} order={order} />}
                 />
                 {tools}
             </div>
@@ -80,41 +81,29 @@ export function PaperPage({ documentId, number, title, pdf, organization, lead, 
 interface PaperActionsProps {
     /** The address of the PDF. */
     readonly pdf: string;
-    /** What the paper is: the file is called so when the server gives no name. */
-    readonly title: string;
+    /** Orders it as a file. */
+    readonly order: () => Promise<JobDto>;
 }
 
 /**
- * The PDF of the paper: saved, or opened in a new tab, where the browser prints a finished file without the address of the
- * site and without empty sheets.
+ * The PDF of the paper: ordered as a file, which the person takes on the page of the files, or opened in a new tab, where
+ * the browser prints a finished file without the address of the site and without empty sheets. A guest has no page of files
+ * and only prints.
  * @param props The props.
  * @returns The buttons.
  */
-function PaperActions({ pdf, title }: PaperActionsProps) {
+function PaperActions({ pdf, order }: PaperActionsProps) {
     const { t } = useLingui();
-    const [busy, setBusy] = useState(false);
-
-    /**
-     * Saves the PDF.
-     */
-    async function save(): Promise<void> {
-        setBusy(true);
-        try {
-            const name = await downloadFile(apiUrl(pdf), `${title}.pdf`);
-            toast(t`Файл ${name} завантажено.`);
-        } catch (failure) {
-            toast(describeError(failure, t`Не вдалося завантажити файл. Спробуйте ще раз.`), { tone: "error" });
-        }
-
-        setBusy(false);
-    }
-
+    const files = useFileOrder();
+    const isGuest = useOrganization()?.access === "Guest";
     return (
         <>
-            <Button icon={Download} busy={busy} onClick={() => void save()}>
-                {t`Завантажити PDF`}
-            </Button>
-            <Button variant="secondary" icon={Printer} onClick={() => openPrintable(pdf)}>
+            {!isGuest && (
+                <Button icon={Download} busy={files.busy} onClick={() => void files.order(order)}>
+                    {t`Підготувати PDF`}
+                </Button>
+            )}
+            <Button variant={isGuest ? "primary" : "secondary"} icon={Printer} onClick={() => openPrintable(pdf)}>
                 {t`Друкувати`}
             </Button>
         </>

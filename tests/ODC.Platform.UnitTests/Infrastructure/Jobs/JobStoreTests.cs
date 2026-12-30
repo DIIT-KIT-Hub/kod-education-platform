@@ -20,7 +20,7 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
         using var world = new JobWorld(database);
         var id = await world.OrderExportAsync(world.People.HrA);
 
-        var claims = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => world.ClaimAsync(JobDirection.Export)));
+        var claims = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => world.ClaimAsync(JobLane.Exports)));
 
         var taken = Assert.Single(claims, static c => c is not null);
         Assert.Equal(id, taken!.Id);
@@ -31,7 +31,7 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
     }
 
     [Fact]
-    public async Task An_organization_runs_one_job_of_a_direction_at_a_time()
+    public async Task An_organization_runs_one_job_of_a_lane_at_a_time()
     {
         using var world = new JobWorld(database);
         await world.OrderExportAsync(world.People.HrA, "first");
@@ -39,13 +39,26 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
         var import = await world.OrderImportAsync(world.People.HrA);
 
         // Several workers see both exports at once: the index of the running ones decides.
-        var claims = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => world.ClaimAsync(JobDirection.Export)));
+        var claims = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => world.ClaimAsync(JobLane.Exports)));
 
         Assert.Single(claims, static c => c is not null);
-        Assert.Null(await world.ClaimAsync(JobDirection.Export));
+        Assert.Null(await world.ClaimAsync(JobLane.Exports));
 
         // An import does not wait for an export.
-        Assert.Equal(import, (await world.ClaimAsync(JobDirection.Import))?.Id);
+        Assert.Equal(import, (await world.ClaimAsync(JobLane.Imports))?.Id);
+    }
+
+    [Fact]
+    public async Task A_short_export_does_not_wait_for_a_long_one()
+    {
+        using var world = new JobWorld(database);
+        var large = await world.OrderExportAsync(world.People.HrA, "large");
+        var taken = await world.ClaimAsync(JobLane.Exports);
+        Assert.True(await world.InStoreAsync(store => store.SettleAsync(large, taken!.LeaseToken!.Value, static (job, now) => job.MoveToLargeLane(now), Token)));
+        var small = await world.OrderExportAsync(world.People.HrA, "small");
+
+        Assert.Equal(large, (await world.ClaimAsync(JobLane.LargeExports))?.Id);
+        Assert.Equal(small, (await world.ClaimAsync(JobLane.Exports))?.Id);
     }
 
     [Fact]
@@ -56,12 +69,12 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
         var first = await world.OrderExportAsync(world.People.HrA, "first");
         await world.SqlAsync($"UPDATE background_jobs SET next_attempt_at = clock_timestamp() + interval '1 hour' WHERE id = {later}");
 
-        var taken = await world.ClaimAsync(JobDirection.Export);
+        var taken = await world.ClaimAsync(JobLane.Exports);
 
         Assert.Equal(first, taken?.Id);
         Assert.True(await world.InStoreAsync(store => store.SettleAsync(first, taken!.LeaseToken!.Value, static (job, now) => job.Cancel(now), Token)));
-        Assert.Null(await world.ClaimAsync(JobDirection.Export));
-        var due = await world.InStoreAsync(store => store.FindDueAsync(JobDirection.Export, [JobWorld.Kind], Token));
+        Assert.Null(await world.ClaimAsync(JobLane.Exports));
+        var due = await world.InStoreAsync(store => store.FindDueAsync(JobLane.Exports, [JobWorld.Kind], Token));
         Assert.NotNull(due);
         Assert.InRange(due.Value, TimeSpan.FromMinutes(50), TimeSpan.FromHours(1));
     }
@@ -72,9 +85,9 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
         using var world = new JobWorld(database);
         await world.OrderExportAsync(world.People.HrA);
 
-        Assert.Null(await world.InStoreAsync(store => store.ClaimAsync(JobDirection.Export, ["another.kind"], Token)));
-        Assert.Null(await world.InStoreAsync(store => store.FindDueAsync(JobDirection.Export, ["another.kind"], Token)));
-        Assert.Equal(TimeSpan.Zero, await world.InStoreAsync(store => store.FindDueAsync(JobDirection.Export, [JobWorld.Kind], Token)));
+        Assert.Null(await world.InStoreAsync(store => store.ClaimAsync(JobLane.Exports, ["another.kind"], Token)));
+        Assert.Null(await world.InStoreAsync(store => store.FindDueAsync(JobLane.Exports, ["another.kind"], Token)));
+        Assert.Equal(TimeSpan.Zero, await world.InStoreAsync(store => store.FindDueAsync(JobLane.Exports, [JobWorld.Kind], Token)));
     }
 
     [Fact]
@@ -84,12 +97,12 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
         var id = await world.OrderExportAsync(world.People.HrA);
         for (var attempt = 1; attempt <= 3; attempt++)
         {
-            var taken = await world.ClaimAsync(JobDirection.Export);
+            var taken = await world.ClaimAsync(JobLane.Exports);
             Assert.Equal(id, taken?.Id);
             Assert.Equal(attempt, taken!.Attempts);
 
             // Nobody takes it while its lease runs.
-            Assert.Null(await world.ClaimAsync(JobDirection.Export));
+            Assert.Null(await world.ClaimAsync(JobLane.Exports));
             await EndLeaseAsync(world, id);
         }
     }
@@ -99,9 +112,9 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
     {
         using var world = new JobWorld(database);
         var id = await world.OrderExportAsync(world.People.HrA);
-        var lost = (await world.ClaimAsync(JobDirection.Export))!.LeaseToken!.Value;
+        var lost = (await world.ClaimAsync(JobLane.Exports))!.LeaseToken!.Value;
         await EndLeaseAsync(world, id);
-        var held = (await world.ClaimAsync(JobDirection.Export))!.LeaseToken!.Value;
+        var held = (await world.ClaimAsync(JobLane.Exports))!.LeaseToken!.Value;
         Assert.NotEqual(lost, held);
 
         Assert.Equal(JobLease.Lost, await world.InStoreAsync(store => store.RenewAsync(id, lost, Token)));
@@ -126,7 +139,7 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
     {
         using var world = new JobWorld(database);
         var id = await world.OrderExportAsync(world.People.HrA);
-        var token = (await world.ClaimAsync(JobDirection.Export))!.LeaseToken!.Value;
+        var token = (await world.ClaimAsync(JobLane.Exports))!.LeaseToken!.Value;
         await world.SqlAsync($"UPDATE background_jobs SET leased_until = clock_timestamp() + interval '10 seconds' WHERE id = {id}");
 
         Assert.Equal(JobLease.Held, await world.InStoreAsync(store => store.RenewAsync(id, token, Token)));
@@ -142,7 +155,7 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
     {
         using var world = new JobWorld(database);
         var id = await world.OrderExportAsync(world.People.HrA);
-        var token = (await world.ClaimAsync(JobDirection.Export))!.LeaseToken!.Value;
+        var token = (await world.ClaimAsync(JobLane.Exports))!.LeaseToken!.Value;
 
         await world.InStoreAsync(async store =>
         {
@@ -154,7 +167,7 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
         Assert.Equal(JobState.Queued, job.State);
         Assert.Equal(0, job.Attempts);
         Assert.Null(job.LeaseToken);
-        Assert.Equal(1, (await world.ClaimAsync(JobDirection.Export))?.Attempts);
+        Assert.Equal(1, (await world.ClaimAsync(JobLane.Exports))?.Attempts);
     }
 
     [Fact]
@@ -162,7 +175,7 @@ public sealed class JobStoreTests(PostgresDatabase database) : IClassFixture<Pos
     {
         using var world = new JobWorld(database);
         var id = await world.OrderExportAsync(world.People.HrA);
-        var token = (await world.ClaimAsync(JobDirection.Export))!.LeaseToken!.Value;
+        var token = (await world.ClaimAsync(JobLane.Exports))!.LeaseToken!.Value;
         var saves = 0;
 
         var isSaved = await world.InStoreAsync(store => store.SettleAsync(

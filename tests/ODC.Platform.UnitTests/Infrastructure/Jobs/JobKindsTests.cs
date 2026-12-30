@@ -74,14 +74,14 @@ public sealed class JobKindsTests
         {
             Concurrency = 17,
             Period = TimeSpan.FromMinutes(11),
-            MaxDuration = TimeSpan.FromHours(7),
+            MaxDuration = TimeSpan.FromHours(25),
             NoticeAfter = TimeSpan.FromHours(2),
             ResultHours = 721,
             SourceHours = 169,
             RetentionDays = 366,
             UnfinishedPerPerson = 51,
             UnfinishedPerOrganization = 1001,
-            MaxResultMegabytes = 2049,
+            MaxResultMegabytes = 102_401,
         };
         var all = typeof(JobOptions).GetProperties().Select(static p => p.Name).Order(StringComparer.Ordinal).ToList();
 

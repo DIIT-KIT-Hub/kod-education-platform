@@ -37,6 +37,11 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
 
     /// <summary>
+    /// The lanes of a consumer that looks for exports first.
+    /// </summary>
+    private static readonly JobLane[] ExportsFirst = [JobLane.Exports, JobLane.Imports];
+
+    /// <summary>
     /// Gets the token of the test.
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -48,7 +53,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var person = world.People.HrA;
         var id = await world.OrderExportAsync(person, "Коваль");
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal(JobState.Succeeded, job.State);
         Assert.Equal(["Коваль"], world.Script.Exports);
@@ -77,21 +82,40 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     }
 
     [Fact]
-    public async Task An_export_is_prepared_as_the_person_with_the_limits_of_the_background()
+    public async Task An_export_is_prepared_as_the_person_in_the_quick_lane_first()
     {
         using var world = new JobWorld(database);
         await world.OrderExportAsync(world.People.HrA);
-        (Guid? User, bool MayExport, bool MayManageRoles, int Rows, string Culture) seen = default;
+        (Guid? User, bool MayExport, bool MayManageRoles, bool IsLarge, string Culture) seen = default;
         world.Script.Export = (services, _) =>
         {
             var user = services.GetRequiredService<ICurrentUser>();
-            seen = (user.Id, user.Has(Permissions.Users.Export), user.Has(Permissions.Roles.Manage), services.GetRequiredService<ReportLimits>().MaxRows, CultureInfo.CurrentUICulture.Name);
+            seen = (user.Id, user.Has(Permissions.Users.Export), user.Has(Permissions.Roles.Manage), services.GetRequiredService<ReportLimits>().IsLarge, CultureInfo.CurrentUICulture.Name);
             return Task.FromResult(JobScript.File());
         };
 
-        await world.RunNextAsync(JobDirection.Export);
+        await world.RunNextAsync(JobLane.Exports);
 
-        Assert.Equal(((Guid?)world.People.HrA.Id, true, false, ReportLimits.BackgroundRows, "uk-UA"), seen);
+        Assert.Equal(((Guid?)world.People.HrA.Id, true, false, false, "uk-UA"), seen);
+    }
+
+    [Fact]
+    public async Task A_long_export_goes_over_to_the_large_lane_and_is_made_there()
+    {
+        using var world = new JobWorld(database);
+        var id = await world.OrderExportAsync(world.People.HrA);
+        world.Script.Export = static (services, _) => Task.FromResult(services.GetRequiredService<ReportLimits>().IsLarge ? JobScript.File() : ReportLimits.TooLarge());
+
+        var moved = await world.RunNextAsync(JobLane.Exports);
+
+        // Its owner sees that it waits, never a refusal, and the attempt that found it out does not count.
+        Assert.Equal((id, JobState.Queued, JobLane.LargeExports, 0), (moved.Id, moved.State, moved.Lane, moved.Attempts));
+        Assert.Null(moved.Error);
+        Assert.NotEmpty(moved.OrderSeal);
+        Assert.Null(await world.ClaimAsync(JobLane.Exports));
+
+        var made = await world.RunNextAsync(JobLane.LargeExports);
+        Assert.Equal((id, JobState.Succeeded, "people.xlsx"), (made.Id, made.State, made.ResultName));
     }
 
     [Fact]
@@ -103,7 +127,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
 
         var id = await world.OrderExportAsync(world.People.HrA);
         await AgeAsync(world, id, TimeSpan.FromMinutes(1));
-        await world.RunNextAsync(JobDirection.Export);
+        await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal([new JobFinished(id, world.People.HrA.Id, JobDirection.Export, JobWorld.Kind, JobOutcome.Succeeded)], world.Finished.Events);
     }
@@ -114,14 +138,14 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         using var world = new JobWorld(database);
         var id = await world.OrderImportAsync(world.People.HrA);
         await AgeAsync(world, id, TimeSpan.FromMinutes(1));
-        await world.RunNextAsync(JobDirection.Import);
+        await world.RunNextAsync(JobLane.Imports);
         (await world.ConfirmAsync(world.People.HrA, id)).Ok();
         await world.SqlAsync($"UPDATE background_jobs SET confirmed_at = confirmed_at - interval '1 minute' WHERE id = {id}");
-        await world.RunNextAsync(JobDirection.Import);
+        await world.RunNextAsync(JobLane.Imports);
         var failed = await world.OrderImportAsync(world.People.HrA);
         await AgeAsync(world, failed, TimeSpan.FromMinutes(1));
         world.Script.Import = static (_, _, _) => Task.FromResult<Result<ImportOutcome>>(Error.Validation("no"));
-        await world.RunNextAsync(JobDirection.Import);
+        await world.RunNextAsync(JobLane.Imports);
 
         Assert.Equal([(id, JobOutcome.AwaitingConfirmation), (id, JobOutcome.Succeeded), (failed, JobOutcome.Failed)], world.Finished.Events.Select(static e => (e.JobId, e.Outcome)));
     }
@@ -133,21 +157,21 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var person = world.People.HrA;
         var id = await world.OrderImportAsync(person);
 
-        var checkedJob = await world.RunNextAsync(JobDirection.Import);
+        var checkedJob = await world.RunNextAsync(JobLane.Imports);
         Assert.Equal(JobState.AwaitingConfirmation, checkedJob.State);
         Assert.Equal([(false, JobWorld.Sheet)], world.Script.Imports);
         Assert.Equal(TimeSpan.FromHours(24), checkedJob.ExpiresAt - checkedJob.FinishedAt);
         Assert.DoesNotContain("Created", checkedJob.Report, StringComparison.OrdinalIgnoreCase);
 
         // The worker saves nothing until its owner looked at the report.
-        Assert.Null(await world.ClaimAsync(JobDirection.Import));
+        Assert.Null(await world.ClaimAsync(JobLane.Imports));
         var shown = (await world.AtDeskAsync(person, desk => desk.FindAsync(id, Token))).Ok();
         Assert.True(shown.CanConfirm);
         Assert.Equal((2, 1, 1, false), (shown.Report!.Rows, shown.Report.Created, shown.Report.Updated, shown.Report.Applied));
 
         var confirmed = (await world.ConfirmAsync(person, id)).Ok();
         Assert.Equal((JobState.Queued, false, false), (confirmed.State, confirmed.CanCancel, confirmed.CanConfirm));
-        var saved = await world.RunNextAsync(JobDirection.Import);
+        var saved = await world.RunNextAsync(JobLane.Imports);
 
         Assert.Equal(JobState.Succeeded, saved.State);
         Assert.Equal([(false, JobWorld.Sheet), (true, JobWorld.Sheet)], world.Script.Imports);
@@ -172,7 +196,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var refused = await world.ConfirmAsync(world.People.HrA, id);
 
         Assert.Equal(JobDesk.NotConfirmableCode, refused.Error?.Code);
-        Assert.Null(await world.ClaimAsync(JobDirection.Import));
+        Assert.Null(await world.ClaimAsync(JobLane.Imports));
         Assert.DoesNotContain(world.Script.Imports, static i => i.Applies);
     }
 
@@ -184,7 +208,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         (await world.ConfirmAsync(world.People.HrA, id)).Ok();
         world.Script.Import = static (_, _, _) => Task.FromResult(JobScript.Outcome(applied: false, new ImportProblem(1, null, "taken meanwhile")));
 
-        var job = await world.RunNextAsync(JobDirection.Import);
+        var job = await world.RunNextAsync(JobLane.Imports);
 
         Assert.Equal(JobState.AwaitingConfirmation, job.State);
         Assert.Null(job.ConfirmedAt);
@@ -200,19 +224,19 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var id = await world.OrderExportAsync(world.People.HrA);
         world.Script.Export = static (_, _) => throw new StorageUnavailableException("The storage is away.");
 
-        var first = await world.RunNextAsync(JobDirection.Export);
+        var first = await world.RunNextAsync(JobLane.Exports);
         await AssertWaitsAsync(world, first, postponed: 1, TimeSpan.FromSeconds(15));
         await world.MakeDueAsync();
-        await AssertWaitsAsync(world, await world.RunNextAsync(JobDirection.Export), postponed: 2, TimeSpan.FromSeconds(30));
+        await AssertWaitsAsync(world, await world.RunNextAsync(JobLane.Exports), postponed: 2, TimeSpan.FromSeconds(30));
 
         // One that says itself when to come back is not asked earlier.
         world.Script.Export = static (_, _) => Task.FromResult<Result<DownloadableFile>>(new Error("processing_unavailable", "later", ErrorType.Unavailable) { RetryAfter = TimeSpan.FromMinutes(7) });
         await world.MakeDueAsync();
-        await AssertWaitsAsync(world, await world.RunNextAsync(JobDirection.Export), postponed: 3, TimeSpan.FromMinutes(7));
+        await AssertWaitsAsync(world, await world.RunNextAsync(JobLane.Exports), postponed: 3, TimeSpan.FromMinutes(7));
 
         world.Script.Export = static (_, _) => Task.FromResult(JobScript.File());
         await world.MakeDueAsync();
-        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobDirection.Export)).State);
+        Assert.Equal(JobState.Succeeded, (await world.RunNextAsync(JobLane.Exports)).State);
         Assert.Equal(id.ToString(), Assert.Single(await world.AuditAsync(AuditActions.JobFilePrepared)).EntityId);
     }
 
@@ -224,7 +248,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await AgeAsync(world, id, TimeSpan.FromHours(25));
         world.Script.Export = static (_, _) => throw new StorageUnavailableException("The storage is away.");
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal(JobState.Failed, job.State);
         Assert.NotNull(job.Error);
@@ -236,16 +260,16 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         using var world = new JobWorld(database);
         await world.OrderExportAsync(world.People.HrA);
         world.Script.Export = static (_, _) => Task.FromResult<Result<DownloadableFile>>(Error.Validation("too many rows"));
-        var refused = await world.RunNextAsync(JobDirection.Export);
+        var refused = await world.RunNextAsync(JobLane.Exports);
 
         await world.OrderExportAsync(world.People.HrA);
         world.Script.Export = static (_, _) => throw new DomainException("a rule");
-        var broken = await world.RunNextAsync(JobDirection.Export);
+        var broken = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Failed, "too many rows"), (refused.State, refused.Error));
         Assert.Equal((JobState.Failed, "a rule"), (broken.State, broken.Error));
         Assert.Empty(world.StoredFiles());
-        Assert.Null(await world.ClaimAsync(JobDirection.Export));
+        Assert.Null(await world.ClaimAsync(JobLane.Exports));
     }
 
     [Fact]
@@ -255,11 +279,11 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await world.OrderExportAsync(world.People.HrA);
         world.Script.Export = static (_, _) => throw new InvalidOperationException("an inner detail");
 
-        var first = await world.RunNextAsync(JobDirection.Export);
+        var first = await world.RunNextAsync(JobLane.Exports);
         await world.MakeDueAsync();
-        var second = await world.RunNextAsync(JobDirection.Export);
+        var second = await world.RunNextAsync(JobLane.Exports);
         await world.MakeDueAsync();
-        var third = await world.RunNextAsync(JobDirection.Export);
+        var third = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Queued, 1), (first.State, first.Attempts));
         Assert.Equal((JobState.Queued, 2), (second.State, second.Attempts));
@@ -275,11 +299,11 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var id = await world.OrderExportAsync(world.People.HrA);
         for (var death = 0; death < BackgroundJob.MaxAttempts; death++)
         {
-            Assert.NotNull(await world.ClaimAsync(JobDirection.Export));
+            Assert.NotNull(await world.ClaimAsync(JobLane.Exports));
             await world.SqlAsync($"UPDATE background_jobs SET leased_until = clock_timestamp() - interval '1 second' WHERE id = {id}");
         }
 
-        Assert.Equal(JobState.Failed, (await world.RunNextAsync(JobDirection.Export)).State);
+        Assert.Equal(JobState.Failed, (await world.RunNextAsync(JobLane.Exports)).State);
         Assert.Empty(world.Script.Exports);
     }
 
@@ -288,12 +312,12 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     {
         using var world = new JobWorld(database);
         (await world.TryOrderExportAsync(world.People.HrA, kind: new ReportJobKind<JobSheetQuery>(JobWorld.Kind, 2))).Ok();
-        var outdated = await world.RunNextAsync(JobDirection.Export);
+        var outdated = await world.RunNextAsync(JobLane.Exports);
 
         // The version was forgotten: the parameters themselves do not read any more.
         (await world.ActAsync(world.People.HrA, services => services.GetRequiredService<JobOrders>()
             .AddAsync(world.Get<JobKinds>().FindReport(typeof(JobSheetQuery))!, """{"search":null,"dropped":1}""", "xlsx", null, steppedUp: false, null, Token))).Ok();
-        var unreadable = await world.RunNextAsync(JobDirection.Export);
+        var unreadable = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Failed, JobState.Failed), (outdated.State, unreadable.State));
         Assert.Contains("Замовте ще раз", outdated.Error, StringComparison.Ordinal);
@@ -307,16 +331,16 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     {
         using var world = new JobWorld(database);
         var id = (await world.TryOrderExportAsync(world.People.HrA, kind: new ReportJobKind<JobSheetQuery>(Newer, 1))).Ok().Id;
-        Assert.Null(await world.ClaimAsync(JobDirection.Export));
+        Assert.Null(await world.ClaimAsync(JobLane.Exports));
 
         // The newer worker took it and died; this one gets it with the expired lease.
-        Assert.NotNull(await world.InStoreAsync(store => store.ClaimAsync(JobDirection.Export, [Newer], Token)));
+        Assert.NotNull(await world.InStoreAsync(store => store.ClaimAsync(JobLane.Exports, [Newer], Token)));
         await world.SqlAsync($"UPDATE background_jobs SET leased_until = clock_timestamp() - interval '1 second' WHERE id = {id}");
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Queued, 1), (job.State, job.Attempts));
-        Assert.Null(await world.ClaimAsync(JobDirection.Export));
-        Assert.Equal(id, (await world.InStoreAsync(store => store.ClaimAsync(JobDirection.Export, [Newer], Token)))?.Id);
+        Assert.Null(await world.ClaimAsync(JobLane.Exports));
+        Assert.Equal(id, (await world.InStoreAsync(store => store.ClaimAsync(JobLane.Exports, [Newer], Token)))?.Id);
     }
 
     [Fact]
@@ -348,7 +372,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
             return JobScript.File();
         };
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal(JobState.Cancelled, job.State);
         Assert.Empty(world.StoredFiles());
@@ -365,7 +389,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
             return JobScript.Outcome(applies);
         };
 
-        var job = await world.RunNextAsync(JobDirection.Import);
+        var job = await world.RunNextAsync(JobLane.Imports);
 
         Assert.Equal(JobState.Cancelled, job.State);
         Assert.Empty(world.StoredFiles());
@@ -383,7 +407,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var job = await run.WaitAsync(Limit, Token);
 
         Assert.Equal((JobState.Queued, 0), (job.State, job.Attempts));
-        Assert.Equal(id, (await world.ClaimAsync(JobDirection.Export))?.Id);
+        Assert.Equal(id, (await world.ClaimAsync(JobLane.Exports))?.Id);
     }
 
     [Fact]
@@ -404,7 +428,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     [Fact]
     public async Task A_job_beyond_the_longest_duration_fails()
     {
-        using var world = new JobWorld(database);
+        using var world = new JobWorld(database, static o => o.MaxDuration = TimeSpan.FromMinutes(30));
         await world.OrderExportAsync(world.People.HrA);
         var run = await BeginEndlessAsync(world, Token);
 
@@ -427,7 +451,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
             return JobScript.File();
         };
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Running, (Guid?)other), (job.State, job.LeaseToken));
         Assert.Null(job.ResultStorageKey);
@@ -440,7 +464,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     {
         using var world = new JobWorld(database);
         await world.OrderExportAsync(world.People.HrA);
-        var job = await world.ClaimAsync(JobDirection.Export);
+        var job = await world.ClaimAsync(JobLane.Exports);
         await world.SuspendAsync();
 
         var after = await world.RunAsync(job!, Token);
@@ -462,8 +486,8 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await world.OrderImportAsync(world.People.HrA);
         await LoseAccessAsync(world, change);
 
-        var export = await world.RunNextAsync(JobDirection.Export);
-        var import = await world.RunNextAsync(JobDirection.Import);
+        var export = await world.RunNextAsync(JobLane.Exports);
+        var import = await world.RunNextAsync(JobLane.Imports);
 
         Assert.Equal((JobState.Failed, JobState.Failed), (export.State, import.State));
         Assert.Empty(world.Script.Exports);
@@ -488,7 +512,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
             return JobScript.File();
         };
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal(JobState.Failed, job.State);
         Assert.Null(job.ResultStorageKey);
@@ -509,7 +533,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         (await world.ConfirmAsync(world.People.HrA, id)).Ok();
         await LoseAccessAsync(world, change);
 
-        var job = await world.RunNextAsync(JobDirection.Import);
+        var job = await world.RunNextAsync(JobLane.Imports);
 
         Assert.Equal(JobState.Failed, job.State);
         Assert.DoesNotContain(world.Script.Imports, static i => i.Applies);
@@ -528,7 +552,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         var confirmed = await world.ConfirmAsync(world.People.HrA, id);
         if (confirmed.IsSuccess)
         {
-            Assert.Equal(JobState.Failed, (await world.RunNextAsync(JobDirection.Import)).State);
+            Assert.Equal(JobState.Failed, (await world.RunNextAsync(JobLane.Imports)).State);
         }
 
         Assert.DoesNotContain(world.Script.Imports, static i => i.Applies);
@@ -542,7 +566,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await world.OrderExportAsync(world.People.HrA);
         world.People.Space.IsLow = true;
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal((JobState.Queued, 0, 1), (job.State, job.Attempts, job.Postponed));
         Assert.Empty(world.StoredFiles());
@@ -555,7 +579,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await world.OrderExportAsync(world.People.HrA);
         world.Script.Export = static (_, _) => Task.FromResult(JobScript.File(new string('x', (1024 * 1024) + 1)));
 
-        var job = await world.RunNextAsync(JobDirection.Export);
+        var job = await world.RunNextAsync(JobLane.Exports);
 
         Assert.Equal(JobState.Failed, job.State);
         Assert.Empty(world.StoredFiles());
@@ -570,16 +594,31 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await world.OrderExportAsync(world.People.HrA, "second");
         var service = world.Get<BackgroundJobService>();
 
-        Assert.True(await service.RunNextAsync(JobDirection.Export, Token));
+        Assert.True(await service.RunNextAsync(ExportsFirst, Token));
         Assert.Equal((1, 0), (world.Script.Exports.Count, world.Script.Imports.Count));
-        Assert.True(await service.RunNextAsync(JobDirection.Export, Token));
+        Assert.True(await service.RunNextAsync(ExportsFirst, Token));
         Assert.Equal((2, 0), (world.Script.Exports.Count, world.Script.Imports.Count));
 
         // Nothing but the import is left, so whoever looks for exports first takes it.
-        Assert.True(await service.RunNextAsync(JobDirection.Export, Token));
+        Assert.True(await service.RunNextAsync(ExportsFirst, Token));
         Assert.Equal((2, 1), (world.Script.Exports.Count, world.Script.Imports.Count));
-        Assert.False(await service.RunNextAsync(JobDirection.Export, Token));
+        Assert.False(await service.RunNextAsync(ExportsFirst, Token));
         Assert.Equal(3, await world.CountJobsAsync());
+    }
+
+    [Fact]
+    public async Task The_service_hands_a_long_export_to_its_own_consumer()
+    {
+        using var world = new JobWorld(database);
+        var id = await world.OrderExportAsync(world.People.HrA);
+        world.Script.Export = static (services, _) => Task.FromResult(services.GetRequiredService<ReportLimits>().IsLarge ? JobScript.File() : ReportLimits.TooLarge());
+        var service = world.Get<BackgroundJobService>();
+        JobLane[] large = [JobLane.LargeExports];
+
+        Assert.True(await service.RunNextAsync(ExportsFirst, Token));
+        Assert.True(await service.RunNextAsync(large, Token));
+
+        Assert.Equal(JobState.Succeeded, (await world.JobAsync(id)).State);
     }
 
     /// <summary>
@@ -597,7 +636,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return JobScript.File();
         };
-        var job = await world.ClaimAsync(JobDirection.Export);
+        var job = await world.ClaimAsync(JobLane.Exports);
         var run = world.RunAsync(job!, stopping);
         await started.Task.WaitAsync(Limit, Token);
         return run;

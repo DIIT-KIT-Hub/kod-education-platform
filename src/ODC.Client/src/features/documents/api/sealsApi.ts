@@ -1,8 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { ReportFormat } from "@/shared/api/schema";
-import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
+import type { JobDto, ReportFormat } from "@/shared/api/schema";
 import type { GridView } from "@/shared/lib/gridView";
 
 /**
@@ -56,18 +55,15 @@ export const sealUsersQuery = queryOptions({
 });
 
 /**
- * Exports the journal with its filters to a file and saves it.
+ * Exports the journal with its filters to a file.
  * @param filters The filters.
  * @param format The format.
- * @returns How the export ended.
+ * @returns The job that makes the file.
  */
-export function exportSealUses(filters: SealUseFilters, format: ReportFormat): Promise<ExportOutcome> {
-    return receiveExport(
+export function exportSealUses(filters: SealUseFilters, format: ReportFormat): Promise<JobDto> {
+    return unwrap(
         api.POST("/api/v1/documents/seal-uses/exports", {
             body: { format, from: filters.from, to: filters.to, userId: filters.userId },
-            headers: inBackground,
-            parseAs: "blob",
         }),
-        `seal-uses.${format.toLowerCase()}`,
     );
 }

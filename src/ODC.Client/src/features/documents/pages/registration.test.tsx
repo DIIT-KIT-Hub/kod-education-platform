@@ -1,10 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { Permissions } from "@/shared/session/session";
 import { answerQuestion, makeCapture, makeCapturedValue, makeJournal, makeTypeOption } from "@/features/documents/testing/helpers";
@@ -128,16 +127,15 @@ describe("JournalBookPage", () => {
     });
 
     it("exports the book with its filters", async () => {
-        const saved = captureDownloads();
         mockApi("get", "/api/v1/registration-journals/{id}/entries", makePage([makeEntry()]));
-        const calls = mockApi("post", "/api/v1/registration-journals/{id}/exports", () => file("journal-IN.csv"));
+        const calls = mockApi("post", "/api/v1/registration-journals/{id}/exports", makeOrdered);
         const { user } = renderBook("?search=55");
 
         await exportAs(user, "CSV");
 
         await waitFor(() => expect(calls).toHaveLength(1));
         expect(calls[0]?.body).toEqual({ format: "Csv", search: "55" });
-        await waitFor(() => expect(saved).toHaveLength(1));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
     });
 
     it("tells nothing of a journal the reader has no access to", async () => {

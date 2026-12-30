@@ -179,7 +179,7 @@ public sealed class CounterpartyImportTests(PostgresDatabase database) : Counter
     /// <param name="rows">The rows.</param>
     /// <returns>The report.</returns>
     private async Task<Result<CounterpartyImportReportDto>> ImportAsync(bool dryRun, params CounterpartySheetRow[] rows)
-        => await SendAsync(await WriteAsync(CounterpartyTable.Of("Контрагенти", rows, [])), dryRun);
+        => await SendAsync(await WriteAsync(CounterpartyTable.Of("Контрагенти", Array.ConvertAll(rows, CounterpartyTable.RowOf), [])), dryRun);
 
     /// <summary>
     /// Writes a workbook as the cabinet does.

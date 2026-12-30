@@ -9,7 +9,7 @@ namespace ODC.Platform.Infrastructure.Files;
 public sealed class BlobStores
 {
     /// <summary>
-    /// The folder, under the private root, of the ciphertext on its way to the object storage.
+    /// The folder, under the private root, of what is on its way: ciphertext going to the object storage, files being made.
     /// </summary>
     private const string SpoolFolder = "spool";
 
@@ -35,7 +35,7 @@ public sealed class BlobStores
         {
             var problems = s3.Value.FindProblems(environment.IsDevelopment());
             return problems.Count == 0
-                ? new S3BlobStore(s3.Value, Path.Combine(Folder.Root, SpoolFolder))
+                ? new S3BlobStore(s3.Value, SpoolRoot)
                 : throw new InvalidOperationException(string.Join(" ", problems));
         });
     }
@@ -56,6 +56,11 @@ public sealed class BlobStores
     /// Gets a value indicating whether the files are in the folder.
     /// </summary>
     public bool IsFolder { get; }
+
+    /// <summary>
+    /// Gets the folder of what is on its way.
+    /// </summary>
+    internal string SpoolRoot => Path.Combine(Folder.Root, SpoolFolder);
 
     /// <summary>
     /// Gets the store in use.

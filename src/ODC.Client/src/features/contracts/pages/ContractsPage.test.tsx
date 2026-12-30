@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
-import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { ContractsPage } from "./ContractsPage";
 
@@ -162,13 +161,12 @@ describe("ContractsPage", () => {
     });
 
     it("exports what the filters leave", async () => {
-        const saved = captureDownloads();
-        const calls = mockApi("post", "/api/v1/contracts/exports", () => file("contracts.xlsx"));
+        const calls = mockApi("post", "/api/v1/contracts/exports", makeOrdered);
         const { user } = renderRegister([makeItem()], "/contracts?state=Active&sortBy=amount&descending=true");
 
         await exportAs(user, "Excel");
 
-        await waitFor(() => expect(saved).toHaveLength(1));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
         expect(calls[0]?.body).toEqual({ format: "Xlsx", state: "Active", sortBy: "amount", descending: true });
     });
 

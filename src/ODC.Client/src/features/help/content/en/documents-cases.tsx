@@ -53,8 +53,9 @@ export function Content() {
 
             <h2>Transfer a file to the archive</h2>
             <p>
-                In a closed file, click <Ui>Download the archive package</Ui>. It holds the inventory, the contents and the signatures of
-                all the documents. After the handover, click <Ui>Transferred to the archive</Ui>.
+                In a closed file, click <Ui>Prepare the archive package</Ui> and download it on the{" "}
+                <Ref to="exchange">Files and imports</Ref> page. It holds the inventory, the contents and the signatures of all the
+                documents. After the handover, click <Ui>Transferred to the archive</Ui>.
             </p>
             <Note>A transferred file can't be added to an act of destruction. Its documents stay in the cabinet.</Note>
 

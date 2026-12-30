@@ -76,6 +76,11 @@ internal sealed partial class JobRunner(
     private static readonly Ending Released = new("released");
 
     /// <summary>
+    /// The export is a long one: it goes over to the lane of such ones, so nobody's short one waits for it.
+    /// </summary>
+    private static readonly Ending Moved = new("moved") { Change = static (job, now) => job.MoveToLargeLane(now) };
+
+    /// <summary>
     /// The end is saved already: the owner gave the job up while its file was being prepared.
     /// </summary>
     private static readonly Ending GivenUp = new("cancelled");
@@ -481,7 +486,11 @@ internal sealed partial class JobRunner(
                 person,
                 async services =>
                 {
-                    services.GetRequiredService<ReportLimits>().UseBackground();
+                    if (job.Lane == JobLane.LargeExports)
+                    {
+                        services.GetRequiredService<ReportLimits>().UseLargeLane();
+                    }
+
                     var rights = await services.GetRequiredService<RightsFingerprint>().ComputeAsync(attempt.Token);
                     var result = await kind.RunAsync(services, parameters, attempt.Token);
                     if (!result.IsSuccess)
@@ -502,7 +511,7 @@ internal sealed partial class JobRunner(
             var file = made.IsSuccess ? made.Value : made.Error;
             if (!file.IsSuccess)
             {
-                return Refused(file.Error);
+                return job.Lane == JobLane.Exports && file.Error.Code == ReportLimits.TooLargeCode ? Moved : Refused(file.Error);
             }
 
             var saved = await scopes.RunAsPersonAsync(

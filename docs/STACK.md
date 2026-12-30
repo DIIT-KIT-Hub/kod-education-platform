@@ -55,7 +55,7 @@ COMPOSE_PROFILES=scan,logs,dashboards
 каже процесу `web`, що сканер є, отже він має бути.
 
 **Імпорт таблиць.** Файли XLSX і CSV перевіряє та імпортує `worker`, а читає їх служба `processing`, по одному; `compose.yaml`
-приймає таблиці лише від `odc-worker` (`Workbooks__AllowedClients__0`). Великі вивантаження теж виконує `worker`.
+приймає таблиці лише від `odc-worker` (`Workbooks__AllowedClients__0`). Усі вивантаження теж виконує `worker`.
 
 **Розпізнавання тексту.** `ODC_RECOGNITION=true` у `.env` вмикає пошук у сканах: воркер надсилає їх службі `processing`,
 яка читає сторінки програмою Tesseract, українською та англійською. Типово вимкнено: сторінка забирає секунди

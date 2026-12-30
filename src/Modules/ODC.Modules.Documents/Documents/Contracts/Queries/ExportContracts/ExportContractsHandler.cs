@@ -1,6 +1,7 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
-using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
+using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -20,10 +21,9 @@ namespace ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 /// </summary>
 /// <param name="db">The organization's database (the audit entry).</param>
 /// <param name="register">The filters, the sorting and the rows.</param>
-/// <param name="limits">How many rows a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractRegister register, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
+internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractRegister register, ReportExports exports, IAuditLogger audit)
     : IRequestHandler<ExportContractsQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -31,23 +31,13 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var max = limits.RowsOf(request.Format);
-        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request.Filter, max, token), cancellationToken);
-        if (!table.IsSuccess)
-        {
-            return table.Error;
-        }
-
-        var file = await writer.WriteAsync(table.Value, request.Format, "contracts", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(AuditActions.ContractsExported, details: Describe(request, table.Value.Rows.Count));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return await exports.MakeAsync(
+            db,
+            request.Format,
+            "contracts",
+            (rows, token) => ReadAsync(request, rows, token),
+            count => audit.Add(AuditActions.ContractsExported, details: Describe(request, count)),
+            cancellationToken);
     }
 
     /// <summary>
@@ -150,23 +140,28 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
     /// <summary>
     /// Reads the contracts of the file.
     /// </summary>
-    /// <param name="filter">The filters and the sorting.</param>
-    /// <param name="max">The most rows of the file.</param>
+    /// <param name="request">The filters, the sorting and the format.</param>
+    /// <param name="rows">Takes the rows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The table, or why there is none.</returns>
-    private async Task<Result<ReportTable>> ReadAsync(ListContractsQuery filter, int max, CancellationToken cancellationToken)
+    private async Task<Result<ReportTable>> ReadAsync(ExportContractsQuery request, ReportRows rows, CancellationToken cancellationToken)
     {
+        var filter = request.Filter;
         var found = await register.FindAsync(filter, cancellationToken);
         if (!found.IsSuccess)
         {
             return found.Error;
         }
 
-        // One row more than the file takes tells that there are too many, without counting them all.
-        var contracts = await register.ReadRowsAsync(register.Sort(found.Value, filter).Take(max + 1), cancellationToken);
-        if (contracts.Count > max)
+        var hasOpenEnded = false;
+        var tooLong = await exports.ReadInPartsAsync(
+            register.Sort(found.Value, filter).Select(static t => t.DocumentId),
+            request.Format,
+            async (part, token) => hasOpenEnded |= await AddAsync(part, rows, token),
+            cancellationToken);
+        if (tooLong is not null)
         {
-            return ReportRowLimits.TooLarge(max);
+            return tooLong;
         }
 
         ReportColumn[] columns =
@@ -189,8 +184,33 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             new(Texts.T("Відповідальна особа")),
             new(Texts.T("Підрозділ"), IsDetail: true),
         ];
-        List<IReadOnlyList<object?>> rows = [];
-        foreach (var contract in contracts)
+        var names = new FilterNames(db, rows.Count > 0);
+        var facts = new ReportFactList()
+            .Add(Texts.T("Статус"), filter.State is { } state ? NameOf(state) : null)
+            .Add(Texts.T("Розбіжності"), filter.Disagreements is { } disagreements ? NameOf(disagreements) ?? Texts.T("Немає") : null)
+            .Add(Texts.T("Контрагент"), await names.OfCounterpartyAsync(filter.CounterpartyId, cancellationToken))
+            .Add(Texts.T("Відповідальна особа"), await names.OfPersonAsync(filter.ResponsibleId, cancellationToken))
+            .Add(Texts.T("Підрозділ"), await names.OfUnitAsync(filter.UnitId, cancellationToken))
+            .Add(Texts.T("Закінчуються протягом днів"), filter.EndsWithin?.ToString(CultureInfo.CurrentCulture))
+            .Add(Texts.T("Сума"), RangeOf(filter.AmountFrom, filter.AmountTo))
+            .Add(Texts.T("Валюта"), filter.Currency)
+            .AddSearch(filter.Search)
+            .Items;
+        var note = hasOpenEnded ? Texts.T("Договір без дати в колонці «Діє до» безстроковий.") : null;
+        return new ReportTable(Texts.T("Договори"), columns, rows, facts, note);
+    }
+
+    /// <summary>
+    /// Adds the rows of some contracts in their order.
+    /// </summary>
+    /// <param name="ids">The documents of the contracts.</param>
+    /// <param name="rows">Takes the rows.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether any of them has no last day.</returns>
+    private async Task<bool> AddAsync(Guid[] ids, ReportRows rows, CancellationToken cancellationToken)
+    {
+        var contracts = (await register.ReadRowsAsync(db.ContractTerms.AsNoTracking().Where(t => ids.Contains(t.DocumentId)), cancellationToken)).ToDictionary(static c => c.DocumentId);
+        foreach (var contract in ids.Select(id => contracts[id]))
         {
             rows.Add([
                 contract.RegistrationNumber,
@@ -213,19 +233,6 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             ]);
         }
 
-        var names = new FilterNames(db, rows.Count > 0);
-        var facts = new ReportFactList()
-            .Add(Texts.T("Статус"), filter.State is { } state ? NameOf(state) : null)
-            .Add(Texts.T("Розбіжності"), filter.Disagreements is { } disagreements ? NameOf(disagreements) ?? Texts.T("Немає") : null)
-            .Add(Texts.T("Контрагент"), await names.OfCounterpartyAsync(filter.CounterpartyId, cancellationToken))
-            .Add(Texts.T("Відповідальна особа"), await names.OfPersonAsync(filter.ResponsibleId, cancellationToken))
-            .Add(Texts.T("Підрозділ"), await names.OfUnitAsync(filter.UnitId, cancellationToken))
-            .Add(Texts.T("Закінчуються протягом днів"), filter.EndsWithin?.ToString(CultureInfo.CurrentCulture))
-            .Add(Texts.T("Сума"), RangeOf(filter.AmountFrom, filter.AmountTo))
-            .Add(Texts.T("Валюта"), filter.Currency)
-            .AddSearch(filter.Search)
-            .Items;
-        var note = contracts.Exists(static c => c.EndsOn is null) ? Texts.T("Договір без дати в колонці «Діє до» безстроковий.") : null;
-        return new ReportTable(Texts.T("Договори"), columns, rows, facts, note);
+        return contracts.Values.Any(static c => c.EndsOn is null);
     }
 }

@@ -79,7 +79,7 @@ public sealed class UserTableTests
     /// <returns>The bytes.</returns>
     private static byte[] Write(IEnumerable<UserSheetRow> rows, SpreadsheetFormat format)
     {
-        var table = UserTable.Of("Користувачі", rows, [new ReportFact("Стан", "Активні")]);
+        var table = UserTable.Of("Користувачі", [.. rows.Select(UserTable.RowOf)], [new ReportFact("Стан", "Активні")]);
         using var output = new MemoryStream();
         if (format == SpreadsheetFormat.Csv)
         {
@@ -87,7 +87,7 @@ public sealed class UserTableTests
         }
         else
         {
-            ReportWorkbook.Write(output, table, new ReportOrigin("Організація", "Людина", new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero)), TestContext.Current.CancellationToken);
+            ReportWorkbook.Write(output, table, new ReportOrigin("Організація", "Людина", new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero)), new ReportFileLimits().SheetRows, TestContext.Current.CancellationToken);
         }
 
         return output.ToArray();

@@ -15,6 +15,10 @@ describe("subjectOf", () => {
         ["documents.contracts", "Договори", "/contracts"],
         ["documents.counterparties", "Контрагенти", "/counterparties"],
         ["documents.acquaintance", "Лист ознайомлення", undefined],
+        ["documents.acquaintance-sheet", "Лист ознайомлення", undefined],
+        ["documents.signature-sheet", "Аркуш підписів", undefined],
+        ["documents.verification-protocol", "Протокол перевірки", undefined],
+        ["documents.case-archive", "Архівний пакет справи", "/case-files"],
         ["documents.appeals", "Звіт про звернення громадян", "/appeals/report"],
         ["people.users", "Користувачі", "/admin/users"],
     ])("names %s and knows its page", (kind, name, page) => {

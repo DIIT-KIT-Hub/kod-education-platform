@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Acquaintance.Options;
 using ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
+using ODC.Modules.Documents.Acquaintance.Queries.PrintAcquaintanceSheet;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.PublicApi;
 using ODC.Platform.Infrastructure.Jobs;
@@ -27,6 +28,9 @@ internal static class AcquaintanceServices
         services.AddSingleton<AcquaintanceStatements>();
         services.AddScoped<IAcquaintanceFacts, AcquaintanceFacts>();
         services.AddReportJob<ExportAcquaintanceQuery>("documents.acquaintance");
+        services.AddReportJob<PrintAcquaintanceSheetQuery>("documents.acquaintance-sheet");
+        services.AddScoped<IReportOrderCheck<ExportAcquaintanceQuery>, ExportAcquaintanceCheck>();
+        services.AddScoped<IReportOrderCheck<PrintAcquaintanceSheetQuery>, PrintAcquaintanceSheetCheck>();
 
         services.AddOptions<AcquaintanceRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<AcquaintanceRateLimitOptions>>(static (options, settings) =>

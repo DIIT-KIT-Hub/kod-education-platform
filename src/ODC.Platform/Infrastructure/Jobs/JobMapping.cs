@@ -33,7 +33,8 @@ internal static class JobMapping
             job.Error,
             job.CreatedAt,
             job.FinishedAt,
-            job.ExpiresAt);
+            job.ExpiresAt,
+            IsNew: job is { SeenAt: null, State: JobState.Succeeded or JobState.Failed or JobState.AwaitingConfirmation });
     }
 
     /// <summary>

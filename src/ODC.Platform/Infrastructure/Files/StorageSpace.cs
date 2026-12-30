@@ -15,10 +15,13 @@ namespace ODC.Platform.Infrastructure.Files;
 internal sealed class StorageSpace(IOptions<StorageOptions> options, IHostEnvironment environment, BlobStores? stores = null) : IStorageSpace
 {
     /// <inheritdoc />
-    public bool HasRoomFor(long size)
+    public bool HasRoomFor(long size) => stores?.IsFolder == false || HasRoomToWork(size);
+
+    /// <inheritdoc />
+    public bool HasRoomToWork(long size)
     {
         var reserve = options.Value.AttachmentReserveMegabytes * 1024L * 1024;
-        return reserve == 0 || stores?.IsFolder == false || MeasureFree() is not { } free || free - size >= reserve;
+        return reserve == 0 || MeasureFree() is not { } free || free - size >= reserve;
     }
 
     /// <summary>

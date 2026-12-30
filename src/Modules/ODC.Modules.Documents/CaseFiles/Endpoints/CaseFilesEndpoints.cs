@@ -17,7 +17,7 @@ using ODC.Modules.Documents.CaseFiles.Preservation.Commands.VerifyCaseEvidence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Queries.DownloadLongTermCopy;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Queries.GetLongTermCopies;
 using ODC.Modules.Documents.CaseFiles.Preservation.Queries.GetCaseEvidence;
-using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
+using ODC.Modules.Documents.CaseFiles.Queries.ExportCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseFile;
 using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 using ODC.Modules.Documents.CaseFiles.Queries.GetDestructionAct;
@@ -52,7 +52,7 @@ internal static class CaseFilesEndpoints
             .MapEndpoint<ListCaseFileUnitsEndpoint>()
             .MapEndpoint<GetCaseFileEndpoint>()
             .MapEndpoint<GetCaseInventoryEndpoint>()
-            .MapEndpoint<DownloadCaseArchiveEndpoint>()
+            .MapEndpoint<ExportCaseArchiveEndpoint>()
             .MapEndpoint<GetCaseEvidenceEndpoint>()
             .MapEndpoint<VerifyCaseEvidenceEndpoint>()
             .MapEndpoint<CreateCaseFileEndpoint>()

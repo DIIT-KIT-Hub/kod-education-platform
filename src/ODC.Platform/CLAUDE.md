@@ -45,9 +45,10 @@ Rules of this project:
   (`Infrastructure/Spreadsheets`: `LocalTableReader` in the `SpreadsheetLane`, or `RemoteTableReader` with `Processing:Url`;
   the parsing is `ODC.Processing.Core/Workbooks`) is the only way a table of a person is read.
 - **Files the cabinet makes of its data** (lists, sheets, protocols, templates) are written only by `IReportWriter`
-  (`Infrastructure/Reporting`, the PDF writer in `Infrastructure/Pdf`; root `CLAUDE.md`, "Reports, exports and imports").
-- **Background jobs** (`Infrastructure/Jobs`): `AddReportJob` / `AddImportJob` register a kind, `IReportDesk` answers an
-  export, `BackgroundJobService` (worker) runs the rows of `background_jobs` as their owner by sealed orders; the job's
+  (`Infrastructure/Reporting`: rows in `ReportSpool` on the disk, the division of a long list in `ReportFileLimits`; the PDF writer in `Infrastructure/Pdf`; root `CLAUDE.md`, "Reports, exports and imports").
+- **Background jobs** (`Infrastructure/Jobs`): `AddReportJob` / `AddImportJob` register a kind, `IReportDesk` orders an
+  export (every one is a job), `BackgroundJobService` (worker) runs the rows of `background_jobs` as their owner by sealed orders, long
+  exports by a consumer of their own (`JobLane`); the job's
   files are the storage category `jobs`, and `JobTraces` / `PreparedFiles.ExpireAllAsync` take them away on erasure.
 - **Where files lie**: `IBlobStore` (`FolderBlobStore`, `S3BlobStore`, chosen by `Storage:Provider`) under `LocalFileStorage` and the
   media storage; the encryption is above it. Nobody else opens a file of the storage, and `StorageCopy` moves them all.

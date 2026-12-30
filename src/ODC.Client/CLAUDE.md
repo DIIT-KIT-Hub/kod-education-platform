@@ -181,14 +181,14 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   once the cabinet opens. `MaintenanceLive` stands before everything else of the shell that listens, so its effect runs first.
 - **Downloads the server prepares** (templates, files of a job) go through `downloadFile(url, fallbackName)`
   (`shared/lib/download.ts`: fetch, `Content-Disposition` name, a temporary link) so the page knows when the file is
-  ready. An export asks with `api.GET` or `api.POST` (the latter where the filter must not stand in an address: a taxpayer
-  number, review R2-Z01) and gives the answer to `receiveExport` (below).
+  ready. An export downloads nothing: it is ordered (below).
   `DownloadButton` (`features/admin/components`, its `download` is one of them) toasts the start and the end and stays busy meanwhile. Tests
   answer with `file(name)` (`test/server.ts`) and record saved files with `captureDownloads()` (`test/downloads.ts`).
 - **Exports, imports and their jobs** (`shared/exchange`, ADR 0012; the page is the feature `exchange`): **`ExportButton` is the one
-  control of every export** (Excel, PDF, CSV): a list gives it `run(format)`, which calls the API with `headers: inBackground`
-  and `parseAs: "blob"` and ends with `receiveExport(answer, name)` — the saved file, or the job of a list too large for an
-  answer (202), whose toast leads to `/exchange/:id`. `ImportWizard` is the one way of an import: the file, the check in the
+  control of every export** (Excel, PDF, CSV): a list gives it `run(format)`, which posts the order and returns the job. **Nothing is
+  ever saved by itself**: `useFileOrder` (also behind «Підготувати PDF» of the sheets and the archive of a case) tells that the file is being
+  prepared, and the person takes it on `/exchange` alone (the owner's decision of 2026-12-30). `useUnseenJobs` counts in the menu what ended
+  and was not seen; `useSeenJobs` marks what a page shows and keeps «Новий» on it for the visit. `ImportWizard` is the one way of an import: the file, the check in the
   background, the report, the confirmation, the result; each step is a state of the job on the server, and the page keeps only
   its identifier in the view (`job`), so a closed tab loses nothing. `JobView` draws a job on both pages; it shows steps, never
   a percentage. A job under way is asked about every 2 s, growing to 10 s, and at once after the live hint `JobChanged`
@@ -316,7 +316,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `MoveDeadline` stand on the card. The days belong to the stage: `RouteMember.daysLimit` changes only through `limitStage`,
   so everybody of a stage has the same. `/documents/overview` is a menu entry of `documents.manage`.
 - **Sheet, protocol and the public page**: `/documents/:id/sheet` (a page to print with the file: signatures, decisions, the
-  QR code) and `/documents/:id/protocol` are drawn by `PaperPage`: «Завантажити PDF» saves the server's PDF and «Друкувати»
+  QR code) and `/documents/:id/protocol` are drawn by `PaperPage`: «Підготувати PDF» orders the server's PDF (not for a guest) and «Друкувати»
   opens the same PDF in a new tab (`openPrintable`), since the CSP has no frame to print from; Ctrl+P still prints the sheet
   on the screen alone. Its literal black and white
   are deliberate, since paper has no theme. `/verify` and `/verify/:code` (`VerifyDocumentPage`) stand outside the shell for
@@ -385,7 +385,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   the user's card (`UserMenu`) leads there; folded sections are `inert`. **Below 1024 px the burger is the only way to
   the menu** (the owner's decision of 2026-12-28: no bar at the bottom of phones, the same on tablets): the button «Меню»
   at the start of the top bar opens the drawer (`#app-drawer`, `popover="auto"`) with the same home link, sections and
-  user's card as the sidebar, and a dot on it tells of unread chats, which the folded menu hides. So nothing of the shell
+  user's card as the sidebar, and a dot on it tells of unread chats and new files, which the folded menu hides. So nothing of the shell
   stands at the bottom of the window: pages, toasts and scroll paddings leave no room for a bar.
 - **The desktop sidebar and its icon rail are one layout** (`AppShell.module.css`; `toggleSidebar` only switches
   `data-sidebar` on `<html>`): the rail is the same accordion without labels, so collapsing moves no icon and switches
@@ -854,7 +854,8 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   organizations live, attachments, editing, deleting and hiding, a group), `news` (the Tiptap editor with an image, a
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;
-  the audit log), `experience` (English, the manual and its search, the theme, the person's colours, the skip link, the phone layout).
+  the audit log), `experience` (English, the manual and its search, the theme, the person's colours, the skip link, the phone layout),
+  `exchange` (an export from the button to the number in the menu and the file).
 - CI: the `e2e` job (PostgreSQL 19, `pnpm build`, the server in Release, `pnpm e2e`; the report, failure screenshots
   and the server's logs as artifacts).
 

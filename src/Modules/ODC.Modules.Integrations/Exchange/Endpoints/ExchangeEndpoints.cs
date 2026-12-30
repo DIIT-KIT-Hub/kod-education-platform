@@ -1,6 +1,8 @@
 using ODC.Modules.Integrations.Exchange.Commands.ConfirmImport;
+using ODC.Modules.Integrations.Exchange.Commands.MarkJobsSeen;
 using ODC.Modules.Integrations.Exchange.Commands.OrderImport;
 using ODC.Modules.Integrations.Exchange.Commands.RemoveJob;
+using ODC.Modules.Integrations.Exchange.Queries.CountUnseenJobs;
 using ODC.Modules.Integrations.Exchange.Queries.DownloadJobFile;
 using ODC.Modules.Integrations.Exchange.Queries.ExportJobProblems;
 using ODC.Modules.Integrations.Exchange.Queries.GetJob;
@@ -23,6 +25,8 @@ internal static class ExchangeEndpoints
         endpoints.MapGroup($"{ApiRoutes.Root}/jobs")
             .WithTags("Exchange")
             .MapEndpoint<ListJobsEndpoint>()
+            .MapEndpoint<CountUnseenJobsEndpoint>()
+            .MapEndpoint<MarkJobsSeenEndpoint>()
             .MapEndpoint<GetJobEndpoint>()
             .MapEndpoint<DownloadJobFileEndpoint>()
             .MapEndpoint<ExportJobProblemsEndpoint>()

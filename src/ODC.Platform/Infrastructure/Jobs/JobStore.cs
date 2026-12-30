@@ -25,17 +25,17 @@ internal sealed class JobStore(OrganizationDbContext db, IAuditLogger audit)
     private const int MaxSaves = 5;
 
     /// <summary>
-    /// Takes one job: first one whose worker died, else the longest waiting one while none of the direction runs. Two
+    /// Takes one job: first one whose worker died, else the longest waiting one while none of the lane runs. Two
     /// workers that choose different rows at once meet the unique index of the running ones.
     /// </summary>
     private const string ClaimSql = """
         WITH due AS MATERIALIZED (
             SELECT j.id
             FROM background_jobs AS j
-            WHERE j.direction = @direction
+            WHERE j.lane = @lane
               AND ((j.state = 'Running' AND j.leased_until <= clock_timestamp())
                 OR (j.state = 'Queued' AND j.next_attempt_at <= clock_timestamp() AND j.kind = ANY (@kinds)
-                    AND NOT EXISTS (SELECT 1 FROM background_jobs AS r WHERE r.direction = @direction AND r.state = 'Running')))
+                    AND NOT EXISTS (SELECT 1 FROM background_jobs AS r WHERE r.lane = @lane AND r.state = 'Running')))
             ORDER BY (j.state = 'Running') DESC, j.next_attempt_at, j.id
             LIMIT 1
             FOR UPDATE SKIP LOCKED)
@@ -71,8 +71,8 @@ internal sealed class JobStore(OrganizationDbContext db, IAuditLogger audit)
     /// </summary>
     private const string DueSql = """
         SELECT EXTRACT(EPOCH FROM COALESCE(
-            (SELECT leased_until FROM background_jobs WHERE direction = @direction AND state = 'Running'),
-            (SELECT MIN(next_attempt_at) FROM background_jobs WHERE direction = @direction AND state = 'Queued' AND kind = ANY (@kinds))) - clock_timestamp())::double precision AS "Value"
+            (SELECT leased_until FROM background_jobs WHERE lane = @lane AND state = 'Running'),
+            (SELECT MIN(next_attempt_at) FROM background_jobs WHERE lane = @lane AND state = 'Queued' AND kind = ANY (@kinds))) - clock_timestamp())::double precision AS "Value"
         """;
 
     /// <summary>
@@ -84,20 +84,20 @@ internal sealed class JobStore(OrganizationDbContext db, IAuditLogger audit)
         => db.Database.SqlQuery<DateTimeOffset>($"SELECT clock_timestamp() AS \"Value\"").SingleAsync(cancellationToken);
 
     /// <summary>
-    /// Takes one job of a direction.
+    /// Takes one job of a lane.
     /// </summary>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lane">The lane.</param>
     /// <param name="kinds">The kinds this version knows; the others wait for a worker that does.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The job, or <see langword="null"/> when none is due.</returns>
-    public async Task<BackgroundJob?> ClaimAsync(JobDirection direction, string[] kinds, CancellationToken cancellationToken)
+    public async Task<BackgroundJob?> ClaimAsync(JobLane lane, string[] kinds, CancellationToken cancellationToken)
     {
         try
         {
             var claimed = await db.Set<BackgroundJob>()
                 .FromSqlRaw(
                     ClaimSql,
-                    new NpgsqlParameter<string>("direction", direction.ToString()),
+                    new NpgsqlParameter<string>("lane", lane.ToString()),
                     new NpgsqlParameter<string[]>("kinds", kinds),
                     new NpgsqlParameter<Guid>("token", Guid.NewGuid()),
                     new NpgsqlParameter<TimeSpan>("lease", Lease))
@@ -107,7 +107,7 @@ internal sealed class JobStore(OrganizationDbContext db, IAuditLogger audit)
         }
         catch (Exception exception) when (DatabaseErrors.ViolatesUniqueIndex(exception, BackgroundJobConfiguration.RunningIndex))
         {
-            // Another worker took a job of this direction at the same moment.
+            // Another worker took a job of this lane at the same moment.
             return null;
         }
     }
@@ -146,17 +146,17 @@ internal sealed class JobStore(OrganizationDbContext db, IAuditLogger audit)
         => db.Database.ExecuteSqlRawAsync(ReleaseSql, [new NpgsqlParameter<Guid>("id", id), new NpgsqlParameter<Guid>("token", token)], cancellationToken);
 
     /// <summary>
-    /// In how long a job of a direction can be taken.
+    /// In how long a job of a lane can be taken.
     /// </summary>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lane">The lane.</param>
     /// <param name="kinds">The kinds this version knows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The time left (none when it is due), or <see langword="null"/> when nothing waits.</returns>
-    public async Task<TimeSpan?> FindDueAsync(JobDirection direction, string[] kinds, CancellationToken cancellationToken)
+    public async Task<TimeSpan?> FindDueAsync(JobLane lane, string[] kinds, CancellationToken cancellationToken)
     {
         var seconds = await db.Database.SqlQueryRaw<double?>(
                 DueSql,
-                new NpgsqlParameter<string>("direction", direction.ToString()),
+                new NpgsqlParameter<string>("lane", lane.ToString()),
                 new NpgsqlParameter<string[]>("kinds", kinds))
             .ToListAsync(cancellationToken);
         return seconds is [{ } left] ? TimeSpan.FromSeconds(Math.Max(0, left)) : null;

@@ -468,6 +468,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
 
         // The files are written and read for real: a fake would hide a value the report service does not take.
+        services.AddSingleton(World.Blobs);
         services.AddReporting();
         services.AddSingleton<SpreadsheetLane>();
         services.AddSingleton<ITableReader, LocalTableReader>();

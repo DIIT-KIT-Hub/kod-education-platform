@@ -12,8 +12,8 @@ namespace ODC.Platform.Infrastructure.Persistence.Configurations;
 internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<BackgroundJob>
 {
     /// <summary>
-    /// The index that lets one job of a direction run at a time: an organization with a long queue takes one worker's place
-    /// for its exports and one for its imports, never all of them.
+    /// The index that lets one job of a lane run at a time: an organization with a long queue takes one worker's place of each
+    /// lane, never all of them.
     /// </summary>
     public const string RunningIndex = "ix_background_jobs_running";
 
@@ -37,6 +37,7 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
     {
         builder.ToTable("background_jobs", static table =>
         {
+            table.HasCheckConstraint("ck_background_jobs_lanes", "(direction = 'Import') = (lane = 'Imports')");
             table.HasCheckConstraint("ck_background_jobs_lease", "(state = 'Running') = (lease_token IS NOT NULL) AND (lease_token IS NULL) = (leased_until IS NULL)");
             table.HasCheckConstraint("ck_background_jobs_source", "source_storage_key IS NULL OR (direction = 'Import' AND source_name IS NOT NULL AND source_size IS NOT NULL AND source_sha256 IS NOT NULL)");
             table.HasCheckConstraint("ck_background_jobs_result", "result_storage_key IS NULL OR (direction = 'Export' AND result_name IS NOT NULL AND result_type IS NOT NULL AND result_size IS NOT NULL)");
@@ -68,11 +69,11 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
             .HasDatabaseName(RequestIndex)
             .IsUnique()
             .HasFilter("request_key IS NOT NULL");
-        builder.HasIndex(static j => j.Direction, RunningIndex)
+        builder.HasIndex(static j => j.Lane, RunningIndex)
             .HasDatabaseName(RunningIndex)
             .IsUnique()
             .HasFilter("state = 'Running'");
-        builder.HasIndex(static j => new { j.Direction, j.NextAttemptAt, j.Id }, DueIndex)
+        builder.HasIndex(static j => new { j.Lane, j.NextAttemptAt, j.Id }, DueIndex)
             .HasDatabaseName(DueIndex)
             .HasFilter("state = 'Queued'");
         builder.HasIndex(static j => j.ExpiresAt, ExpiryIndex)

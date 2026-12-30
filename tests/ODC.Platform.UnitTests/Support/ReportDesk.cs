@@ -1,6 +1,8 @@
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
@@ -25,12 +27,18 @@ internal sealed class ReportDesk : IDisposable
     private readonly ServiceProvider _services = new ServiceCollection().AddMetrics().BuildServiceProvider();
 
     /// <summary>
+    /// Where the long files are made.
+    /// </summary>
+    private readonly TemporaryFolder _folder = new();
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ReportDesk"/> class.
     /// </summary>
     /// <param name="lane">The lane (the usual one when omitted).</param>
     /// <param name="organization">The name of the organization; empty: the file belongs to none.</param>
     /// <param name="person">The name of the person.</param>
-    public ReportDesk(ReportLane? lane = null, string organization = "Фонд «Приклад»", string? person = "Олена Коваль")
+    /// <param name="divided">How a long list is divided (as in the cabinet when omitted).</param>
+    public ReportDesk(ReportLane? lane = null, string organization = "Фонд «Приклад»", string? person = "Олена Коваль", ReportFileLimits? divided = null)
     {
         Lane = lane ?? new ReportLane();
         var context = new OrganizationContext();
@@ -39,13 +47,38 @@ internal sealed class ReportDesk : IDisposable
             context.Enter(new Organization(Guid.NewGuid(), "ORG", organization, "odc_org_org"), OrganizationAccess.Member);
         }
 
-        Writer = new ReportWriter(Lane, context, new Person(person), new FakeTimeProvider(Moment), new OdcMetrics(_services.GetRequiredService<IMeterFactory>()), Log);
+        Spools = new ReportSpools(new BlobStores(Options.Create(new StorageOptions { PrivateRoot = _folder.Path }), Options.Create(new S3Options()), _folder.Environment), Space);
+        Writer = new ReportWriter(
+            Lane,
+            context,
+            new Person(person),
+            new FakeTimeProvider(Moment),
+            Spools,
+            divided ?? new ReportFileLimits(),
+            Limits,
+            new OdcMetrics(_services.GetRequiredService<IMeterFactory>()),
+            Log);
     }
 
     /// <summary>
     /// Gets the lane.
     /// </summary>
     public ReportLane Lane { get; }
+
+    /// <summary>
+    /// Gets the lane of the unit of work.
+    /// </summary>
+    public ReportLimits Limits { get; } = new();
+
+    /// <summary>
+    /// Gets the disk.
+    /// </summary>
+    public TwoOrganizations.ScriptedStorageSpace Space { get; } = new();
+
+    /// <summary>
+    /// Gets what makes the temporary files.
+    /// </summary>
+    public ReportSpools Spools { get; }
 
     /// <summary>
     /// Gets the log of the service.
@@ -79,6 +112,7 @@ internal sealed class ReportDesk : IDisposable
     {
         Lane.Dispose();
         _services.Dispose();
+        _folder.Dispose();
     }
 
     /// <summary>

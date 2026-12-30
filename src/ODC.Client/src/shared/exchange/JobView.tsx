@@ -1,12 +1,8 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, CircleCheck, Download, MailCheck, Upload, X } from "lucide-react";
-import { useState } from "react";
-import { describeError } from "@/shared/api/problem";
 import type { ImportOutcome, JobDto } from "@/shared/api/schema";
 import { formatDateTime, formatNumber } from "@/shared/i18n/format";
-import { downloadFile } from "@/shared/lib/download";
 import { hasPermission, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
@@ -14,13 +10,10 @@ import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { Progress } from "@/shared/ui/Progress";
 import { StepProgress } from "@/shared/ui/StepProgress";
-import { toast } from "@/shared/ui/Toast";
 import { ImportReport } from "./ImportReport";
 import { isApplying, isUnderWay, progressOf, subjectOf } from "./jobs";
-import { jobFileUrl, jobKeys, jobProblemsUrl, jobsApi, rememberJob } from "./jobsApi";
-
-/** What a job is doing for the person now. */
-type Action = "download" | "problems" | "confirm" | "cancel";
+import { useJobActions, type JobAction } from "./useJobActions";
+import { useSeenJobs } from "./useSeenJobs";
 
 /**
  * Props of {@link JobView}.
@@ -41,6 +34,7 @@ export interface JobViewProps {
 export function JobView({ job, onAnotherFile }: JobViewProps) {
     const { t, i18n } = useLingui();
     const progress = progressOf(job);
+    useSeenJobs([job]);
     return (
         <div className={layout.stackLg}>
             {progress && (
@@ -56,85 +50,13 @@ export function JobView({ job, onAnotherFile }: JobViewProps) {
 }
 
 /**
- * The actions of a job with the one that runs: the others wait for it.
- * @param job The job.
- * @returns The running action and the actions.
- */
-function useJobActions(job: JobDto) {
-    const { t } = useLingui();
-    const queryClient = useQueryClient();
-    const [running, setRunning] = useState<Action | null>(null);
-
-    /**
-     * Runs an action; a refusal is a toast, and the job is read again: it may have moved on meanwhile.
-     * @param action The action.
-     * @param work What it does.
-     * @param failed The text of a failure the server did not explain.
-     */
-    async function run(action: Action, work: () => Promise<void>, failed: string): Promise<void> {
-        setRunning(action);
-        try {
-            await work();
-        } catch (failure) {
-            toast(describeError(failure, failed), { tone: "error" });
-            void queryClient.invalidateQueries({ queryKey: jobKeys.all });
-        }
-
-        setRunning(null);
-    }
-
-    /**
-     * Saves a file of the job.
-     * @param action Which file.
-     * @param url Its address.
-     * @param fallbackName The name to save under when the server gives none.
-     * @returns Settles when it is over.
-     */
-    function save(action: Action, url: string, fallbackName: string): Promise<void> {
-        return run(
-            action,
-            async () => {
-                const name = await downloadFile(url, fallbackName);
-                toast(t`Файл ${name} завантажено.`);
-            },
-            t`Не вдалося завантажити файл. Спробуйте ще раз.`,
-        );
-    }
-
-    return {
-        running,
-        download: () => save("download", jobFileUrl(job.id), job.fileName ?? "export"),
-        downloadProblems: () => save("problems", jobProblemsUrl(job.id), "import-errors.xlsx"),
-        confirm: () =>
-            run(
-                "confirm",
-                async () => {
-                    rememberJob(queryClient, await jobsApi.confirm(job.id));
-                    toast(t`Імпорт розпочато. Це може тривати кілька хвилин.`, { tone: "info" });
-                },
-                t`Не вдалося розпочати імпорт. Спробуйте ще раз.`,
-            ),
-        cancel: () =>
-            run(
-                "cancel",
-                async () => {
-                    await jobsApi.cancel(job.id);
-                    await queryClient.invalidateQueries({ queryKey: jobKeys.all });
-                    toast(job.direction === "Export" ? t`Експорт скасовано.` : t`Імпорт скасовано. Дані не змінено.`);
-                },
-                t`Не вдалося скасувати. Спробуйте ще раз.`,
-            ),
-    };
-}
-
-/**
  * Props of {@link CancelButton}.
  */
 interface CancelButtonProps {
     /** The job. */
     readonly job: JobDto;
     /** The action that runs. */
-    readonly running: Action | null;
+    readonly running: JobAction | null;
     /** Gives the job up. */
     readonly onCancel: () => void;
 }
@@ -243,7 +165,7 @@ function ExportStage({ job }: ExportStageProps) {
                 <Alert tone="danger" title={t`Не вдалося зробити файл`}>
                     {job.error}
                 </Alert>
-                <p>{t`Щоб спробувати ще раз, відкрийте потрібний перелік і натисніть «Експорт».`}</p>
+                <p>{t`Щоб спробувати ще раз, замовте файл знову на тій самій сторінці.`}</p>
                 <div className={layout.cluster}>
                     <SubjectLink job={job} primary />
                 </div>
@@ -255,8 +177,8 @@ function ExportStage({ job }: ExportStageProps) {
         <Card title={t`Файла немає`}>
             <p>
                 {job.state === "Cancelled"
-                    ? t`Експорт скасовано. Щоб почати знову, відкрийте потрібний перелік і натисніть «Експорт».`
-                    : t`Файл більше не доступний. Щоб отримати свіжий, відкрийте потрібний перелік і натисніть «Експорт».`}
+                    ? t`Експорт скасовано. Щоб почати знову, замовте файл на тій самій сторінці.`
+                    : t`Файл більше не доступний. Щоб отримати свіжий, замовте його знову на тій самій сторінці.`}
             </p>
             <div className={layout.cluster}>
                 <SubjectLink job={job} primary />

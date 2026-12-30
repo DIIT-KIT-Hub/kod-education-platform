@@ -102,11 +102,11 @@
 | `/documents/{id}/import/file` | `GET` |
 | `/documents/{id}/links` | `GET`, `POST` |
 | `/documents/{id}/links/{linkId}` | `DELETE` |
-| `/documents/{id}/protocol.pdf` | `GET` |
+| `/documents/{id}/protocol.pdf` | `GET`, `POST` |
 | `/documents/{id}/registration` | `GET`, `POST`, `PUT` |
 | `/documents/{id}/rejections` | `POST` |
 | `/documents/{id}/restore` | `POST` |
-| `/documents/{id}/sheet.pdf` | `GET` |
+| `/documents/{id}/sheet.pdf` | `GET`, `POST` |
 | `/documents/{id}/signatures` | `GET`, `POST` |
 | `/documents/{id}/signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/signing-session` | `POST`, `DELETE` |
@@ -189,7 +189,7 @@
 | --- | --- |
 | `/counterparties` | `GET`, `POST` |
 | `/counterparties/contacts` | `GET` |
-| `/counterparties/export` | `GET` |
+| `/counterparties/exports` | `POST` |
 | `/counterparties/import/template` | `GET` |
 | `/counterparties/options` | `GET` |
 | `/counterparties/{id}` | `GET`, `PUT`, `DELETE` |
@@ -233,7 +233,7 @@
 | `/documents/{id}/acquaintance/rounds/{roundId}/exports` | `POST` |
 | `/documents/{id}/acquaintance/rounds/{roundId}/recipients` | `POST` |
 | `/documents/{id}/acquaintance/rounds/{roundId}/reminders` | `POST` |
-| `/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf` | `GET` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf` | `GET`, `POST` |
 | `/documents/{id}/acquaintance/signature` | `POST` |
 | `/documents/{id}/acquaintance/statement` | `POST` |
 
@@ -290,7 +290,7 @@
 | `/case-files/units` | `GET` |
 | `/case-files/years` | `GET` |
 | `/case-files/{id}` | `GET`, `PUT` |
-| `/case-files/{id}/archive` | `GET` |
+| `/case-files/{id}/archive` | `POST` |
 | `/case-files/{id}/closure` | `POST` |
 | `/case-files/{id}/evidence` | `GET` |
 | `/case-files/{id}/evidence/verification` | `POST` |
@@ -539,7 +539,7 @@
 
 | Адреса | Методи |
 | --- | --- |
-| `/user-exports` | `GET`, `POST` |
+| `/user-exports` | `POST` |
 
 ## Ролі
 
@@ -599,6 +599,8 @@
 | --- | --- |
 | `/imports/{kind}` | `POST` |
 | `/jobs` | `GET` |
+| `/jobs/seen` | `POST` |
+| `/jobs/unseen` | `GET` |
 | `/jobs/{id}` | `GET`, `DELETE` |
 | `/jobs/{id}/confirmation` | `POST` |
 | `/jobs/{id}/file` | `GET` |

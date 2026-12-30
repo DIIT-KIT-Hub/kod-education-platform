@@ -20,6 +20,7 @@ using ODC.Modules.Notifications.Push.Options;
 using ODC.Modules.Notifications.Telegram.Options;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Services;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -69,6 +70,11 @@ internal sealed class TwoOrganizations : IDisposable
     /// The events of the entities <see cref="Master"/> deleted.
     /// </summary>
     private readonly DeletedEntityEvents _deleted = new();
+
+    /// <summary>
+    /// Where the long files are made.
+    /// </summary>
+    private readonly TemporaryFolder _folder = new();
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TwoOrganizations"/> class on the PostgreSQL test databases of a
@@ -211,6 +217,11 @@ internal sealed class TwoOrganizations : IDisposable
     public ScriptedStorageSpace Space { get; } = new();
 
     /// <summary>
+    /// Gets where a long file is made: a folder that goes away with the cabinet.
+    /// </summary>
+    public BlobStores Blobs => field ??= new BlobStores(Options.Create(new StorageOptions { PrivateRoot = _folder.Path }), Options.Create(new S3Options()), _folder.Environment);
+
+    /// <summary>
     /// Gets the chat changes sent to the members' pages.
     /// </summary>
     public RecordedChatEvents ChatEvents { get; } = new();
@@ -236,6 +247,7 @@ internal sealed class TwoOrganizations : IDisposable
     {
         Master.Dispose();
         Db.Dispose();
+        _folder.Dispose();
     }
 
     /// <summary>
@@ -301,6 +313,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IMediaStorage>(Storage);
         services.AddSingleton<IFileStorage>(Files);
         services.AddSingleton<IStorageSpace>(Space);
+        services.AddSingleton(Blobs);
         services.AddSingleton<IChatEvents>(ChatEvents);
         services.AddSingleton<INotificationEvents>(NotificationEvents);
         services.AddSingleton<IEmailOutbox>(Emails);

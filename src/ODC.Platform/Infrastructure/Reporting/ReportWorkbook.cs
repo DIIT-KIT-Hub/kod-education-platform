@@ -9,7 +9,8 @@ namespace ODC.Platform.Infrastructure.Reporting;
 
 /// <summary>
 /// Writes a table as an XLSX workbook (Office Open XML), part after part, so no workbook is built in memory. The first sheet
-/// holds the table alone, from its first cell on; the second one says what the file is, or how to fill it in.
+/// holds the table alone, from its first cell on (more sheets when the table is longer than a sheet of Excel); the last one
+/// says what the file is, or how to fill it in.
 /// </summary>
 internal static class ReportWorkbook
 {
@@ -17,6 +18,11 @@ internal static class ReportWorkbook
     /// The longest name of a sheet (the limit of Excel).
     /// </summary>
     private const int LongestName = 31;
+
+    /// <summary>
+    /// The beginning of the media types of the parts of a workbook.
+    /// </summary>
+    private const string PartType = "application/vnd.openxmlformats-officedocument.spreadsheetml";
 
     /// <summary>
     /// The namespace of the relationships a part names.
@@ -38,17 +44,9 @@ internal static class ReportWorkbook
     /// </summary>
     private static readonly (string Name, string Content)[] FixedParts =
     [
-        ("[Content_Types].xml", """
-            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>
-            """),
         ("_rels/.rels", """
             <?xml version="1.0" encoding="utf-8" standalone="yes"?>
             <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>
-            """),
-        ("xl/_rels/workbook.xml.rels", """
-            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
-            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>
             """),
         ("xl/styles.xml", ReportWorkbookStyles.Part()),
     ];
@@ -64,8 +62,9 @@ internal static class ReportWorkbook
     /// <param name="output">Where the file goes; it stays open.</param>
     /// <param name="table">The table.</param>
     /// <param name="origin">Where the file comes from; a file for an import says nothing of the moment and the person.</param>
+    /// <param name="sheetRows">The most rows of a sheet without its heading.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public static void Write(Stream output, ReportTable table, ReportOrigin origin, CancellationToken cancellationToken)
+    public static void Write(Stream output, ReportTable table, ReportOrigin origin, int sheetRows, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(table);
@@ -73,8 +72,9 @@ internal static class ReportWorkbook
 
         // The parts carry the moment of the report, not that of the clock: the same report gives the same bytes.
         var moment = table.IsForImport ? new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero) : TimeZoneInfo.ConvertTime(origin.Moment, KyivTime.Zone);
+        var sheets = RowRange.Divide(table.Rows, sheetRows);
         using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
-        foreach (var (name, content) in FixedParts)
+        foreach (var (name, content) in FixedParts.Prepend(("[Content_Types].xml", TypesOf(sheets.Count + 1))).Append(("xl/_rels/workbook.xml.rels", RelationshipsOf(sheets.Count + 1))))
         {
             using var part = Open(archive, name, moment);
             part.Write(Encoding.UTF8.GetBytes(content));
@@ -82,13 +82,54 @@ internal static class ReportWorkbook
 
         WritePart(archive, "docProps/core.xml", moment, xml => WriteCore(xml, table, origin));
         WritePart(archive, "docProps/app.xml", moment, xml => WriteApplication(xml, table.IsForImport ? null : origin.Organization));
-        WritePart(archive, "xl/workbook.xml", moment, xml => WriteSheets(xml, table));
-        WritePart(archive, "xl/worksheets/sheet1.xml", moment, xml => new ReportWorkbookSheet(xml).WriteTable(table, cancellationToken));
-        WritePart(archive, "xl/worksheets/sheet2.xml", moment, xml => new ReportWorkbookSheet(xml).WriteAbout(table.Title, table.IsForImport ? table.Facts : About(table, origin), table.Note));
+        WritePart(archive, "xl/workbook.xml", moment, xml => WriteSheets(xml, table, sheets));
+        for (var i = 0; i < sheets.Count; i++)
+        {
+            var isFirst = i == 0;
+            var part = table with { Rows = sheets[i] };
+            WritePart(archive, SheetOf(i + 1), moment, xml => new ReportWorkbookSheet(xml).WriteTable(part, isFirst, cancellationToken));
+        }
+
+        WritePart(archive, SheetOf(sheets.Count + 1), moment, xml => new ReportWorkbookSheet(xml).WriteAbout(table.Title, table.IsForImport ? table.Facts : About(table, origin), table.Note));
     }
 
     /// <summary>
-    /// What the second sheet says about a file.
+    /// The part of a sheet.
+    /// </summary>
+    /// <param name="number">The number of the sheet, from one.</param>
+    /// <returns>Its name in the package.</returns>
+    private static string SheetOf(int number) => string.Create(CultureInfo.InvariantCulture, $"xl/worksheets/sheet{number}.xml");
+
+    /// <summary>
+    /// The part that tells what every part is.
+    /// </summary>
+    /// <param name="sheets">How many sheets there are.</param>
+    /// <returns>The part.</returns>
+    private static string TypesOf(int sheets)
+    {
+        var worksheets = string.Concat(Enumerable.Range(1, sheets).Select(static number => $"""<Override PartName="/{SheetOf(number)}" ContentType="{PartType}.worksheet+xml"/>"""));
+        return $"""
+            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="{PartType}.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="{PartType}.styles+xml"/>{worksheets}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>
+            """;
+    }
+
+    /// <summary>
+    /// The part that leads from the workbook to its sheets and styles.
+    /// </summary>
+    /// <param name="sheets">How many sheets there are.</param>
+    /// <returns>The part.</returns>
+    private static string RelationshipsOf(int sheets)
+    {
+        var worksheets = string.Concat(Enumerable.Range(1, sheets).Select(static number => string.Create(CultureInfo.InvariantCulture, $"""<Relationship Id="rId{number}" Type="{RelationshipNamespace}/worksheet" Target="worksheets/sheet{number}.xml"/>""")));
+        return string.Create(CultureInfo.InvariantCulture, $"""
+            <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{worksheets}<Relationship Id="rId{sheets + 1}" Type="{RelationshipNamespace}/styles" Target="styles.xml"/></Relationships>
+            """);
+    }
+
+    /// <summary>
+    /// What the last sheet says about a file.
     /// </summary>
     /// <param name="table">The table.</param>
     /// <param name="origin">Where the file comes from.</param>
@@ -147,9 +188,13 @@ internal static class ReportWorkbook
     /// </summary>
     /// <param name="xml">The part.</param>
     /// <param name="table">The table.</param>
-    private static void WriteSheets(XmlWriter xml, ReportTable table)
+    /// <param name="sheets">The rows of each sheet.</param>
+    private static void WriteSheets(XmlWriter xml, ReportTable table, IReadOnlyList<IReadOnlyList<IReadOnlyList<object?>>> sheets)
     {
         var name = NameOf(table.Title);
+        List<string> names = sheets.Count == 1
+            ? [name]
+            : [.. sheets.Select((_, index) => string.Create(CultureInfo.InvariantCulture, $"{index + 1}. {name}")).Select(static numbered => numbered.Length > LongestName ? numbered[..LongestName].TrimEnd(' ', '\'') : numbered)];
         var about = table.IsForImport ? Texts.In("report", "Інструкція") : Texts.In("report", "Про файл");
         if (string.Equals(name, about, StringComparison.OrdinalIgnoreCase))
         {
@@ -158,31 +203,45 @@ internal static class ReportWorkbook
 
         xml.WriteStartElement("workbook", ReportWorkbookSheet.Namespace);
         xml.WriteStartElement("sheets", ReportWorkbookSheet.Namespace);
-        WriteSheet(name, "1");
-        WriteSheet(about, "2");
+        for (var i = 0; i < names.Count; i++)
+        {
+            WriteSheet(names[i], i + 1);
+        }
+
+        WriteSheet(about, names.Count + 1);
         xml.WriteEndElement();
         xml.WriteStartElement("definedNames", ReportWorkbookSheet.Namespace);
-        var sheet = $"'{name.Replace("'", "''", StringComparison.Ordinal)}'";
         var last = ReportWorkbookSheet.ColumnOf(table.Columns.Count);
-        WriteName("_xlnm._FilterDatabase", string.Create(CultureInfo.InvariantCulture, $"{sheet}!$A$1:${last}${table.Rows.Count + 1}"), isHidden: true);
-        WriteName("_xlnm.Print_Titles", $"{sheet}!$1:$1", isHidden: false);
+        for (var i = 0; i < names.Count; i++)
+        {
+            var range = string.Create(CultureInfo.InvariantCulture, $"{Quoted(names[i])}!$A$1:${last}${sheets[i].Count + 1}");
+            WriteName("_xlnm._FilterDatabase", i, range, isHidden: true);
+        }
+
+        for (var i = 0; i < names.Count; i++)
+        {
+            WriteName("_xlnm.Print_Titles", i, $"{Quoted(names[i])}!$1:$1", isHidden: false);
+        }
+
         xml.WriteEndElement();
         xml.WriteEndElement();
 
-        void WriteSheet(string title, string number)
+        static string Quoted(string sheet) => $"'{sheet.Replace("'", "''", StringComparison.Ordinal)}'";
+
+        void WriteSheet(string title, int number)
         {
             xml.WriteStartElement("sheet", ReportWorkbookSheet.Namespace);
             xml.WriteAttributeString("name", title);
-            xml.WriteAttributeString("sheetId", number);
-            xml.WriteAttributeString("r", "id", RelationshipNamespace, $"rId{number}");
+            xml.WriteAttributeString("sheetId", XmlConvert.ToString(number));
+            xml.WriteAttributeString("r", "id", RelationshipNamespace, $"rId{XmlConvert.ToString(number)}");
             xml.WriteEndElement();
         }
 
-        void WriteName(string title, string range, bool isHidden)
+        void WriteName(string title, int sheet, string range, bool isHidden)
         {
             xml.WriteStartElement("definedName", ReportWorkbookSheet.Namespace);
             xml.WriteAttributeString("name", title);
-            xml.WriteAttributeString("localSheetId", "0");
+            xml.WriteAttributeString("localSheetId", XmlConvert.ToString(sheet));
             if (isHidden)
             {
                 xml.WriteAttributeString("hidden", "1");

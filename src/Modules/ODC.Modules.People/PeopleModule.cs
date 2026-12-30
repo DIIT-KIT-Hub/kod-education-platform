@@ -43,6 +43,7 @@ public sealed class PeopleModule : IModule
         services.AddScoped<UnfinishedAccounts>();
         services.AddImportJob<UserImportJob>(UserImportJob.Kind);
         services.AddReportJob<ExportUsersQuery>("people.users");
+        services.AddScoped<IReportOrderCheck<ExportUsersQuery>, ExportUsersCheck>();
     }
 
     /// <inheritdoc />

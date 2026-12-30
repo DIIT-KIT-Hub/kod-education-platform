@@ -17,10 +17,9 @@ namespace ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="report">The report.</param>
-/// <param name="limits">How many rows a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ExportAppealReportHandler(OrganizationDbContext db, AppealReport report, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
+internal sealed class ExportAppealReportHandler(OrganizationDbContext db, AppealReport report, ReportExports exports, IAuditLogger audit)
     : IRequestHandler<ExportAppealReportQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -28,13 +27,37 @@ internal sealed class ExportAppealReportHandler(OrganizationDbContext db, Appeal
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var built = await ModelRules.InSnapshotAsync(db, token => report.BuildAsync(request.From, request.To, token), cancellationToken);
-        if (!built.IsSuccess)
-        {
-            return built.Error;
-        }
+        var received = 0;
+        return await exports.MakeAsync(
+            db,
+            request.Format,
+            "appeals",
+            async (rows, token) =>
+            {
+                var built = await report.BuildAsync(request.From, request.To, token);
+                if (!built.IsSuccess)
+                {
+                    return built.Error;
+                }
 
+                received = built.Value.Total.Received;
+                return Compose(built.Value, request, rows);
+            },
+            _ => audit.Add(
+                AuditActions.AppealReportExported,
+                details: string.Create(CultureInfo.InvariantCulture, $"період: {request.From:dd.MM.yyyy}–{request.To:dd.MM.yyyy}; звернень: {received}; формат: {request.Format}")),
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Lays the report out as a table.
+    /// </summary>
+    /// <param name="report">The report.</param>
+    /// <param name="request">The period.</param>
+    /// <param name="rows">Takes the rows.</param>
+    /// <returns>The table.</returns>
+    private static ReportTable Compose(AppealReportDto report, ExportAppealReportQuery request, ReportRows rows)
+    {
         ReportColumn[] columns =
         [
             new(Texts.T("Розріз"), Weight: 1.5),
@@ -46,33 +69,19 @@ internal sealed class ExportAppealReportHandler(OrganizationDbContext db, Appeal
             new(Texts.T("З них прострочено"), ReportColumnKind.Number),
             new(Texts.T("Без розгляду"), ReportColumnKind.Number),
         ];
-        var total = built.Value.Total;
-        List<IReadOnlyList<object?>> lines = [LineOf(total.Name, total)];
-        lines.Add([Texts.T("Колективних"), null, built.Value.Collective, null, null, null, null, null]);
-        lines.Add([Texts.T("Повторних"), null, built.Value.Repeated, null, null, null, null, null]);
-        foreach (var section in built.Value.Sections)
+        rows.Add(LineOf(report.Total.Name, report.Total));
+        rows.Add([Texts.T("Колективних"), null, report.Collective, null, null, null, null, null]);
+        rows.Add([Texts.T("Повторних"), null, report.Repeated, null, null, null, null, null]);
+        foreach (var section in report.Sections)
         {
-            lines.AddRange(section.Rows.Select(r => LineOf(section.Name, r)));
-        }
-
-        var max = limits.RowsOf(request.Format);
-        if (lines.Count > max)
-        {
-            return ReportRowLimits.TooLarge(max);
+            foreach (var row in section.Rows)
+            {
+                rows.Add(LineOf(section.Name, row));
+            }
         }
 
         var facts = new ReportFactList().AddPeriod(Texts.T("Зареєстровано"), request.From, request.To).Items;
-        var file = await writer.WriteAsync(new ReportTable(Texts.T("Звернення громадян"), columns, lines, facts), request.Format, "appeals", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(
-            AuditActions.AppealReportExported,
-            details: string.Create(CultureInfo.InvariantCulture, $"період: {request.From:dd.MM.yyyy}–{request.To:dd.MM.yyyy}; звернень: {total.Received}; формат: {request.Format}"));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return new ReportTable(Texts.T("Звернення громадян"), columns, rows, facts);
     }
 
     /// <summary>

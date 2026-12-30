@@ -16,7 +16,7 @@ using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Queries.GetLongTermCop
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
 using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
-using ODC.Modules.Documents.CaseFiles.Queries.DownloadCaseArchive;
+using ODC.Modules.Documents.CaseFiles.Queries.ExportCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -364,9 +364,7 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
         var (files, _) = await Member(Keeper).Get<EvidenceFiles>().ListAsync(await CaseAsync(id), Token);
         Assert.DoesNotContain(files, f => f.StorageKey == row.StorageKey);
 
-        using var content = new MemoryStream();
-        await (await Member(Keeper).SendAsync(new DownloadCaseArchiveQuery(id))).Ok().WriteAsync(content, Token);
-        content.Position = 0;
+        await using var content = (await Member(Keeper).SendAsync(new ExportCaseArchiveQuery(id))).Ok().Content;
         await using var zip = new ZipArchive(content, ZipArchiveMode.Read);
         Assert.Contains(zip.Entries, static e => e.FullName.EndsWith("/long-term/copies.json", StringComparison.Ordinal));
         Assert.Contains(zip.Entries, e => e.FullName.Contains("/long-term/01_", StringComparison.Ordinal) && e.Length == row.Size);

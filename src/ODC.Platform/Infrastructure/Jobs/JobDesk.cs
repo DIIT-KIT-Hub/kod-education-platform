@@ -90,6 +90,12 @@ internal sealed partial class JobDesk(
         }
     }
 
+    /// <summary>
+    /// Gets those of them that ended and were not seen yet.
+    /// </summary>
+    private IQueryable<BackgroundJob> Unseen
+        => Own.Where(static j => j.SeenAt == null && (j.State == JobState.Succeeded || j.State == JobState.Failed || j.State == JobState.AwaitingConfirmation));
+
     /// <inheritdoc />
     public async Task<PagedResult<JobDto>> ListAsync(JobDirection? direction, PageRequest page, CancellationToken cancellationToken)
     {
@@ -108,6 +114,18 @@ internal sealed partial class JobDesk(
     {
         var job = await Own.AsNoTracking().FirstOrDefaultAsync(j => j.Id == id, cancellationToken);
         return job is null ? Error.NotFound() : await DescribeAsync(job, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<int> CountUnseenAsync(JobDirection direction, CancellationToken cancellationToken)
+        => Unseen.CountAsync(j => j.Direction == direction, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task MarkSeenAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+        DateTimeOffset? now = await store.NowAsync(cancellationToken);
+        await Unseen.Where(j => ids.Contains(j.Id)).ExecuteUpdateAsync(s => s.SetProperty(static j => j.SeenAt, now), cancellationToken);
     }
 
     /// <inheritdoc />

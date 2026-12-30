@@ -1,10 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUserRef, type Schemas } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { renderPage } from "@/test/render";
-import { file, mockApi, problem } from "@/test/server";
+import { mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { fileSha256, makeRound } from "@/features/documents/testing/acquaintance";
 import { AcquaintanceSheetPage } from "./AcquaintanceSheetPage";
@@ -131,10 +130,7 @@ describe("AcquaintanceSheetPage", () => {
     });
 
     it("filters by the state and exports what it shows", async () => {
-        const saved = captureDownloads();
-        const exported = mockApi("post", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", () =>
-            file("acquaintance-2026.xlsx"),
-        );
+        const exported = mockApi("post", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", makeOrdered);
         const { user, lists } = show();
         await screen.findByRole("cell", { name: "Коваленко Марія Андріївна" });
 
@@ -142,8 +138,13 @@ describe("AcquaintanceSheetPage", () => {
         await waitFor(() => expect(lists.at(-1)?.query.get("state")).toBe("Pending"));
         await exportAs(user, "Excel");
 
-        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["acquaintance-2026.xlsx"]));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
         expect(exported[0]?.body).toEqual({ format: "Xlsx", state: "Pending" });
+
+        const sheets = mockApi("post", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf", makeOrdered);
+        await user.click(screen.getByRole("button", { name: "Підготувати PDF" }));
+        await waitFor(() => expect(sheets).toHaveLength(1));
+        expect(Object.fromEntries(sheets[0]?.query ?? [])).toEqual({ state: "Pending" });
     });
 
     it("prints the PDF of the round", async () => {

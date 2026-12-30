@@ -1,10 +1,9 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { captureDownloads } from "@/test/downloads";
 import type { Schemas } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { renderPage } from "@/test/render";
-import { file, mockApi } from "@/test/server";
+import { mockApi } from "@/test/server";
 import { AppealReportPage } from "./AppealReportPage";
 
 /** The figures of a row. */
@@ -30,9 +29,8 @@ const report: Schemas["AppealReportDto"] = {
 
 describe("AppealReportPage", () => {
     it("shows the figures and the breakdowns, and exports them", async () => {
-        const saved = captureDownloads();
         const calls = mockApi("get", "/api/v1/appeals/report", report);
-        const exported = mockApi("post", "/api/v1/appeals/report-exports", () => file("appeals-2026.xlsx"));
+        const exported = mockApi("post", "/api/v1/appeals/report-exports", makeOrdered);
         const { user } = renderPage(<AppealReportPage />, {
             path: "/appeals/report",
             url: "/appeals/report?from=2026-01-01&to=2026-06-30",
@@ -44,7 +42,7 @@ describe("AppealReportPage", () => {
         expect(calls[0]?.query.get("from")).toBe("2026-01-01");
 
         await exportAs(user, "Excel");
-        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["appeals-2026.xlsx"]));
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
         expect(exported[0]?.body).toEqual({ format: "Xlsx", from: "2026-01-01", to: "2026-06-30" });
     });
 

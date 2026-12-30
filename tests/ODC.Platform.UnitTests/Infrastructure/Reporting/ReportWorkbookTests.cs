@@ -72,6 +72,25 @@ public sealed class ReportWorkbookTests
     }
 
     [Fact]
+    public async Task A_list_longer_than_a_sheet_goes_on_on_the_next_ones()
+    {
+        using var desk = new ReportDesk(divided: new ReportFileLimits(SheetRows: 4));
+
+        using var workbook = Open(await desk.WriteAsync(ReportSamples.Register(10), ReportFormat.Xlsx));
+
+        Assert.Equal(["1. Реєстр документів", "2. Реєстр документів", "3. Реєстр документів", "Про файл"], workbook.Worksheets.Select(static s => s.Name));
+        Assert.Equal([5, 5, 3], workbook.Worksheets.Take(3).Select(static s => s.LastRowUsed()!.RowNumber()));
+        Assert.All(workbook.Worksheets.Take(3), static sheet =>
+        {
+            Assert.Equal("Номер", sheet.Cell("A1").GetText());
+            Assert.Equal(1, sheet.SheetView.SplitRow);
+            Assert.Equal((1, 1), (sheet.PageSetup.FirstRowToRepeatAtTop, sheet.PageSetup.LastRowToRepeatAtTop));
+            Assert.Equal($"A1:H{sheet.LastRowUsed()!.RowNumber()}", sheet.AutoFilter.Range.RangeAddress.ToString());
+        });
+        Assert.Equal(("2026/000005", "2026/000010"), (workbook.Worksheet(2).Cell("A2").GetText(), workbook.Worksheet(3).Cell("A3").GetText()));
+    }
+
+    [Fact]
     public async Task A_template_is_read_by_the_import_and_names_nobody()
     {
         using var desk = new ReportDesk();

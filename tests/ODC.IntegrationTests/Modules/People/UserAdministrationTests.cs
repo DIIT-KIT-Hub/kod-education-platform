@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.ListUsers;
@@ -56,9 +57,7 @@ public sealed class UserAdministrationTests(OdcApplication app)
         var narrowed = await admin.PostAsync<PagedResult<UserListItemDto>>("/o/FUND/api/v1/users/searches", new UserSearchRequestDto(number, Search: "nobody"));
         Assert.Empty(narrowed.Items);
 
-        using var export = await admin.PostAsync("/o/FUND/api/v1/user-exports", new UserExportRequestDto(number, ReportFormat.Csv));
-        await ApiClient.ExpectAsync(export, HttpStatusCode.OK);
-        var rows = await export.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var rows = Encoding.UTF8.GetString(await JobFiles.ExportAsync(admin, "/o/FUND/api/v1/user-exports", new UserExportRequestDto(ReportFormat.Csv, number)));
         Assert.Contains(email, rows, StringComparison.Ordinal);
         Assert.DoesNotContain(Demo.FundHead, rows, StringComparison.Ordinal);
 
@@ -68,12 +67,10 @@ public sealed class UserAdministrationTests(OdcApplication app)
 
         using var refused = await hr.PostAsync("/api/v1/users/searches", new UserSearchRequestDto(number));
         Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
-        using var refusedExport = await hr.PostAsync("/api/v1/user-exports", new UserExportRequestDto(number, ReportFormat.Csv));
+        using var refusedExport = await hr.PostAsync("/api/v1/user-exports", new UserExportRequestDto(ReportFormat.Csv, number));
         Assert.Equal(HttpStatusCode.Forbidden, refusedExport.StatusCode);
         using var empty = await admin.PostAsync("/api/v1/users/searches", JsonSerializer.SerializeToElement(new { page = 1 }));
         Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
-        using var emptyExport = await admin.PostAsync("/api/v1/user-exports", JsonSerializer.SerializeToElement(new { format = "Csv" }));
-        Assert.Equal(HttpStatusCode.BadRequest, emptyExport.StatusCode);
     }
 
     [Fact]

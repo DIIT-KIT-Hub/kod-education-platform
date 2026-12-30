@@ -22,8 +22,8 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                The file downloads by itself as soon as it is ready. To change the data and bring it back to the cabinet, choose Excel or
-                CSV.
+                Download the finished file on the <Ui>Files and imports</Ui> page. To change the data and bring it back to the cabinet,
+                choose Excel or CSV.
             </p>
             <h2>All users</h2>
             <p>

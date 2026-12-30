@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.CaseFiles.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
+using ODC.Modules.Documents.CaseFiles.Queries.ExportCaseArchive;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
@@ -22,6 +24,8 @@ internal static class CaseFileServices
         services.AddScoped<LegalHolds>();
         services.AddScoped<DestructionActDesk>();
         services.AddScoped<CaseArchive>();
+        services.AddReportJob<ExportCaseArchiveQuery>("documents.case-archive", format: "Zip");
+        services.AddScoped<IReportOrderCheck<ExportCaseArchiveQuery>, ExportCaseArchiveCheck>();
 
         services.AddOptions<CaseFileOptions>().BindConfiguration(CaseFileOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddSingleton<DestructionSignal>();

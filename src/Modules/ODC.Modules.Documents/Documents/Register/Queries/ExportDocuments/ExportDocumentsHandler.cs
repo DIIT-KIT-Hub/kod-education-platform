@@ -26,15 +26,13 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="db">The organization's database.</param>
 /// <param name="register">The filters of the register.</param>
 /// <param name="visibility">Why the user sees documents (a guest exports nothing).</param>
-/// <param name="limits">How many documents a file takes.</param>
-/// <param name="writer">Writes the file.</param>
+/// <param name="exports">Reads the list part by part and makes the file.</param>
 /// <param name="audit">The audit logger.</param>
 internal sealed class ExportDocumentsHandler(
     OrganizationDbContext db,
     DocumentRegister register,
     DocumentVisibility visibility,
-    ReportLimits limits,
-    IReportWriter writer,
+    ReportExports exports,
     IAuditLogger audit) : IRequestHandler<ExportDocumentsQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
@@ -46,23 +44,13 @@ internal sealed class ExportDocumentsHandler(
             return DocumentRegister.NotForGuests();
         }
 
-        // Everything is read first, at one moment; the file is written after the read ended.
-        var max = limits.RowsOf(request.Format);
-        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request.Filter, max, token), cancellationToken);
-        if (!table.IsSuccess)
-        {
-            return table.Error;
-        }
-
-        var file = await writer.WriteAsync(table.Value, request.Format, "documents", cancellationToken);
-        if (!file.IsSuccess)
-        {
-            return file.Error;
-        }
-
-        audit.Add(AuditActions.DocumentsExported, details: Describe(request, table.Value.Rows.Count));
-        await db.SaveChangesAsync(cancellationToken);
-        return file;
+        return await exports.MakeAsync(
+            db,
+            request.Format,
+            "documents",
+            (rows, token) => ReadAsync(request, rows, token),
+            count => audit.Add(AuditActions.DocumentsExported, details: Describe(request, count)),
+            cancellationToken);
     }
 
     /// <summary>
@@ -137,25 +125,65 @@ internal sealed class ExportDocumentsHandler(
     };
 
     /// <summary>
+    /// The columns of the file.
+    /// </summary>
+    /// <returns>The columns.</returns>
+    private static ReportColumn[] Columns() =>
+    [
+        new(Texts.T("Номер"), ReportColumnKind.Code),
+        new(Texts.T("Назва"), Weight: 2),
+        new(Texts.T("Вид документа")),
+        new(Texts.T("Статус")),
+        new(Texts.T("Автор")),
+        new(Texts.T("Підрозділ"), IsDetail: true),
+        new(Texts.T("Створено"), ReportColumnKind.Moment),
+        new(Texts.T("Надіслано на підписання"), ReportColumnKind.Moment, IsDetail: true),
+        new(Texts.T("Завершено"), ReportColumnKind.Moment, IsDetail: true),
+        new(Texts.T("Строк"), ReportColumnKind.Moment),
+        new(Texts.T("Учасники"), Weight: 2),
+        new(Texts.T("Поля"), Weight: 2, IsDetail: true),
+        new(Texts.T("Теги"), IsDetail: true),
+        new(Texts.T("Контрагенти"), IsDetail: true),
+        new(Texts.T("Додатків"), ReportColumnKind.Number, IsDetail: true),
+        new(Texts.T("Походження"), IsDetail: true),
+    ];
+
+    /// <summary>
     /// Reads the documents of the file.
     /// </summary>
-    /// <param name="filter">The filters and the sorting of the register.</param>
-    /// <param name="max">The most documents of the file.</param>
+    /// <param name="request">The filters and the sorting of the register, and the format.</param>
+    /// <param name="rows">Takes the rows.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The table, or why there is none.</returns>
-    private async Task<Result<ReportTable>> ReadAsync(ListDocumentsQuery filter, int max, CancellationToken cancellationToken)
+    private async Task<Result<ReportTable>> ReadAsync(ExportDocumentsQuery request, ReportRows rows, CancellationToken cancellationToken)
     {
+        var filter = request.Filter;
         var found = await register.FindAsync(filter, cancellationToken);
         if (!found.IsSuccess)
         {
             return found.Error;
         }
 
-        // One row more than the file takes tells that there are too many, without counting them all.
-        var withheld = found.Value.Withheld;
+        var keys = found.Value.Documents.Select(static d => d.Id);
+        var tooLong = await exports.ReadInPartsAsync(keys, request.Format, (part, token) => AddAsync(part, found.Value.Withheld, rows, token), cancellationToken);
+        return tooLong is not null
+            ? tooLong
+            : new ReportTable(Texts.T("Документи"), Columns(), rows, await GetFactsAsync(filter, rows.Count > 0, cancellationToken));
+    }
+
+    /// <summary>
+    /// Adds the rows of some documents in their order.
+    /// </summary>
+    /// <param name="ids">The documents.</param>
+    /// <param name="withheld">Those the user sees as they were sent.</param>
+    /// <param name="rows">Takes the rows.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>A task.</returns>
+    private async Task AddAsync(Guid[] ids, IQueryable<Guid> withheld, ReportRows rows, CancellationToken cancellationToken)
+    {
         var all = db.Documents;
-        var documents = await found.Value.Documents
-            .Take(max + 1)
+        var documents = await db.Documents.AsNoTracking()
+            .Where(d => ids.Contains(d.Id))
             .Select(d => new
             {
                 d.Id,
@@ -180,14 +208,9 @@ internal sealed class ExportDocumentsHandler(
                 // Whoever sees the document as it was sent is not told of the annexes its author is adding.
                 Annexes = withheld.Contains(d.Id) ? all.Count(a => a.PackageId == d.Id && a.SubmittedAt != null) : d.AnnexCount,
             })
-            .ToListAsync(cancellationToken);
-        if (documents.Count > max)
-        {
-            return ReportRowLimits.TooLarge(max);
-        }
-
-        var current = documents.Where(static d => !d.IsWithheld).Select(static d => d.Id).ToList();
-        var corrected = documents.Where(static d => d.IsWithheld).Select(static d => d.Id).ToList();
+            .ToDictionaryAsync(static d => d.Id, cancellationToken);
+        var current = documents.Values.Where(static d => !d.IsWithheld).Select(static d => d.Id).ToList();
+        var corrected = documents.Values.Where(static d => d.IsWithheld).Select(static d => d.Id).ToList();
         var routes = await db.DocumentSigners.AsNoTracking()
             .Where(s => current.Contains(s.DocumentId))
             .OrderBy(static s => s.Order)
@@ -226,48 +249,30 @@ internal sealed class ExportDocumentsHandler(
                 .Where(v => corrected.Contains(v.DocumentId))
                 .Select(static v => new { v.DocumentId, v.Fields })
                 .ToDictionaryAsync(static v => v.DocumentId, static v => v.Fields, cancellationToken);
-        var tags = await register.GetTagsAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
-        var counterparties = await register.GetCounterpartiesAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
+        var tags = await register.GetTagsAsync(ids, withheld, cancellationToken);
+        var counterparties = await register.GetCounterpartiesAsync(ids, withheld, cancellationToken);
         var participants = routes.ToLookup(static s => s.DocumentId, static s => s.Actor is null ? $"{s.Name} — {DocumentNames.Of(s.Status)}" : $"{s.Name} — {DocumentNames.Of(s.Status)} ({s.Actor})");
-        ReportColumn[] columns =
-        [
-            new(Texts.T("Номер"), ReportColumnKind.Code),
-            new(Texts.T("Назва"), Weight: 2),
-            new(Texts.T("Вид документа")),
-            new(Texts.T("Статус")),
-            new(Texts.T("Автор")),
-            new(Texts.T("Підрозділ"), IsDetail: true),
-            new(Texts.T("Створено"), ReportColumnKind.Moment),
-            new(Texts.T("Надіслано на підписання"), ReportColumnKind.Moment, IsDetail: true),
-            new(Texts.T("Завершено"), ReportColumnKind.Moment, IsDetail: true),
-            new(Texts.T("Строк"), ReportColumnKind.Moment),
-            new(Texts.T("Учасники"), Weight: 2),
-            new(Texts.T("Поля"), Weight: 2, IsDetail: true),
-            new(Texts.T("Теги"), IsDetail: true),
-            new(Texts.T("Контрагенти"), IsDetail: true),
-            new(Texts.T("Додатків"), ReportColumnKind.Number, IsDetail: true),
-            new(Texts.T("Походження"), IsDetail: true),
-        ];
-        var rows = documents.ConvertAll(IReadOnlyList<object?> (d) =>
-        [
-            d.RegistrationNumber,
-            d.Title,
-            DocumentTypeNames.Display(d.TypeName, d.IsBuiltInType),
-            DocumentNames.Of(d.Status),
-            d.Author,
-            d.Unit,
-            d.CreatedAt,
-            d.SubmittedAt,
-            d.CompletedAt,
-            d.DueAt,
-            string.Join("; ", participants[d.Id]),
-            FieldsOf(d.IsWithheld ? sentFields.GetValueOrDefault(d.Id) : d.Fields),
-            string.Join(", ", tags[d.Id]),
-            string.Join("; ", counterparties[d.Id]),
-            d.Annexes,
-            NameOf(d.Origin),
-        ]);
-        return new ReportTable(Texts.T("Документи"), columns, rows, await GetFactsAsync(filter, rows.Count > 0, cancellationToken));
+        foreach (var d in ids.Select(id => documents[id]))
+        {
+            rows.Add([
+                d.RegistrationNumber,
+                d.Title,
+                DocumentTypeNames.Display(d.TypeName, d.IsBuiltInType),
+                DocumentNames.Of(d.Status),
+                d.Author,
+                d.Unit,
+                d.CreatedAt,
+                d.SubmittedAt,
+                d.CompletedAt,
+                d.DueAt,
+                string.Join("; ", participants[d.Id]),
+                FieldsOf(d.IsWithheld ? sentFields.GetValueOrDefault(d.Id) : d.Fields),
+                string.Join(", ", tags[d.Id]),
+                string.Join("; ", counterparties[d.Id]),
+                d.Annexes,
+                NameOf(d.Origin),
+            ]);
+        }
     }
 
     /// <summary>

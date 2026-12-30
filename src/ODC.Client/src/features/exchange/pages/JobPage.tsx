@@ -17,7 +17,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 
 /** How the formats of an exported file are called. */
-const formatNames: Readonly<Record<string, string>> = { Xlsx: "Excel", Csv: "CSV", Pdf: "PDF" };
+const formatNames: Readonly<Record<string, string>> = { Xlsx: "Excel", Csv: "CSV", Pdf: "PDF", Zip: "ZIP" };
 
 /**
  * One export or import: how far it came, its file or its report, and what the person can do next.

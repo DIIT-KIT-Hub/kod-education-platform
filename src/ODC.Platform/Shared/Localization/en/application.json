@@ -290,5 +290,6 @@
   "Повідомлення українською": "Message in Ukrainian",
   "Повідомлення англійською": "Message in English",
   "Версія обслуговування": "Version of the maintenance",
-  "Зараз обслуговування не триває, тому кабінет і так працює для всіх.": "No maintenance is under way, so the cabinet already works for everybody."
+  "Зараз обслуговування не триває, тому кабінет і так працює для всіх.": "No maintenance is under way, so the cabinet already works for everybody.",
+  "Один із файлів справи пошкоджено, тому архівний пакет не зроблено. Зверніться до адміністратора кабінету.": "One of the documents in this file is damaged, so the archive package was not made. Contact the administrator of the cabinet."
 }

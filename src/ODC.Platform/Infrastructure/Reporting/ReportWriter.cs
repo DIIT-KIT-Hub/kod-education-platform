@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Files;
@@ -12,12 +13,16 @@ namespace ODC.Platform.Infrastructure.Reporting;
 
 /// <summary>
 /// The report service: names the organization of the unit of work, the person and the moment, takes a turn of the lane and has
-/// the file written in the format asked for.
+/// the file written in the format asked for. A long export takes no turn: one is made at a time anyway, and it would keep the
+/// place of the short ones for minutes.
 /// </summary>
 /// <param name="lane">The lane of this process.</param>
 /// <param name="organization">The organization of the unit of work.</param>
 /// <param name="currentUser">Who asks for the file.</param>
 /// <param name="timeProvider">The clock.</param>
+/// <param name="spools">Keeps on the disk what is too large for the memory.</param>
+/// <param name="divided">How a long list is divided.</param>
+/// <param name="limits">The lane of the unit of work.</param>
 /// <param name="metrics">Counts the files.</param>
 /// <param name="logger">The logger.</param>
 internal sealed partial class ReportWriter(
@@ -25,6 +30,9 @@ internal sealed partial class ReportWriter(
     OrganizationContext organization,
     ICurrentUser currentUser,
     TimeProvider timeProvider,
+    ReportSpools spools,
+    ReportFileLimits divided,
+    ReportLimits limits,
     OdcMetrics metrics,
     ILogger<ReportWriter> logger) : IReportWriter
 {
@@ -32,6 +40,29 @@ internal sealed partial class ReportWriter(
     /// The error code of a server that writes as many files as it may.
     /// </summary>
     internal const string BusyCode = "report_busy";
+
+    /// <inheritdoc />
+    public ReportRows NewRows() => new(spools.New);
+
+    /// <inheritdoc />
+    public async Task<DownloadableFile> PackAsync(string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileName);
+        ArgumentNullException.ThrowIfNull(write);
+        var content = new ReportContent(spools.New);
+        try
+        {
+            await write(content, cancellationToken);
+            content.Complete();
+        }
+        catch
+        {
+            await content.DisposeAsync();
+            throw;
+        }
+
+        return new DownloadableFile(content, fileName, "application/zip");
+    }
 
     /// <inheritdoc />
     public Task<Result<DownloadableFile>> WriteAsync(ReportTable table, ReportFormat format, string name, CancellationToken cancellationToken)
@@ -44,13 +75,31 @@ internal sealed partial class ReportWriter(
         var file = table.IsForImport
             ? name
             : string.Create(CultureInfo.InvariantCulture, $"{name}-{TimeZoneInfo.ConvertTime(origin.Moment, KyivTime.Zone):yyyyMMdd-HHmm}");
-        return format switch
+        var (extension, mediaType) = format switch
         {
-            ReportFormat.Xlsx => MakeAsync(format, $"{file}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", table.Rows.Count, output => ReportWorkbook.Write(output, table, origin, cancellationToken), cancellationToken),
-            ReportFormat.Csv => MakeAsync(format, $"{file}.csv", "text/csv; charset=utf-8", table.Rows.Count, output => ReportCsv.Write(output, table, cancellationToken), cancellationToken),
-            ReportFormat.Pdf => MakeAsync(format, $"{file}.pdf", "application/pdf", table.Rows.Count, output => ReportPdf.Write(output, table, origin, cancellationToken), cancellationToken),
+            ReportFormat.Xlsx => ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+            ReportFormat.Csv => ("csv", "text/csv; charset=utf-8"),
+            ReportFormat.Pdf => ("pdf", "application/pdf"),
             _ => throw new ArgumentOutOfRangeException(nameof(format), format, "There is no such format."),
         };
+        var parts = RowRange.Divide(table.Rows, divided.RowsOf(format));
+        return parts.Count == 1
+            ? MakeAsync(format, $"{file}.{extension}", mediaType, table.Rows.Count, output => Write(output, table, format, origin, cancellationToken), cancellationToken)
+            : MakeAsync(format, $"{file}.zip", "application/zip", table.Rows.Count, WriteArchive, cancellationToken);
+
+        void WriteArchive(Stream output)
+        {
+            using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
+            for (var i = 0; i < parts.Count; i++)
+            {
+                // The files are compressed already, a CSV is never divided.
+                var entry = archive.CreateEntry(string.Create(CultureInfo.InvariantCulture, $"{file}-{i + 1}.{extension}"), CompressionLevel.NoCompression);
+                entry.LastWriteTime = TimeZoneInfo.ConvertTime(origin.Moment, KyivTime.Zone);
+                using var content = entry.Open();
+                var part = table with { Title = Texts.T("{0}, частина {1} з {2}", table.Title, i + 1, parts.Count), Rows = parts[i] };
+                Write(content, part, format, origin, cancellationToken);
+            }
+        }
     }
 
     /// <inheritdoc />
@@ -63,18 +112,35 @@ internal sealed partial class ReportWriter(
     }
 
     /// <summary>
-    /// The refusal of a PDF of more pages than anybody prints.
-    /// </summary>
-    /// <returns>The error.</returns>
-    private static Error TooLong()
-        => Error.Validation(Texts.T("Файл PDF мав би понад {0} сторінок. Оберіть Excel або звузьте відбір.", ReportPages.MaxPages), ReportLimits.TooLargeCode);
-
-    /// <summary>
     /// The refusal of a server busy with other files.
     /// </summary>
     /// <returns>The error.</returns>
     private static Error Busy()
         => new(BusyCode, Texts.T("Сервер зараз формує інші файли. Спробуйте ще раз за кілька секунд."), ErrorType.Unavailable) { RetryAfter = TimeSpan.FromSeconds(10) };
+
+    /// <summary>
+    /// Writes one file of a list.
+    /// </summary>
+    /// <param name="output">Where it goes.</param>
+    /// <param name="table">The list, or its part.</param>
+    /// <param name="format">The format.</param>
+    /// <param name="origin">Where the file comes from.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    private void Write(Stream output, ReportTable table, ReportFormat format, ReportOrigin origin, CancellationToken cancellationToken)
+    {
+        switch (format)
+        {
+            case ReportFormat.Xlsx:
+                ReportWorkbook.Write(output, table, origin, divided.SheetRows, cancellationToken);
+                break;
+            case ReportFormat.Csv:
+                ReportCsv.Write(output, table, cancellationToken);
+                break;
+            default:
+                ReportPdf.Write(output, table, origin, cancellationToken);
+                break;
+        }
+    }
 
     /// <summary>
     /// Where the file comes from.
@@ -95,24 +161,19 @@ internal sealed partial class ReportWriter(
     private async Task<Result<DownloadableFile>> MakeAsync(ReportFormat format, string fileName, string contentType, int count, Action<Stream> write, CancellationToken cancellationToken)
     {
         var kind = format.ToString().ToLowerInvariant();
-        using var turn = await lane.EnterAsync(cancellationToken);
-        if (turn is null)
+        using var turn = limits.IsLarge ? null : await lane.EnterAsync(cancellationToken);
+        if (turn is null && !limits.IsLarge)
         {
             metrics.RecordReport(kind, "busy");
             return Busy();
         }
 
-        var content = new MemoryStream();
+        var content = new ReportContent(spools.New);
         var started = Stopwatch.GetTimestamp();
         try
         {
             write(content);
-        }
-        catch (ReportTooLongException)
-        {
-            await content.DisposeAsync();
-            metrics.RecordReport(kind, "too_large");
-            return TooLong();
+            content.Complete();
         }
         catch
         {
@@ -120,7 +181,6 @@ internal sealed partial class ReportWriter(
             throw;
         }
 
-        content.Position = 0;
         metrics.RecordReport(kind, "written");
         var duration = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         LogWritten(kind, count, content.Length, duration);

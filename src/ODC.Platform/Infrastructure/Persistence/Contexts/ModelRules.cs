@@ -66,6 +66,7 @@ public static class ModelRules
         configurationBuilder.Properties<StorageArea>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<AuditCheckpointKind>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<JobDirection>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<JobLane>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<JobState>().HaveConversion<string>().HaveMaxLength(24);
         configurationBuilder.Properties<DeviceKeyAlgorithm>().HaveConversion<string>().HaveMaxLength(16);
         foreach (var module in ModuleCatalog.All)

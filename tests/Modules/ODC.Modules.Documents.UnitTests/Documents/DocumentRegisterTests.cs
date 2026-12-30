@@ -1,4 +1,3 @@
-using System.Globalization;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
@@ -337,33 +336,36 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     }
 
     [Fact]
-    public async Task An_export_of_more_documents_than_a_file_takes_is_refused()
+    public async Task A_long_export_is_left_to_the_large_lane_which_takes_them_all_in_order()
     {
-        await CopyAsync(await RegisterAsync(), ReportLimits.InstantRows);
+        await CopyAsync(await RegisterAsync(), ReportLimits.QuickRows);
+        var query = new ListDocumentsQuery { SortBy = "number" };
 
-        var refused = await ExportAsync(new ListDocumentsQuery(), ReportFormat.Csv);
-        Assert.Equal(ReportLimits.TooLargeCode, refused.Error?.Code);
-        Assert.Contains(ReportLimits.InstantRows.ToString(CultureInfo.CurrentCulture), refused.Error?.Message, StringComparison.Ordinal);
+        var moved = await ExportAsync(query, ReportFormat.Csv);
+        Assert.Equal(ReportLimits.TooLargeCode, moved.Error?.Code);
         Assert.DoesNotContain(AuditActions.DocumentsExported, World.Audit.Actions());
         Assert.True((await ExportAsync(new ListDocumentsQuery { Search = "2026/" }, ReportFormat.Csv)).IsSuccess);
 
-        // A job takes more.
         var job = Member(World.AuditorB);
-        job.Get<ReportLimits>().UseBackground();
-        var lines = (await SavedFiles.TextAsync((await job.SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), ReportFormat.Csv))).Ok())).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(ReportLimits.InstantRows + 2, lines.Length);
+        job.Get<ReportLimits>().UseLargeLane();
+        var lines = (await SavedFiles.TextAsync((await job.SendAsync(new ExportDocumentsQuery(query, ReportFormat.Csv))).Ok())).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(ReportLimits.QuickRows + 2, lines.Length);
+
+        // The parts of the list follow one another: the file has the order of the register and nobody twice.
+        var expected = await Dated.Set<Document>().AsNoTracking().OrderBy(static d => d.RegistrationNumber).Select(static d => d.RegistrationNumber).ToListAsync(Token);
+        Assert.Equal(expected, lines.Skip(1).Select(static l => l.Split(';', ',')[0].Trim('"')));
     }
 
     [Fact]
-    public async Task A_person_waits_only_for_a_short_pdf()
+    public async Task Only_a_short_pdf_is_made_in_the_quick_lane()
     {
-        await CopyAsync(await RegisterAsync(), ReportRowLimits.InstantPdfRows);
+        await CopyAsync(await RegisterAsync(), ReportLimits.QuickPdfRows);
 
         Assert.Equal(ReportLimits.TooLargeCode, (await ExportAsync(new ListDocumentsQuery(), ReportFormat.Pdf)).Error?.Code);
         Assert.True((await ExportAsync(new ListDocumentsQuery(), ReportFormat.Csv)).IsSuccess);
 
         var job = Member(World.AuditorB);
-        job.Get<ReportLimits>().UseBackground();
+        job.Get<ReportLimits>().UseLargeLane();
         Assert.True((await job.SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), ReportFormat.Pdf))).IsSuccess);
     }
 

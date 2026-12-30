@@ -337,7 +337,7 @@ internal sealed class JobWorld : IDisposable
     public async Task<Guid> CheckedImportAsync(User user, string kind = Kind)
     {
         var id = await OrderImportAsync(user, kind);
-        Assert.Equal(JobState.AwaitingConfirmation, (await RunNextAsync(JobDirection.Import)).State);
+        Assert.Equal(JobState.AwaitingConfirmation, (await RunNextAsync(JobLane.Imports)).State);
         return id;
     }
 
@@ -357,16 +357,16 @@ internal sealed class JobWorld : IDisposable
     public async Task<Guid> PreparedExportAsync(User user)
     {
         var id = await OrderExportAsync(user);
-        Assert.Equal(JobState.Succeeded, (await RunNextAsync(JobDirection.Export)).State);
+        Assert.Equal(JobState.Succeeded, (await RunNextAsync(JobLane.Exports)).State);
         return id;
     }
 
     /// <summary>
-    /// Takes the next due job of a direction as a worker does.
+    /// Takes the next due job of a lane as a worker does.
     /// </summary>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lane">The lane.</param>
     /// <returns>The job, or null when nothing is due.</returns>
-    public Task<BackgroundJob?> ClaimAsync(JobDirection direction) => InStoreAsync(store => store.ClaimAsync(direction, Get<JobKinds>().NamesOf(direction), Token));
+    public Task<BackgroundJob?> ClaimAsync(JobLane lane) => InStoreAsync(store => store.ClaimAsync(lane, Get<JobKinds>().NamesOf(lane == JobLane.Imports ? JobDirection.Import : JobDirection.Export), Token));
 
     /// <summary>
     /// Runs one attempt of a taken job.
@@ -381,13 +381,13 @@ internal sealed class JobWorld : IDisposable
     }
 
     /// <summary>
-    /// Takes the next due job of a direction and runs one attempt of it.
+    /// Takes the next due job of a lane and runs one attempt of it.
     /// </summary>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lane">The lane.</param>
     /// <returns>The job as the attempt left it.</returns>
-    public async Task<BackgroundJob> RunNextAsync(JobDirection direction)
+    public async Task<BackgroundJob> RunNextAsync(JobLane lane)
     {
-        var job = await ClaimAsync(direction);
+        var job = await ClaimAsync(lane);
         Assert.NotNull(job);
         return await RunAsync(job, Token);
     }

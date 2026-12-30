@@ -12,11 +12,6 @@ namespace ODC.Platform.Infrastructure.Reporting;
 internal sealed class ReportPages
 {
     /// <summary>
-    /// The most pages of a file.
-    /// </summary>
-    public const int MaxPages = 2_000;
-
-    /// <summary>
     /// The difference of two places that is a matter of rounding.
     /// </summary>
     private const double Rounding = 0.01;
@@ -411,11 +406,6 @@ internal sealed class ReportPages
     private void Turn()
     {
         _cancellationToken.ThrowIfCancellationRequested();
-        if (_contents.Count + 1 == MaxPages)
-        {
-            throw new ReportTooLongException();
-        }
-
         Close();
         _contents.Add(_pdf.AddStream(Canvas.Take()));
         Canvas = Begin();

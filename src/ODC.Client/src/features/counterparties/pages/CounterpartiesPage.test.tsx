@@ -1,11 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
-import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser } from "@/test/factories";
-import { exportAs } from "@/test/jobs";
+import { exportAs, makeOrdered, orderedText } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { file, mockApi } from "@/test/server";
+import { mockApi } from "@/test/server";
 import { makeCounterpartyRow } from "@/features/counterparties/testing/helpers";
 import { CounterpartiesPage } from "./CounterpartiesPage";
 
@@ -126,15 +125,14 @@ describe("CounterpartiesPage", () => {
     });
 
     it("exports what is shown", async () => {
-        captureDownloads();
         mockApi("get", "/api/v1/counterparties", makePage([makeCounterpartyRow()]));
-        const calls = mockApi("get", "/api/v1/counterparties/export", () => file("counterparties.csv"));
+        const calls = mockApi("post", "/api/v1/counterparties/exports", makeOrdered);
         const { user } = renderList();
         await screen.findByRole("link", { name: "ТОВ «Приклад»" });
 
         await exportAs(user, "CSV");
 
-        expect(await screen.findByText(/counterparties\.csv/)).toBeInTheDocument();
-        expect(calls[0]?.query.get("isActive")).toBe("true");
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
+        expect(calls[0]?.body).toEqual({ format: "Csv", isActive: true });
     });
 });

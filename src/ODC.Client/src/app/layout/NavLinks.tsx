@@ -17,7 +17,7 @@ export interface NavLinksProps {
     readonly activeClassName: string | undefined;
     /** Called when a link is chosen (closes the drawer). */
     readonly onNavigate?: () => void;
-    /** Numbers shown on entries by their route (unread chat messages). */
+    /** Numbers shown on entries by their route (unread chat messages, new files). */
     readonly counts?: Readonly<Record<string, number>>;
     /** Called when the pointer or the focus reaches a link (rail tooltips). */
     readonly onHint?: (event: MouseEvent<HTMLElement> | FocusEvent<HTMLElement>, text: string) => void;
@@ -42,7 +42,7 @@ export function NavLinks({ items, linkClassName, activeClassName, counts, onNavi
                 <Icon icon={item.icon} />
                 <span>{text}</span>
                 {count > 0 && (
-                    <span className={styles.count} aria-label={t`Непрочитаних: ${count}`}>
+                    <span className={styles.count} aria-label={t`Нових: ${count}`}>
                         {count > 99 ? "99+" : count}
                     </span>
                 )}

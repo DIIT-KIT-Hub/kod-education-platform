@@ -26,6 +26,7 @@ export function makeJob(changes: Partial<Schemas["JobDto"]> = {}): Schemas["JobD
         createdAt: "2026-11-09T10:00:00Z",
         finishedAt: "2026-11-09T10:02:00Z",
         expiresAt: "2026-11-12T10:02:00Z",
+        isNew: false,
         ...changes,
     };
 }
@@ -69,6 +70,17 @@ export function makeImport(changes: Partial<Schemas["JobDto"]> = {}): Schemas["J
 export async function exportAs(user: UserEvent, format: "Excel" | "PDF" | "CSV"): Promise<void> {
     await user.click(await screen.findByRole("button", { name: "Експорт" }));
     await user.click(await screen.findByRole("menuitem", { name: new RegExp(`^${format}`) }));
+}
+
+/** What the page says once a file is ordered. */
+export const orderedText = "Файл готується. Завантажити його можна буде у «Файли та імпорт».";
+
+/**
+ * The answer to every order of a file: the job that will make it.
+ * @returns The answer, for `mockApi`.
+ */
+export function makeOrdered(): Response {
+    return json(makeJob({ state: "Queued", fileName: null, fileSize: null, canDownload: false, canCancel: true, finishedAt: null }), 202);
 }
 
 /**

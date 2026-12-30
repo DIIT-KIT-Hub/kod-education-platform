@@ -11,13 +11,20 @@ namespace ODC.Platform.Infrastructure.Reporting;
 public interface IReportWriter
 {
     /// <summary>
-    /// Writes a list.
+    /// Makes an empty list of rows, which goes to the disk as it grows long; whoever made it disposes of it once the file is
+    /// written.
+    /// </summary>
+    /// <returns>The rows.</returns>
+    ReportRows NewRows();
+
+    /// <summary>
+    /// Writes a list of any length. One too long for a file that opens well is several files in one archive.
     /// </summary>
     /// <param name="table">The list.</param>
     /// <param name="format">The format.</param>
     /// <param name="name">The name of the file in Latin letters without a moment and an extension, which are added.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The file, or a refusal: 503 <c>report_busy</c>, 400 <c>export_too_large</c> for a PDF of too many rows.</returns>
+    /// <returns>The file, or a refusal: 503 <c>report_busy</c>.</returns>
     Task<Result<DownloadableFile>> WriteAsync(ReportTable table, ReportFormat format, string name, CancellationToken cancellationToken);
 
     /// <summary>
@@ -28,4 +35,14 @@ public interface IReportWriter
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The file, or a refusal: 503 <c>report_busy</c>.</returns>
     Task<Result<DownloadableFile>> WriteAsync(ReportPaper paper, string name, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Keeps an archive of an organization's own files while it is made, on the disk once it is large. The service adds
+    /// nothing to them.
+    /// </summary>
+    /// <param name="fileName">The name of the archive with its extension.</param>
+    /// <param name="write">Writes it from its beginning to its end.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The archive.</returns>
+    Task<DownloadableFile> PackAsync(string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken);
 }

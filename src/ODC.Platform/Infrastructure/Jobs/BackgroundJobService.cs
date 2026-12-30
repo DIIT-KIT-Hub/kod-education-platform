@@ -11,7 +11,8 @@ namespace ODC.Platform.Infrastructure.Jobs;
 /// <summary>
 /// Does the exports and imports of every organization: independent consumers that each take one job of the next organization
 /// in turn, and one sweep of the databases that finds the jobs no signal told of and takes away what is over. One of the
-/// consumers looks for exports first and the others for imports first, so neither waits behind a row of the other.
+/// consumers looks for exports first and the others for imports first, so neither waits behind a row of the other; the long
+/// exports have a consumer of their own, so a register of a million rows holds back nothing else.
 /// </summary>
 /// <param name="registry">The organizations.</param>
 /// <param name="scopes">Opens their databases.</param>
@@ -53,19 +54,29 @@ internal sealed partial class BackgroundJobService(
     private static readonly TimeSpan FailurePause = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// The directions.
+    /// The lanes of the consumer of the long exports.
     /// </summary>
-    private static readonly JobDirection[] Directions = [JobDirection.Export, JobDirection.Import];
+    private static readonly JobLane[] Large = [JobLane.LargeExports];
+
+    /// <summary>
+    /// The lanes of a consumer that looks for exports first.
+    /// </summary>
+    private static readonly JobLane[] ExportsFirst = [JobLane.Exports, JobLane.Imports];
+
+    /// <summary>
+    /// The lanes of a consumer that looks for imports first.
+    /// </summary>
+    private static readonly JobLane[] ImportsFirst = [JobLane.Imports, JobLane.Exports];
 
     /// <summary>
     /// Takes one job of the next organization in turn and runs it.
     /// </summary>
-    /// <param name="first">The direction looked for first.</param>
+    /// <param name="lanes">The lanes of the consumer, the one looked into first at the beginning.</param>
     /// <param name="stopping">The stop of the worker.</param>
     /// <returns>Whether an organization was due, whether or not it had a job.</returns>
-    internal async Task<bool> RunNextAsync(JobDirection first, CancellationToken stopping)
+    internal async Task<bool> RunNextAsync(IReadOnlyList<JobLane> lanes, CancellationToken stopping)
     {
-        if (schedule.Take(first) is not { } next)
+        if (schedule.Take(lanes) is not { } next)
         {
             return false;
         }
@@ -76,13 +87,19 @@ internal sealed partial class BackgroundJobService(
             return true;
         }
 
-        var (_, job) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<JobStore>().ClaimAsync(next.Direction, kinds.NamesOf(next.Direction), stopping), stopping);
+        var (_, job) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<JobStore>().ClaimAsync(next.Lane, NamesOf(next.Lane), stopping), stopping);
         if (job is not null)
         {
             await runner.RunAsync(organization, job, stopping);
         }
 
-        await ExpectAsync(organization, next.Direction, stopping);
+        await ExpectAsync(organization, next.Lane, stopping);
+        if (job is not null && next.Lane == JobLane.Exports)
+        {
+            // It may have turned out to be a long one.
+            await ExpectAsync(organization, JobLane.LargeExports, stopping);
+        }
+
         return true;
     }
 
@@ -96,9 +113,9 @@ internal sealed partial class BackgroundJobService(
     {
         foreach (var organization in await registry.GetAllAsync(cancellationToken))
         {
-            foreach (var direction in Directions)
+            foreach (var lane in Enum.GetValues<JobLane>())
             {
-                await ExpectAsync(organization, direction, cancellationToken);
+                await ExpectAsync(organization, lane, cancellationToken);
             }
 
             if (tidies)
@@ -117,7 +134,12 @@ internal sealed partial class BackgroundJobService(
 
     /// <inheritdoc />
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
-        => Task.WhenAll([SweepAlwaysAsync(stoppingToken), .. Enumerable.Range(0, options.Value.Concurrency).Select(number => ConsumeAsync(number, stoppingToken))]);
+        => Task.WhenAll(
+            [
+                SweepAlwaysAsync(stoppingToken),
+                ConsumeAsync(Large, stoppingToken),
+                .. Enumerable.Range(0, options.Value.Concurrency).Select(number => ConsumeAsync(number == 0 ? ExportsFirst : ImportsFirst, stoppingToken)),
+            ]);
 
     /// <summary>
     /// Logs a failure of the service itself.
@@ -128,28 +150,34 @@ internal sealed partial class BackgroundJobService(
     private static partial void LogFailed(ILogger logger, Exception exception);
 
     /// <summary>
+    /// The kinds this version knows of those that wait in a lane.
+    /// </summary>
+    /// <param name="lane">The lane.</param>
+    /// <returns>Their names.</returns>
+    private string[] NamesOf(JobLane lane) => kinds.NamesOf(lane == JobLane.Imports ? JobDirection.Import : JobDirection.Export);
+
+    /// <summary>
     /// Takes jobs one after another.
     /// </summary>
-    /// <param name="number">The number of the consumer; the first one looks for exports first.</param>
+    /// <param name="lanes">Its lanes, the one looked into first at the beginning.</param>
     /// <param name="stopping">The stop of the worker.</param>
     /// <returns>A task.</returns>
-    private async Task ConsumeAsync(int number, CancellationToken stopping)
+    private async Task ConsumeAsync(JobLane[] lanes, CancellationToken stopping)
     {
-        var first = number == 0 ? JobDirection.Export : JobDirection.Import;
         while (!stopping.IsCancellationRequested)
         {
             try
             {
                 // Asked before each job: a maintenance that begins lets nothing new begin.
                 await pause.WaitAsync(stopping);
-                if (!await RunNextAsync(first, stopping))
+                if (!await RunNextAsync(lanes, stopping))
                 {
-                    await schedule.WaitAsync(stopping);
+                    await schedule.WaitAsync(lanes, stopping);
                 }
-                else if (options.Value.Concurrency == 1)
+                else if (options.Value.Concurrency == 1 && lanes.Length > 1)
                 {
                     // Alone it takes them by turns, or a row of exports would keep every import waiting.
-                    first = first == JobDirection.Export ? JobDirection.Import : JobDirection.Export;
+                    lanes = lanes[0] == JobLane.Exports ? ImportsFirst : ExportsFirst;
                 }
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
@@ -197,18 +225,18 @@ internal sealed partial class BackgroundJobService(
     }
 
     /// <summary>
-    /// Asks a database when its next job of a direction is due and remembers it.
+    /// Asks a database when its next job of a lane is due and remembers it.
     /// </summary>
     /// <param name="organization">The organization.</param>
-    /// <param name="direction">The direction.</param>
+    /// <param name="lane">The lane.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
-    private async Task ExpectAsync(Organization organization, JobDirection direction, CancellationToken cancellationToken)
+    private async Task ExpectAsync(Organization organization, JobLane lane, CancellationToken cancellationToken)
     {
-        var (_, due) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<JobStore>().FindDueAsync(direction, kinds.NamesOf(direction), cancellationToken), cancellationToken);
+        var (_, due) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<JobStore>().FindDueAsync(lane, NamesOf(lane), cancellationToken), cancellationToken);
         if (due is { } wait)
         {
-            schedule.Expect(organization.Id, direction, wait);
+            schedule.Expect(organization.Id, lane, wait);
         }
     }
 }
