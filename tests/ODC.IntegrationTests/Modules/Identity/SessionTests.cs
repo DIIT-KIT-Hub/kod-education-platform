@@ -378,9 +378,11 @@ public sealed class SessionTests(OdcApplication app)
         async Task SaveAsync(string role)
         {
             var roles = await admin.GetAsync<List<RoleOptionDto>>("/o/FUND/api/v1/users/roles");
-            using var saved = await admin.PutAsync(
-                $"/o/FUND/api/v1/users/{id}",
-                new UserFormDto(email, "Тестовий", "Користувач", null, null, [positions[0] with { RoleId = roles.Single(r => r.Code == role).Id }], [], []));
+            using var saved = await UserAdministration.UpdateUserAsync(
+                admin,
+                id,
+                new UserFormDto(email, "Тестовий", "Користувач", null, null, [positions[0] with { RoleId = roles.Single(r => r.Code == role).Id }], [], []),
+                "FUND");
             await ApiClient.ExpectAsync(saved, HttpStatusCode.OK, HttpStatusCode.NoContent);
         }
     }

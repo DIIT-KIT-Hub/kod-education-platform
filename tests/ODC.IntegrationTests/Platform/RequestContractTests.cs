@@ -63,7 +63,7 @@ public sealed class RequestContractTests(OdcApplication app)
         await RefusedAsync(await admin.PostAsync("/api/v1/news", new { title = "а", summary = "б", body = "<p>в</p>", publish = false }), "Поле «Категорія» є обов'язковим.");
         await RefusedAsync(await hr.PutAsync($"/api/v1/users/{nowhere}/status", new { }), "Поле «Статус» є обов'язковим.");
         await RefusedAsync(
-            await admin.PutAsync($"/api/v1/organization-units/{nowhere}", new { code = "A", name = "а", typeId = nowhere, sortOrder = 0 }),
+            await admin.PutAsync($"/api/v1/organization-units/{nowhere}", new { code = "A", name = "а", typeId = nowhere, sortOrder = 0, revision = "1" }),
             "Поле «Статус» є обов'язковим.");
         await RefusedAsync(await hr.PostAsync("/api/v1/user-exports", new { taxNumber = "1234567899" }), "Поле «Формат файлу» є обов'язковим.");
     }
@@ -89,7 +89,7 @@ public sealed class RequestContractTests(OdcApplication app)
             await admin.PutAsync($"/api/v1/documents/{nowhere}/contract", new { subject = "Послуги", prolongation = "None", amount = 100 }),
             "Поле «ПДВ» є обов'язковим.");
         await RefusedAsync(
-            await admin.PutAsync($"/api/v1/letterheads/{nowhere}", new { name = "Бланк", kind = "General", layout = "Centered", usesDocumentUnit = false }),
+            await admin.PutAsync($"/api/v1/letterheads/{nowhere}", new { name = "Бланк", kind = "General", layout = "Centered", usesDocumentUnit = false, revision = "1" }),
             "Поле «Статус» є обов'язковим.");
         await RefusedAsync(
             await admin.SendFormAsync(HttpMethod.Put, $"/api/v1/document-templates/{nowhere}", [("name", "Шаблон")]),

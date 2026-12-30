@@ -123,7 +123,7 @@ public sealed class DirectorySignInTests(OdcApplication app)
         await ApiClient.ExpectAsync(await admin.PostAsync($"{Providers}/directory-check", Check(directory)), HttpStatusCode.NoContent);
         using var elsewhere = await admin.PostAsync($"{Providers}/directory-check", Check(directory) with { BindDn = "CN=other,DC=company,DC=example" });
         Assert.Equal(HttpStatusCode.BadRequest, elsewhere.StatusCode);
-        using var another = await admin.PutAsync($"{Providers}/{directory}", Settings(domain) with { ClientSecret = null, ClientId = "CN=other,DC=company,DC=example" });
+        using var another = await SignInProviderAdministration.UpdateAsync(admin, directory, Settings(domain) with { ClientSecret = null, ClientId = "CN=other,DC=company,DC=example" });
         Assert.Equal("sign_in_provider_secret", await ApiClient.ProblemCodeAsync(another));
 
         app.Clock.Advance(TimeSpan.FromMinutes(11));

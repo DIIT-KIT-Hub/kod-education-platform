@@ -199,7 +199,7 @@ public sealed class SsoTests(OdcApplication app)
         Assert.Equal("sso_failed", (await TryAsync(provider, "linked", email)).Query["sso"]);
 
         // A domain taken from the provider takes the links of its people.
-        await ApiClient.ExpectAsync(await admin.PutAsync($"{Providers}/{provider}", Settings(NewDomain(), secret: null)), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await SignInProviderAdministration.UpdateAsync(admin, provider, Settings(NewDomain(), secret: null)), HttpStatusCode.NoContent);
         Assert.Empty(await admin.GetAsync<List<UserSignInLinkDto>>($"/api/v1/users/{id}/sign-in-links"));
         await DeleteProviderAsync(admin, provider);
     }
@@ -230,11 +230,11 @@ public sealed class SsoTests(OdcApplication app)
         Assert.Equal("sign_in_provider_secret", await ApiClient.ProblemCodeAsync(withoutSecret));
 
         // Another client is another relation with the provider: the former secret does not go to it.
-        using var another = await admin.PutAsync($"{Providers}/{provider}", Settings(domain, secret: null) with { ClientId = "another-client" });
+        using var another = await SignInProviderAdministration.UpdateAsync(admin, provider, Settings(domain, secret: null) with { ClientId = "another-client" });
         Assert.Equal("sign_in_provider_secret", await ApiClient.ProblemCodeAsync(another));
 
         // Turned off, nobody signs in with it.
-        await ApiClient.ExpectAsync(await admin.PutAsync($"{Providers}/{provider}", Settings(domain, secret: null) with { IsEnabled = false }), HttpStatusCode.NoContent);
+        await ApiClient.ExpectAsync(await SignInProviderAdministration.UpdateAsync(admin, provider, Settings(domain, secret: null) with { IsEnabled = false }), HttpStatusCode.NoContent);
         using var visitor = app.CreateApiClient();
         Assert.DoesNotContain(await visitor.GetAsync<List<SsoProviderDto>>("/api/v1/auth/sso/providers"), p => p.Id == provider);
 

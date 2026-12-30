@@ -48,9 +48,11 @@ using ODC.Modules.Documents.CaseFiles.Commands.ApproveDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.ExecuteDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.FileDocument;
 using ODC.Modules.Documents.CaseFiles.Commands.RefuseDestructionAct;
+using ODC.Modules.Documents.CaseFiles.Commands.UpdateCaseFile;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
+using ODC.Modules.Documents.Counterparties.Commands.UpdateCounterparty;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Documents.Annulment.Dtos;
@@ -72,8 +74,10 @@ using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.ReorderAnnexes;
 using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
+using ODC.Modules.Documents.DocumentTypes.Commands.UpdateDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
+using ODC.Modules.Documents.Letterheads.Commands.UpdateLetterhead;
 using ODC.Modules.Documents.Letterheads.Domain;
 using ODC.Modules.Documents.Letterheads.Dtos;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
@@ -91,21 +95,26 @@ using ODC.Modules.Documents.Resolutions.Commands.ReturnReport;
 using ODC.Modules.Documents.Resolutions.Commands.SignResolution;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Dtos;
+using ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
+using ODC.Modules.Documents.SignerGroups.Commands.UpdateSignerGroup;
 using ODC.Modules.Documents.SignerGroups.Dtos;
 using ODC.Modules.Documents.Signing.Queries.ListSignedFiles;
 using ODC.Modules.Documents.Substitution.Commands.RecordAbsence;
 using ODC.Modules.Identity.Auth.Queries.GetAuthContext;
 using ODC.Modules.Integrations.Scim.Connections.Dtos;
+using ODC.Modules.Integrations.Webhooks.Commands.UpdateWebhook;
 using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.People.Audit.Dtos;
 using ODC.Modules.People.Roles.Dtos;
+using ODC.Modules.People.Structure.Units.Commands.UpdateUnit;
 using ODC.Modules.People.Structure.Units.Dtos;
 using ODC.Modules.People.Structure.Units.Queries.ListUnits;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
+using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Endpoints;
@@ -439,8 +448,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
 
         // They move to the fund and leave the first organization.
         var position = await FundPositionAsync(admin);
-        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/FUND/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [position], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
-        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/ORG/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await ApiClient.ExpectAsync(await UserAdministration.UpdateUserAsync(admin, id, new UserFormDto(email, "Тестовий", "Користувач", null, null, [position], [], []), "FUND"), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await ApiClient.ExpectAsync(await UserAdministration.UpdateUserAsync(admin, id, new UserFormDto(email, "Тестовий", "Користувач", null, null, [], [], []), "ORG"), HttpStatusCode.NoContent, HttpStatusCode.OK);
 
         // The director lets them in again through a chat.
         var chat = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(id));
@@ -533,7 +542,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await app.Mailbox.WaitForAsync(email);
         using var person = await app.Accounts.ActivateAsync(email, "Works-In-Two-Places-42");
         var position = await FundPositionAsync(admin);
-        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/FUND/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [position], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await ApiClient.ExpectAsync(await UserAdministration.UpdateUserAsync(admin, id, new UserFormDto(email, "Тестовий", "Користувач", null, null, [position], [], []), "FUND"), HttpStatusCode.NoContent, HttpStatusCode.OK);
         await person.RefreshContextAsync();
 
         // In each organization exactly what that position gives, as to anyone else who holds it there.
@@ -635,8 +644,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var directors = await DocumentRegistry.SubmitAsync(director, "Записка директора", "Записка директора", engineerId);
 
         // They move to the fund, and the director lets them in again through a chat of the two.
-        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/FUND/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [await FundPositionAsync(admin)], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
-        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/ORG/api/v1/users/{id}", new UserFormDto(email, "Тестовий", "Користувач", null, null, [], [], [])), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await ApiClient.ExpectAsync(await UserAdministration.UpdateUserAsync(admin, id, new UserFormDto(email, "Тестовий", "Користувач", null, null, [await FundPositionAsync(admin)], [], []), "FUND"), HttpStatusCode.NoContent, HttpStatusCode.OK);
+        await ApiClient.ExpectAsync(await UserAdministration.UpdateUserAsync(admin, id, new UserFormDto(email, "Тестовий", "Користувач", null, null, [], [], []), "ORG"), HttpStatusCode.NoContent, HttpStatusCode.OK);
         var direct = await director.PostAsync<ChatIdResponseDto>("/o/ORG/api/v1/chats/direct", new OpenDirectChatRequestDto(id));
         await person.RefreshContextAsync();
         await Eventually.UntilAsync(
@@ -1126,14 +1135,14 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}/contract/disagreement-note") => Json(new DisagreementNoteRequestDto(DateTimeOffset.UnixEpoch, Taken)),
             ("POST", "/api/v1/documents/{id}/contract/termination") => Json(new ContractTerminationRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), Taken, DateTimeOffset.UnixEpoch)),
             ("POST", "/api/v1/documents/{id}/contract/completion") => Json(new ContractCompletionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), DateTimeOffset.UnixEpoch, Taken)),
-            ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null, false, false)),
-            ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken, true)),
+            ("PUT", "/api/v1/document-types/{id}") => Json(new UpdateDocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null, false, false, "1")),
+            ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken, true, "1")),
             ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(ReportFormat.Csv)),
             ("POST", "/api/v1/documents/{id}/registration") => Json(new RegisterDocumentRequestDto(BuiltInRegistrationJournals.Internal)),
             ("PUT", "/api/v1/documents/{id}/registration") => Json(new RegistrationFactsRequestDto(Summary: Taken)),
-            ("PUT", "/api/v1/letterheads/{id}") => Json(new LetterheadRequestDto(Taken, LetterheadKind.General, LetterheadLayout.Centered, true, false)),
+            ("PUT", "/api/v1/letterheads/{id}") => Json(new UpdateLetterheadRequestDto(Taken, LetterheadKind.General, LetterheadLayout.Centered, true, false, "1")),
             ("PUT", "/api/v1/document-templates/{id}") => Form([("Name", Taken), ("IsActive", "false")]),
-            ("PUT", "/api/v1/case-files/{id}") => Json(CaseOf("TAKEN", Taken, fund.UnitId)),
+            ("PUT", "/api/v1/case-files/{id}") => Json(new UpdateCaseFileRequestDto(2026, "TAKEN", Taken, fund.UnitId, CaseRetentionKind.Years, 5, null, null, "1")),
             ("POST", "/api/v1/case-files/{id}/holds") => Json(new LegalHoldRequestDto(Taken)),
             ("PUT", "/api/v1/documents/{id}/case-file") => Json(new FileDocumentRequestDto(fund.CaseFileId)),
             ("POST", "/api/v1/documents/{id}/legal-holds") => Json(new LegalHoldRequestDto(Taken)),
@@ -1154,10 +1163,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/appeals/{id}/files") => Json(new AppealDocumentRequestDto(fund.DocumentId, 1)),
             ("PUT", "/api/v1/appeal-topics/{id}") => Json(new AppealTopicRequestDto(Taken, 10, true)),
             ("PUT", "/api/v1/non-working-days/{id}") => Json(new NonWorkingDayRequestDto(DateOnly.FromDateTime(DateTime.UtcNow), Taken)),
-            ("PUT", "/api/v1/counterparties/{id}") => Json(new CounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null)),
+            ("PUT", "/api/v1/counterparties/{id}") => Json(new UpdateCounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null, "1")),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
-            ("PUT", "/api/v1/saved-routes/{id}") => Json(new SavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)], false)),
-            ("PUT", "/api/v1/signer-groups/{id}") => Json(new SignerGroupRequestDto(Taken, [fund.EmployeeId])),
+            ("PUT", "/api/v1/saved-routes/{id}") => Json(new UpdateSavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)], false, "1")),
+            ("PUT", "/api/v1/signer-groups/{id}") => Json(new UpdateSignerGroupRequestDto(Taken, [fund.EmployeeId], "1")),
             ("POST", "/api/v1/members/{memberId}/absences") => Json(new AbsenceRequestDto(fund.EmployeeId, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2), Taken)),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
                 [("Format", nameof(SignatureFormat.CAdES)), ("Packaging", nameof(SignaturePackaging.Detached)), ("KeyMedia", nameof(KeyMediaType.File))],
@@ -1168,15 +1177,15 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/chats/{id}/forward") => Json(new ForwardChatMessagesRequestDto(fund.ChatId, [fund.MessageId])),
             ("PUT", "/api/v1/chats/{id}/read") => Json(new ChatReadRequestDto(1)),
             ("PUT", "/api/v1/chats/{id}/title") => Json(new ChatTitleRequestDto(Taken)),
-            ("PUT", "/api/v1/organization-units/{id}") => Json(new UnitFormDto("FUND-PROJ", Taken, null, fund.UnitTypeId, fund.RootId, 1, true)),
-            ("PUT", "/api/v1/users/{id}") => Json(new UserFormDto("taken@odc.local", Taken, Taken, null, null, [new PositionInputDto(fund.UnitId, fund.RoleId, null, true)], [], [])),
+            ("PUT", "/api/v1/organization-units/{id}") => Json(new UpdateUnitRequestDto("FUND-PROJ", Taken, null, fund.UnitTypeId, fund.RootId, 1, true, "1")),
+            ("PUT", "/api/v1/users/{id}") => Json(new UpdateUserRequestDto("taken@odc.local", Taken, Taken, null, null, [new PositionInputDto(fund.UnitId, fund.RoleId, null, true)], [], [], "1")),
             ("PUT", "/api/v1/users/{id}/status") => Json(new UserStatusRequestDto(false)),
             ("PUT", "/api/v1/tickets/{id}/assignee") => Json(new TicketAssigneeRequestDto(null)),
             ("PUT", "/api/v1/tickets/{id}/status") => Json(new TicketStatusRequestDto(TicketStatus.Closed)),
             ("PUT", "/api/v1/tickets/{id}/classification") => Json(new TicketClassificationRequestDto(TicketCategory.Other, TicketPriority.Low)),
             ("POST", "/api/v1/tickets/{id}/messages") => Form([("Body", Taken)]),
             ("POST", "/api/v1/integrations/scim-connections/{id}/token") => Json(new ScimTokenRequestDto(30)),
-            ("PUT", "/api/v1/integrations/webhooks/{id}") => Json(new WebhookRequestDto(Taken, "https://hooks.example.test/taken", [WebhookEvents.Signed], true)),
+            ("PUT", "/api/v1/integrations/webhooks/{id}") => Json(new UpdateWebhookRequestDto(Taken, "https://hooks.example.test/taken", [WebhookEvents.Signed], true, "1")),
             _ => null,
         };
     }

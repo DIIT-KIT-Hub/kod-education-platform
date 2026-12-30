@@ -1,6 +1,8 @@
 using ODC.Modules.People.Roles.Dtos;
 using ODC.Modules.People.Users.Commands.CreateUser;
+using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
@@ -34,6 +36,25 @@ public static class UserAdministration
             In(organization, "/api/v1/users"),
             new UserFormDto(email, "Тестовий", "Користувач", null, null, [new PositionInputDto(unit.Id, role.Id, "Працівник", IsPrimary: true)], [], [], taxNumber));
         return created.Id;
+    }
+
+    /// <summary>
+    /// Changes a user the way the form does: from the card as it is now.
+    /// </summary>
+    /// <param name="admin">A client allowed to manage the user.</param>
+    /// <param name="id">The user.</param>
+    /// <param name="user">What the user becomes.</param>
+    /// <param name="organization">The code of the organization, or null for the client's default one.</param>
+    /// <returns>The answer.</returns>
+    public static async Task<HttpResponseMessage> UpdateUserAsync(ApiClient admin, Guid id, UserFormDto user, string? organization = null)
+    {
+        ArgumentNullException.ThrowIfNull(admin);
+        ArgumentNullException.ThrowIfNull(user);
+        var path = In(organization, $"/api/v1/users/{id}");
+        var card = await admin.GetAsync<UserDetailsDto>(path);
+        return await admin.PutAsync(
+            path,
+            new UpdateUserRequestDto(user.Email, user.LastName, user.FirstName, user.MiddleName, user.PhoneNumber, user.Positions, user.GrantedPermissions, user.DeniedPermissions, card.Revision, user.TaxNumber));
     }
 
     /// <summary>

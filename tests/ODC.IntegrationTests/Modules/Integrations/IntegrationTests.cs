@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.SavedRoutes.Dtos;
 using ODC.Modules.Integrations.ApiKeys.Dtos;
+using ODC.Modules.Integrations.Webhooks.Commands.UpdateWebhook;
 using ODC.Modules.Integrations.Webhooks.Domain;
 using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
@@ -166,7 +167,7 @@ public sealed class IntegrationTests(OdcApplication app)
         var webhook = await admin.PostAsync<WebhookSecretDto>("/o/FUND/api/v1/integrations/webhooks", body);
 
         Assert.DoesNotContain(await admin.GetAsync<List<WebhookDto>>("/o/ORG/api/v1/integrations/webhooks"), w => w.Id == webhook.Id);
-        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/ORG/api/v1/integrations/webhooks/{webhook.Id}", body), HttpStatusCode.NotFound);
+        await ApiClient.ExpectAsync(await admin.PutAsync($"/o/ORG/api/v1/integrations/webhooks/{webhook.Id}", new UpdateWebhookRequestDto(body.Name, body.Url, body.Events, body.IsActive, "1")), HttpStatusCode.NotFound);
         await ApiClient.ExpectAsync(await admin.PostAsync($"/o/ORG/api/v1/integrations/webhooks/{webhook.Id}/secret", null), HttpStatusCode.NotFound);
         Assert.Empty((await admin.GetAsync<PagedResult<WebhookDeliveryDto>>($"/o/FUND/api/v1/integrations/webhooks/{webhook.Id}/deliveries")).Items);
         await ApiClient.ExpectAsync(await admin.DeleteAsync($"/o/FUND/api/v1/integrations/webhooks/{webhook.Id}"), HttpStatusCode.NoContent);
