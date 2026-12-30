@@ -38,15 +38,18 @@ internal sealed class ListSavedRoutesHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
         var me = currentUser.Id;
-        var saved = await db.SavedRoutes.AsNoTracking()
+        var rows = await db.SavedRoutes.AsNoTracking()
             .Include(static r => r.Signers)
             .Where(r => r.IsShared || r.OwnerId == me)
+            .Select(static r => new { Route = r, Version = EF.Property<uint>(r, Revisions.Version) })
             .ToListAsync(cancellationToken);
-        if (saved.Count == 0)
+        if (rows.Count == 0)
         {
             return [];
         }
 
+        var saved = rows.ConvertAll(static row => row.Route);
+        var versions = rows.ToDictionary(static row => row.Route.Id, static row => row.Version);
         var named = saved.SelectMany(static r => r.Signers).Where(static s => s.SourceKind == RouteSourceKind.Person).Select(static s => s.Place).ToHashSet();
         var possible = await desk.GetPossibleParticipantsAsync(named, unitId: null, cancellationToken);
         var people = await FindPeopleAsync([.. named.Select(static p => p.UserId).Distinct()], possible, cancellationToken);
@@ -69,7 +72,8 @@ internal sealed class ListSavedRoutesHandler(
                             .Select(stage => new SavedRouteStageDto([.. stage.Select(s => s.Address is null ? Describe(s.Place, people, possible) : Describe(s, addresses))], stage.First().DaysLimit, StageConditionDto.Of(r.ConditionalStages.FirstOrDefault(c => c.Stage == stage.Key)?.Conditions))),
                     ],
                     !r.IsShared || routes.MayShare,
-                    r.ForTypeId)),
+                    r.ForTypeId,
+                    Revisions.Of(versions[r.Id]))),
         ];
     }
 

@@ -50,6 +50,11 @@ internal sealed class UpdateSavedRouteHandler(OrganizationDbContext db, ICurrent
                 }
 
                 var route = found.Value;
+                if (Revisions.IsStale(request.Revision, Revisions.Of(db, route)))
+                {
+                    return Error.Concurrency();
+                }
+
                 var joins = route.IsShared != request.IsShared;
                 route.Rename(request.Name);
                 route.Share(request.IsShared, me);

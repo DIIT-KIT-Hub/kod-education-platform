@@ -12,6 +12,7 @@ namespace ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 /// <param name="Stages">The stages in order.</param>
 /// <param name="CanEdit">Whether the user may change, share and delete it.</param>
 /// <param name="ForTypeId">The type of documents a base route is written for, or null for any.</param>
+/// <param name="Revision">The revision a change of the route names.</param>
 public sealed record SavedRouteDto(
     Guid Id,
     string Name,
@@ -19,4 +20,5 @@ public sealed record SavedRouteDto(
     SignatureProfileDto? Signature,
     IReadOnlyList<SavedRouteStageDto> Stages,
     bool CanEdit,
-    Guid? ForTypeId);
+    Guid? ForTypeId,
+    string Revision);

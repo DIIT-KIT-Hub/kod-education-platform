@@ -16,6 +16,7 @@ namespace ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 /// <param name="Signature">The signature every signer makes (nothing chosen: each document takes the one of its file).</param>
 /// <param name="Stages">The stages in order.</param>
 /// <param name="ForTypeId">The type of documents a shared route is written for, if any: the conditions of its stages may ask of its fields.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Documents.Create)]
 public sealed record UpdateSavedRouteCommand(
     Guid Id,
@@ -23,4 +24,5 @@ public sealed record UpdateSavedRouteCommand(
     bool IsShared,
     SignatureChoiceDto Signature,
     IReadOnlyList<RouteStage> Stages,
-    Guid? ForTypeId = null) : ICommand<Result>;
+    Guid? ForTypeId = null,
+    string? Revision = null) : ICommand<Result>;

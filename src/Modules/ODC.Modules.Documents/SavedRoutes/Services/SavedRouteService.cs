@@ -108,6 +108,7 @@ internal sealed class SavedRouteService(OrganizationDbContext db, ICurrentUser c
     public async Task<Result> SaveAsync(SavedRoute route, string auditAction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(route);
+        Revisions.CountParts<SavedRoute, SavedRouteSigner>(db, route, static r => r.Name);
         audit.Add(auditAction, nameof(SavedRoute), route.Id.ToString(), $"«{route.Name}»");
         try
         {
