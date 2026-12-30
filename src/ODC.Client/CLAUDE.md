@@ -170,7 +170,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   cannot be edited), `"quiet"` when the page reports it itself (the auth context → route error page). **A reload that
   failed never takes away what the page shows**: a page decides by its data, not by `isError` — `data === undefined ||
   isGone(error)` (403, 404, 410) is the empty or "not found" state, anything else (no connection, a busy server, a limit)
-  keeps the loaded data under the toast.
+  keeps the loaded data under the toast. A page chunk that did not load is the route's error page (`RouteError`) inside the shell;
+  `watchNewBuild` reloads the page for a newer build only when the server gives it (review R11-E05).
 - **Maintenance** (`shared/maintenance`; root `CLAUDE.md`, "Maintenance mode"): `useMaintenance()` tells the phase, worked out from the
   window's times and the server's clock. The shell shows the banner, the strip of the bypass and the closed page, a layer
   under which the page stays mounted, so what was typed is still there. A refused change (503 `maintenance_read_only` or
