@@ -1664,7 +1664,8 @@ when it was never activated, else the notice of the reset with its button; its w
   PostgreSQL cannot store it), and `ApiExceptionHandler` maps a refused character from PostgreSQL to the same answer.
 - **The malware scan** (`Infrastructure/Scanning`, `Storage:Antivirus:*`; off while `Host` is empty): every path that takes a file from a
   person calls `UploadScan.RefuseAsync(upload, kind, trail, ct)` after its cheap checks (size, type, signature, the reserved
-  space) and before the file is processed or stored, **never inside a transaction or holding a lane**. Only clamd's exact
+  space) and before the file is processed or stored, **never inside a transaction or holding a lane**. One person has at most 2 files scanned at once (`ScanFairness`; by the account, the invitation, else the
+  address); without a turn the answer is 503 whatever `WhenUnavailable` says. Only clamd's exact
   `stream: OK` is clean. 400 `file_infected`; 503 `scanner_unavailable` when it could not be scanned (`WhenUnavailable=Refuse`, the default;
   `Accept` stores and audits it). The person never sees the malware's name, the audit entry never holds the file's
   (`storage.malware-refused`, `storage.upload-not-scanned`); the metric is `odc.files.scanned`. A new upload path calls it too.

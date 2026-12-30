@@ -586,6 +586,7 @@ internal sealed class JobWorld : IDisposable
         services.AddSingleton<FileKeys>()
             .AddScoped<IFileStorage, LocalFileStorage>()
             .AddScoped<StorageQuota>()
+            .AddSingleton<ScanFairness>()
             .AddScoped<IUploadScan, UploadScan>();
 
         // The service is asked by the tests directly; nothing starts it.

@@ -1,10 +1,14 @@
 using System.Diagnostics.Metrics;
+using System.Security.Claims;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
@@ -142,6 +146,35 @@ public sealed class UploadScanTests : IClassFixture<PostgresDatabase>, IDisposab
     }
 
     [Fact]
+    public async Task One_person_never_holds_the_scans_of_everybody_r4_e01()
+    {
+        // Even an operator who accepts unscanned files takes none because its sender filled a line of their own.
+        _options.WhenUnavailable = UnscannedUploads.Accept;
+        using var shares = new ScanFairness(Options.Create(_options)) { PersonWait = TimeSpan.FromMilliseconds(50) };
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _scanner.Meanwhile = kind => kind == "slow" ? release.Task : Task.CompletedTask;
+        var greedy = Person("Jwt", AppClaimTypes.Subject);
+
+        var first = SendAsync(shares, greedy, "slow");
+        var second = SendAsync(shares, greedy, "slow");
+        var third = await SendAsync(shares, greedy, "document");
+
+        Assert.Equal((UploadScan.UnavailableCode, ErrorType.Unavailable), (third?.Code, third?.Type));
+        Assert.Equal(2, _scanner.Scanned.Count);
+        Assert.Empty(_audit.Entries);
+
+        // A colleague, a person invited to sign and somebody who is not signed in are served at once.
+        Assert.Null(await SendAsync(shares, Person("Jwt", AppClaimTypes.Subject), "document"));
+        Assert.Null(await SendAsync(shares, Person(ExternalSignerDefaults.AuthenticationScheme, ExternalSignerDefaults.InvitationClaim), "document"));
+        Assert.Null(await SendAsync(shares, new ClaimsPrincipal(new ClaimsIdentity()), "document"));
+
+        release.SetResult();
+        Assert.Null(await first);
+        Assert.Null(await second);
+        Assert.Null(await SendAsync(shares, greedy, "document"));
+    }
+
+    [Fact]
     public async Task Every_answer_is_counted_by_its_outcome()
     {
         await using var container = new ServiceCollection().AddMetrics().BuildServiceProvider();
@@ -176,6 +209,29 @@ public sealed class UploadScanTests : IClassFixture<PostgresDatabase>, IDisposab
     private static FileUpload Upload() => new(new MemoryStream(Content), "secret-name.pdf", "application/pdf", 4);
 
     /// <summary>
+    /// A person of a request.
+    /// </summary>
+    /// <param name="scheme">How they were signed in.</param>
+    /// <param name="claim">The claim that names them.</param>
+    /// <returns>The person, somebody else each time.</returns>
+    private static ClaimsPrincipal Person(string scheme, string claim) => new(new ClaimsIdentity([new Claim(claim, Guid.NewGuid().ToString())], scheme));
+
+    /// <summary>
+    /// Asks about a file of a person.
+    /// </summary>
+    /// <param name="shares">The shares of the server.</param>
+    /// <param name="person">The person.</param>
+    /// <param name="kind">What the file is.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    private Task<Error?> SendAsync(ScanFairness shares, ClaimsPrincipal person, string kind)
+        => _world.As(_world.EmployeeA, services =>
+        {
+            Register(services);
+            services.AddSingleton(shares);
+            services.AddSingleton<IHttpContextAccessor>(new HttpContextAccessor { HttpContext = new DefaultHttpContext { User = person } });
+        }).Get<UploadScan>().RefuseAsync(Upload(), kind, AuditTrail.Organization, TestContext.Current.CancellationToken);
+
+    /// <summary>
     /// Asks about a document of organization A.
     /// </summary>
     /// <param name="upload">The file.</param>
@@ -190,13 +246,22 @@ public sealed class UploadScanTests : IClassFixture<PostgresDatabase>, IDisposab
     /// <returns>The services.</returns>
     private TwoOrganizations.Services Services(OdcMetrics? metrics = null) => _world.As(_world.EmployeeA, services =>
     {
-        _audit.Register(services);
-        services.AddSingleton<IFileScanner>(_scanner);
-        services.AddSingleton(Options.Create(_options));
-        services.AddSingleton<ILogger<UploadScan>>(_log);
+        Register(services);
         if (metrics is not null)
         {
             services.AddSingleton(metrics);
         }
     });
+
+    /// <summary>
+    /// Registers what the tests script and record.
+    /// </summary>
+    /// <param name="services">The services.</param>
+    private void Register(IServiceCollection services)
+    {
+        _audit.Register(services);
+        services.AddSingleton<IFileScanner>(_scanner);
+        services.AddSingleton(Options.Create(_options));
+        services.AddSingleton<ILogger<UploadScan>>(_log);
+    }
 }

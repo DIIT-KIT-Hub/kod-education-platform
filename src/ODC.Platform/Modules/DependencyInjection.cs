@@ -35,6 +35,8 @@ public static class DependencyInjection
             // The scan of every upload; without the infrastructure (the unit tests) no scanner is configured.
             services.TryAddSingleton<LogThrottle>();
             services.TryAddSingleton<IFileScanner, NoScanner>();
+            services.TryAddSingleton<ScanFairness>();
+            services.AddHttpContextAccessor();
             services.AddScoped<UploadScan>();
             services.AddScoped<IUploadScan>(static provider => provider.GetRequiredService<UploadScan>());
             services.AddScoped<MediaLibrary>();

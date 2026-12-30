@@ -6,6 +6,7 @@ using Npgsql;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
@@ -21,6 +22,8 @@ namespace ODC.Platform.Infrastructure.Scanning;
 /// Without a configured scanner it does nothing and does not touch the file.
 /// </summary>
 /// <param name="scanner">The scanner.</param>
+/// <param name="shares">The shares of the people in its lane.</param>
+/// <param name="requests">Tells whose request brings the file.</param>
 /// <param name="options">The settings.</param>
 /// <param name="scopes">The scopes the audit entries are written in.</param>
 /// <param name="organization">The organization of the request.</param>
@@ -30,6 +33,8 @@ namespace ODC.Platform.Infrastructure.Scanning;
 /// <param name="metrics">The cabinet's metrics.</param>
 public sealed partial class UploadScan(
     IFileScanner scanner,
+    ScanFairness shares,
+    IHttpContextAccessor requests,
     IOptions<AntivirusOptions> options,
     IServiceScopeFactory scopes,
     OrganizationContext organization,
@@ -73,6 +78,21 @@ public sealed partial class UploadScan(
             throw new ArgumentException("The upload must be seekable to be scanned before it is stored.", nameof(upload));
         }
 
+        // The server's own work has no person to be fair to.
+        var person = FindPerson();
+        using var place = person is null ? null : await shares.EnterAsync(person, cancellationToken);
+        if (person is not null && place is null)
+        {
+            // Never decided by WhenUnavailable: a person with a full line of their own would have files stored unscanned.
+            metrics?.RecordScan("unavailable");
+            if (throttle.Count("antivirus-share") is { } count)
+            {
+                LogOverShare(count);
+            }
+
+            return NotNow();
+        }
+
         var start = content.Position;
         var result = await scanner.ScanAsync(content, upload.Length, kind, cancellationToken);
         content.Position = start;
@@ -92,6 +112,22 @@ public sealed partial class UploadScan(
                 return await DecideUnscannedAsync(upload, kind, trail, result.Detail ?? "?");
         }
     }
+
+    /// <summary>
+    /// The refusal of a file that was not scanned.
+    /// </summary>
+    /// <returns>The error.</returns>
+    private static Error NotNow()
+        => new(UnavailableCode, Texts.T("Зараз не вдається перевірити файл на шкідливий код, тому його не збережено. Спробуйте ще раз за хвилину."), ErrorType.Unavailable) { RetryAfter = RetryAfter };
+
+    /// <summary>
+    /// Whose file it is: the account, else the invitation of a person without one, else the client's address.
+    /// </summary>
+    /// <returns>The key of the person's share, or <see langword="null"/> outside a request.</returns>
+    private string? FindPerson()
+        => requests.HttpContext is { } context
+            ? (context.User.UserId ?? context.User.ExternalInvitationId)?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)
+            : null;
 
     /// <summary>
     /// Logs and audits a file with malware, whether or not the client still waits.
@@ -134,7 +170,7 @@ public sealed partial class UploadScan(
             return null;
         }
 
-        return new Error(UnavailableCode, Texts.T("Зараз не вдається перевірити файл на шкідливий код, тому його не збережено. Спробуйте ще раз за хвилину."), ErrorType.Unavailable) { RetryAfter = RetryAfter };
+        return NotNow();
     }
 
     /// <summary>
@@ -183,6 +219,13 @@ public sealed partial class UploadScan(
     /// <param name="signature">The name of the malware.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Refused an upload with malware: {Kind}, {Size} bytes, SHA-256 {Sha256}, {Signature}")]
     private partial void LogMalware(string kind, long size, string sha256, string signature);
+
+    /// <summary>
+    /// Logs uploads refused for the share of their person.
+    /// </summary>
+    /// <param name="count">How many since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "An upload got no turn: its person already has every scan of one person's share taken and a full line behind them ({Count} since the last line)")]
+    private partial void LogOverShare(int count);
 
     /// <summary>
     /// Logs uploads the scanner did not scan.
