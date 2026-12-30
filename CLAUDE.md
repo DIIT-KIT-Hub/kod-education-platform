@@ -1756,7 +1756,8 @@ when it was never activated, else the notice of the reset with its button; its w
   due again at once (`OutboxEmail.Release`, review R4-Q03). A batch is also cut short for a message more urgent than its
   next one that became due since the claim (review R4-C06: a code queued in the middle of a batch waited for all fifty):
   looked for between messages, at most once a second, and never for what the claim itself left behind (the oldest part
-  of a batch is those messages' share); the rest is given back and follows it in the next batch, and of two cuts in a row
+  of a batch is those messages' share), nor while the session delivered nothing and met refusals for good (review R4-E04: it
+  would be judged by one refusal); the rest is given back and follows it in the next batch, and of two cuts in a row
   the second first sends the `OldestInBatch` oldest of what it gives back, so codes that keep coming starve nothing. An SMTP refusal is classified by the command it answered
   first (MailKit names it: `SmtpCommandException.Command`; review R4-X01), then its reply and enhanced status code
   (`SmtpRefusals`, RFC 5321/3463; review R4-V03). Once the server accepted the sender, a refusal of `RCPT TO`, `DATA`
@@ -1861,7 +1862,8 @@ when it was never activated, else the notice of the reset with its button; its w
   everything is asked again then: still unread, still chosen, still a member or an admitted guest, an active account with
   a **proven** address. One e-mail per item within `ItemInterval` (10 min) and `MaxPerHour` (20) per person; what is
   beyond them, or waited longer than a day, goes into the digest (`NotificationDigestService`, one a day, only with
-  something new). A row of `notification_emails`, written under an advisory lock of the person, keeps a repeated delivery
+  something new: what a digest could not show, an e-mail still waiting or an organization that did not answer, stays new for
+  the next one, and it waits `SilenceHours`, 2, for such an organization, review R4-E05). A row of `notification_emails`, written under an advisory lock of the person, keeps a repeated delivery
   from sending twice. An e-mail names the item (`NotificationTitles`) and never quotes a message or a comment. Every one
   carries `List-Unsubscribe` with the one-click `POST /api/v1/notifications/unsubscribe` (RFC 8058): anonymous, without
   antiforgery, a Data Protection token of 90 days that can only stop e-mails; its `GET` changes nothing (mail programs
@@ -2779,7 +2781,8 @@ by it and a button on the page of an event shows every entry of that request) an
 its error code, the number and time of its database commands (`RequestStatistics`, an `AsyncLocal` fed by
 `LoggingDecorator`, `DatabaseCommandCounter` — an interceptor of both contexts — and the problem answers), the route,
 the organization and the user agent. The code of a printed copy never reaches the log, the traces or an error's line
-(`SecretPaths`: the last part of `/verify/…` and `/api/v1/verification/…` becomes `***`; `IncomingAddressRedactor` for the
+(`SecretPaths`: the last part of `/verify/…` and `/api/v1/verification/…` becomes `***`, in the reports of the browsers
+about the CSP too; `IncomingAddressRedactor` for the
 spans). Reading the audit log is audited (`audit.viewed`, PCI DSS 10.2.1.3: in the platform's trail, and a read of one
 organization's trail in that trail too, so its auditors see who read it — `AuditLog.RecordReadAsync`; the filters,
 never the searched text, and of one entry its trail and identifier; left out of an unfiltered list). **OpenTelemetry** (`src/ODC.Web/Telemetry`,

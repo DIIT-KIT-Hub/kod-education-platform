@@ -11,6 +11,7 @@ using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Push.Options;
 using ODC.Modules.Notifications.Telegram.Options;
 using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
@@ -77,6 +78,11 @@ internal sealed class DeliveryCabinet : IDisposable
     public IDataProtectionProvider Keys { get; } = new EphemeralDataProtectionProvider();
 
     /// <summary>
+    /// Gets or sets a value indicating whether the database of the organization does not answer.
+    /// </summary>
+    public bool IsSilent { get; set; }
+
+    /// <summary>
     /// Gets the person who is told of things.
     /// </summary>
     public User Person => World.EmployeeA;
@@ -113,6 +119,7 @@ internal sealed class DeliveryCabinet : IDisposable
         services.AddSingleton(Options.Create(Telegram));
         services.AddSingleton<IHttpClientFactory>(Outside);
         services.AddSingleton<LogThrottle>();
+        services.AddSingleton<IAcrossOrganizations>(provider => new SingleOrganization(provider) { Incomplete = IsSilent });
     });
 
     /// <summary>

@@ -21,7 +21,8 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
     public Func<Organization, OrganizationDbContext?>? DatabaseOf { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether an organization does not answer a decision that needs every one.
+    /// Gets a value indicating whether the organization does not answer: a decision that needs every one is refused, and what
+    /// several people have there (<see cref="ReadForEachAsync{T}"/>) is left out.
     /// </summary>
     public bool Incomplete { get; init; }
 
@@ -63,8 +64,12 @@ internal sealed class SingleOrganization(IServiceProvider services) : IAcrossOrg
     public async Task<List<Gathered<T>>> ReadForEachAsync<T>(IReadOnlyCollection<Guid> userIds, Func<OrganizationDbContext, IReadOnlyList<Guid>, Task<T>> work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(work);
-        return [new Gathered<T>(Here, await work(Db, [.. userIds]))];
+        return Incomplete ? [] : [new Gathered<T>(Here, await work(Db, [.. userIds]))];
     }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Organization>>> GetWorkplacesOfAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<Organization>>>(userIds.Distinct().ToDictionary<Guid, Guid, IReadOnlyList<Organization>>(static id => id, _ => [Here]));
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, Organization>> GetHomesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)

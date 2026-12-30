@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Delivery.Options;
 using ODC.Modules.Notifications.Delivery.Persistence;
+using ODC.Modules.Notifications.Delivery.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Platform.Shared.Email;
 
@@ -65,6 +66,48 @@ public sealed class NotificationDigestTests(PostgresDatabase database) : IClassF
         cabinet.Clock.Advance(TimeSpan.FromDays(1));
         Assert.Equal(0, await cabinet.DigestAsync());
         Assert.Equal(2, cabinet.Sent.Count);
+    }
+
+    [Fact]
+    public async Task What_was_put_off_right_after_a_digest_is_told_by_the_next_one()
+    {
+        // Review R4-E05: it waited for its own e-mail while the digest went, so the digest neither listed it nor left it new.
+        using var cabinet = new DeliveryCabinet(database);
+        cabinet.Add(NotificationKind.DocumentSigned, subject: "Підписаний наказ", delivery: false);
+        var waiting = cabinet.Add(NotificationKind.DocumentToSign, subject: "Відкладений наказ");
+        Assert.Equal(1, await cabinet.DigestAsync());
+        Assert.DoesNotContain("Відкладений наказ", cabinet.Sent[^1].Text, StringComparison.Ordinal);
+
+        await SetStateAsync(cabinet, waiting, DeliveryState.Deferred);
+        cabinet.Clock.Advance(TimeSpan.FromDays(1));
+
+        Assert.Equal(1, await cabinet.DigestAsync());
+        Assert.Contains("Відкладений наказ", cabinet.Sent[^1].Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_digest_waits_a_while_for_an_organization_that_does_not_answer_and_loses_nothing_of_it()
+    {
+        // Review R4-E05: the day was done, and the next digest took what that organization held for told.
+        using var cabinet = new DeliveryCabinet(database);
+        var settings = new NotificationSettings(cabinet.Person.Id);
+        settings.Set(true, 12);
+        cabinet.World.Master.Add(settings);
+        await cabinet.World.Master.SaveChangesAsync(Token);
+        cabinet.Add(NotificationKind.DocumentSigned, subject: "Підписаний наказ", delivery: false);
+        cabinet.IsSilent = true;
+
+        Assert.Equal(0, await cabinet.DigestAsync());
+        Assert.Null((await cabinet.World.Master.NotificationDigests.AsNoTracking().SingleAsync(d => d.UserId == cabinet.Person.Id, Token)).LastRunOn);
+
+        // Two hours later the day ends without it, and the next day still tells of what it holds.
+        cabinet.Clock.Advance(TimeSpan.FromHours(NotificationDigests.SilenceHours));
+        Assert.Equal(0, await cabinet.DigestAsync());
+        Assert.Equal(new DateOnly(2026, 12, 21), (await cabinet.World.Master.NotificationDigests.AsNoTracking().SingleAsync(d => d.UserId == cabinet.Person.Id, Token)).LastRunOn);
+        cabinet.IsSilent = false;
+        cabinet.Clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(1, await cabinet.DigestAsync());
+        Assert.Contains("Підписаний наказ", Assert.Single(cabinet.Sent).Text, StringComparison.Ordinal);
     }
 
     [Fact]

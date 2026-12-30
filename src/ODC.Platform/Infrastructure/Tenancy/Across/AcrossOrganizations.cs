@@ -102,6 +102,10 @@ public sealed partial class AcrossOrganizations(
     }
 
     /// <inheritdoc />
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<Organization>>> GetWorkplacesOfAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+        => workplaces.GetWorkplacesOfAsync(userIds, cancellationToken);
+
+    /// <inheritdoc />
     public async Task<IReadOnlyDictionary<Guid, Organization>> GetHomesAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
         => (await workplaces.GetWorkplacesOfAsync(userIds, cancellationToken)).ToDictionary(static p => p.Key, static p => p.Value[0]);
 

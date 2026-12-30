@@ -40,6 +40,15 @@ public interface IAcrossOrganizations
     Task<List<Gathered<T>>> ReadForEachAsync<T>(IReadOnlyCollection<Guid> userIds, Func<OrganizationDbContext, IReadOnlyList<Guid>, Task<T>> work, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The organizations of several people's own work, read at once, whether or not they answer: what
+    /// <see cref="ReadForEachAsync{T}"/> left out shows by comparing.
+    /// </summary>
+    /// <param name="userIds">The people.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The active organizations of each person who has one.</returns>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<Organization>>> GetWorkplacesOfAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>
     /// The organization each of several people belongs to first (see <see cref="GetHomeAsync"/>), read at once.
     /// </summary>
     /// <param name="userIds">The people.</param>

@@ -32,7 +32,8 @@ public sealed class NotificationDigest
     public DateTimeOffset? ClaimedUntil { get; private set; }
 
     /// <summary>
-    /// Gets when the notifications of the last digest sent were read: only newer ones make another digest.
+    /// Gets up to which moment the digests told of everything: only newer notifications make another one. That is when those of
+    /// the last digest sent were read, or earlier when one of them was left to a later digest.
     /// </summary>
     public DateTimeOffset? LastDigestAt { get; private set; }
 
@@ -40,11 +41,12 @@ public sealed class NotificationDigest
     /// Finishes the digest of a day.
     /// </summary>
     /// <param name="day">The day in Kyiv.</param>
-    /// <param name="sentAt">When its notifications were read, or <see langword="null"/> when there was nothing to send.</param>
-    public void Finish(DateOnly day, DateTimeOffset? sentAt)
+    /// <param name="toldUntil">Up to which moment the person was told of everything, or <see langword="null"/> to leave it as it
+    /// was: nothing was sent, and nothing was left to a later digest.</param>
+    public void Finish(DateOnly day, DateTimeOffset? toldUntil)
     {
         LastRunOn = day;
         ClaimedUntil = null;
-        LastDigestAt = sentAt ?? LastDigestAt;
+        LastDigestAt = toldUntil ?? LastDigestAt;
     }
 }

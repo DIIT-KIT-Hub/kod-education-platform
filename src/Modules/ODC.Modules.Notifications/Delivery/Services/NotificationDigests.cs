@@ -14,7 +14,8 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 
 /// <summary>
 /// Sends the daily digests that are due (scoped): one e-mail per person with what is still unread in all their organizations.
-/// Nothing is sent when nothing is unread or nothing came since the last digest.
+/// Nothing is sent when nothing is unread or nothing came since the last digest. What a digest could not show — a notification
+/// whose own e-mail still waits, or one of an organization that did not answer — stays new for the next one (review R4-E05).
 /// </summary>
 /// <param name="master">The master database.</param>
 /// <param name="across">Reads the organizations of the people.</param>
@@ -40,6 +41,12 @@ internal sealed partial class NotificationDigests(
     internal const int PageSize = 50;
 
     /// <summary>
+    /// For how many hours a digest waits for an organization that does not answer (tried again with every
+    /// <see cref="Lease"/>); then it goes without that organization, so one that is down for long silences nobody.
+    /// </summary>
+    internal const int SilenceHours = 2;
+
+    /// <summary>
     /// How long a claim lasts: another server takes over what a crash left.
     /// </summary>
     internal static readonly TimeSpan Lease = TimeSpan.FromMinutes(10);
@@ -62,7 +69,7 @@ internal sealed partial class NotificationDigests(
             var now = time.GetUtcNow();
             var local = TimeZoneInfo.ConvertTime(now, KyivTime.Zone);
             var claimed = await ClaimAsync(now, DateOnly.FromDateTime(local.DateTime), local.Hour, cancellationToken);
-            sent += await SendAsync(claimed, now, DateOnly.FromDateTime(local.DateTime), cancellationToken);
+            sent += await SendAsync(claimed, now, local, cancellationToken);
             if (claimed.Count < PageSize)
             {
                 break;
@@ -107,6 +114,20 @@ internal sealed partial class NotificationDigests(
                 .OrderByDescending(static n => n.CreatedAt),
         ];
     }
+
+    /// <summary>
+    /// The oldest unread notification of a person whose own e-mail still waits: the digest does not show it, but it may be put
+    /// off to the next one yet.
+    /// </summary>
+    /// <param name="recipient">The person.</param>
+    /// <param name="unread">The unread notifications of the page of people, by organization.</param>
+    /// <returns>Its moment, or <see langword="null"/> when none waits.</returns>
+    private static DateTimeOffset? FindWaiting(DeliveryRecipient recipient, List<Gathered<List<DigestRow>>> unread)
+        => unread
+            .SelectMany(static o => o.Value)
+            .Where(n => n.UserId == recipient.UserId && n.Delivery == DeliveryState.Waiting
+                && recipient.Preferences.ModeOf(NotificationChannel.Email, NotificationCategories.Of(n.Kind)) == DeliveryMode.Immediately)
+            .Min(static n => (DateTimeOffset?)n.CreatedAt);
 
     /// <summary>
     /// Reads the unread notifications of people in one organization.
@@ -168,10 +189,10 @@ internal sealed partial class NotificationDigests(
     /// </summary>
     /// <param name="claimed">The digests.</param>
     /// <param name="now">The moment the notifications are read.</param>
-    /// <param name="today">The day in Kyiv.</param>
+    /// <param name="local">The same moment in Kyiv.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many were sent.</returns>
-    private async Task<int> SendAsync(List<NotificationDigest> claimed, DateTimeOffset now, DateOnly today, CancellationToken cancellationToken)
+    private async Task<int> SendAsync(List<NotificationDigest> claimed, DateTimeOffset now, DateTimeOffset local, CancellationToken cancellationToken)
     {
         if (claimed.Count == 0)
         {
@@ -179,18 +200,33 @@ internal sealed partial class NotificationDigests(
         }
 
         var limits = options.Value;
+        var today = DateOnly.FromDateTime(local.DateTime);
         var ids = claimed.ConvertAll(static d => d.UserId);
         var people = await accounts.ReadAsync(ids, cancellationToken);
         var oldest = now.AddDays(-limits.DigestDays);
         var unread = await across.ReadForEachAsync(ids, (db, here) => ReadUnreadAsync(db, here, oldest, cancellationToken), cancellationToken);
+        var places = await across.GetWorkplacesOfAsync(ids, cancellationToken);
+        var answered = unread.Select(static o => o.Organization.Id).ToHashSet();
         var sent = 0;
         foreach (var digest in claimed)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var recipient = people.GetValueOrDefault(digest.UserId);
+            var isSilent = places.TryGetValue(digest.UserId, out var mine) && mine.Any(o => !answered.Contains(o.Id));
+            if (isSilent && recipient is not null && local.Hour < Math.Min(recipient.Preferences.DigestHour + SilenceHours, 23))
+            {
+                // One of their organizations did not answer: the claim runs out and the digest is tried again.
+                master.Entry(digest).State = EntityState.Detached;
+                continue;
+            }
+
             var listed = recipient is null ? [] : ListFor(recipient, unread);
             var since = digest.LastDigestAt ?? now - FirstPeriod;
             var send = listed.Exists(n => n.CreatedAt > since);
+
+            // What this digest does not show stays newer than the moment kept.
+            var waiting = recipient is null ? null : FindWaiting(recipient, unread);
+            DateTimeOffset?[] told = [send ? now : null, waiting?.AddMicroseconds(-1), isSilent ? since : null];
             try
             {
                 if (send && recipient is not null)
@@ -198,7 +234,7 @@ internal sealed partial class NotificationDigests(
                     emails.Enqueue(composer.ComposeDigest(listed, recipient, limits.DigestLines));
                 }
 
-                digest.Finish(today, send ? now : null);
+                digest.Finish(today, told.Min());
                 await master.SaveChangesAsync(cancellationToken);
                 sent += send ? 1 : 0;
             }
