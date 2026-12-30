@@ -30,6 +30,7 @@
   "Файл документа не той, який Ви переглянули. Відкрийте документ ще раз.": "The file of the document is not the one you viewed. Open the document again.",
   "Це ознайомлення потрібно засвідчити підписом.": "This acknowledgement must be confirmed with a signature.",
   "Заява про ознайомлення недійсна або застаріла. Підпишіть ще раз.": "The statement of acknowledgement is invalid or has expired. Sign again.",
+  "Документ анульовано, тому ознайомлюватися з ним більше не потрібно.": "The document has been annulled, so it no longer needs to be acknowledged.",
   "Вас просять ознайомитися з документом": "You are asked to read a document",
   "Строк минув: Ви ще не ознайомилися з документом": "Overdue: you have not acknowledged a document yet",
   "Ознайомлення працівників": "Employee acknowledgement",

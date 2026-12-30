@@ -40,9 +40,9 @@ internal sealed class RemindAcquaintanceHandler(OrganizationDbContext db, Acquai
         }
 
         var (document, round) = found.Value;
-        if (round.State != AcquaintanceRoundState.Open)
+        if (AcquaintanceDesk.RefuseEnded(round, document) is { } ended)
         {
-            return AcquaintanceDesk.Closed();
+            return ended;
         }
 
         var now = timeProvider.GetUtcNow();

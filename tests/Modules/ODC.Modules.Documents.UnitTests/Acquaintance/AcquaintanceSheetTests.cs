@@ -1,6 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Acquaintance.Commands.AddNewEmployees;
 using ODC.Modules.Documents.Acquaintance.Commands.CloseAcquaintance;
 using ODC.Modules.Documents.Acquaintance.Commands.RemindAcquaintance;
 using ODC.Modules.Documents.Acquaintance.Domain;
@@ -12,6 +13,8 @@ using ODC.Modules.Documents.Acquaintance.Queries.PrintAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.PrintedForms.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.EventHandlers;
@@ -202,6 +205,19 @@ public sealed class AcquaintanceSheetTests(PostgresDatabase database) : Acquaint
         Assert.Empty(await ToldAsync(World.SignerS, round));
     }
 
+    [Fact]
+    public async Task Nobody_is_asked_to_read_an_annulled_document()
+    {
+        // Review R9-E11: people were asked for what the cabinet then refused.
+        var document = await CompleteAsync();
+        var round = (await AskAsync(document, [Unit(Laboratory.Id)])).Ok();
+        await AnnulAsync(document);
+
+        Assert.Equal(AcquaintanceDesk.AnnulledCode, (await RemindAsync(document, round)).Error?.Code);
+        Assert.Equal(AcquaintanceDesk.AnnulledCode, (await Member(World.AuthorA).SendAsync(new AddNewEmployeesCommand(document, round))).Error?.Code);
+        Assert.Equal(AcquaintanceDesk.AnnulledCode, (await ConfirmAsync(LabReader, document, round)).Error?.Code);
+    }
+
     /// <summary>
     /// Sets the clock to noon of a day of October 2026.
     /// </summary>
@@ -216,6 +232,19 @@ public sealed class AcquaintanceSheetTests(PostgresDatabase database) : Acquaint
     {
         await using var db = World.OpenContext();
         return await new AcquaintanceReminders(db, Options.Create(new DeadlineOptions()), World.Clock).RunAsync(Token);
+    }
+
+    /// <summary>
+    /// Annuls a document as an executed act does.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <returns>A task.</returns>
+    private async Task AnnulAsync(Guid documentId)
+    {
+        await using var db = World.OpenContext();
+        _ = await db.Documents.Where(d => d.Id == documentId).ExecuteUpdateAsync(
+            static s => s.SetProperty(static d => d.Status, DocumentStatus.Annulled).SetProperty(static d => d.AnnulledAt, static d => d.CompletedAt),
+            Token);
     }
 
     /// <summary>

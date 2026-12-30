@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Services;
@@ -29,6 +30,11 @@ internal sealed class AcquaintanceDesk(OrganizationDbContext db, DocumentService
     public const string ClosedCode = "acquaintance_closed";
 
     /// <summary>
+    /// The error code of a round whose document was annulled.
+    /// </summary>
+    public const string AnnulledCode = "acquaintance_annulled";
+
+    /// <summary>
     /// The refusal for a round that is not there.
     /// </summary>
     /// <returns>The error.</returns>
@@ -39,6 +45,25 @@ internal sealed class AcquaintanceDesk(OrganizationDbContext db, DocumentService
     /// </summary>
     /// <returns>The error.</returns>
     public static Error Closed() => Error.Conflict(Texts.T("Це ознайомлення вже закрито."), ClosedCode);
+
+    /// <summary>
+    /// Why nobody may be asked for the acknowledgement of a round, or give it, any more: it is closed, or its document was
+    /// annulled (review R9-E11).
+    /// </summary>
+    /// <param name="round">The round.</param>
+    /// <param name="document">Its document.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    public static Error? RefuseEnded(AcquaintanceRound round, Document document)
+    {
+        ArgumentNullException.ThrowIfNull(round);
+        ArgumentNullException.ThrowIfNull(document);
+        if (round.State != AcquaintanceRoundState.Open)
+        {
+            return Closed();
+        }
+
+        return document.AnnulledAt is null ? null : Error.Conflict(Texts.T("Документ анульовано, тому ознайомлюватися з ним більше не потрібно."), AnnulledCode);
+    }
 
     /// <summary>
     /// Whether the user keeps the rounds of a document they see.

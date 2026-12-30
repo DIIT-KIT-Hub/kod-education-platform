@@ -40,9 +40,9 @@ internal sealed class AddNewEmployeesHandler(
         }
 
         var (document, round) = found.Value;
-        if (round.State != AcquaintanceRoundState.Open)
+        if (AcquaintanceDesk.RefuseEnded(round, document) is { } ended)
         {
-            return AcquaintanceDesk.Closed();
+            return ended;
         }
 
         return await DomainErrors.RunGuardedAsync(async () =>

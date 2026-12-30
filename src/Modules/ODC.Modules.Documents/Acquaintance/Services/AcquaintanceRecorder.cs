@@ -119,9 +119,9 @@ internal sealed class AcquaintanceRecorder(
             return Result.Success();
         }
 
-        if (round.State != AcquaintanceRoundState.Open)
+        if (AcquaintanceDesk.RefuseEnded(round, document) is { } ended)
         {
-            return AcquaintanceDesk.Closed();
+            return ended;
         }
 
         if (document.Status is not (DocumentStatus.Signed or DocumentStatus.Approved or DocumentStatus.Archived) || !document.IsFile(fileSha256))

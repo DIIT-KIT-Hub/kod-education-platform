@@ -25,7 +25,7 @@ internal sealed class RemindAcquaintanceEndpoint : IEndpoint
     /// <param name="roundId">The round.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>204; 409 <c>acquaintance_reminded</c> when the people were reminded today, <c>acquaintance_closed</c>.</returns>
+    /// <returns>204; 409 <c>acquaintance_reminded</c> when the people were reminded today, <c>acquaintance_closed</c>, <c>acquaintance_annulled</c>.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
         Guid roundId,

@@ -45,9 +45,10 @@ internal sealed class IssueAcquaintanceStatementHandler(
 
         var round = await db.AcquaintanceRounds.AsNoTracking().FirstAsync(r => r.Id == request.RoundId, cancellationToken);
         var entry = await db.AcquaintanceEntries.AsNoTracking().Include(static e => e.Member).FirstAsync(e => e.RoundId == request.RoundId && e.MemberId == me, cancellationToken);
-        if (round.State != AcquaintanceRoundState.Open)
+        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstAsync(d => d.Id == request.DocumentId, cancellationToken);
+        if (AcquaintanceDesk.RefuseEnded(round, document) is { } ended)
         {
-            return AcquaintanceDesk.Closed();
+            return ended;
         }
 
         if (entry.State == AcquaintanceEntryState.Acknowledged)
@@ -55,7 +56,6 @@ internal sealed class IssueAcquaintanceStatementHandler(
             return Error.Conflict(Texts.T("Ви вже ознайомилися з цим документом."));
         }
 
-        var document = await db.Documents.AsNoTracking().IgnoreAutoIncludes().FirstAsync(d => d.Id == request.DocumentId, cancellationToken);
         if (!document.IsFile(request.FileSha256))
         {
             return AcquaintanceRecorder.DocumentChanged();
