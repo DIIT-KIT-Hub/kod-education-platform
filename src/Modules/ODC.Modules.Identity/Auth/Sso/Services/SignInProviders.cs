@@ -159,6 +159,7 @@ internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory
     public async Task SaveAsync(IdentityProvider provider, string action, int unlinked, CancellationToken cancellationToken)
     {
         var details = unlinked == 0 ? Describe(provider) : $"{Describe(provider)}; від'єднано облікових записів: {unlinked}";
+        Revisions.CountParts<IdentityProvider, IdentityProviderDomain>(db, provider, static p => p.Name);
         audit.Add(action, nameof(IdentityProvider), provider.Id.ToString(), details, AuditTrail.Platform);
         await db.SaveChangesAsync(cancellationToken);
     }

@@ -21,25 +21,30 @@ internal sealed class ListSignInProvidersHandler(MasterDbContext db, SignInProvi
     /// <inheritdoc />
     public async Task<SignInProvidersDto> HandleAsync(ListSignInProvidersQuery request, CancellationToken cancellationToken)
     {
-        var rows = await db.IdentityProviders.AsNoTracking().Include(static p => p.Domains).OrderBy(static p => p.Name).ToListAsync(cancellationToken);
-        var names = rows.ConvertAll(static p => p.LoginProvider);
+        var rows = await db.IdentityProviders.AsNoTracking()
+            .Include(static p => p.Domains)
+            .OrderBy(static p => p.Name)
+            .Select(static p => new { Provider = p, Version = EF.Property<uint>(p, Revisions.Version) })
+            .ToListAsync(cancellationToken);
+        var names = rows.ConvertAll(static row => row.Provider.LoginProvider);
         var linked = await db.UserLogins.AsNoTracking()
             .Where(l => names.Contains(l.LoginProvider))
             .GroupBy(static l => l.LoginProvider)
             .Select(static g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(static g => g.Key, static g => g.Count, StringComparer.Ordinal, cancellationToken);
-        var items = rows.ConvertAll(p => new SignInProviderDto(
-            p.Id,
-            p.Name,
-            p.Issuer,
-            p.ClientIdentifier,
-            p.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal).ToList(),
-            p.IsEnabled,
-            linked.GetValueOrDefault(p.LoginProvider),
-            p.CreatedAt,
-            p.Kind,
-            p.BaseDn,
-            p.MailAttribute));
+        var items = rows.ConvertAll(row => new SignInProviderDto(
+            row.Provider.Id,
+            row.Provider.Name,
+            row.Provider.Issuer,
+            row.Provider.ClientIdentifier,
+            row.Provider.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal).ToList(),
+            row.Provider.IsEnabled,
+            linked.GetValueOrDefault(row.Provider.LoginProvider),
+            row.Provider.CreatedAt,
+            row.Provider.Kind,
+            row.Provider.BaseDn,
+            row.Provider.MailAttribute,
+            Revisions.Of(row.Version)));
         return new SignInProvidersDto(providers.RedirectUri, IdentityProvider.MaxProviders, items, directories.Value.AllowedHosts);
     }
 }

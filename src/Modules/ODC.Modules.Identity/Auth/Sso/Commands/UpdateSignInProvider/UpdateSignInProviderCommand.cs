@@ -17,6 +17,7 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
 /// <param name="Domains">The e-mail domains.</param>
 /// <param name="IsEnabled">Whether people sign in with it.</param>
 /// <param name="Directory">What a directory has besides; the kind never changes.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
 [RequiresStepUp]
 public sealed record UpdateSignInProviderCommand(
@@ -27,4 +28,5 @@ public sealed record UpdateSignInProviderCommand(
     string? ClientSecret,
     IReadOnlyList<string> Domains,
     bool IsEnabled,
-    DirectorySettings? Directory = null) : ICommand<Result<Guid>>;
+    DirectorySettings? Directory = null,
+    string? Revision = null) : ICommand<Result<Guid>>;

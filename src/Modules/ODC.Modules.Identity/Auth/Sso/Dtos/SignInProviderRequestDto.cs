@@ -5,7 +5,7 @@ using ODC.Modules.Identity.Auth.Sso.Domain;
 namespace ODC.Modules.Identity.Auth.Sso.Dtos;
 
 /// <summary>
-/// Body of <c>POST /api/v1/sign-in-providers</c> and <c>PUT /api/v1/sign-in-providers/{id}</c>.
+/// The settings of a sign-in provider; the body of <c>POST /api/v1/sign-in-providers</c>.
 /// </summary>
 /// <param name="Name">The name on the button of the sign-in page.</param>
 /// <param name="Issuer">The issuer, exactly as the provider names it; of a directory its address: <c>ldaps://host</c>, or
@@ -18,7 +18,7 @@ namespace ODC.Modules.Identity.Auth.Sso.Dtos;
 /// <param name="Kind">How it proves who a person is (left out: OpenID Connect); it never changes.</param>
 /// <param name="BaseDn">The entry of a directory under which the people are looked for.</param>
 /// <param name="MailAttribute">The attribute of a directory with the e-mail address (left out: <c>mail</c>).</param>
-public sealed record SignInProviderRequestDto(
+public record SignInProviderRequestDto(
     [Display(Name = "Назва провайдера")][Required][MaxLength(IdentityProvider.NameMaxLength)] string Name,
     [Display(Name = "Адреса провайдера (issuer)")][Required][MaxLength(ProviderAddress.MaxLength)] string Issuer,
     [Display(Name = "Ідентифікатор клієнта")][Required][MaxLength(IdentityProvider.ClientIdMaxLength)] string ClientId,

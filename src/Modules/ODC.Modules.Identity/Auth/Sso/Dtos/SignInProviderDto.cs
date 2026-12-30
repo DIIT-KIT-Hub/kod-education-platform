@@ -17,6 +17,7 @@ namespace ODC.Modules.Identity.Auth.Sso.Dtos;
 /// <param name="Kind">How it proves who a person is.</param>
 /// <param name="BaseDn">The entry of a directory under which the people are looked for.</param>
 /// <param name="MailAttribute">The attribute of a directory with the e-mail address.</param>
+/// <param name="Revision">The revision a change of the provider names.</param>
 public sealed record SignInProviderDto(
     Guid Id,
     string Name,
@@ -28,4 +29,5 @@ public sealed record SignInProviderDto(
     DateTimeOffset CreatedAt,
     IdentityProviderKind Kind,
     string? BaseDn,
-    DirectoryMailAttribute? MailAttribute);
+    DirectoryMailAttribute? MailAttribute,
+    string Revision);

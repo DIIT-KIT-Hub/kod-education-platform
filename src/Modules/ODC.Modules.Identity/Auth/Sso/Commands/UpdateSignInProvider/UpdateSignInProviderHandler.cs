@@ -28,13 +28,23 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
         return DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var id = request.Id;
-            var next = await db.IdentityProviders.AsNoTracking().Include(static p => p.Domains).FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
-            if (next is null)
+            var found = await db.IdentityProviders.AsNoTracking()
+                .Include(static p => p.Domains)
+                .Where(p => p.Id == id)
+                .Select(static p => new { Provider = p, Version = EF.Property<uint>(p, Revisions.Version) })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (found is null)
             {
                 return Error.NotFound();
             }
 
-            if (await CheckAsync(request, next, cancellationToken) is { } refusal)
+            // Before the provider is asked: nothing goes out for a form that is refused anyway.
+            if (Revisions.IsStale(request.Revision, Revisions.Of(found.Version)))
+            {
+                return Error.Concurrency();
+            }
+
+            if (await CheckAsync(request, found.Provider, cancellationToken) is { } refusal)
             {
                 return refusal;
             }
@@ -100,6 +110,11 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
         if (await providers.LoadAsync(request.Id, cancellationToken) is not { } provider)
         {
             return Error.NotFound();
+        }
+
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, provider)))
+        {
+            return Error.Concurrency();
         }
 
         var (issuer, clientId, name) = (provider.Issuer, provider.ClientIdentifier, provider.Name);

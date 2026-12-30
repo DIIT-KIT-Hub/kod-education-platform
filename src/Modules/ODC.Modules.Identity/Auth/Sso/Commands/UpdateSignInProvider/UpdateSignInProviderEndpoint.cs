@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Identity.Auth.Sso.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -22,15 +21,15 @@ internal sealed class UpdateSignInProviderEndpoint : IEndpoint
     /// <param name="body">The provider as it becomes.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>204, or 404.</returns>
+    /// <returns>204, 404, or 409 <c>concurrency</c> for another revision.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        SignInProviderRequestDto body,
+        UpdateSignInProviderRequestDto body,
         IRequestHandler<UpdateSignInProviderCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
     {
         var result = await handler.HandleAsync(
-            new UpdateSignInProviderCommand(id, body.Name, body.Issuer, body.ClientId, body.ClientSecret, body.Domains, body.IsEnabled ?? true, body.ReadDirectory()),
+            new UpdateSignInProviderCommand(id, body.Name, body.Issuer, body.ClientId, body.ClientSecret, body.Domains, body.IsEnabled ?? true, body.ReadDirectory(), body.Revision),
             cancellationToken);
         return result.IsSuccess ? TypedResults.NoContent() : result.Error.ToProblem();
     }
