@@ -147,6 +147,38 @@ internal sealed class UserDirectory(
         => member.PermissionOverrides.Where(o => o.ClaimType == claimType).Select(static o => o.ClaimValue).ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
+    /// The revision of what the card of a user edits: the profile of the account, the positions here and the individual
+    /// permissions. Not the stamp of the account, which every sign-in and every wrong code renews. The taxpayer number takes
+    /// part only for a reader the card shows it to: anybody else could tell by the revision whether a guess of it is right.
+    /// </summary>
+    /// <param name="user">The account.</param>
+    /// <param name="member">Its member here with the positions and individual permissions, or <see langword="null"/>.</param>
+    /// <param name="taxNumberShown">Whether the reader sees the taxpayer number.</param>
+    /// <returns>The revision.</returns>
+    public static string RevisionOf(User user, Member? member, bool taxNumberShown)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        return Revisions.OfContent(new
+        {
+            user.Email,
+            user.LastName,
+            user.FirstName,
+            user.MiddleName,
+            user.PhoneNumber,
+            TaxNumber = taxNumberShown ? user.TaxNumber : null,
+            Positions = member?.Positions
+                .OrderBy(static p => p.OrganizationUnitId)
+                .ThenBy(static p => p.RoleId)
+                .Select(static p => new { p.OrganizationUnitId, p.RoleId, p.Title, p.IsPrimary })
+                .ToList() ?? [],
+            Overrides = member?.PermissionOverrides
+                .Select(static o => $"{o.ClaimType} {o.ClaimValue}")
+                .Order(StringComparer.Ordinal)
+                .ToList() ?? [],
+        });
+    }
+
+    /// <summary>
     /// The refusal of a taxpayer number another account holds: a platform administrator (a cabinet-wide scope) is told
     /// which account (review R2-V03), anyone else only that another person's account holds it — they are refused only
     /// for accounts they may see (<see cref="FindVisibleTaxNumberHoldersAsync"/>), so they learn nothing new either way.

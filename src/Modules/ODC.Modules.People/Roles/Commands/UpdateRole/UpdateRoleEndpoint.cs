@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.People.Roles.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -25,8 +24,8 @@ internal sealed class UpdateRoleEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        RoleFormDto role,
+        UpdateRoleRequestDto role,
         IRequestHandler<UpdateRoleCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateRoleCommand(id, role), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateRoleCommand(id, role, role.Revision), cancellationToken)).ToNoContent();
 }

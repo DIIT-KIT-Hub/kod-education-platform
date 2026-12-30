@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.People.Structure.UnitTypes.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -25,8 +24,8 @@ internal sealed class UpdateUnitTypeEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        UnitTypeFormDto type,
+        UpdateUnitTypeRequestDto type,
         IRequestHandler<UpdateUnitTypeCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateUnitTypeCommand(id, type), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateUnitTypeCommand(id, type, type.Revision), cancellationToken)).ToNoContent();
 }

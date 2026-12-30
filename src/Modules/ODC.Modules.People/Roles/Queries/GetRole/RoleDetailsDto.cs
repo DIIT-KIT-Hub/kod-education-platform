@@ -12,6 +12,7 @@ namespace ODC.Modules.People.Roles.Queries.GetRole;
 /// <param name="IsLeadership">Whether the role is a leadership position.</param>
 /// <param name="Permissions">The granted permission codes.</param>
 /// <param name="UserCount">The number of users holding the role.</param>
+/// <param name="Revision">The revision a change of the role names.</param>
 public sealed record RoleDetailsDto(
     Guid Id,
     string Code,
@@ -21,4 +22,5 @@ public sealed record RoleDetailsDto(
     bool IsAdministrator,
     bool IsLeadership,
     IReadOnlyList<string> Permissions,
-    int UserCount);
+    int UserCount,
+    string Revision);

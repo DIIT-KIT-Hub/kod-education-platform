@@ -37,6 +37,11 @@ internal sealed class UpdateUnitTypeHandler(MasterDbContext db, IAcrossOrganizat
             return UnitTypeCatalog.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, type)))
+        {
+            return Error.Concurrency();
+        }
+
         if (await UnitTypeCatalog.ValidateAsync(db, request.Id, data, cancellationToken) is { } invalid)
         {
             return invalid;

@@ -66,7 +66,10 @@ internal sealed class GetUserHandler(
         var now = timeProvider.GetUtcNow();
         var effective = await permissions.GetEffectivePermissionsAsync(id, cancellationToken);
         var hierarchy = await UnitHierarchy.LoadAsync(organization, catalog, cancellationToken);
-        var member = await organization.Members.AsNoTracking().Include(static m => m.PermissionOverrides).FirstOrDefaultAsync(m => m.Id == id, cancellationToken);
+        var member = await organization.FirstOrDefaultSplitAsync(
+            organization.Members.AsNoTracking().Include(static m => m.Positions).Include(static m => m.PermissionOverrides),
+            m => m.Id == id,
+            cancellationToken);
         var manageScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
         var securityScope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Security, cancellationToken);
         var units = positions.Select(static p => p.UnitId).ToList();
@@ -131,7 +134,8 @@ internal sealed class GetUserHandler(
             TaxNumberConfirmedAt: numberShown && user.TaxNumber is not null ? user.TaxNumberConfirmedAt : null,
             TaxNumberHolders: holders,
             CanReadTaxNumberEvidence: platform,
-            ProvisionedBy: await GetProvisionedByAsync(id, cancellationToken));
+            ProvisionedBy: await GetProvisionedByAsync(id, cancellationToken),
+            Revision: UserDirectory.RevisionOf(user, member, numberShown));
     }
 
     /// <summary>

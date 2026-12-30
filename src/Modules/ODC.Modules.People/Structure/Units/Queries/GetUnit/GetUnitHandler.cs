@@ -55,6 +55,7 @@ internal sealed class GetUnitHandler(OrganizationDbContext db, Catalog catalog, 
             UnitTree.Build(units, id, includeInactive: canManage),
             unit.StaffCount,
             canManage,
+            Revisions.Of(unit.Version),
             unit.Edrpou);
     }
 }

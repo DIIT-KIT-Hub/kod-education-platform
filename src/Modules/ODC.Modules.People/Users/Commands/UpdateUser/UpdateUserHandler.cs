@@ -1,5 +1,6 @@
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -60,6 +61,17 @@ internal sealed class UpdateUserHandler(
             return user.Error;
         }
 
+        // The card shows the taxpayer number only to its owner and to whoever may change the account as a whole (review
+        // R2-V02), so the revision holds it only for them.
+        var entity = user.Value;
+        var member = await directory.GetMemberAsync(entity, cancellationToken);
+        var foreign = member.Positions.Where(p => !scope.Contains(p.OrganizationUnitId)).ToList();
+        var wholeAccount = foreign.Count == 0 && await directory.CanChangeWholeAccountAsync(id, scope, cancellationToken);
+        if (Revisions.IsStale(request.Revision, UserDirectory.RevisionOf(entity, member, taxNumberShown: wholeAccount || id == currentUser.Id)))
+        {
+            return Error.Concurrency();
+        }
+
         var email = EmailAddress.Normalize(command.Email);
         if (email is null)
         {
@@ -67,15 +79,12 @@ internal sealed class UpdateUserHandler(
         }
 
         // One's own address is the sign-in name: the profile asks for a code before it moves (audit AUTH-01).
-        if (id == currentUser.Id && !string.Equals(user.Value.Email, email, StringComparison.OrdinalIgnoreCase))
+        if (id == currentUser.Id && !string.Equals(entity.Email, email, StringComparison.OrdinalIgnoreCase))
         {
             return Error.Validation(Texts.T("Власну електронну пошту змінюйте в профілі: там потрібно підтвердити, що це Ви."), UserDirectory.OwnAccountCode);
         }
 
         // Positions outside the managed organizations stay as they are; the command may only repeat them.
-        var entity = user.Value;
-        var member = await directory.GetMemberAsync(entity, cancellationToken);
-        var foreign = member.Positions.Where(p => !scope.Contains(p.OrganizationUnitId)).ToList();
         if (command.Positions.Any(p => !scope.Contains(p.UnitId) && !foreign.Exists(f => f.OrganizationUnitId == p.UnitId && f.RoleId == p.RoleId)))
         {
             return Error.Forbidden(Texts.T(UserDirectory.OutsideScopeMessage));
@@ -87,9 +96,6 @@ internal sealed class UpdateUserHandler(
             return Error.Validation(Texts.T(UserDirectory.NoPositionsMessage));
         }
 
-        var wholeAccount = foreign.Count == 0 && await directory.CanChangeWholeAccountAsync(id, scope, cancellationToken);
-
-        // The card shows the number of an account the editor may not change as a whole only to its owner (review R2-V02).
         if (!wholeAccount && !directory.IsAccountUnchanged(entity, member, email, command, taxNumberVisible: id == currentUser.Id))
         {
             return Error.Forbidden(Texts.T(UserDirectory.SharedAccountMessage));

@@ -71,10 +71,11 @@ internal static class UnitTree
                 u.TypeId,
                 u.IsActive,
                 u.SortOrder,
+                Version = EF.Property<uint>(u, Revisions.Version),
                 StaffCount = db.StaffPositions.Count(p => p.OrganizationUnitId == u.Id),
             })
             .ToListAsync(cancellationToken);
-        return [.. units.Select(u => new UnitRow(u.Id, u.ParentId, u.Code, u.Name, u.ShortName, CatalogUnitType.RefOf(types, u.TypeId), u.IsActive, u.SortOrder, u.StaffCount, u.Edrpou))];
+        return [.. units.Select(u => new UnitRow(u.Id, u.ParentId, u.Code, u.Name, u.ShortName, CatalogUnitType.RefOf(types, u.TypeId), u.IsActive, u.SortOrder, u.StaffCount, u.Edrpou, u.Version))];
     }
 
     /// <summary>
@@ -132,6 +133,7 @@ internal static class UnitTree
     /// <param name="SortOrder">The display order.</param>
     /// <param name="StaffCount">The number of positions.</param>
     /// <param name="Edrpou">The code of an organization in the state register, if entered.</param>
+    /// <param name="Version">The version of the row.</param>
     public sealed record UnitRow(
         Guid Id,
         Guid? ParentId,
@@ -142,5 +144,6 @@ internal static class UnitTree
         bool IsActive,
         int SortOrder,
         int StaffCount,
-        string? Edrpou);
+        string? Edrpou,
+        uint Version);
 }

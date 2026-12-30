@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace ODC.Modules.People.Structure.Units.Dtos;
 
 /// <summary>
-/// Creates or updates an organization or a unit.
+/// The data of an organization or a unit.
 /// </summary>
 /// <param name="Code">The unique code.</param>
 /// <param name="Name">The name.</param>
@@ -14,7 +14,7 @@ namespace ODC.Modules.People.Structure.Units.Dtos;
 /// <param name="IsActive">Whether the unit is active; required, so a form without it deactivates nothing.</param>
 /// <param name="Edrpou">The code of an organization in the state register (ЄДРПОУ): left out, it stays as it is; blank, it is
 /// removed.</param>
-public sealed record UnitFormDto(
+public record UnitFormDto(
     string Code,
     string Name,
     string? ShortName,

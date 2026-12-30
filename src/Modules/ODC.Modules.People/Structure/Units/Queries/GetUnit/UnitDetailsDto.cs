@@ -19,6 +19,7 @@ namespace ODC.Modules.People.Structure.Units.Queries.GetUnit;
 /// <param name="Children">The direct child units.</param>
 /// <param name="StaffCount">The number of positions in the unit.</param>
 /// <param name="CanManage">Whether the current user may edit the unit and add units under it (it is in their organizations).</param>
+/// <param name="Revision">The revision a change of the unit names.</param>
 /// <param name="Edrpou">The code of the organization in the state register (ЄДРПОУ), when it is one and somebody entered it.</param>
 public sealed record UnitDetailsDto(
     Guid Id,
@@ -34,4 +35,5 @@ public sealed record UnitDetailsDto(
     IReadOnlyList<UnitTreeNodeDto> Children,
     int StaffCount,
     bool CanManage,
+    string Revision,
     string? Edrpou = null);

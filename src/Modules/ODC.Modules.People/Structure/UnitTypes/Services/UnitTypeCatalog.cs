@@ -51,7 +51,7 @@ internal static class UnitTypeCatalog
             .Where(t => id == null || t.Id == id)
             .OrderBy(static t => t.SortOrder)
             .ThenBy(static t => t.Name)
-            .Select(static t => new UnitTypeItemDto(t.Id, t.Code, t.Name, t.Description, t.Icon, t.IsOrganization, t.SortOrder, 0))
+            .Select(static t => new UnitTypeItemDto(t.Id, t.Code, t.Name, t.Description, t.Icon, t.IsOrganization, t.SortOrder, 0, Revisions.Of(EF.Property<uint>(t, Revisions.Version))))
             .ToListAsync(cancellationToken);
         var ids = types.Select(static t => t.Id).ToList();
         var counts = await across.ReadEveryAsync(

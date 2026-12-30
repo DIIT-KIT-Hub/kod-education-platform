@@ -42,6 +42,11 @@ internal sealed class UpdateRoleHandler(
             return RoleRules.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, role.Revision))
+        {
+            return Error.Concurrency();
+        }
+
         if (await RoleRules.IsNameTakenAsync(db, data.Name, request.Id, cancellationToken))
         {
             return RoleRules.NameTaken(data.Name);

@@ -11,5 +11,6 @@ namespace ODC.Modules.People.Structure.UnitTypes.Commands.UpdateUnitType;
 /// </summary>
 /// <param name="Id">The type.</param>
 /// <param name="Type">The new data.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Structure.Manage)]
-public sealed record UpdateUnitTypeCommand(Guid Id, UnitTypeFormDto Type) : ICommand<Result>;
+public sealed record UpdateUnitTypeCommand(Guid Id, UnitTypeFormDto Type, string? Revision = null) : ICommand<Result>;

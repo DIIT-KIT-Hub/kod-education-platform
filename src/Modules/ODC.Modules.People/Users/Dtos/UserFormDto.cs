@@ -1,7 +1,7 @@
 namespace ODC.Modules.People.Users.Dtos;
 
 /// <summary>
-/// Creates or updates a user account.
+/// The data of a user account.
 /// </summary>
 /// <param name="Email">The e-mail address (login).</param>
 /// <param name="LastName">The last name.</param>
@@ -15,7 +15,7 @@ namespace ODC.Modules.People.Users.Dtos;
 /// The registration number of the taxpayer's account card (РНОКПП, ten digits): once entered, the person signs only with a
 /// certificate that carries it. Empty removes it.
 /// </param>
-public sealed record UserFormDto(
+public record UserFormDto(
     string Email,
     string LastName,
     string FirstName,

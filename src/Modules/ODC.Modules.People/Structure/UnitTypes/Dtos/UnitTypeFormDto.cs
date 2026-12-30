@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace ODC.Modules.People.Structure.UnitTypes.Dtos;
 
 /// <summary>
-/// Creates or updates a unit type.
+/// The data of a unit type.
 /// </summary>
 /// <param name="Code">The unique code.</param>
 /// <param name="Name">The name.</param>
@@ -11,7 +11,7 @@ namespace ODC.Modules.People.Structure.UnitTypes.Dtos;
 /// <param name="Icon">The icon name.</param>
 /// <param name="IsOrganization">Whether units of this type are organizations.</param>
 /// <param name="SortOrder">The display order.</param>
-public sealed record UnitTypeFormDto(
+public record UnitTypeFormDto(
     string Code,
     string Name,
     string? Description,

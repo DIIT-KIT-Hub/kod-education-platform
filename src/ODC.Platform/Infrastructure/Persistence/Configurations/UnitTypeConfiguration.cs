@@ -19,5 +19,6 @@ internal sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
         builder.Property(static t => t.Icon).HasMaxLength(UnitType.IconMaxLength);
         builder.HasIndex(static t => t.Code).IsUnique();
         builder.HasIndex(static t => t.Name).IsUnique();
+        builder.Property<uint>("Version").IsRowVersion();
     }
 }

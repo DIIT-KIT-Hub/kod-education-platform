@@ -37,6 +37,7 @@ internal sealed class GetRoleHandler(MasterDbContext db, IAcrossOrganizations ac
             role.IsAdministrator,
             role.IsLeadership,
             [.. role.Permissions.Select(static p => p.ClaimValue!)],
-            users);
+            users,
+            role.Revision);
     }
 }

@@ -44,6 +44,11 @@ internal sealed class UpdateUnitHandler(OrganizationDbContext db, Catalog catalo
             return Error.Forbidden(Texts.T(UnitTree.OutsideScopeMessage));
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, unit)))
+        {
+            return Error.Concurrency();
+        }
+
         if (await UnitTree.ValidateAsync(db, catalog, id, data, cancellationToken) is { } invalid)
         {
             return invalid;

@@ -110,6 +110,12 @@ public sealed class Role : IdentityRole<Guid>, IAuditable
     public bool IsAdministrator => Code == SystemRoles.Administrator;
 
     /// <summary>
+    /// Gets the revision a change of the role names: the stamp every change renews, or the identifier of a predefined role
+    /// nobody has changed yet, which has no stamp.
+    /// </summary>
+    public string Revision => ConcurrencyStamp ?? Id.ToString();
+
+    /// <summary>
     /// Gets the permissions granted by the role.
     /// </summary>
     public IReadOnlyCollection<RolePermission> Permissions => _permissions;

@@ -11,6 +11,7 @@ namespace ODC.Modules.People.Structure.UnitTypes.Dtos;
 /// <param name="IsOrganization">Whether units of this type are organizations.</param>
 /// <param name="SortOrder">The display order.</param>
 /// <param name="UnitCount">The number of units of this type.</param>
+/// <param name="Revision">The revision a change of the type names.</param>
 public sealed record UnitTypeItemDto(
     Guid Id,
     string Code,
@@ -19,4 +20,5 @@ public sealed record UnitTypeItemDto(
     string Icon,
     bool IsOrganization,
     int SortOrder,
-    int UnitCount);
+    int UnitCount,
+    string Revision);
