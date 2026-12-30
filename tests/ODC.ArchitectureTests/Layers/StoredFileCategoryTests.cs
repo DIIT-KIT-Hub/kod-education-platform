@@ -46,7 +46,7 @@ public sealed partial class StoredFileCategoryTests
     [Fact]
     public void Every_column_with_a_storage_key_is_known()
     {
-        // A new one here: IStoredFileReferences.FindAsync of its module must ask it, or its files go a day after they were stored.
+        // A new one here: IStoredFileReferences.FindAsync of its module must ask it, or its files go a month after they were stored.
         Assert.Equal(
             ["ticket_attachments.storage_key", "ticket_attachments.thumbnail_key"],
             KeyColumns(new MasterDbContext(Options<MasterDbContext>())));

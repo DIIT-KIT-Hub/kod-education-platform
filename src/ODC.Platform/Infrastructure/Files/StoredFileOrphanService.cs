@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -10,11 +11,12 @@ using ODC.Platform.Shared.Files;
 namespace ODC.Platform.Infrastructure.Files;
 
 /// <summary>
-/// At the start and every six hours deletes the private files no row names (<see cref="OrphanSweep"/>): of every category the
+/// A quarter of an hour after the start and then every six hours deletes the private files no row names (<see cref="OrphanSweep"/>): of every category the
 /// modules keep (<see cref="IStoredFileReferences"/>), the platform's by the master database and each ready organization's by
 /// its own. They are nobody's: a log line and a metric tell of them, never the audit trail. A category or an organization
 /// that fails is logged and left for the next round, and one whose restore is unfinished is left alone: its database and its
-/// files may not belong together yet.
+/// files may not belong together yet. So is a database whose audit trail this process did not find whole since its start
+/// (<see cref="AuditTrails.IsFoundWhole"/>): it may be older than its files.
 /// </summary>
 /// <param name="references">Which files the modules' rows name.</param>
 /// <param name="sweep">Walks through the files.</param>
@@ -22,6 +24,7 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="scopes">Runs work in an organization.</param>
 /// <param name="scopeFactory">Creates scopes for the platform's files.</param>
 /// <param name="stores">Where the files are.</param>
+/// <param name="trails">Tells whether a database is the one the files were written with.</param>
 /// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
@@ -32,10 +35,16 @@ internal sealed partial class StoredFileOrphanService(
     OrganizationScopes scopes,
     IServiceScopeFactory scopeFactory,
     BlobStores stores,
+    AuditTrails trails,
     MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<StoredFileOrphanService> logger) : BackgroundService
 {
+    /// <summary>
+    /// How long the first round waits after the start: the trails are verified meanwhile (<see cref="AuditCheckpointService"/>).
+    /// </summary>
+    internal static readonly TimeSpan FirstDelay = TimeSpan.FromMinutes(15);
+
     /// <summary>
     /// The sweep period.
     /// </summary>
@@ -67,13 +76,21 @@ internal sealed partial class StoredFileOrphanService(
     {
         var kept = references.SelectMany(static r => r.Categories.Select(category => (References: r, Category: category))).ToList();
         var deleted = 0;
-        foreach (var (named, category) in kept.Where(static k => LocalFileStorage.PlatformCategories.Contains(k.Category)))
+        if (IsTrusted(null, "platform"))
         {
-            deleted += await SweepPlatformAsync(named, category, cancellationToken);
+            foreach (var (named, category) in kept.Where(static k => LocalFileStorage.PlatformCategories.Contains(k.Category)))
+            {
+                deleted += await SweepPlatformAsync(named, category, cancellationToken);
+            }
         }
 
         foreach (var organization in await registry.GetAllAsync(cancellationToken))
         {
+            if (!IsTrusted(organization.Id, organization.Code))
+            {
+                continue;
+            }
+
             foreach (var (named, category) in kept.Where(static k => !LocalFileStorage.PlatformCategories.Contains(k.Category)))
             {
                 var (_, count) = await scopes.TryRunAsync(organization, services => SweepAsync(services, organization, named, category, cancellationToken), cancellationToken);
@@ -87,6 +104,7 @@ internal sealed partial class StoredFileOrphanService(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await Task.Delay(FirstDelay, timeProvider, stoppingToken);
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
@@ -121,6 +139,14 @@ internal sealed partial class StoredFileOrphanService(
     private static partial void LogPlatformFailed(ILogger logger, Exception exception, string category);
 
     /// <summary>
+    /// Logs files left alone since the trail of their database was not found whole.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="owner">The organization's code or <c>platform</c>.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The stored files of {Owner} are not swept: this process has not found the audit trail of their database whole since its start, so the database may be older than the files")]
+    private static partial void LogLeftAlone(ILogger logger, string owner);
+
+    /// <summary>
     /// Whether a restore of an owner's files is unfinished: its marker stands beside them, in either store.
     /// </summary>
     /// <param name="owner">What the names of the owner's files begin with, without the slash.</param>
@@ -128,6 +154,23 @@ internal sealed partial class StoredFileOrphanService(
     /// <returns>The result.</returns>
     private async Task<bool> IsRestoringAsync(string owner, CancellationToken cancellationToken)
         => await stores.Current.FindAsync(owner + OrganizationBackups.RestoringSuffix, cancellationToken) is not null;
+
+    /// <summary>
+    /// Whether a database is known to be the one its files were written with; else its files are left alone, and the log says so.
+    /// </summary>
+    /// <param name="organizationId">The organization, or <see langword="null"/> for the platform.</param>
+    /// <param name="owner">The organization's code or <c>platform</c>.</param>
+    /// <returns>The result.</returns>
+    private bool IsTrusted(Guid? organizationId, string owner)
+    {
+        if (trails.IsFoundWhole(organizationId))
+        {
+            return true;
+        }
+
+        LogLeftAlone(logger, owner);
+        return false;
+    }
 
     /// <summary>
     /// Sweeps a category of an organization's files.

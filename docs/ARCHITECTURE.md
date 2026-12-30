@@ -313,7 +313,7 @@ flowchart LR
 - **Порти платформи, які реалізують модулі:** засів демоданих (`IModuleSeed`: новини — Communication), підстави участі
   гостя (`IParticipationEvidence`: Documents, Communication, Notifications), посилання на файли платформи
   (`IPlatformFileReferences`: звернення — Communication), які збережені файли названо в рядках модуля
-  (`IStoredFileReferences`: Documents, Communication; решту платформа видаляє за добу), сліди стертого облікового запису в майстер-базі
+  (`IStoredFileReferences`: Documents, Communication; решту платформа видаляє за 30 днів, і лише доки журнал аудиту цієї бази цілий), сліди стертого облікового запису в майстер-базі
   (`IAccountTraces`: Notifications), допуски без входу, які завершує відновлення майстер-бази (`ICredentialCopies`: ключі
   API — Integrations). У `ModuleData` модуль називає ще таблиці, які лише
   доповнюються (`AppendOnly`), сутності, що є роботою людей (`Work`), і теки своїх файлів платформи

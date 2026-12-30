@@ -653,6 +653,36 @@ public sealed class AuditChainTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_database_older_than_the_copies_of_its_checkpoints_is_trusted_only_once_it_was_accepted_and_verified_whole()
+    {
+        // Review round 14 (R5-E02): the files written after the moment a database was put back to have no row in it, and the
+        // sweep of the stored files deleted them. It asks this before it judges a file by its row.
+        await PrepareAsync();
+        await WriteAsync(3);
+        await using var services = Services();
+        var before = Trails(services);
+        Assert.False(before.IsFoundWhole(null));
+        Assert.True((await before.VerifyAsync(null, full: false, byOperator: false, Token)).IsWhole);
+        Assert.False(before.IsFoundWhole(null));
+        Assert.True((await before.VerifyAsync(null, full: true, byOperator: false, Token)).IsWhole);
+        Assert.True(before.IsFoundWhole(null));
+
+        // Back to the first entry; the copies of the later checkpoints stay outside.
+        await ExecuteAsync("DELETE FROM audit_checkpoints WHERE sequence > 1; DELETE FROM audit_links WHERE sequence > 1; DELETE FROM audit_entries WHERE id NOT IN (SELECT entry_id FROM audit_links)");
+        Assert.False((await before.VerifyAsync(null, full: false, byOperator: false, Token)).IsWhole);
+        Assert.False(before.IsFoundWhole(null));
+
+        var after = Trails(services);
+        Assert.False((await after.VerifyAsync(null, full: true, byOperator: false, Token)).IsWhole);
+        Assert.False(after.IsFoundWhole(null));
+
+        await after.AcceptAsync(null, Token);
+        Assert.False(after.IsFoundWhole(null));
+        Assert.True((await after.VerifyAsync(null, full: true, byOperator: false, Token)).IsWhole);
+        Assert.True(after.IsFoundWhole(null));
+    }
+
+    [Fact]
     public async Task A_whole_verification_that_did_not_end_is_tried_again_after_an_hour_and_told_when_overdue()
     {
         // Review R5-C07: a whole verification that was cut off put the next one off by a whole interval, without a word.

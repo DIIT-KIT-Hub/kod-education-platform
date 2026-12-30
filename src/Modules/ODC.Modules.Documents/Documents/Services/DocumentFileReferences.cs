@@ -14,7 +14,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 
 /// <summary>
 /// Which stored files the rows of this module name: the files of documents and imports, signatures with their long-term copies, templates and those of the
-/// signing tool. What none of them names is deleted a day after it was written (<c>StoredFileOrphanService</c>).
+/// signing tool. What none of them names is deleted a month after it was written (<c>StoredFileOrphanService</c>).
 /// </summary>
 /// <remarks>
 /// A file being destroyed is still named, by <see cref="DestroyedFile"/>: only <c>DocumentDestruction</c> deletes it, and

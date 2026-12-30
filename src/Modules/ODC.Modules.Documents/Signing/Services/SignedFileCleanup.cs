@@ -11,7 +11,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <summary>
 /// Removes the stored files of the signing tool that no row names: of a save that did not end in a kept file and of a kept file
 /// deleted. The files of a row that stands are never removed, whatever became of the request that wrote it (review R3-C04);
-/// what is left on purpose is found a day later by the platform's sweep (<c>StoredFileOrphanService</c>).
+/// what is left on purpose is found a month later by the platform's sweep (<c>StoredFileOrphanService</c>).
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="quota">The reservations of the saves.</param>

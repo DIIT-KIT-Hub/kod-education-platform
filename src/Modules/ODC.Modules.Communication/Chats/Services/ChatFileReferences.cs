@@ -6,7 +6,7 @@ namespace ODC.Modules.Communication.Chats.Services;
 
 /// <summary>
 /// Which stored files the messages of the chats name: an attachment, shared by every message it was forwarded to, and the
-/// thumbnail of a photo. What none of them names is deleted a day after it was written (<c>StoredFileOrphanService</c>).
+/// thumbnail of a photo. What none of them names is deleted a month after it was written (<c>StoredFileOrphanService</c>).
 /// </summary>
 internal sealed class ChatFileReferences : IStoredFileReferences
 {

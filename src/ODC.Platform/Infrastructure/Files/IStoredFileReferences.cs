@@ -7,7 +7,7 @@ namespace ODC.Platform.Infrastructure.Files;
 /// tool; Communication: the attachments of chats and of requests to the support). The platform walks the storage and deletes
 /// what nobody names (<see cref="StoredFileOrphanService"/>), so every category given to
 /// <see cref="Shared.Files.IFileStorage.SaveAsync"/> belongs to exactly one implementation, and every column that holds a
-/// storage key is asked by it: one left out loses its files a day after they were stored (<c>StoredFileCategoryTests</c>).
+/// storage key is asked by it: one left out loses its files a month after they were stored (<c>StoredFileCategoryTests</c>).
 /// </summary>
 /// <remarks>
 /// A singleton without a state: it works on the database it is given, the master one for the platform's categories

@@ -12,8 +12,10 @@ namespace ODC.Platform.Infrastructure.Files;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A file is written before its row is saved, by the same request, so one that is a day old and has no row never gets one;
-/// a younger one is left alone. The columns that may name a file are asked in one snapshot of the database, or a key moved
+/// A file is written before its row is saved, by the same request, so one that is an hour old and has no row never gets one.
+/// It is still kept for a month (<see cref="Grace"/>), and nothing is swept before the trail of its database was verified
+/// whole (<see cref="Auditing.AuditTrails.IsFoundWhole"/>): a database put back to an earlier moment does not know the files
+/// written since, which may be the only copies of documents people signed (review R5-E02). The columns that may name a file are asked in one snapshot of the database, or a key moved
 /// from one row to another between two reads would be seen in neither.
 /// </para>
 /// <para>
@@ -42,9 +44,9 @@ internal sealed partial class OrphanSweep(OdcMetrics metrics, TimeProvider timeP
     internal const int MaxDeletions = 1000;
 
     /// <summary>
-    /// How old a file without a row must be.
+    /// How old a file without a row must be: time enough to notice that the database is older than the files.
     /// </summary>
-    internal static readonly TimeSpan Grace = TimeSpan.FromDays(1);
+    internal static readonly TimeSpan Grace = TimeSpan.FromDays(30);
 
     /// <summary>
     /// How many files are looked up at once.

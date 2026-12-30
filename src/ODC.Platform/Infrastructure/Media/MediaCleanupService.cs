@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -11,7 +12,7 @@ using ODC.Platform.Shared.Media;
 namespace ODC.Platform.Infrastructure.Media;
 
 /// <summary>
-/// Periodically cleans the storage, a day after the fact:
+/// Periodically cleans the storage, a day after the fact and the images without a row after a month:
 /// <list type="bullet">
 /// <item>images nobody uses: news images not attached to an article (uploaded into an editor that was never saved, or
 /// left by a deleted article) and replaced or abandoned profile photos;</item>
@@ -19,12 +20,15 @@ namespace ODC.Platform.Infrastructure.Media;
 /// (<see cref="OrphanSweep"/>);</item>
 /// <item>temporary files of interrupted writes (<c>*.tmp</c>) anywhere in the private storage.</item>
 /// </list>
+/// Images are deleted only once this process found the platform's audit trail whole (<see cref="AuditTrails.IsFoundWhole"/>):
+/// a master database put back to an earlier moment does not know what uses them (review R5-E02).
 /// </summary>
 /// <param name="scopeFactory">Creates scopes for the database context.</param>
 /// <param name="storage">The image storage.</param>
 /// <param name="sweep">Walks through the stored images.</param>
 /// <param name="options">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="trails">Tells whether the database is the one the images were written with.</param>
 /// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
 /// <param name="logger">The logger.</param>
@@ -34,6 +38,7 @@ internal sealed partial class MediaCleanupService(
     OrphanSweep sweep,
     IOptions<StorageOptions> options,
     IHostEnvironment environment,
+    AuditTrails trails,
     MaintenancePause pause,
     TimeProvider timeProvider,
     ILogger<MediaCleanupService> logger) : BackgroundService
@@ -54,7 +59,7 @@ internal sealed partial class MediaCleanupService(
     private static readonly TimeSpan Period = TimeSpan.FromHours(6);
 
     /// <summary>
-    /// How long an unused image or a file without a row is kept (an editor may still be open, a save may be running).
+    /// How long an unused image or a temporary file is kept (an editor may still be open, a write may be running).
     /// </summary>
     private static readonly TimeSpan Grace = TimeSpan.FromDays(1);
 
@@ -111,15 +116,27 @@ internal sealed partial class MediaCleanupService(
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await Task.Delay(StoredFileOrphanService.FirstDelay, timeProvider, stoppingToken);
         using var timer = new PeriodicTimer(Period, timeProvider);
         do
         {
             await pause.WaitAsync(stoppingToken);
             try
             {
+                var before = timeProvider.GetUtcNow() - Grace;
+                var temporary = SweepTemporaryFiles(StorageOptions.RootOf(options.Value, environment), before);
+                if (temporary > 0)
+                {
+                    LogSwept(logger, temporary);
+                }
+
+                if (!trails.IsFoundWhole(null))
+                {
+                    continue;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
-                var before = timeProvider.GetUtcNow() - Grace;
                 var unused = await db.MediaFiles
                     .Where(m => m.CreatedAt < before)
                     .Where(m => m.Purpose == MediaPurpose.News
@@ -138,12 +155,6 @@ internal sealed partial class MediaCleanupService(
                     }
 
                     LogCleaned(logger, unused.Count);
-                }
-
-                var temporary = SweepTemporaryFiles(StorageOptions.RootOf(options.Value, environment), before);
-                if (temporary > 0)
-                {
-                    LogSwept(logger, temporary);
                 }
 
                 await sweep.RunAsync(db, ImagesOf(db, storage), "platform", stoppingToken);

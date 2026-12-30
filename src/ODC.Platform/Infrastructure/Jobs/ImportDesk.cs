@@ -190,7 +190,7 @@ internal sealed class ImportDesk(
         }
         catch (Exception exception) when (exception is DbUpdateException or OperationCanceledException)
         {
-            // Whether the order was committed is not known: a file nobody names is swept away a day later.
+            // Whether the order was committed is not known: a file nobody names is swept away a month later.
             isTaken = true;
             throw;
         }

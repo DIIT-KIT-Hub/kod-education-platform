@@ -72,6 +72,22 @@ public sealed partial class AuditTrails(
     private readonly ConcurrentDictionary<string, (DateTimeOffset NextAt, DateTimeOffset OverdueAt)> _whole = new(StringComparer.Ordinal);
 
     /// <summary>
+    /// The trails this process verified whole from their beginning, with nothing found broken since
+    /// (<see cref="IsFoundWhole"/>).
+    /// </summary>
+    private readonly ConcurrentDictionary<string, bool> _foundWhole = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Whether this process verified a trail whole since its start, down to the copies of the checkpoints outside the
+    /// database, and found nothing broken since. A database an operator put back to an earlier moment lacks the newest of
+    /// those checkpoints: until its trail is accepted, what its rows do not name may well be what was written after that
+    /// moment, so nothing is deleted for the lack of a row (review R5-E02).
+    /// </summary>
+    /// <param name="organizationId">The organization, or <see langword="null"/> for the platform's trail.</param>
+    /// <returns>The result.</returns>
+    public bool IsFoundWhole(Guid? organizationId) => _foundWhole.ContainsKey(AuditChain.TrailOf(organizationId));
+
+    /// <summary>
     /// Counts the trails whose newest outcome is a break (the readiness check).
     /// </summary>
     /// <param name="context">The master context.</param>
@@ -126,6 +142,7 @@ public sealed partial class AuditTrails(
         foreach (var gone in _whole.Keys.Where(trail => !visited.Contains(trail)).ToList())
         {
             _whole.TryRemove(gone, out _);
+            _foundWhole.TryRemove(gone, out _);
         }
     }
 
@@ -188,6 +205,7 @@ public sealed partial class AuditTrails(
         var book = await BeginIfNewAsync(connection, key, trail, name, cancellationToken);
 
         var report = await AuditChain.VerifyAsync(connection, key, trail, book, full, cancellationToken);
+        Remember(trail, full, report.IsWhole);
         if (report.IsWhole)
         {
             await SealAsync(connection, key, trail, report, cancellationToken);
@@ -298,6 +316,25 @@ public sealed partial class AuditTrails(
     /// <param name="trail">The trail.</param>
     /// <param name="checkpoint">The checkpoint (committed).</param>
     internal void Anchor(string trail, AuditCheckpoint checkpoint) => anchors.Append(trail, [checkpoint]);
+
+    /// <summary>
+    /// Remembers what a verification found of a trail (<see cref="IsFoundWhole"/>): one from the newest checkpoint alone
+    /// takes the trust away, and never gives it.
+    /// </summary>
+    /// <param name="trail">The trail.</param>
+    /// <param name="full">Whether it was verified whole.</param>
+    /// <param name="isWhole">Whether nothing was broken.</param>
+    internal void Remember(string trail, bool full, bool isWhole)
+    {
+        if (!isWhole)
+        {
+            _foundWhole.TryRemove(trail, out _);
+        }
+        else if (full)
+        {
+            _foundWhole[trail] = true;
+        }
+    }
 
     /// <summary>
     /// The name of a trail in the log and the operator's answers.

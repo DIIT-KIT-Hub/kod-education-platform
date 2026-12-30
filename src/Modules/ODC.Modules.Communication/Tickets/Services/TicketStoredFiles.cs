@@ -6,7 +6,7 @@ namespace ODC.Modules.Communication.Tickets.Services;
 
 /// <summary>
 /// Which stored files the requests to the support name (in the master database): an attachment and the thumbnail of a photo.
-/// What none of them names is deleted a day after it was written (<c>StoredFileOrphanService</c>).
+/// What none of them names is deleted a month after it was written (<c>StoredFileOrphanService</c>).
 /// </summary>
 internal sealed class TicketStoredFiles : IStoredFileReferences
 {

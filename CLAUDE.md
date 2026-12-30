@@ -856,15 +856,17 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   before they are stored (the files of jobs too: `Jobs*`), within `Storage:Quotas:*` per person and per organization (409
   `storage_quota`; a holder of `administration.all` is never refused). Below `Storage:AttachmentReserveMegabytes` of free space `AttachmentStore`
   answers 503 `storage_low`, while documents and signatures still use the reserve.
-- **Files nobody names** (`Infrastructure/Files`): one mechanism sweeps the whole storage. `StoredFileOrphanService` (the worker, at
-  the start and every 6 h) walks every category of the private files, the platform's by the master and each ready
-  organization's by its own database, and `MediaCleanupService` the images; `OrphanSweep` deletes what is a day old and
+- **Files nobody names** (`Infrastructure/Files`): one mechanism sweeps the whole storage. `StoredFileOrphanService` (the worker, 15 min
+  after the start and every 6 h) walks every category of the private files, the platform's by the master and each ready
+  organization's by its own database, and `MediaCleanupService` the images; `OrphanSweep` deletes what is 30 days old and
   no row names, one process at a time (an advisory lock per kind), counted in `odc.files.orphans`. A round looks at 20 000
   files of a kind at most and deletes 1 000; the next one goes on after the key in `storage_sweeps` (both databases; a row only
   while a walk is unfinished), in the ordinal order of `IBlobStore.ListInOrderAsync`. **A module answers for its categories
-  through `IStoredFileReferences`: a new column with a storage key is asked there, or its files go a day after they were
+  through `IStoredFileReferences`: a new column with a storage key is asked there, or its files go a month after they were
   stored** (`StoredFileCategoryTests` lists the columns and the categories). A row is saved by the request that stored its
-  file, never a day later. An organization whose restore is unfinished (`.restoring`) is left alone.
+  file, never later. An organization whose restore is unfinished (`.restoring`) is left alone, and so is every database whose audit
+  trail this process has not verified whole since its start or found broken (`AuditTrails.IsFoundWhole`, review R5-E02): put back
+  to an earlier moment it does not know the files written since.
 - **Limits of what one person writes** (audit RATE-05): the rate limit policies of messages, comments, reactions and
   requests are the Communication module's (`CommunicationModule`, `RateLimits:*`). The chats' limits are groups created
   (`ChatGroups`, `ChatGroupsPerDay`), changes (`ChatChanges`) and reactions (`ChatReactions`); an edit counts like a new
@@ -1649,7 +1651,7 @@ when it was never activated, else the notice of the reset with its button; its w
   and chat photos to everyone, a news image to its uploader until an article uses it, then to whoever may read that
   article (`INewsImageAccess`: a published one everyone, a draft whoever writes the news — asked again on every showing, `no-cache`). `NewsService.SyncImagesAsync` attaches only the author's own unattached images.
   `MediaLibrary.SaveChangesAsync` deletes files of removed images only after the database save. `MediaCleanupService`
-  removes unattached images after a day, image files without a row ("Files nobody names") and stale `*.tmp` files of interrupted writes
+  removes unattached images after a day (once the platform's trail was found whole), image files without a row ("Files nobody names") and stale `*.tmp` files of interrupted writes
   (both storages write through a temporary name).
 - **Uploads and input**: the first bytes of every document, chat and request file must match its extension
   (`FileSignatures`, 400 `file_content_mismatch`); the name of a file is kept through `Guard.FileName` — no path, control
@@ -2008,7 +2010,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   people who left are deleted after `RetentionDaysAfterDeparture` (`SignedFileRetention`, audit
   `signing.signed-file-expired`); a kept file and its stored files stand or fall together (`SignedFileCleanup`, review
   R3-C04): the save is not cancelled with its request, and after a failed one the reservation, removed in the save's own
-  transaction, tells whether it was committed; while the database does not answer the files stay; what no row names a day
+  transaction, tells whether it was committed; while the database does not answer the files stay; what no row names a month
   later the platform's sweep deletes ("Files nobody names"); audit
   `signing.files-signed` / `signing.signed-file-deleted` (their details give
   the number of files and the format, never a file name); only the owner lists,

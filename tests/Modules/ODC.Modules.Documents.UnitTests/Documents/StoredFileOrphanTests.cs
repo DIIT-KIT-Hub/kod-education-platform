@@ -10,6 +10,7 @@ using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Commands.SaveSignedFile;
 using ODC.Modules.Documents.Signing.Persistence;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -24,7 +25,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.UnitTests.Documents;
 
 /// <summary>
-/// The stored files no row of this module names are deleted a day later, those of the signing tool among them: never one of a
+/// The stored files no row of this module names are deleted a month later, those of the signing tool among them: never one of a
 /// kept file, of a save under way or of anything else. One mechanism sweeps every category (<see cref="OrphanSweep"/>), so
 /// what it does as such is tested here too.
 /// </summary>
@@ -37,7 +38,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task A_file_no_row_names_goes_after_a_day_and_the_kept_ones_and_other_folders_stay()
+    public async Task A_file_no_row_names_goes_after_a_month_and_the_kept_ones_and_other_folders_stay()
     {
         // A detached signature keeps two files: the signature and the signed file beside it.
         Assert.True((await SaveAsync()).IsSuccess);
@@ -68,7 +69,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
         Assert.Single(await World.Db.SignedFileReservations.AsNoTracking().ToListAsync(Token));
         Assert.Single(World.Files.Stored);
 
-        // Its process died: the space is free after the hour, the file goes after the day.
+        // Its process died: the space is free after the hour, the file goes after the month.
         World.Clock.Now += TimeSpan.FromMinutes(1);
         Assert.Equal(0, await SweepAsync());
         Assert.Empty(await World.Db.SignedFileReservations.AsNoTracking().ToListAsync(Token));
@@ -285,6 +286,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
         listener.Start();
         var scopeFactory = services.GetRequiredService<IServiceScopeFactory>();
         using var maintenance = new MaintenanceState(scopeFactory, World.Clock, NullLogger<MaintenanceState>.Instance);
+        var trails = new AuditTrails(null!, null!, null!, null!, null!, null!, null!, World.Clock, NullLogger<AuditTrails>.Instance);
         using var service = new StoredFileOrphanService(
             [new DocumentFileReferences()],
             new OrphanSweep(new OdcMetrics(factory), World.Clock, NullLogger<OrphanSweep>.Instance),
@@ -292,9 +294,22 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
             new OrganizationScopes(scopeFactory, new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance),
             scopeFactory,
             new BlobStores(store, null),
+            trails,
             new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), World.Clock),
             World.Clock,
             NullLogger<StoredFileOrphanService>.Instance);
+
+        // Review round 14 (R5-E02): a database whose trail was not verified whole since the start, or is broken, may be older
+        // than its files, so none of them is judged by it.
+        Assert.Equal(0, await service.SweepAsync(Token));
+        Guid[] organizations = [World.World.A.Id, World.World.B.Id];
+        Assert.All(organizations, id => trails.Remember(AuditChain.TrailOf(id), full: false, isWhole: true));
+        Assert.Equal(0, await service.SweepAsync(Token));
+        Assert.All(organizations, id => trails.Remember(AuditChain.TrailOf(id), full: true, isWhole: true));
+        trails.Remember(AuditChain.TrailOf(World.World.B.Id), full: false, isWhole: false);
+        Assert.Equal(0, await service.SweepAsync(Token));
+        Assert.Equal(2, World.Files.Stored.Count);
+        trails.Remember(AuditChain.TrailOf(World.World.B.Id), full: true, isWhole: true);
 
         // The tests keep both organizations in one database: while B is being restored nobody's round finds the files.
         var marker = BlobNames.RootOf(World.World.B.Id) + OrganizationBackups.RestoringSuffix;

@@ -72,13 +72,13 @@ public sealed class MediaSweepTests(PostgresDatabase database) : IClassFixture<P
         Assert.Equal(images, await storage.ListAsync(null, Token).Select(static image => image.Id).ToListAsync(Token));
         Assert.Equal(images.Skip(4), await storage.ListAsync(images[3], Token).Select(static image => image.Id).ToListAsync(Token));
 
-        // They are young by the clock of the machine, then two days old.
+        // They are young by the clock of the machine, then older than a month.
         var clock = new FakeTimeProvider(TimeProvider.System.GetUtcNow());
         var sweep = new OrphanSweep(new OdcMetrics(_services.GetRequiredService<IMeterFactory>()), clock, NullLogger<OrphanSweep>.Instance) { MaxExamined = 4 };
         Task<int> RoundAsync() => sweep.RunAsync(db, MediaCleanupService.ImagesOf(db, storage), "platform", Token);
         int[] young = [await RoundAsync(), await RoundAsync(), await RoundAsync()];
         Assert.All(young, static deleted => Assert.Equal(0, deleted));
-        clock.Advance(TimeSpan.FromDays(2));
+        clock.Advance(OrphanSweep.Grace + TimeSpan.FromDays(1));
 
         Assert.Equal(0, await RoundAsync());
         Assert.Equal(2, await RoundAsync());
