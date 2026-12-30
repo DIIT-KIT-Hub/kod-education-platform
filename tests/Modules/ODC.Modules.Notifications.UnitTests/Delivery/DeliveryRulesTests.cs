@@ -21,6 +21,8 @@ public sealed class DeliveryRulesTests
     [InlineData("ChatMention", NotificationCategory.Chats)]
     [InlineData("NewsPublished", NotificationCategory.News)]
     [InlineData("TicketClosed", NotificationCategory.Requests)]
+    [InlineData("ExportExpired", NotificationCategory.Exchange)]
+    [InlineData("ImportExpired", NotificationCategory.Exchange)]
     [InlineData("SomethingElse", NotificationCategory.DocumentsProgress)]
     public void A_kind_nobody_decided_yet_falls_into_a_category_by_its_name(string name, NotificationCategory expected)
         => Assert.Equal(expected, NotificationCategories.ByName(name));
@@ -29,6 +31,7 @@ public sealed class DeliveryRulesTests
     [InlineData(NotificationCategory.DocumentsAction, DeliveryMode.Immediately)]
     [InlineData(NotificationCategory.DocumentsProgress, DeliveryMode.Digest)]
     [InlineData(NotificationCategory.Requests, DeliveryMode.Immediately)]
+    [InlineData(NotificationCategory.Exchange, DeliveryMode.Immediately)]
     [InlineData(NotificationCategory.Chats, DeliveryMode.Off)]
     [InlineData(NotificationCategory.News, DeliveryMode.Off)]
     public void An_account_without_settings_has_the_defaults(NotificationCategory category, DeliveryMode expected)

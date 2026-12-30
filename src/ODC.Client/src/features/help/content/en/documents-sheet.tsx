@@ -23,9 +23,12 @@ export function Content() {
                     document sees it from then on. People of the organization create it once there is at least one signature.
                 </li>
                 <li>
-                    Click <Ui>Print</Ui>. The print window can also save the sheet as a PDF.
+                    Click <Ui>Print</Ui>. The finished PDF opens in a new tab: print it from there.
                 </li>
             </Steps>
+            <p>
+                To save the sheet as a file, click <Ui>Download PDF</Ui>.
+            </p>
             <Note>
                 The paper is only a copy. The original is the electronic document with its signatures:{" "}
                 <Ref to="documents-files">download the file with all signatures</Ref> to pass it on to someone else.
@@ -59,7 +62,7 @@ export function Content() {
             <p>
                 In the “Signatures” card, click <Ui>Verification protocol</Ui>. It shows what the server established when it received each
                 signature: the result, the time and where it came from, the certificate and the level. Annulled signatures are listed
-                separately. You can print the protocol too.
+                separately. You can download the protocol as a PDF or print it too.
             </p>
 
             <Related topics={["documents-files", "documents-card", "signing-verify"]} />

@@ -994,4 +994,22 @@ public static class AuditActions
 
     /// <summary>A platform administrator ended the bypass of their sign-in.</summary>
     public const string MaintenanceBypassEnded = "maintenance.bypass-ended";
+
+    /// <summary>A person ordered an export too large to wait for; a worker prepares it.</summary>
+    public const string JobExportOrdered = "exchange.export-ordered";
+
+    /// <summary>A person gave a file for an import; a worker checks it, and nothing is saved before they confirm.</summary>
+    public const string JobImportOrdered = "exchange.import-ordered";
+
+    /// <summary>A person confirmed a checked import; a worker saves it.</summary>
+    public const string JobImportConfirmed = "exchange.import-confirmed";
+
+    /// <summary>A person gave up an export or an import, or deleted its prepared file.</summary>
+    public const string JobCancelled = "exchange.job-cancelled";
+
+    /// <summary>The file of an ordered export was prepared, with the rights its owner had at that moment.</summary>
+    public const string JobFilePrepared = "exchange.file-prepared";
+
+    /// <summary>A person downloaded a prepared file.</summary>
+    public const string JobFileDownloaded = "exchange.file-downloaded";
 }

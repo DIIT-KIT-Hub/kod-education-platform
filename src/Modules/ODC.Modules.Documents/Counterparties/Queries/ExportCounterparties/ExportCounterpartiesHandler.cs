@@ -3,13 +3,12 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Counterparties.Services;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
-using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -19,36 +18,69 @@ namespace ODC.Modules.Documents.Counterparties.Queries.ExportCounterparties;
 /// Writes the counterparties of the filters with their contacts and audits the export (never the searched text).
 /// </summary>
 /// <param name="db">The organization's database.</param>
+/// <param name="limits">How many rows a file takes.</param>
+/// <param name="writer">Writes the file.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="timeProvider">The clock.</param>
-internal sealed class ExportCounterpartiesHandler(OrganizationDbContext db, IAuditLogger audit, TimeProvider timeProvider) : IRequestHandler<ExportCounterpartiesQuery, Result<DownloadableFile>>
+internal sealed class ExportCounterpartiesHandler(OrganizationDbContext db, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
+    : IRequestHandler<ExportCounterpartiesQuery, Result<DownloadableFile>>
 {
-    /// <summary>
-    /// The most counterparties of one file.
-    /// </summary>
-    public const int MaxCounterparties = 10_000;
-
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(ExportCounterpartiesQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var counterparties = await CounterpartyDesk.Filter(db.Counterparties.AsNoTracking(), request.Search, request.Kind, request.IsActive)
-            .Include(static c => c.Contacts)
-            .OrderBy(static c => c.Name)
-            .ThenBy(static c => c.Id)
-            .Take(MaxCounterparties + 1)
-            .ToListAsync(cancellationToken);
-        if (counterparties.Count > MaxCounterparties)
+
+        // Everything is read first, at one moment; the file is written after the read ended. One counterparty more than the
+        // file takes tells that there are too many, without counting them all.
+        var max = limits.RowsOf(request.Format);
+        var counterparties = await ModelRules.InSnapshotAsync(
+            db,
+            token => CounterpartyDesk.Filter(db.Counterparties.AsNoTracking(), request.Search, request.Kind, request.IsActive)
+                .Include(static c => c.Contacts)
+                .OrderBy(static c => c.Name)
+                .ThenBy(static c => c.Id)
+                .Take(max + 1)
+                .ToListAsync(token),
+            cancellationToken);
+        var rows = counterparties.SelectMany(RowsOf).Take(max + 1).ToList();
+        if (rows.Count > max)
         {
-            return Error.Validation(Texts.T("Знайдено понад {0} контрагентів. Звузьте відбір, щоб експортувати їх частинами.", MaxCounterparties), "export_too_large");
+            return ReportRowLimits.TooLarge(max);
         }
 
-        var content = CounterpartySheet.Write(RegisterFormat.Csv, counterparties.SelectMany(RowsOf));
+        var facts = new ReportFactList()
+            .Add(Texts.T("Вид контрагента"), request.Kind is { } kind ? NameOf(kind) : null)
+            .Add(Texts.T("Стан"), request.IsActive is { } active ? NameOf(active) : null)
+            .AddSearch(request.Search)
+            .Items;
+        var file = await writer.WriteAsync(CounterpartyTable.Of(Texts.T("Контрагенти"), rows, facts), request.Format, "counterparties", cancellationToken);
+        if (!file.IsSuccess)
+        {
+            return file.Error;
+        }
+
         audit.Add(AuditActions.CounterpartiesExported, details: string.Create(CultureInfo.InvariantCulture, $"Експортовано контрагентів: {counterparties.Count}"));
         await db.SaveChangesAsync(cancellationToken);
-        var name = string.Create(CultureInfo.InvariantCulture, $"counterparties-{TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KyivTime.Zone):yyyyMMdd-HHmm}.csv");
-        return new DownloadableFile(new MemoryStream(content), name, "text/csv");
+        return file;
     }
+
+    /// <summary>
+    /// The name of a kind in the language of the interface (a row keeps the word of the import).
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The name.</returns>
+    private static string NameOf(CounterpartyKind kind) => kind switch
+    {
+        CounterpartyKind.LegalEntity => Texts.T("Юридична особа"),
+        CounterpartyKind.Entrepreneur => Texts.T("Фізична особа-підприємець"),
+        _ => Texts.T("Фізична особа"),
+    };
+
+    /// <summary>
+    /// The name of the filter by the state.
+    /// </summary>
+    /// <param name="isActive">Whether the active ones are taken.</param>
+    /// <returns>The name.</returns>
+    private static string NameOf(bool isActive) => isActive ? Texts.In("counterparty-state", "Активні") : Texts.In("counterparty-state", "Неактивні");
 
     /// <summary>
     /// The rows of a counterparty: one for each contact, or one without any.

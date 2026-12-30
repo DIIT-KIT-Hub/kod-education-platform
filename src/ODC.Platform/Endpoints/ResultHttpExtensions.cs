@@ -96,6 +96,29 @@ public static class ResultHttpExtensions
     }
 
     /// <summary>
+    /// A file the cabinet made to be printed: shown by the browser, or downloaded.
+    /// </summary>
+    /// <param name="result">The result.</param>
+    /// <param name="response">The response, whose header names a file that is shown.</param>
+    /// <param name="inline">Whether the browser shows the file instead of saving it.</param>
+    /// <returns>The answer.</returns>
+    public static Results<FileStreamHttpResult, ProblemHttpResult> ToPrintedFile(this Result<DownloadableFile> result, HttpResponse response, bool inline)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(response);
+        if (!inline || !result.IsSuccess)
+        {
+            return result.ToFile();
+        }
+
+        // The framework calls a file with a name an attachment, so the header of a shown one is written here.
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName(result.Value.FileName);
+        response.Headers.ContentDisposition = disposition.ToString();
+        return TypedResults.File(result.Value.Content, result.Value.ContentType);
+    }
+
+    /// <summary>
     /// A file of a conversation as a download. A photo (they are all AVIF) is kept by the browser, which asks for it again
     /// every time: the access is checked before the entity tag is compared, and an unchanged photo is answered 304
     /// (audit OBJ-08). Any other file is not kept at all.

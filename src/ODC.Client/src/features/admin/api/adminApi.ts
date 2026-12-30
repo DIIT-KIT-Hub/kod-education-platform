@@ -1,11 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
-import { toFormData } from "@/shared/api/formData";
 import { isRefusal } from "@/shared/api/loadErrors";
-import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import { downloadAnswer, downloadFile } from "@/shared/lib/download";
-import type { RoleFormDto, SpreadsheetFormat, UnitFormDto, UnitTypeFormDto, UserFormDto, UserStatusFilter } from "@/shared/api/schema";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
+import type { ReportFormat, RoleFormDto, UnitFormDto, UnitTypeFormDto, UserFormDto, UserStatusFilter } from "@/shared/api/schema";
 import type { ListParams } from "@/shared/lib/listParams";
 
 /**
@@ -205,34 +203,40 @@ function userFilterBody(filters: UserFilters, taxNumber: string) {
 }
 
 /**
- * Exports the users of the list and saves the file: by a link's address, or with a POST when the filters name a
- * taxpayer number.
+ * Exports the users of the list: by an address, or with a POST when the filters name a taxpayer number.
  * @param filters The filters of the list, or nothing for everyone.
  * @param format The file format.
- * @param fileName The name to save under when the server gives none.
- * @returns The name the file was saved under.
+ * @returns How the export ended.
  */
-export function exportUsers(filters: UserFilters | undefined, format: SpreadsheetFormat, fileName: string): Promise<string> {
+export function exportUsers(filters: UserFilters | undefined, format: ReportFormat): Promise<ExportOutcome> {
+    const fallbackName = `users.${format.toLowerCase()}`;
     if (filters?.taxNumber) {
-        return downloadAnswer(
-            api.POST("/api/v1/user-exports", { body: { ...userFilterBody(filters, filters.taxNumber), format }, parseAs: "blob" }),
-            fileName,
+        return receiveExport(
+            api.POST("/api/v1/user-exports", {
+                body: { ...userFilterBody(filters, filters.taxNumber), format },
+                headers: inBackground,
+                parseAs: "blob",
+            }),
+            fallbackName,
         );
     }
 
-    const query = new URLSearchParams({ format });
-    for (const [name, value] of [
-        ["Status", filters?.status],
-        ["Search", filters?.search],
-        ["UnitId", filters?.unitId],
-        ["RoleId", filters?.roleId],
-    ] as const) {
-        if (value) {
-            query.set(name, value);
-        }
-    }
-
-    return downloadFile(apiUrl(`/api/v1/user-exports?${query.toString()}`), fileName);
+    return receiveExport(
+        api.GET("/api/v1/user-exports", {
+            params: {
+                query: {
+                    format,
+                    Status: filters?.status,
+                    Search: filters?.search,
+                    UnitId: filters?.unitId,
+                    RoleId: filters?.roleId,
+                },
+            },
+            headers: inBackground,
+            parseAs: "blob",
+        }),
+        fallbackName,
+    );
 }
 
 /**
@@ -503,6 +507,4 @@ export const adminApi = {
         unwrap(api.POST("/api/v1/organizations/{id}/cancel-deletion", { params: { path: { id } } })),
     deleteOrganization: (id: string, confirmation: string, atOnce: boolean) =>
         unwrap(api.DELETE("/api/v1/organizations/{id}", { params: { path: { id }, query: { confirmation, atOnce } } })),
-    importUsers: (file: File, dryRun: boolean) =>
-        unwrap(api.POST("/api/v1/user-imports", { params: { query: { dryRun } }, body: { file }, bodySerializer: toFormData })),
 };

@@ -74,7 +74,7 @@ export function Content() {
                     <Ui>Імпорт</Ui> — <Ref to="admin-import">додати або оновити багатьох людей</Ref> із файлу;
                 </li>
                 <li>
-                    <Ui>Експорт XLSX</Ui> та <Ui>Експорт CSV</Ui> — <Ref to="admin-export">вивантажити список</Ref> з поточними фільтрами.
+                    <Ui>Експорт</Ui> — <Ref to="admin-export">вивантажити список</Ref> з поточними фільтрами.
                 </li>
             </ul>
             <p>

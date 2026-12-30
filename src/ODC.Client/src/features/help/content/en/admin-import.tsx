@@ -18,24 +18,24 @@ export function Content() {
                 </li>
                 <li>Replace the example rows with your employees' data.</li>
                 <li>
-                    Drag the file into the “1. Choose a file” card and click <Ui>Check</Ui>.
+                    Drag the file into the “Choose a file” card and click <Ui>Check</Ui>.
                 </li>
-                <li>If the cabinet finds errors, correct them in the file and check it again.</li>
+                <li>Read the report. If it lists errors, correct them in the file and check it again.</li>
                 <li>
                     Click <Ui>Import</Ui>.
                 </li>
             </Steps>
             <p>
                 The check changes nothing: it only shows how many accounts will be created and updated. The import button appears once there
-                are no errors.
+                are no errors. You can close the page: the import waits for a day in <Ref to="exchange">Files and imports</Ref>.
             </p>
             <Figure
                 name="admin-import"
                 alt="The import page: the card for choosing a file with the check button, and the template in two formats"
             />
             <p>
-                After the import, new employees get invitation emails. If the report says that sending email isn't configured, ask them to
-                click <Ui>Activate</Ui> on the sign-in page.
+                After the import, new employees get invitation emails. If the cabinet sends no email, ask them to click <Ui>Activate</Ui> on
+                the sign-in page.
             </p>
             <h2>File columns</h2>
             <p>
@@ -176,7 +176,7 @@ export function Content() {
                     <td>Check the number: two people can't share one.</td>
                 </tr>
             </Table>
-            <Related topics={["admin-export", "account-activation", "admin-users-create", "roles-system"]} />
+            <Related topics={["exchange", "admin-export", "account-activation", "admin-users-create", "roles-system"]} />
         </>
     );
 }

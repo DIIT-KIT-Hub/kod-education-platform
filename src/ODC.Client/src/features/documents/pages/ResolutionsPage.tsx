@@ -4,6 +4,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardList, Eye } from "lucide-react";
 import type { ResolutionListItemDto, ResolutionListScope, ResolutionListState } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { formatDay } from "@/shared/i18n/format";
 import { readGridView } from "@/shared/lib/gridView";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -20,8 +21,7 @@ import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { Tab, Tabs } from "@/shared/ui/Tabs";
-import { resolutionListQuery, type ResolutionFilters } from "@/features/documents/api/resolutionsApi";
-import { ResolutionExport } from "@/features/documents/components/ResolutionExport";
+import { exportResolutions, resolutionListQuery, type ResolutionFilters } from "@/features/documents/api/resolutionsApi";
 import { ResolutionSignatureBadge } from "@/features/documents/components/ResolutionSignatureBadge";
 import { ResolutionStateBadge } from "@/features/documents/components/ResolutionStateBadge";
 import { WorkingDaysText } from "@/features/documents/components/WorkingDaysText";
@@ -208,7 +208,7 @@ export function ResolutionsPage() {
                         ]}
                     />
                 }
-                actions={<ResolutionExport filters={filters} />}
+                actions={<ExportButton run={(format) => exportResolutions(filters, format)} />}
                 filtered={filtered}
                 found={result.data?.totalCount}
                 onReset={reset}

@@ -39,6 +39,16 @@ export function Content() {
             <p>
                 If you don't recognize a session, end it and change your password: <Ref to="account-change-password" />.
             </p>
+            <h2>Why an older session does not end</h2>
+            <p>
+                For the first day after you sign in from a new browser, older sessions are marked “Protected” and cannot be ended from
+                there. This way, someone who learned your password and code cannot lock you out of the cabinet. During that day the new
+                browser also cannot change your password or authenticator while an older session is in force.
+            </p>
+            <p>
+                End the unwanted session on a device you have used for longer: it has no such limit. If you have no such device at hand, ask
+                your administrator. A session nobody uses also ends by itself after an hour.
+            </p>
             <h2>If someone knows your password</h2>
             <p>
                 Change the password: <Ref to="account-change-password" />. The sessions on other devices end by themselves, so you don't

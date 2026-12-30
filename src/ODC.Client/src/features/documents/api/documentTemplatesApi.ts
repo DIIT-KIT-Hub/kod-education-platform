@@ -14,15 +14,15 @@ export const maxTemplateName = 150;
 export const maxTemplateBytes = 5 * 1024 * 1024;
 
 /**
- * The templates an author may make a document of a type from.
- * @param typeId The type; nothing is read without it.
+ * The templates an author may make a document from, with the places their files hold.
+ * @param typeId The type of documents; without it the templates of every type an author may choose.
  * @returns The query.
  */
-export function documentTemplatesQuery(typeId: string) {
+export function documentTemplatesQuery(typeId?: string) {
     return queryOptions({
-        queryKey: [...templatesKey, "options", typeId],
-        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/document-templates", { signal, params: { query: { typeId } } })),
-        enabled: typeId !== "",
+        queryKey: [...templatesKey, "options", typeId ?? "every-type"],
+        queryFn: ({ signal }) =>
+            unwrap(api.GET("/api/v1/document-templates", { signal, params: { query: typeId === undefined ? {} : { typeId } } })),
         staleTime: 60_000,
     });
 }

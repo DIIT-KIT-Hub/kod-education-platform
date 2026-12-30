@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi } from "@/test/server";
 import { makeCounterpartyRow } from "@/features/counterparties/testing/helpers";
@@ -56,7 +57,7 @@ describe("CounterpartiesPage", () => {
         await screen.findByRole("link", { name: "ТОВ «Приклад»" });
         expect(screen.queryByRole("link", { name: "Новий контрагент" })).not.toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Імпорт" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Експорт CSV" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Експорт" })).not.toBeInTheDocument();
     });
 
     it("sorts by every column for the keeper", async () => {
@@ -131,7 +132,7 @@ describe("CounterpartiesPage", () => {
         const { user } = renderList();
         await screen.findByRole("link", { name: "ТОВ «Приклад»" });
 
-        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
         expect(await screen.findByText(/counterparties\.csv/)).toBeInTheDocument();
         expect(calls[0]?.query.get("isActive")).toBe("true");

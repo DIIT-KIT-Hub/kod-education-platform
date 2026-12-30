@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { CircleOff, Handshake, Plus, Upload } from "lucide-react";
 import type { CounterpartyListItemDto } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { counterpartyKindNames } from "@/shared/i18n/display";
 import { readGridView } from "@/shared/lib/gridView";
 import { useViewParams } from "@/shared/lib/viewParams";
@@ -15,8 +16,7 @@ import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { counterpartiesExportUrl, counterpartiesQuery } from "@/features/counterparties/api/counterpartiesApi";
-import { DownloadButton } from "@/features/counterparties/components/DownloadButton";
+import { counterpartiesQuery, exportCounterparties } from "@/features/counterparties/api/counterpartiesApi";
 import { counterpartyKinds } from "@/features/counterparties/lib/counterparties";
 
 /**
@@ -205,13 +205,7 @@ export function CounterpartiesPage() {
                         </Button>
                     </>
                 }
-                actions={
-                    canManage && !isEmpty ? (
-                        <DownloadButton url={counterpartiesExportUrl(filters)} fileName="counterparties.csv">
-                            {t`Експорт CSV`}
-                        </DownloadButton>
-                    ) : undefined
-                }
+                actions={canManage && !isEmpty ? <ExportButton run={(format) => exportCounterparties(filters, format)} /> : undefined}
                 filtered={narrowed || inactive}
                 onReset={reset}
                 found={result.data?.totalCount}

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, BookMarked, FileInput } from "lucide-react";
 import { useParams } from "react-router";
 import type { JournalEntryDto, RegistrationJournalDto } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { documentFlowNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
 import { readGridView } from "@/shared/lib/gridView";
@@ -21,9 +22,8 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { SkeletonPage, SkeletonTable } from "@/shared/ui/Skeleton";
-import { journalEntriesQuery, journalsQuery } from "@/features/documents/api/registrationApi";
+import { exportJournal, journalEntriesQuery, journalsQuery } from "@/features/documents/api/registrationApi";
 import { DocumentStatusBadge } from "@/features/documents/components/DocumentStatusBadge";
-import { JournalExport } from "@/features/documents/components/JournalExport";
 import styles from "./journals.module.css";
 
 /** The address of the list. */
@@ -245,7 +245,9 @@ function Book({ journal }: { readonly journal: RegistrationJournalDto }) {
                     />
                 }
                 actions={
-                    entries.data && entries.data.items.length > 0 ? <JournalExport journalId={journal.id} filters={filters} /> : undefined
+                    entries.data && entries.data.items.length > 0 ? (
+                        <ExportButton run={(format) => exportJournal(journal.id, filters, format)} />
+                    ) : undefined
                 }
                 applied={applied}
                 filtered={narrowed}

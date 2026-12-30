@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
@@ -132,7 +133,7 @@ describe("JournalBookPage", () => {
         const calls = mockApi("post", "/api/v1/registration-journals/{id}/exports", () => file("journal-IN.csv"));
         const { user } = renderBook("?search=55");
 
-        await user.click(await screen.findByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
         await waitFor(() => expect(calls).toHaveLength(1));
         expect(calls[0]?.body).toEqual({ format: "Csv", search: "55" });

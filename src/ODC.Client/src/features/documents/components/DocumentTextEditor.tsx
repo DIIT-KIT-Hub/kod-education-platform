@@ -20,6 +20,7 @@ import {
     Pilcrow,
     Plus,
     Redo2,
+    ScrollText,
     Table,
     Trash2,
     Underline,
@@ -27,6 +28,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import type { Ref } from "react";
+import { insideQuotes } from "@/shared/lib/quotes";
 import { Button } from "@/shared/ui/Button";
 import { Icon } from "@/shared/ui/Icon";
 import { useDeferredText, type DeferredTextHandle } from "@/features/documents/hooks/useDeferredText";
@@ -75,6 +77,16 @@ function Tool({ icon, name, run, pressed, disabled }: ToolProps) {
 }
 
 /**
+ * A ready-made text an empty document may begin with.
+ */
+export interface StarterText {
+    /** The HTML, in the formats of the editor. */
+    readonly html: string;
+    /** The type of documents it is for. */
+    readonly typeName: string;
+}
+
+/**
  * Props of {@link DocumentTextEditor}.
  */
 export interface DocumentTextEditorProps {
@@ -88,6 +100,8 @@ export interface DocumentTextEditorProps {
     readonly label: string;
     /** The placeholder of an empty text. */
     readonly placeholder: string;
+    /** The text to offer while nothing is written; null or none: nothing is offered. */
+    readonly starter?: StarterText | null;
     /** Marks the text as invalid. */
     readonly invalid?: boolean;
 }
@@ -99,7 +113,7 @@ export interface DocumentTextEditorProps {
  * @param props The props.
  * @returns The editor.
  */
-export function DocumentTextEditor({ initialHtml, onChange, textRef, label, placeholder, invalid }: DocumentTextEditorProps) {
+export function DocumentTextEditor({ initialHtml, onChange, textRef, label, placeholder, starter, invalid }: DocumentTextEditorProps) {
     const { t } = useLingui();
     const text = useDeferredText(onChange, textRef);
     const editor = useEditor({
@@ -152,6 +166,7 @@ export function DocumentTextEditor({ initialHtml, onChange, textRef, label, plac
             alignRight: current.isActive({ textAlign: "right" }),
             alignJustify: current.isActive({ textAlign: "justify" }),
             table: current.isActive("table"),
+            empty: current.isEmpty,
             canUndo: current.can().undo(),
             canRedo: current.can().redo(),
             characters: current.storage.characterCount.characters(),
@@ -251,6 +266,20 @@ export function DocumentTextEditor({ initialHtml, onChange, textRef, label, plac
                     </Button>
                     <Button variant="ghost" icon={Trash2} onClick={() => chain().deleteTable().run()}>
                         {t`Видалити таблицю`}
+                    </Button>
+                </div>
+            )}
+
+            {starter && state.empty && (
+                <div className={styles.tools}>
+                    <span className={styles.toolsLabel}>{t`Є готовий початок для виду «${insideQuotes(starter.typeName)}»`}</span>
+                    {/* One step of the history: an undo brings the empty text back. */}
+                    <Button
+                        variant="ghost"
+                        icon={ScrollText}
+                        onClick={() => editor.chain().setContent(starter.html, { emitUpdate: true }).focus("start").run()}
+                    >
+                        {t`Почати із заготовки`}
                     </Button>
                 </div>
             )}

@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Messaging;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Security;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 
@@ -21,15 +19,18 @@ internal sealed class ExportAppealReportEndpoint : IEndpoint
             .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
-    /// Writes the report of a period into a file.
+    /// Writes the report of a period into a file, or, when the request allows it with <c>Prefer: respond-async</c> and the file
+    /// takes long, answers 202 with the job that makes it.
     /// </summary>
     /// <param name="body">What the user entered.</param>
-    /// <param name="handler">The handler.</param>
+    /// <param name="desk">Answers with the file or its job.</param>
+    /// <param name="context">The request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> HandleAsync(
+    /// <returns>The file, or the job that makes it.</returns>
+    private static Task<Results<FileStreamHttpResult, Accepted<JobDto>, ProblemHttpResult>> HandleAsync(
         AppealReportExportRequestDto body,
-        IRequestHandler<ExportAppealReportQuery, Result<DownloadableFile>> handler,
+        IReportDesk desk,
+        HttpContext context,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ExportAppealReportQuery(body.Format!.Value, body.From!.Value, body.To!.Value), cancellationToken)).ToFile();
+        => desk.AnswerAsync(new ExportAppealReportQuery(body.Format!.Value, body.From!.Value, body.To!.Value), context, cancellationToken);
 }

@@ -744,8 +744,6 @@
       "odc.modules.people": {
         "type": "Project",
         "dependencies": {
-          "ClosedXML": "[0.105.1, )",
-          "CsvHelper": "[34.1.0, )",
           "ODC.Modules.People.Contracts": "[1.0.0, )",
           "ODC.Platform": "[1.0.0, )"
         }
@@ -773,12 +771,15 @@
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
           "ODC.Processing.Core": "[1.0.0, )",
           "ODC.SharedKernel": "[1.0.0, )",
+          "QRCoder": "[1.10.0, )",
           "RabbitMQ.Client": "[7.3.1, )"
         }
       },
       "odc.processing.core": {
         "type": "Project",
         "dependencies": {
+          "ClosedXML": "[0.105.1, )",
+          "CsvHelper": "[34.1.0, )",
           "NetVips": "[3.2.0, )",
           "NetVips.Native": "[8.18.8, )"
         }

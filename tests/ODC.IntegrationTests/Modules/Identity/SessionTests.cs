@@ -195,6 +195,7 @@ public sealed class SessionTests(OdcApplication app)
     [Fact]
     public async Task Another_device_cannot_change_anything_once_signed_out_from_elsewhere()
     {
+        EndTheOnesOfOtherTests();
         using var laptop = await app.Accounts.SignInAsync(Demo.Press);
         using var phone = await app.Accounts.SignInAsync(Demo.Press);
 
@@ -216,9 +217,36 @@ public sealed class SessionTests(OdcApplication app)
     }
 
     [Fact]
+    public async Task A_new_device_ends_no_sign_in_of_an_earlier_one_until_a_day_has_passed()
+    {
+        // A password and a code taken from the owner must not put the owner out.
+        EndTheOnesOfOtherTests();
+        using var owner = await app.Accounts.SignInAsync(Demo.Press);
+        app.Clock.Advance(TimeSpan.FromMinutes(1));
+        using var stranger = await app.Accounts.SignInAsync(Demo.Press);
+        var listed = await stranger.GetAsync<List<ActiveSessionDto>>("/api/v1/profile/sessions");
+        var protectedOne = Assert.Single(listed, static s => !s.IsCurrent);
+        Assert.False(protectedOne.CanEnd);
+        Assert.NotNull(Assert.Single(listed, static s => s.IsCurrent).FreshUntil);
+
+        using var one = await stranger.DeleteAsync($"/api/v1/profile/sessions/{protectedOne.Id}");
+        using var all = await stranger.PostAsync("/api/v1/profile/sign-out-everywhere", null);
+        Assert.Equal([(HttpStatusCode.Forbidden, "fresh_sign_in"), (HttpStatusCode.Forbidden, "fresh_sign_in")], new[]
+        {
+            (one.StatusCode, await ApiClient.ProblemCodeAsync(one)),
+            (all.StatusCode, await ApiClient.ProblemCodeAsync(all)),
+        });
+
+        // The owner's own device ends it at once.
+        using var ended = await owner.PostAsync("/api/v1/profile/sign-out-everywhere", null);
+        await ApiClient.ExpectAsync(ended, HttpStatusCode.NoContent, HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task One_of_the_other_sign_ins_is_ended_from_the_list_with_its_live_connection()
     {
         // Reviews JWT-N1 (OWASP ASVS 5.0 §7.5.2) and PIPE-04.
+        EndTheOnesOfOtherTests();
         using var laptop = await app.Accounts.SignInAsync(Demo.Press);
         using var phone = await app.Accounts.SignInAsync(Demo.Press);
         using var stranger = await app.Accounts.SignInAsync(Demo.Clerk);
@@ -250,6 +278,7 @@ public sealed class SessionTests(OdcApplication app)
     public async Task Signing_out_elsewhere_closes_the_live_connections_of_the_other_devices_only()
     {
         // Review PIPE-04: an open connection went on receiving for up to five minutes.
+        EndTheOnesOfOtherTests();
         using var laptop = await app.Accounts.SignInAsync(Demo.Press);
         using var phone = await app.Accounts.SignInAsync(Demo.Press);
         await using var own = app.LiveConnection(laptop);
@@ -383,6 +412,11 @@ public sealed class SessionTests(OdcApplication app)
         };
         return closed.Task;
     }
+
+    /// <summary>
+    /// Lets the sign-ins other tests left run out: a first sign-in on a new device ends none of an earlier one.
+    /// </summary>
+    private void EndTheOnesOfOtherTests() => app.Clock.Advance(TimeSpan.FromMinutes(61));
 
     /// <summary>
     /// Reads how often the token of every sign-in was rotated.

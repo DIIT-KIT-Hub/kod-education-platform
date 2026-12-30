@@ -59,6 +59,18 @@ public sealed class StorageQuotaOptions
     public int RequestsTotalMegabytes { get; set; } = 51_200;
 
     /// <summary>
+    /// Gets or sets how many megabytes the files of one person's imports and exports may take in an organization.
+    /// </summary>
+    [Range(1, 1_048_576)]
+    public int JobsPersonMegabytes { get; set; } = 1_024;
+
+    /// <summary>
+    /// Gets or sets how many megabytes the files of an organization's imports and exports may take.
+    /// </summary>
+    [Range(1, 104_857_600)]
+    public int JobsOrganizationMegabytes { get; set; } = 10_240;
+
+    /// <summary>
     /// Gets the quotas of an area.
     /// </summary>
     /// <param name="area">The area.</param>
@@ -68,6 +80,7 @@ public sealed class StorageQuotaOptions
         StorageArea.Chats => (ChatsPersonMegabytes * Megabyte, ChatsOrganizationMegabytes * Megabyte),
         StorageArea.Documents => (DocumentsPersonMegabytes * Megabyte, DocumentsOrganizationMegabytes * Megabyte),
         StorageArea.Requests => (RequestsPersonMegabytes * Megabyte, RequestsTotalMegabytes * Megabyte),
+        StorageArea.Jobs => (JobsPersonMegabytes * Megabyte, JobsOrganizationMegabytes * Megabyte),
         _ => throw new ArgumentOutOfRangeException(nameof(area), area, null),
     };
 }

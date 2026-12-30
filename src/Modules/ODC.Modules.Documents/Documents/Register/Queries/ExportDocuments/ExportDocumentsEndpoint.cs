@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Files;
-using ODC.SharedKernel.Results;
+using ODC.Platform.Infrastructure.Jobs;
 
 namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 
@@ -17,16 +15,19 @@ internal sealed class ExportDocumentsEndpoint : IEndpoint
             .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
-    /// Exports the documents of the register the current user sees (at most 10 000; more answers 400
-    /// <c>export_too_large</c>). The filters come in the body, never in the address, which the proxy's log keeps.
+    /// Exports the documents of the register the current user sees. A longer list than a file takes at once (10 000
+    /// rows, 2 000 of a PDF) answers 400 <c>export_too_large</c>, or, when the request allows it with
+    /// <c>Prefer: respond-async</c>, 202 with the job that makes the file. The filters come in the body, never in the address, which the proxy's log keeps.
     /// </summary>
     /// <param name="export">The filters, the sorting and the format.</param>
-    /// <param name="handler">The handler.</param>
+    /// <param name="desk">Answers with the file or its job.</param>
+    /// <param name="context">The request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> HandleAsync(
+    /// <returns>The file, or the job that makes it.</returns>
+    private static Task<Results<FileStreamHttpResult, Accepted<JobDto>, ProblemHttpResult>> HandleAsync(
         DocumentExportRequestDto export,
-        IRequestHandler<ExportDocumentsQuery, Result<DownloadableFile>> handler,
+        IReportDesk desk,
+        HttpContext context,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ExportDocumentsQuery(export.ToFilter(), export.Format!.Value), cancellationToken)).ToFile();
+        => desk.AnswerAsync(new ExportDocumentsQuery(export.ToFilter(), export.Format!.Value), context, cancellationToken);
 }

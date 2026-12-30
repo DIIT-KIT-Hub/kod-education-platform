@@ -5,5 +5,8 @@
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
 Master|20261226184455_InitialCreate
 Master|20261227172202_MaintenanceWindows
+Master|20261229125918_DeviceOfSignIn
+Master|20261229193707_BackgroundJobs
 Organization|20261226184746_InitialCreate
 Organization|20261226230828_AppealTermsTypeSignsLongTermCopies
+Organization|20261229193701_BackgroundJobs

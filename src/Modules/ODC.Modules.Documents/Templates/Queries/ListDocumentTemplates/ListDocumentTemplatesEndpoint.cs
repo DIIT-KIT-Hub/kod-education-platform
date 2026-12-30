@@ -16,14 +16,14 @@ internal sealed class ListDocumentTemplatesEndpoint : IEndpoint
             .RequirePermission(Permissions.Documents.Create);
 
     /// <summary>
-    /// Lists the templates an author may make a document of a type from.
+    /// Lists the templates an author may make a document from, with the places their files hold.
     /// </summary>
-    /// <param name="typeId">The type of documents.</param>
+    /// <param name="typeId">The type of documents (none: every type authors may choose).</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The templates by name.</returns>
+    /// <returns>The templates by type and name.</returns>
     private static async Task<Ok<IReadOnlyList<DocumentTemplateOptionDto>>> HandleAsync(
-        Guid typeId,
+        Guid? typeId,
         IRequestHandler<ListDocumentTemplatesQuery, IReadOnlyList<DocumentTemplateOptionDto>> handler,
         CancellationToken cancellationToken)
         => TypedResults.Ok(await handler.HandleAsync(new ListDocumentTemplatesQuery(typeId), cancellationToken));

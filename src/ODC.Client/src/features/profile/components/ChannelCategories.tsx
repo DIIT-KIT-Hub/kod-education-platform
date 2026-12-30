@@ -28,6 +28,7 @@ const rows: readonly (readonly [keyof ChannelChoice, NotificationCategory])[] = 
     ["chats", "Chats"],
     ["news", "News"],
     ["requests", "Requests"],
+    ["exchange", "Exchange"],
 ];
 
 /**
@@ -53,8 +54,8 @@ export interface ChannelCategoriesProps {
  * @param settings The settings of the channel.
  * @returns The choice.
  */
-function choiceOf({ documentsAction, documentsProgress, chats, news, requests }: ChannelChoice): ChannelChoice {
-    return { documentsAction, documentsProgress, chats, news, requests };
+function choiceOf({ documentsAction, documentsProgress, chats, news, requests, exchange }: ChannelChoice): ChannelChoice {
+    return { documentsAction, documentsProgress, chats, news, requests, exchange };
 }
 
 /**
@@ -92,6 +93,7 @@ export function ChannelCategories({ channel, settings }: ChannelCategoriesProps)
                     chats: current.chats,
                     news: current.news,
                     requests: current.requests,
+                    exchange: current.exchange,
                     ...(channel === "push" ? { push: next } : { telegram: next }),
                 };
             });

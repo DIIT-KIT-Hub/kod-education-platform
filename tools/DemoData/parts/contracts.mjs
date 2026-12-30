@@ -186,12 +186,8 @@ async function makeCounterparties(world, organization, volume) {
             ]);
             const head = ['Вид', 'Назва', 'Коротка назва', 'Код', 'Адреса', 'Контактна особа', 'Посада', 'E-mail', 'Телефон'];
             const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-            const report = await first.json('POST', '/api/v1/counterparties/import?dryRun=false', form('file', xlsx([head, ...rows]), 'Контрагенти.xlsx', type));
-            if (!report.applied) {
-                throw new Error(`refused: ${JSON.stringify(report.errors.slice(0, 3))}`);
-            }
-
-            world.log(`  ${organization} counterparties from a workbook: ${report.toCreate}`);
+            const report = await first.import('documents.counterparties', form('file', xlsx([head, ...rows]), 'Контрагенти.xlsx', type));
+            world.log(`  ${organization} counterparties from a workbook: ${report.created}`);
         });
     }
 

@@ -1,15 +1,14 @@
 using System.Collections.Frozen;
 using ODC.Modules.Documents.Counterparties.Domain;
-using ODC.Modules.Documents.Documents.Register.Dtos;
-using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.SharedKernel.Localization;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Counterparties.Services;
 
 /// <summary>
-/// The files of the directory of counterparties: the workbook that is imported with its template, and the export, whose
-/// columns are the same.
+/// Makes the rows of counterparties out of an uploaded table, which <see cref="ITableReader"/> reads
+/// (<see cref="CounterpartyTable"/> has the same columns).
 /// </summary>
 internal static class CounterpartySheet
 {
@@ -21,7 +20,7 @@ internal static class CounterpartySheet
     /// <summary>
     /// The most columns of an imported file (the unknown ones are passed over).
     /// </summary>
-    private const int MaxColumns = 50;
+    public const int MaxColumns = 50;
 
     /// <summary>
     /// The columns in their order. A file keeps these names whatever the language of the interface, so what one person
@@ -103,40 +102,35 @@ internal static class CounterpartySheet
     };
 
     /// <summary>
-    /// Reads the rows of an uploaded workbook; the empty ones are passed over.
+    /// Makes rows of counterparties out of the rows of a table; the empty ones are passed over.
     /// </summary>
-    /// <param name="content">The workbook (seekable).</param>
-    /// <returns>The rows.</returns>
-    /// <exception cref="InvalidDataException">The file cannot be read, is too large or has no such columns; the message is shown to
-    /// the person.</exception>
-    public static List<CounterpartySheetRow> Read(Stream content)
+    /// <param name="table">The table.</param>
+    /// <returns>The rows, or the refusal of a table without the columns nobody can do without.</returns>
+    public static Result<List<CounterpartySheetRow>> Map(UploadedTable table)
     {
-        List<List<string>> cells;
-        try
+        ArgumentNullException.ThrowIfNull(table);
+        if (table.Rows.Count == 0)
         {
-            cells = WorkbookReader.Read(content, MaxRows + 1, MaxColumns);
-        }
-        catch (Exception exception) when (exception is not InvalidDataException)
-        {
-            throw new InvalidDataException(Texts.T("Не вдалося прочитати файл XLSX. Переконайтеся, що це коректна книга Excel."), exception);
+            return new List<CounterpartySheetRow>();
         }
 
-        if (cells.Count == 0)
+        var header = table.FindHeader(static row => Missing(MapHeaders(row)).Count == 0);
+        var columns = MapHeaders(table.Rows[header]);
+        if (Missing(columns) is { Count: > 0 } missing)
         {
-            return [];
+            return Error.Validation(Texts.T("У файлі немає обов'язкових стовпців: {0}. Додайте їх або візьміть шаблон.", string.Join(", ", missing)));
         }
 
-        var columns = MapHeaders(cells[0]);
         var rows = new List<CounterpartySheetRow>();
-        for (var i = 1; i < cells.Count; i++)
+        for (var i = header + 1; i < table.Rows.Count; i++)
         {
-            var row = cells[i];
-            if (row.TrueForAll(string.IsNullOrWhiteSpace))
+            var row = table.Rows[i];
+            if (row.All(string.IsNullOrWhiteSpace))
             {
                 continue;
             }
 
-            rows.Add(new CounterpartySheetRow(i + 1, Cell(0), Cell(1), Cell(2), Cell(3), Cell(4), Cell(5), Cell(6), Cell(7), Cell(8)));
+            rows.Add(new CounterpartySheetRow(table.NumberOf(i), Cell(0), Cell(1), Cell(2), Cell(3), Cell(4), Cell(5), Cell(6), Cell(7), Cell(8)));
 
             string? Cell(int column)
                 => columns.TryGetValue(column, out var index) && index < row.Count && !string.IsNullOrWhiteSpace(row[index]) ? row[index].Trim() : null;
@@ -146,25 +140,11 @@ internal static class CounterpartySheet
     }
 
     /// <summary>
-    /// Writes a file with the columns of the import.
-    /// </summary>
-    /// <param name="format">The format.</param>
-    /// <param name="rows">The rows.</param>
-    /// <returns>The content.</returns>
-    public static byte[] Write(RegisterFormat format, IEnumerable<CounterpartySheetRow> rows)
-        => RegisterSheet.Write(
-            format,
-            Texts.T("Контрагенти"),
-            Headers,
-            rows.Select(IReadOnlyList<string?> (r) => [r.Kind, r.Name, r.ShortName, r.Code, r.Address, r.ContactName, r.Position, r.Email, r.Phone]));
-
-    /// <summary>
     /// Finds the known columns in the header.
     /// </summary>
-    /// <param name="header">The first row of the file.</param>
+    /// <param name="header">The row with the names of the columns.</param>
     /// <returns>The number of a column → its place in the file.</returns>
-    /// <exception cref="InvalidDataException">A required column is missing.</exception>
-    private static Dictionary<int, int> MapHeaders(List<string> header)
+    private static Dictionary<int, int> MapHeaders(IReadOnlyList<string> header)
     {
         var map = new Dictionary<int, int>();
         for (var i = 0; i < header.Count; i++)
@@ -175,10 +155,13 @@ internal static class CounterpartySheet
             }
         }
 
-        // The kind and the name: without them no row says anything.
-        var missing = Headers.Take(2).Where((_, column) => !map.ContainsKey(column)).ToList();
-        return missing.Count == 0
-            ? map
-            : throw new InvalidDataException(Texts.T("У файлі немає обов'язкових стовпців: {0}. Додайте їх або візьміть шаблон.", string.Join(", ", missing)));
+        return map;
     }
+
+    /// <summary>
+    /// The required columns a header does not name: the kind and the name, without which no row says anything.
+    /// </summary>
+    /// <param name="map">The columns it names.</param>
+    /// <returns>Their names.</returns>
+    private static List<string> Missing(Dictionary<int, int> map) => [.. Headers.Take(2).Where((_, column) => !map.ContainsKey(column))];
 }

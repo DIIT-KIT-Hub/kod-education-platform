@@ -1,28 +1,23 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { CircleCheck, CircleSlash, ClockAlert, Download, Hourglass, Mailbox, Repeat, TriangleAlert, Users } from "lucide-react";
-import { useId, useState } from "react";
-import { describeError } from "@/shared/api/problem";
-import type { AppealReportDto, AppealReportSectionDto, RegisterFormat } from "@/shared/api/schema";
+import { CircleCheck, CircleSlash, ClockAlert, Hourglass, Mailbox, Repeat, TriangleAlert, Users } from "lucide-react";
+import { useId } from "react";
+import type { AppealReportDto, AppealReportSectionDto } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { formatNumber, kyivDay } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Alert } from "@/shared/ui/Alert";
-import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { FilterRange } from "@/shared/ui/FilterBar";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
-import { toast } from "@/shared/ui/Toast";
 import { appealReportQuery, exportAppealReport } from "@/features/appeals/api/appealsApi";
 import styles from "@/features/appeals/components/appeals.module.css";
 import { reportPageParam, ReportTable } from "@/features/appeals/components/ReportTable";
 import { isReportPeriod } from "@/features/appeals/lib/appeals";
-
-/** The formats, in the order of the buttons. */
-const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
 
 /**
  * How many appeals came in a period and how they were answered: the figures, the breakdowns and their export.
@@ -58,7 +53,7 @@ export function AppealReportPage() {
                 title={t`Звіт про звернення громадян`}
                 subtitle={t`Звернення, зареєстровані за період. Форму державної статистичної звітності цей звіт не замінює.`}
                 breadcrumbs={[{ text: t`Звернення громадян`, to: "/appeals" }, { text: t`Звіт` }]}
-                actions={isPeriod && <ReportExport from={from} to={to} />}
+                actions={isPeriod && <ExportButton run={(format) => exportAppealReport(from, to, format)} />}
             />
             <div className={layout.stackLg}>
                 <div className={layout.stackSm}>
@@ -118,51 +113,5 @@ function Section({ section }: { readonly section: AppealReportSectionDto }) {
         <Card title={section.name}>
             <ReportTable section={section} />
         </Card>
-    );
-}
-
-/**
- * The export of the report: a button for each format, busy until the file is saved.
- * @param props The period.
- * @returns The buttons.
- */
-function ReportExport({ from, to }: { readonly from: string; readonly to: string }) {
-    const { t } = useLingui();
-    const [running, setRunning] = useState<RegisterFormat | null>(null);
-
-    /**
-     * Exports the report and says how it ended.
-     * @param format The format.
-     */
-    async function run(format: RegisterFormat): Promise<void> {
-        setRunning(format);
-        try {
-            const fileName = await exportAppealReport(from, to, format);
-            toast(t`Експорт завершено: файл ${fileName} завантажено.`);
-        } catch (failure) {
-            toast(describeError(failure, t`Не вдалося експортувати звіт. Спробуйте ще раз.`), { tone: "error" });
-        }
-
-        setRunning(null);
-    }
-
-    return (
-        <>
-            {formats.map((format) => {
-                const name = format.toUpperCase();
-                return (
-                    <Button
-                        key={format}
-                        variant="secondary"
-                        icon={Download}
-                        busy={running === format}
-                        disabled={running !== null}
-                        onClick={() => void run(format)}
-                    >
-                        {t`Експорт ${name}`}
-                    </Button>
-                );
-            })}
-        </>
     );
 }

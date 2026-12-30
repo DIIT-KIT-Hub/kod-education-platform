@@ -1,3 +1,6 @@
+using ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
+using ODC.Platform.Infrastructure.Jobs;
+
 namespace ODC.Modules.Documents.Documents.Seals.Services;
 
 /// <summary>
@@ -14,5 +17,6 @@ internal static class SealServices
         services.AddScoped<SealKeepers>();
         services.AddScoped<SigningSteps>();
         services.AddScoped<SealJournal>();
+        services.AddReportJob<ExportSealUsesQuery>("documents.seals");
     }
 }

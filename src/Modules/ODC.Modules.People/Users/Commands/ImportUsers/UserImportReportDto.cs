@@ -6,6 +6,8 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// <param name="TotalRows">The number of data rows.</param>
 /// <param name="UsersToCreate">The number of accounts that are (or would be) created.</param>
 /// <param name="UsersToUpdate">The number of accounts that are (or would be) updated.</param>
+/// <param name="UsersUnchanged">The number of accounts that already are as the file has them. An account whose data the importer may
+/// not see is never counted here, so the numbers tell nothing of it.</param>
 /// <param name="Applied">Whether the changes were saved.</param>
 /// <param name="Errors">The validation problems; the import is applied only when there are none.</param>
 /// <param name="InvitationsSent">How many of the new accounts were e-mailed an invitation: zero while the cabinet sends no e-mail.</param>
@@ -18,6 +20,7 @@ public sealed record UserImportReportDto(
     int TotalRows,
     int UsersToCreate,
     int UsersToUpdate,
+    int UsersUnchanged,
     bool Applied,
     IReadOnlyList<ImportRowErrorDto> Errors,
     int InvitationsSent,

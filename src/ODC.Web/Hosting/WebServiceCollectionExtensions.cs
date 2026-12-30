@@ -89,6 +89,8 @@ internal static class WebServiceCollectionExtensions
             services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
             services.AddSingleton<ILiveMessages, LiveMessages>();
 
+            services.AddReportDesk();
+
             services.AddJwtAuthentication();
             services.AddPermissionAuthorization();
             services.AddRateLimiting(configuration);

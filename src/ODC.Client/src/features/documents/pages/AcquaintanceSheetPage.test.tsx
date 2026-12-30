@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUserRef, type Schemas } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
@@ -118,7 +119,7 @@ describe("AcquaintanceSheetPage", () => {
         const table = await screen.findByRole("table", { name: "Працівники" });
         expect(within(table).getAllByRole("row")).toHaveLength(11);
         expect(lists.map((call) => call.query.get("page"))).toEqual(["1", "2", "3"]);
-        expect(screen.getByText("Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт.")).toBeInTheDocument();
+        expect(screen.getByText("Тут видно лише частину переліку. У PDF він є весь.")).toBeInTheDocument();
 
         await user.click(within(table).getByRole("button", { name: "Працівник" }));
         await user.click(within(table).getByRole("button", { name: "Працівник" }));
@@ -139,10 +140,40 @@ describe("AcquaintanceSheetPage", () => {
 
         await chooseOption(user, "Статус", "Ще не ознайомилися");
         await waitFor(() => expect(lists.at(-1)?.query.get("state")).toBe("Pending"));
-        await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
 
         await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["acquaintance-2026.xlsx"]));
         expect(exported[0]?.body).toEqual({ format: "Xlsx", state: "Pending" });
+    });
+
+    it("prints the PDF of the round", async () => {
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        onTestFinished(() => open.mockRestore());
+        const { user } = show();
+
+        await user.click(await screen.findByRole("button", { name: "Друкувати" }));
+
+        expect(open).toHaveBeenCalledWith(
+            "/api/v1/documents/doc-1/acquaintance/rounds/round-1/sheet.pdf?inline=true",
+            "_blank",
+            "noopener,noreferrer",
+        );
+    });
+
+    it("prints only the people the filters of the page leave", async () => {
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        onTestFinished(() => open.mockRestore());
+        const { user } = show();
+
+        await screen.findByRole("cell", { name: "Коваленко Марія Андріївна" });
+        await chooseOption(user, "Статус", "Ще не ознайомилися");
+        await user.click(screen.getByRole("button", { name: "Друкувати" }));
+
+        expect(open).toHaveBeenCalledWith(
+            "/api/v1/documents/doc-1/acquaintance/rounds/round-1/sheet.pdf?state=Pending&inline=true",
+            "_blank",
+            "noopener,noreferrer",
+        );
     });
 
     it("reminds, and offers it again only the next day", async () => {

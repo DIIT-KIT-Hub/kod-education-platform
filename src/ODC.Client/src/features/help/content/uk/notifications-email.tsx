@@ -48,6 +48,10 @@ export function Content() {
                     <th scope="row">Звернення до підтримки</th>
                     <td>Одразу</td>
                 </tr>
+                <tr>
+                    <th scope="row">Файли та імпорт</th>
+                    <td>Одразу</td>
+                </tr>
             </Table>
             <h2>Коли надходять листи</h2>
             <ul>

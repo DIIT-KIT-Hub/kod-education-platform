@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using ODC.Modules.Documents.Documents.Import.Options;
+using ODC.Modules.Documents.Signing.Options;
 using ODC.Web.Hosting;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -152,6 +154,23 @@ public sealed class ContainerSamplesTests
         // The application never sees this answer, so its header of the transport security is named here (RFC 6797 §7.1).
         Assert.Equal(5, sample.Count(static line => line == "        add_header Strict-Transport-Security \"max-age=31536000; includeSubDomains\" always;"));
         Assert.Contains(sample, static line => line.StartsWith("        return 429 '{", StringComparison.Ordinal) && line.Contains("\"code\":\"too_many_requests\"", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("signing/files", 125)]
+    [InlineData("document-imports", 120)]
+    public void The_proxy_lets_the_largest_requests_of_the_api_through(string address, int megabytes)
+    {
+        // Every other address has the 51 MB of the server: at these two nginx refused what the application takes (413).
+        var location = LocationOf(Lines(Read("deploy/nginx/odc.conf")), $"~* ^(/o/[^/]+)?/api/v1/{address}/?$");
+
+        Assert.Contains($"        client_max_body_size {megabytes}m;", location);
+        Assert.Contains("        proxy_pass http://odc;", location);
+
+        // A location with a header of its own would take none from above.
+        Assert.DoesNotContain(location, static line => line.TrimStart().StartsWith("proxy_set_header", StringComparison.Ordinal));
+        Assert.Equal(120, new ImportOptions().MaxRequestMegabytes);
+        Assert.Equal(125, (2 * new SignedFilesOptions().MaxFilesMegabytes) + 5);
     }
 
     [Fact]

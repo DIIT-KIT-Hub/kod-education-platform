@@ -11,11 +11,23 @@ import styles from "./Toast.module.css";
 export type ToastTone = "success" | "error" | "warning" | "info";
 
 /**
+ * A way on from a notification, for an outcome that waits elsewhere (a file made in the background).
+ */
+export interface ToastAction {
+    /** The label of the button. */
+    readonly label: string;
+    /** Called by the press; the notification leaves with it. */
+    readonly run: () => void;
+}
+
+/**
  * Options of {@link toast}.
  */
 export interface ToastOptions {
     /** What the notification reports (a finished action by default). */
     readonly tone?: ToastTone;
+    /** A button that leads on; such a notification stays longer. The same way must exist on a page too. */
+    readonly action?: ToastAction;
 }
 
 /**
@@ -28,6 +40,8 @@ interface ToastMessage {
     readonly text: string;
     /** What it reports. */
     readonly tone: ToastTone;
+    /** The way on. */
+    readonly action: ToastAction | undefined;
     /** How long it stays, in milliseconds. */
     readonly duration: number;
     /** Whether it is fading out. */
@@ -50,6 +64,9 @@ interface Timing {
 
 /** How long a notification stays, in milliseconds; failures stay longer so they can be read. */
 const durations: Record<ToastTone, number> = { success: 4500, info: 5000, warning: 6500, error: 7500 };
+
+/** How long a notification with a button stays at least: it is read, then reached for. */
+const durationWithAction = 12_000;
 
 /** The icons of the tones. */
 const icons: Record<ToastTone, LucideIcon> = { success: CircleCheck, error: CircleAlert, warning: TriangleAlert, info: Info };
@@ -216,10 +233,10 @@ export function toast(text: string, options: ToastOptions = {}): void {
     }
 
     const id = nextId++;
-    const duration = durations[tone];
+    const duration = options.action ? Math.max(durations[tone], durationWithAction) : durations[tone];
     host = topModal();
     timings.set(id, { duration, remaining: duration, since: null, timer: undefined });
-    update([...toasts, { id, text, tone, duration, leaving: false }]);
+    update([...toasts, { id, text, tone, action: options.action, duration, leaving: false }]);
     run(id);
 }
 
@@ -331,6 +348,18 @@ export function ToastRegion() {
                         <Icon icon={icons[item.tone]} />
                     </span>
                     <span className={styles.text}>{item.text}</span>
+                    {item.action && (
+                        <button
+                            type="button"
+                            className={styles.action}
+                            onClick={() => {
+                                item.action?.run();
+                                dismiss(item.id);
+                            }}
+                        >
+                            {item.action.label}
+                        </button>
+                    )}
                     <button type="button" className={styles.close} aria-label={t`Закрити`} onClick={() => dismiss(item.id)}>
                         <Icon icon={X} size="sm" />
                     </button>

@@ -1,4 +1,3 @@
-using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 using ODC.Modules.People.Users.Queries.ListImportRoles;
 using ODC.Platform.Endpoints;
@@ -7,7 +6,8 @@ using ODC.SharedKernel.Access;
 namespace ODC.Modules.People.Users.Endpoints;
 
 /// <summary>
-/// The import of people from a spreadsheet.
+/// What a person needs to fill in a spreadsheet of people. The file itself goes to the loading service
+/// (<c>POST /api/v1/imports/people.users</c>, <see cref="Commands.ImportUsers.UserImportJob"/>).
 /// </summary>
 internal static class UserImportsEndpoints
 {
@@ -19,7 +19,6 @@ internal static class UserImportsEndpoints
         => endpoints.MapGroup($"{ApiRoutes.Root}/user-imports")
             .WithTags("UserImports")
             .RequirePermission(Permissions.Users.Import)
-            .MapEndpoint<ImportUsersEndpoint>()
             .MapEndpoint<ListImportRolesEndpoint>()
             .MapEndpoint<GetUserImportTemplateEndpoint>();
 }

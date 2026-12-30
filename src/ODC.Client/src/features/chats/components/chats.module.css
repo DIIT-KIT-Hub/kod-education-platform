@@ -872,7 +872,7 @@ a.file:hover {
     transition: border-color var(--ds-duration-fast);
 }
 
-.composer:focus-within {
+.composer:focus-within:not(:has([data-quiet-focus])) {
     outline: 2px solid transparent;
     border-color: var(--ds-color-text);
 }

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Registration.Options;
+using ODC.Modules.Documents.Registration.Queries.ExportJournal;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Registration.Services;
@@ -21,6 +23,7 @@ internal static class RegistrationServices
         services.AddScoped<RegistrationJournalDesk>();
         services.AddScoped<RegistrationDesk>();
         services.AddScoped<JournalBook>();
+        services.AddReportJob<ExportJournalQuery>("documents.journal");
 
         services.AddOptions<RegistrationRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<RegistrationRateLimitOptions>>(static (options, settings) =>

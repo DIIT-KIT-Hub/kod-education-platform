@@ -65,7 +65,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 - **ASP.NET Core Identity** без сховища ролей (`IdentityUserContext`): у майстер-базі — `users`, `user_logins`, `user_tokens` (і невикористана `user_claims`); `SignInManager`, `UserManager`, TOTP-автентифікатор, резервні коди, lockout, security stamp. Ролі з дозволами — власні таблиці `roles` і `role_claims` (без `RoleManager` і без `user_roles`), посади й індивідуальні дозволи — у базі організації.
 - **JWT** (`Microsoft.IdentityModel.JsonWebTokens`): stateless access-токени, підписані **ES256** (ECDSA P-256), і непрозорі refresh-токени з ротацією (RFC 9700) — у захищених cookie.
 - **Entity Framework Core 11 + PostgreSQL** (Npgsql, snake_case, `citext` для регістронезалежного пошуку, `xmin` як токен конкурентності).
-- ClosedXML і CsvHelper (імпорт та експорт), HtmlSanitizer і Markdig (новини), NetVips (зображення), QRCoder (QR-коди 2FA й аркуша підписів), DnsClient (перевірка записів домену пошти).
+- ClosedXML і CsvHelper (читання таблиць для імпорту; файли звітів пише власний код), HtmlSanitizer і Markdig (новини), NetVips (зображення), QRCoder (QR-коди 2FA й аркуша підписів), DnsClient (перевірка записів домену пошти).
 - За потреби: сховище файлів, сумісне з **S3**, **Redis** або Valkey для живих повідомлень між кількома процесами, **RabbitMQ** між процесами, **OpenSearch** для журналів, **ClamAV** для перевірки завантажень, LibreOffice для PDF із шаблонів .docx.
 - **Serilog**: консоль, файл із щоденною ротацією, таблиця `logs` у PostgreSQL; **OpenTelemetry** — трасування, метрики й логи в колектор, якщо його задано ([docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)).
 - **StyleCop.Analyzers**, **Meziantou.Analyzer**, **SonarAnalyzer.CSharp**, **Roslynator** + .NET analyzers (правила — в `.editorconfig`), `TreatWarningsAsErrors`, обов'язкова XML-документація англійською.
@@ -80,6 +80,8 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 ([ADR 0009](docs/adr/0009-services-around-the-monolith.md), [ADR 0010](docs/adr/0010-authentication-server.md)).
 На час робіт кабінет можна закрити або лишити тільки для читання, попередивши людей наперед
 ([ADR 0011](docs/adr/0011-maintenance-mode.md)).
+Великі вивантаження та імпорт таблиць виконує фоновий процес, а всі файли, які формує кабінет, мають один стиль
+([ADR 0012](docs/adr/0012-loading-and-reports.md)).
 Усередині кожного проєкту код поділено **за функціями** (vertical slice architecture) з **CQRS**, так само як і клієнт:
 кожен сценарій — тека `Commands/<Сценарій>/` (зміна) або `Queries/<Сценарій>/` (читання) з окремими файлами запиту,
 обробника й кінцевої точки REST API, а тека функції містить ще `Endpoints/` (перелік адрес функції та спільне для них),

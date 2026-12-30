@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Letterheads.Domain;
+using ODC.Platform.Infrastructure.Pdf;
 
 namespace ODC.Modules.Documents.Composition.Writing.Services;
 

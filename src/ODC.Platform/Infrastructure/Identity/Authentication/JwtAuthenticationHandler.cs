@@ -108,6 +108,11 @@ public sealed partial class JwtAuthenticationHandler(
     LogThrottle throttle) : SignInAuthenticationHandler<JwtAuthenticationOptions>(options, logger, encoder), IAuthenticationRequestHandler
 {
     /// <summary>
+    /// The parameter of a new sign-in with the moment the account first signed in on this device (<see cref="FreshSignIns"/>).
+    /// </summary>
+    public const string DeviceSinceParameter = ".odc.device-since";
+
+    /// <summary>
     /// Marks authentication properties that come from this handler: a sign-in with them continues the same sign-in
     /// (<see cref="SignInManager{TUser}.RefreshSignInAsync"/>) instead of starting a new one.
     /// </summary>
@@ -334,6 +339,7 @@ public sealed partial class JwtAuthenticationHandler(
                 properties.IsPersistent,
                 Context.Connection.RemoteIpAddress?.ToString(),
                 Request.Headers.UserAgent.ToString(),
+                properties.GetParameter<DateTimeOffset?>(DeviceSinceParameter),
                 CancellationToken.None) ?? throw new SignInRefusedException();
         }
 

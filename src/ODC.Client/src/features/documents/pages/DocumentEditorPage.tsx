@@ -110,6 +110,7 @@ import { StageConditionState } from "@/features/documents/components/StageCondit
 import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
 import { StaleChange } from "@/features/documents/components/StaleChange";
 import { TagsField } from "@/features/documents/components/TagsField";
+import { TemplateFieldsPanel } from "@/features/documents/components/TemplateFieldsPanel";
 import { TypeFieldProposal } from "@/features/documents/components/TypeFieldProposal";
 import { TypeProposal } from "@/features/documents/components/TypeProposal";
 import { useCapture } from "@/features/documents/hooks/useCapture";
@@ -124,6 +125,8 @@ import {
     sourceOf,
     sourceToSend,
     templateOptions,
+    typeOfTemplate,
+    withType,
     withUntold,
     type DocumentSource,
 } from "@/features/documents/lib/documentSource";
@@ -145,6 +148,8 @@ import {
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
 import { isStaleChange } from "@/features/documents/lib/staleChange";
 import { describeConditions, outlookOf, skippedOf, unitPathOf, type DocumentFacts } from "@/features/documents/lib/stageConditions";
+import { hasUnfilledPlaces, starterTextFor } from "@/features/documents/lib/starterTexts";
+import { splitFields } from "@/features/documents/lib/templateFields";
 import styles from "./documents.module.css";
 
 /**
@@ -433,8 +438,16 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         unit: unitPathOf(unitOptions, unitId),
         amount: type?.isContract && shownTerms.currency.trim().toUpperCase() === "UAH" ? (parseAmount(shownTerms.amount) ?? null) : null,
     };
-    const templates = useQuery(documentTemplatesQuery(typeId));
-    const offeredTemplates = templateOptions(templates.data ?? [], typeId, existing, t`Обраний шаблон`);
+    const everyTemplate = useQuery(documentTemplatesQuery());
+    // A document keeps a type that is offered no more, whose templates are not among those of the active types.
+    const keepsRetiredType = existing !== null && !types.some((item) => item.id === existing.type.id && item.isActive);
+    const retiredTemplates = useQuery({ ...documentTemplatesQuery(existing?.type.id), enabled: keepsRetiredType });
+    const templates = [...(keepsRetiredType ? (retiredTemplates.data ?? []) : []), ...(everyTemplate.data ?? [])];
+    const offeredTemplates = templateOptions(templates, existing, t`Обраний шаблон`);
+    const template = source.kind === "template" ? (templates.find((item) => item.id === source.templateId) ?? null) : null;
+    // The fields a template holds are filled in right under it, the other ones stay among the details.
+    const { held: templateFields, rest: detailFields } = splitFields(typeFields, template);
+    const starterHtml = starterTextFor(typeId);
     // An inactive type is offered only to the document that has it.
     const typeOptions = types
         .filter((item) => item.isActive || item.id === existing?.type.id)
@@ -552,11 +565,26 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     }
 
     /**
-     * Offers a new document the default route of the type just chosen, unless the author has composed a route already: only
-     * an empty one and the untouched default of the former type give way.
+     * Takes a template with its type, as if the author had chosen the type too.
+     * @param templateId The template.
+     */
+    function chooseTemplate(templateId: string): void {
+        setSource({ ...source, templateId });
+        const next = typeOfTemplate(templates, existing, templateId);
+        if (next !== null && next !== typeId) {
+            setValue("typeId", next, { shouldDirty: true, shouldValidate: true });
+            followType(next);
+        }
+    }
+
+    /**
+     * Follows the type just chosen. A template of another type is chosen no more. A new document is offered the default route
+     * of the type, unless the author has composed a route already: only an empty one and the untouched default of the former
+     * type give way.
      * @param next The type.
      */
     function followType(next: string): void {
+        setSource((current) => withType(current, typeOfTemplate(templates, existing, current.templateId), next));
         const untouched = stages.length === 0 || (followed && applied?.routeId === type?.defaultRouteId);
         const route = savedRoutes.find((item) => item.id === types.find(({ id }) => id === next)?.defaultRouteId);
         if (existing || !untouched || (!route && stages.length === 0)) {
@@ -700,6 +728,19 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     }
 
     /**
+     * Puts the cursor into the first field with a mistake once the mistakes are shown: a field of the template stands under
+     * it, the other ones among the details.
+     */
+    function focusMistake(): void {
+        requestAnimationFrame(() => {
+            const wrong = '[aria-invalid="true"]';
+            const field =
+                fileCard.current?.querySelector<HTMLElement>(wrong) ?? detailsCard.current?.querySelector<HTMLElement>(wrong) ?? null;
+            field?.focus();
+        });
+    }
+
+    /**
      * Saves the document, optionally sending it along its route or making its file to read.
      * @param values The form values.
      * @param intent What the person asked for.
@@ -714,7 +755,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         }
 
         if (!fieldsAreRight(typeFields, fieldValues)) {
-            requestAnimationFrame(() => detailsCard.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+            focusMistake();
             return;
         }
 
@@ -726,6 +767,19 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         if (staged.some((annex) => !annex.title.trim())) {
             toast(t`Вкажіть назву кожного додатка.`, { tone: "warning" });
             return;
+        }
+
+        // What was typed a moment ago is in no file yet, whatever the button still said.
+        const fileHoldsForm = composedNow && sameSource(current, startSource);
+        if (intent === "submit" && fileHoldsForm && current.kind === "text" && hasUnfilledPlaces(current.bodyHtml)) {
+            const agreed = await confirm({
+                title: t`Надіслати з незаповненими місцями?`,
+                text: t`У тексті лишилися місця у квадратних дужках, як-от «[вкажіть строк]». Учасники маршруту побачать їх у документі.`,
+                confirmText: t`Надіслати`,
+            });
+            if (!agreed) {
+                return;
+            }
         }
 
         if (intent === "submit" && !(await agreesToSkip())) {
@@ -748,8 +802,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             file,
             ...sourceToSend(current),
         };
-        // What was typed a moment ago is in no file yet, whatever the button still said.
-        const fileHoldsForm = composedNow && sameSource(current, startSource);
         /**
          * Saves the document by the way its form asks for.
          */
@@ -1137,10 +1189,23 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                         )}
                         <DocumentSourceField
                             source={source}
-                            templates={offeredTemplates}
+                            templates={everyTemplate.data || offeredTemplates.length > 0 ? offeredTemplates : null}
+                            starter={starterHtml && type ? { html: starterHtml, typeName: type.name } : null}
                             checked={checked}
                             textRef={text}
                             onChange={setSource}
+                            onTemplate={chooseTemplate}
+                            templateFields={
+                                template && (
+                                    <TemplateFieldsPanel
+                                        template={template}
+                                        fields={templateFields}
+                                        values={fieldValues}
+                                        checked={checked}
+                                        onChange={setFieldValues}
+                                    />
+                                )
+                            }
                         >
                             <FileDrop
                                 icon={FileUp}
@@ -1267,7 +1332,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 {(ids) => <Textarea {...ids} {...register("description")} maxLength={4000} />}
                             </Field>
                             <DocumentTypeFields
-                                fields={typeFields}
+                                fields={detailFields}
                                 values={fieldValues}
                                 checked={checked}
                                 onChange={setFieldValues}

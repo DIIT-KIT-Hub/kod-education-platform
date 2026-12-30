@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.Registration.Commands.CreateRegistrationJournal;
 using ODC.Modules.Documents.Registration.Commands.DeleteRegistrationJournal;
@@ -16,6 +15,7 @@ using ODC.Modules.Documents.Registration.Queries.GetDocumentRegistration;
 using ODC.Modules.Documents.Registration.Queries.ListAwaitingRegistration;
 using ODC.Modules.Documents.Registration.Queries.ListJournalEntries;
 using ODC.Modules.Documents.Registration.Services;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Paging;
@@ -128,7 +128,7 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
         var id = await RegisterAsync(true, World.SignerA);
         (await SignAsync(World.SignerA, id)).Ok();
 
-        var exported = (await Member(World.RegistrarA).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), RegisterFormat.Csv))).Ok();
+        var exported = (await Member(World.RegistrarA).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), ReportFormat.Csv))).Ok();
         using var reader = new StreamReader(exported.Content);
         Assert.Contains("Наказ про відпустки", await reader.ReadToEndAsync(Token), StringComparison.Ordinal);
         Assert.Contains(World.Audit.Entries, static e => e.Details?.Contains(Document.NoNumber, StringComparison.Ordinal) == true);
@@ -247,7 +247,7 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
         await ReceiveAsync("55-А");
         var desk = World.Person("desk@example.com", "Мельник", "Марія", World.World.AHr, World.Desk);
 
-        var file = (await Member(desk).SendAsync(new ExportJournalQuery(BuiltInRegistrationJournals.Incoming, new JournalExportRequestDto(RegisterFormat.Csv)))).Ok();
+        var file = (await Member(desk).SendAsync(new ExportJournalQuery(BuiltInRegistrationJournals.Incoming, new JournalExportRequestDto(ReportFormat.Csv)))).Ok();
 
         using var reader = new StreamReader(file.Content, Encoding.UTF8);
         var text = await reader.ReadToEndAsync(Token);

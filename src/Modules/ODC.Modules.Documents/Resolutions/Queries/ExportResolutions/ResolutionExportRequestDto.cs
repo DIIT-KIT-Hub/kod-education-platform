@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Resolutions.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.Documents.Resolutions.Queries.ExportResolutions;
 
@@ -12,7 +12,7 @@ namespace ODC.Modules.Documents.Resolutions.Queries.ExportResolutions;
 /// <param name="State">The state filter.</param>
 /// <param name="Search">A part of the text, or of the document's number or title.</param>
 public sealed record ResolutionExportRequestDto(
-    [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     [Display(Name = "Список доручень")][Required] ResolutionListScope? Scope,
     ResolutionListState? State = null,
     [Display(Name = "Пошук")][MaxLength(256)] string? Search = null);

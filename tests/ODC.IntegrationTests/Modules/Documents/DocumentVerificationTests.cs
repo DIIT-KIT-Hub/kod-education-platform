@@ -76,6 +76,31 @@ public sealed class DocumentVerificationTests(OdcApplication app)
         Assert.Equal(await RefusalAsync(visitor, $"/api/v1/verification/ORG-{Unknown}"), await RefusalAsync(visitor, address));
     }
 
+    [Theory]
+    [InlineData("sheet.pdf", "signatures-")]
+    [InlineData("protocol.pdf", "protocol-")]
+    public async Task The_printed_sheets_are_shown_or_downloaded_and_never_kept(string sheet, string name)
+    {
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        using var director = await app.Accounts.SignInAsync(Demo.Director);
+        var id = await SignedAsync(engineer, director);
+
+        foreach (var (query, disposition) in new[] { (string.Empty, "attachment"), ("?inline=true", "inline") })
+        {
+            using var answer = await director.GetAsync($"/api/v1/documents/{id}/{sheet}{query}");
+            await ApiClient.ExpectAsync(answer, HttpStatusCode.OK);
+            Assert.Equal("application/pdf", answer.Content.Headers.ContentType?.MediaType);
+            Assert.Equal(disposition, answer.Content.Headers.ContentDisposition?.DispositionType);
+            Assert.StartsWith(name, answer.Content.Headers.ContentDisposition?.FileName?.Trim('"'), StringComparison.Ordinal);
+            Assert.True(answer.Headers.CacheControl?.NoStore);
+            var bytes = await answer.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("%PDF-"u8.ToArray(), bytes[..5]);
+        }
+
+        using var elsewhere = await director.GetAsync($"/api/v1/documents/{Guid.NewGuid()}/{sheet}");
+        Assert.Equal(HttpStatusCode.NotFound, elsewhere.StatusCode);
+    }
+
     [Fact]
     public async Task Whatever_leads_nowhere_answers_the_same()
     {

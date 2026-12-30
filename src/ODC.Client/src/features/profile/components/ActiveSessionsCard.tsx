@@ -1,12 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { MonitorSmartphone } from "lucide-react";
+import { MonitorSmartphone, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { ActiveSessionDto } from "@/shared/api/schema";
 import { formatDateTime } from "@/shared/i18n/format";
 import { pageOf } from "@/shared/lib/pagedList";
 import layout from "@/shared/styles/layout.module.css";
+import { Alert } from "@/shared/ui/Alert";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
@@ -17,6 +18,7 @@ import { Pager } from "@/shared/ui/Pager";
 import { toast } from "@/shared/ui/Toast";
 import { profileApi, sessionsQuery } from "@/features/profile/api/profileApi";
 import { describeDevice } from "@/features/profile/lib/device";
+import { protectedUntil } from "@/features/profile/lib/freshSession";
 import styles from "./ActiveSessionsCard.module.css";
 
 /**
@@ -28,6 +30,8 @@ export function ActiveSessionsCard() {
     const sessions = useQuery({ ...sessionsQuery, meta: { loadErrors: "quiet" } });
     const [page, setPage] = useState(1);
     const listed = pageOf(sessions.data ?? [], page, 10);
+    const until = protectedUntil(sessions.data);
+    const moment = until ? formatDateTime(until) : "";
 
     return (
         <Card
@@ -39,6 +43,11 @@ export function ActiveSessionsCard() {
                 <p className={[layout.textSm, layout.muted].join(" ")}>
                     {describeError(sessions.error, t`Не вдалося завантажити активні сеанси.`)}
                 </p>
+            )}
+            {until && (
+                <Alert tone="outline" icon={ShieldCheck} title={t`Давніші сеанси захищено`}>
+                    {t`Ви нещодавно вперше ввійшли в цьому браузері. Завершити звідси давніші сеанси можна буде після ${moment}. На давнішому пристрої це можна зробити вже зараз.`}
+                </Alert>
             )}
             {listed.totalCount > 0 && (
                 <List>
@@ -110,10 +119,12 @@ function SessionRow({ session }: { readonly session: ActiveSessionDto }) {
             end={
                 session.isCurrent ? (
                     <Badge>{t`Цей пристрій`}</Badge>
-                ) : (
+                ) : session.canEnd ? (
                     <Button variant="secondary" busy={busy} aria-label={t`Завершити сеанс «${device}»`} onClick={() => void end()}>
                         {t`Завершити`}
                     </Button>
+                ) : (
+                    <Badge tone="outline">{t`Захищено`}</Badge>
                 )
             }
         />

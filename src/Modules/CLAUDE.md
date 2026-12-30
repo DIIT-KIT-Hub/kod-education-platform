@@ -39,8 +39,17 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   `Every_assembly_uses_only_what_its_layer_may_use`). The compiler refuses the rest; a new dependency on a module is a
   new `ProjectReference` to its `Contracts` (and an arrow in docs/ARCHITECTURE.md).
 - Imports `src/ODC.Server.props` (ASP.NET Core and the web SDK's global usings). Packages only it needs go into its
-  project (`CsvHelper` in People — and `ClosedXML`, which the platform has too, to write the exports —, `QRCoder` in Identity and Documents; `AllowUnsafeBlocks` in Documents for the IIT
-  library); the rest comes with the platform.
+  project (`QRCoder` in Identity and Documents; `AllowUnsafeBlocks` in Documents for the IIT library); the rest comes with
+  the platform.
+- **An export makes no file itself**: its handler reads the rows (one more than `ReportLimits` takes for the format:
+  `RowsOf`, `ReportRowLimits.TooLarge`), describes them as a `ReportTable` — typed values, the filters in words as facts
+  (`ReportFactList`: never a searched text or a taxpayer number) — and gives it to `IReportWriter` after the last read. Its
+  endpoint answers through `IReportDesk`, and its query is registered with `AddReportJob<TQuery>(kind)`, so it holds plain
+  values alone. A printed sheet is a `ReportPaper` read by the very classes its page reads (`Documents/PrintedForms`,
+  `PrintAcquaintanceSheet`), under the limit `ExpensiveReads`, and says no more than the page does.
+- **An import is a job** (`IImportJob`, `AddImportJob`; `ImportUsers`, `ImportCounterparties`): a command of the module run
+  twice by the worker — the check, then `apply` — as the person who ordered it. It reads the file with `ITableReader`,
+  reports problems per row, saves all at once and bears a second run; it has no upload address of its own.
 - `<Module>Module : IModule` (public, the one type the host names:
   `ModuleArchitectureTests.The_host_takes_a_module_only_through_its_module_class`) registers its services, the
   implementations of its contracts and of the platform's ports, its options with their validation, its background

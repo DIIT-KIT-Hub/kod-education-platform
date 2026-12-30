@@ -8,12 +8,14 @@ using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 using ODC.Modules.Documents.Acquaintance.Queries.GetAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Queries.ListAcquaintanceEntries;
+using ODC.Modules.Documents.Acquaintance.Queries.PrintAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Deadlines.Options;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Modules.Documents.Documents.PrintedForms.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.EventHandlers;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -83,7 +85,7 @@ public sealed class AcquaintanceSheetTests(PostgresDatabase database) : Acquaint
         var round = (await AskAsync(document, [Named(World.ReaderA), Named(World.SignerS)])).Ok();
         await ConfirmAsync(World.ReaderA, document, round);
 
-        var file = (await Member(World.AuthorA).SendAsync(new ExportAcquaintanceQuery(document, round, RegisterFormat.Csv, null, AcquaintanceEntryState.Acknowledged))).Ok();
+        var file = (await Member(World.AuthorA).SendAsync(new ExportAcquaintanceQuery(document, round, ReportFormat.Csv, null, AcquaintanceEntryState.Acknowledged))).Ok();
 
         using var reader = new StreamReader(file.Content, Encoding.UTF8);
         var text = await reader.ReadToEndAsync(Token);
@@ -91,6 +93,47 @@ public sealed class AcquaintanceSheetTests(PostgresDatabase database) : Acquaint
         Assert.Contains(Sha256, text, StringComparison.Ordinal);
         Assert.DoesNotContain("Гончар", text, StringComparison.Ordinal);
         Assert.Contains(AuditActions.AcquaintanceExported, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task The_printed_sheet_holds_the_filtered_people_under_the_facts_of_the_round()
+    {
+        var document = await CompleteAsync();
+        var round = (await AskAsync(document, [Unit(Laboratory.Id), Named(World.SignerS)], new DateOnly(2026, 10, 24))).Ok();
+        await ConfirmAsync(LabReader, document, round);
+        var number = (await GetAsync(World.AuthorA, document)).RegistrationNumber;
+
+        var whole = (await Member(World.AuthorA).SendAsync(new PrintAcquaintanceSheetQuery(document, round, null, null))).Ok();
+        Assert.Equal((PrintedBlocks.FileName("acquaintance", number) + ".pdf", "application/pdf"), (whole.FileName, whole.ContentType));
+        var text = await SavedFiles.PdfTextAsync(whole);
+        string[] phrases =
+        [
+            "Лист ознайомлення",
+            $"Реєстраційний номер {number}",
+            $"SHA-256 {Sha256}",
+            "Ознайомитися до 24.10.2026",
+            "Підсумок Ознайомилися 1 з 3",
+            "Марченко Марко",
+            "Гончар Галина",
+            "Ще не ознайомлено",
+        ];
+        Assert.All(phrases, phrase => Assert.True(SavedFiles.Holds(text, phrase), $"The sheet does not say «{phrase}»."));
+
+        var filtered = await SavedFiles.PdfTextAsync((await Member(World.AuthorA).SendAsync(new PrintAcquaintanceSheetQuery(document, round, Laboratory.Id, AcquaintanceEntryState.Acknowledged))).Ok());
+        Assert.True(SavedFiles.Holds(filtered, $"{Laboratory.Name} · Ознайомилися"));
+        Assert.True(SavedFiles.Holds(filtered, "Марченко Марко"));
+        Assert.False(SavedFiles.Holds(filtered, "Гончар"));
+    }
+
+    [Fact]
+    public async Task The_printed_sheet_belongs_to_whoever_keeps_the_rounds()
+    {
+        var document = await CompleteAsync();
+        var round = (await AskAsync(document, [Named(World.SignerA), Named(World.SignerS)])).Ok();
+
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.SignerS).SendAsync(new PrintAcquaintanceSheetQuery(document, round, null, null))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Guest(World.SignerB).SendAsync(new PrintAcquaintanceSheetQuery(document, round, null, null))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(World.AuthorA).SendAsync(new PrintAcquaintanceSheetQuery(document, Guid.CreateVersion7(), null, null))).Failure());
     }
 
     [Fact]

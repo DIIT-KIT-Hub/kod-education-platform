@@ -196,6 +196,35 @@ export class Browser {
     }
 
     /**
+     * Imports a table: the worker checks it, the check is confirmed and the worker saves it.
+     * @param {string} kind The kind of the import.
+     * @param {unknown} body The form with the file.
+     * @returns {Promise<any>} What was imported.
+     */
+    async import(kind, body) {
+        let job = await this.json('POST', `/api/v1/imports/${kind}`, body);
+        const path = `/api/v1/jobs/${job.id}`;
+        for (let asked = 0; asked < 600; asked++) {
+            if (job.state === 'AwaitingConfirmation') {
+                if (!job.canConfirm) {
+                    throw new Error(`refused: ${JSON.stringify(job.report?.problems.slice(0, 3))}`);
+                }
+
+                job = await this.post(`${path}/confirmation`);
+            } else if (job.state === 'Succeeded') {
+                return job.report;
+            } else if (job.state !== 'Queued' && job.state !== 'Running') {
+                throw new Error(`the import ended as ${job.state}: ${job.error}`);
+            }
+
+            await sleep(1000);
+            job = await this.get(path);
+        }
+
+        throw new Error('the import did not end in ten minutes');
+    }
+
+    /**
      * Downloads a file.
      * @param {string} path The address.
      * @returns {Promise<Buffer>} Its bytes.

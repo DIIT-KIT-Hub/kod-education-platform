@@ -1,3 +1,5 @@
+using ODC.Platform.Infrastructure.Pdf;
+
 namespace ODC.Modules.Documents.Composition.Writing.Services;
 
 /// <summary>

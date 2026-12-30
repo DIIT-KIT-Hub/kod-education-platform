@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Platform.Infrastructure.Identity.Accounts;
+using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
@@ -588,7 +589,9 @@ internal sealed class SignInFlow(
 
         try
         {
-            await signInManager.SignInWithClaimsAsync(user, rememberMe, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
+            var properties = new AuthenticationProperties { IsPersistent = rememberMe };
+            properties.SetParameter<DateTimeOffset?>(JwtAuthenticationHandler.DeviceSinceParameter, devices.SinceOf(user.Id));
+            await signInManager.SignInWithClaimsAsync(user, properties, [new Claim(AppClaimTypes.AuthenticationMethod, "mfa")]);
             return true;
         }
         catch (SignInRefusedException)

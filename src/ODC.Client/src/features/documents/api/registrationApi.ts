@@ -7,11 +7,11 @@ import type {
     DocumentFieldInputDto,
     IncomingDuplicateRequestDto,
     RegisterDocumentRequestDto,
-    RegisterFormat,
     RegistrationFactsRequestDto,
+    ReportFormat,
     UpdateRegistrationJournalRequestDto,
 } from "@/shared/api/schema";
-import { downloadAnswer } from "@/shared/lib/download";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 import { documentKeys, refreshDocuments } from "@/features/documents/api/documentsApi";
 
@@ -125,10 +125,10 @@ export function journalEntriesQuery(id: string, request: JournalPageRequest) {
  * @param id The journal.
  * @param filters The filters.
  * @param format The format.
- * @returns The name the file was saved under.
+ * @returns How the export ended.
  */
-export function exportJournal(id: string, filters: JournalFilters, format: RegisterFormat): Promise<string> {
-    return downloadAnswer(
+export function exportJournal(id: string, filters: JournalFilters, format: ReportFormat): Promise<ExportOutcome> {
+    return receiveExport(
         api.POST("/api/v1/registration-journals/{id}/exports", {
             params: { path: { id } },
             body: {
@@ -138,6 +138,7 @@ export function exportJournal(id: string, filters: JournalFilters, format: Regis
                 correspondent: filters.correspondent,
                 search: filters.search,
             },
+            headers: inBackground,
             parseAs: "blob",
         }),
         `journal.${format.toLowerCase()}`,

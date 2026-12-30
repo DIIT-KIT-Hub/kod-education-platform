@@ -20,7 +20,7 @@ export interface DownloadMessages {
  * Props of {@link DownloadButton}.
  */
 export interface DownloadButtonProps {
-    /** Downloads and saves the file (`downloadFile`, `downloadAnswer`); gives the name it was saved under. */
+    /** Downloads and saves the file (`downloadFile`); gives the name it was saved under. */
     readonly download: (fileName: string) => Promise<string>;
     /** The name to save under when the server gives none. */
     readonly fileName: string;
@@ -33,7 +33,7 @@ export interface DownloadButtonProps {
 }
 
 /**
- * A button that downloads a file the server prepares (an export, a template): a toast says the download started,
+ * A button that downloads a file the server prepares (a template): a toast says the download started,
  * the button is busy until the file is saved, and a second toast says it is done (or why it failed).
  * @param props The props.
  * @returns The button.

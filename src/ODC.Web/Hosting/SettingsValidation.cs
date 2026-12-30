@@ -11,6 +11,7 @@ using ODC.Platform.Infrastructure.Identity.DeviceBinding;
 using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Outbox;
@@ -79,6 +80,7 @@ public static class SettingsValidation
         services.AddOptions<DeviceBindingOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<StorageQuotaOptions>().ValidateDataAnnotations().ValidateOnStart();
+        services.AddOptions<JobOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<ImageProcessingOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<AntivirusOptions>().ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<SpaOptions>().ValidateDataAnnotations().ValidateOnStart();
@@ -371,6 +373,11 @@ public static class SettingsValidation
         /// </summary>
         private static readonly TimeSpan LongestAbsolute = TimeSpan.FromHours(24);
 
+        /// <summary>
+        /// The longest a device counts as new to an account.
+        /// </summary>
+        private static readonly TimeSpan LongestFreshDevice = TimeSpan.FromDays(7);
+
         /// <inheritdoc />
         public ValidateOptionsResult Validate(string? name, SessionLifetimeOptions options)
         {
@@ -378,6 +385,11 @@ public static class SettingsValidation
             if (options.IdleTimeout <= TimeSpan.Zero || options.AbsoluteLifetime < options.IdleTimeout)
             {
                 return ValidateOptionsResult.Fail("Authentication:Session: IdleTimeout must be positive and AbsoluteLifetime at least as long.");
+            }
+
+            if (options.FreshDevicePeriod < TimeSpan.Zero || options.FreshDevicePeriod > LongestFreshDevice)
+            {
+                return ValidateOptionsResult.Fail("Authentication:Session: FreshDevicePeriod must be between 0 and 7 days.");
             }
 
             return environment.IsDevelopment() || (options.IdleTimeout <= LongestIdle && options.AbsoluteLifetime <= LongestAbsolute)

@@ -62,8 +62,8 @@ export function Content() {
 
             <h2>Follow the acknowledgement</h2>
             <p>
-                Press <Ui>Acknowledgement sheet</Ui>. You can filter it by unit and status, print it, or save it as XLSX or CSV. On the same
-                page you can:
+                Press <Ui>Acknowledgement sheet</Ui>. You can filter it by unit and status and save it with <Ui>Export</Ui>. For the whole
+                sheet on paper, press <Ui>Download PDF</Ui>. On the same page you can:
             </p>
             <ul>
                 <li>

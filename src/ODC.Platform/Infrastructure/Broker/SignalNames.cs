@@ -43,6 +43,11 @@ public static class SignalNames
     public const string DestructionDue = "destruction.due";
 
     /// <summary>
+    /// An export or an import was ordered or confirmed (the organizations).
+    /// </summary>
+    public const string JobDue = "job.due";
+
+    /// <summary>
     /// The registry of organizations changed.
     /// </summary>
     public const string RegistryChanged = "registry.changed";
@@ -74,6 +79,7 @@ public static class SignalNames
         BackupRequested,
         IndexDue,
         DestructionDue,
+        JobDue,
         RegistryChanged,
         AccessChanged,
         SignInEnded,

@@ -41,6 +41,10 @@ msgstr "«{name}» не збігається із зареєстрованим �
 msgid "«{name}» повністю збігається із зареєстрованим файлом документа."
 msgstr "«{name}» повністю збігається із зареєстрованим файлом документа."
 
+#: src/features/documents/components/PaperPage.tsx
+msgid "«Друкувати» відкриває готовий PDF у новій вкладці: надрукуйте його звідти."
+msgstr "«Друкувати» відкриває готовий PDF у новій вкладці: надрукуйте його звідти."
+
 #: src/features/documents/components/AnsweredNote.tsx
 #: src/features/documents/components/DuplicateWarning.tsx
 #: src/features/documents/components/SigningReview.tsx
@@ -352,11 +356,6 @@ msgstr "1 рік"
 msgid "1–2 речення для картки новини."
 msgstr "1–2 речення для картки новини."
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "1. Оберіть файл"
-msgstr "1. Оберіть файл"
-
 #: src/features/admin/pages/UsersPage.tsx
 msgid "10 цифр"
 msgstr "10 цифр"
@@ -372,16 +371,6 @@ msgstr "180 днів"
 #: src/features/admin/components/MaintenanceForm.tsx
 msgid "2 год"
 msgstr "2 год"
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "2. Імпорт виконано"
-msgstr "2. Імпорт виконано"
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "2. Результат перевірки"
-msgstr "2. Результат перевірки"
 
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "2FA не налаштовано"
@@ -694,6 +683,11 @@ msgstr "Автоматично, після завершення маршруту
 #: src/shared/contracts/ContractCard.tsx
 msgid "автоматично, щоразу на {months} міс."
 msgstr "автоматично, щоразу на {months} міс."
+
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
+msgid "автор"
+msgstr "автор"
 
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
@@ -1443,6 +1437,11 @@ msgstr "Без бланка"
 msgid "Без входу до кабінету"
 msgstr "Без входу до кабінету"
 
+#: src/shared/exchange/ImportReport.tsx
+msgctxt "import"
+msgid "Без змін"
+msgstr "Без змін"
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Без імені або без підпису. Таке звернення реєструється, але не розглядається."
 msgstr "Без імені або без підпису. Таке звернення реєструється, але не розглядається."
@@ -1733,16 +1732,6 @@ msgstr "Буде запрошено працівників: {people}"
 #: src/features/casefiles/components/ExecuteActDialog.tsx
 msgid "Буде знищено справ: {cases}, документів: {documents}. Файли, підписи й тексти документів видаляться назавжди. Зупинити знищення не можна."
 msgstr "Буде знищено справ: {cases}, документів: {documents}. Файли, підписи й тексти документів видаляться назавжди. Зупинити знищення не можна."
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Буде оновлено"
-msgstr "Буде оновлено"
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Буде створено"
-msgstr "Буде створено"
 
 #: src/features/documents/lib/longTermCopies.ts
 msgid "Будова файлу з підписом не дає змоги додати до копії позначку часу."
@@ -2091,6 +2080,14 @@ msgstr "Вебхуки"
 msgid "Вебхуків ще немає"
 msgstr "Вебхуків ще немає"
 
+#: src/features/profile/components/NotificationSettingsCard.tsx
+msgid "Великий файл готовий, імпорт перевірено або завершено"
+msgstr "Великий файл готовий, імпорт перевірено або завершено"
+
+#: src/features/exchange/pages/ExchangePage.tsx
+msgid "Великих файлів ще не було"
+msgstr "Великих файлів ще не було"
+
 #: src/features/documents/pages/VerifyDocumentPage.tsx
 msgid "Великі й малі літери та пробіли не мають значення."
 msgstr "Великі й малі літери та пробіли не мають значення."
@@ -2214,6 +2211,10 @@ msgstr "Ви не підписали заяву про РНОКПП, тому о
 #: src/shared/signing/SigningWizard.tsx
 msgid "Ви не підписали заяву про РНОКПП."
 msgstr "Ви не підписали заяву про РНОКПП."
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Ви нещодавно вперше ввійшли в цьому браузері. Завершити звідси давніші сеанси можна буде після {moment}. На давнішому пристрої це можна зробити вже зараз."
+msgstr "Ви нещодавно вперше ввійшли в цьому браузері. Завершити звідси давніші сеанси можна буде після {moment}. На давнішому пристрої це можна зробити вже зараз."
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Ви обираєте ключ"
@@ -2792,6 +2793,7 @@ msgid "Видати новий токен для «{name}»?"
 msgstr "Видати новий токен для «{name}»?"
 
 #: src/features/documents/components/DocumentPackDialog.tsx
+#: src/features/documents/components/DocumentSourceField.tsx
 #: src/features/documents/pages/DocumentPacksPage.tsx
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/DocumentTypesPage.tsx
@@ -3112,11 +3114,6 @@ msgstr "Виправте його та надішліть повторно. Пі
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Виправте його та надішліть повторно. Погодження та ознайомлення потрібно буде підтвердити ще раз."
 msgstr "Виправте його та надішліть повторно. Погодження та ознайомлення потрібно буде підтвердити ще раз."
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Виправте файл і перевірте його ще раз — імпорт можливий лише без помилок."
-msgstr "Виправте файл і перевірте його ще раз — імпорт можливий лише без помилок."
 
 #: src/shared/i18n/display.ts
 msgid "Вирішено"
@@ -3491,6 +3488,7 @@ msgstr "Відомостей про копії ще немає."
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/VerifyDocumentPage.tsx
+#: src/features/exchange/pages/JobPage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
 msgid "Відомості"
 msgstr "Відомості"
@@ -4579,6 +4577,16 @@ msgstr "Готові набори кольорів"
 msgid "Готово"
 msgstr "Готово"
 
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Готово"
+msgstr "Готово"
+
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Готується"
+msgstr "Готується"
+
 #: src/features/documents/pages/SignerGroupsPage.tsx
 msgid "Груп ще немає"
 msgstr "Груп ще немає"
@@ -4655,6 +4663,10 @@ msgstr "Групу підписантів створено"
 msgid "Групу створено"
 msgstr "Групу створено"
 
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Давніші сеанси захищено"
+msgstr "Давніші сеанси захищено"
+
 #: src/features/admin/components/CurrentMaintenance.tsx
 msgid "Дає Вам працювати, поки кабінет недоступний іншим: наприклад, перевірити його перед відкриттям."
 msgstr "Дає Вам працювати, поки кабінет недоступний іншим: наприклад, перевірити його перед відкриттям."
@@ -4672,6 +4684,11 @@ msgstr "Далі"
 #: src/features/documents/components/CaptureStatus.tsx
 msgid "Даних для картки в тексті файлу не знайдено."
 msgstr "Даних для картки в тексті файлу не знайдено."
+
+#: src/features/exchange/pages/ExchangePage.tsx
+msgctxt "job"
+msgid "Дані"
+msgstr "Дані"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -4708,10 +4725,27 @@ msgctxt "audit"
 msgid "Дані змінено"
 msgstr "Дані змінено"
 
+#: src/shared/exchange/jobs.ts
+msgid "Дані кабінету"
+msgstr "Дані кабінету"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Дані у файлі — на мить, коли його зробили."
+msgstr "Дані у файлі — на мить, коли його зробили."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Дані ще не змінюються. Сторінку можна закрити: звіт чекатиме у «Файли та імпорт»."
+msgstr "Дані ще не змінюються. Сторінку можна закрити: звіт чекатиме у «Файли та імпорт»."
+
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
 msgid "Дано доручення"
 msgstr "Дано доручення"
+
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
+msgid "дата"
+msgstr "дата"
 
 #: src/shared/i18n/display.ts
 msgctxt "document-field"
@@ -5101,6 +5135,10 @@ msgstr "для всіх в організації"
 msgid "Для входу без телефону. Кожен код діє один раз."
 msgstr "Для входу без телефону. Кожен код діє один раз."
 
+#: src/shared/exchange/ExportButton.tsx
+msgid "Для друку"
+msgstr "Для друку"
+
 #: src/features/documents/components/SigningReview.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -5110,6 +5148,10 @@ msgstr "Для входу без телефону. Кожен код діє од
 #: src/shared/signing/SigningWizard.tsx
 msgid "для ЄС"
 msgstr "для ЄС"
+
+#: src/shared/exchange/ExportButton.tsx
+msgid "Для інших програм"
+msgstr "Для інших програм"
 
 #: src/features/documents/components/RouteScope.tsx
 msgid "Для кого маршрут"
@@ -5142,6 +5184,10 @@ msgctxt "audit-field"
 msgid "Для отримувачів у ЄС"
 msgstr "Для отримувачів у ЄС"
 
+#: src/shared/exchange/ExportButton.tsx
+msgid "Для роботи з даними"
+msgstr "Для роботи з даними"
+
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Для світлої теми"
 msgstr "Для світлої теми"
@@ -5161,10 +5207,6 @@ msgstr "Для темної теми"
 #: src/features/admin/components/MaintenanceForm.tsx
 msgid "Для тих, хто користується кабінетом англійською. Символів: {usedEn} з {messageLimit}."
 msgstr "Для тих, хто користується кабінетом англійською. Символів: {usedEn} з {messageLimit}."
-
-#: src/features/documents/components/DocumentSourceField.tsx
-msgid "Для цього виду документа немає шаблонів. Оберіть інший вид або завантажте файл."
-msgstr "Для цього виду документа немає шаблонів. Оберіть інший вид або завантажте файл."
 
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Для цього виду документів доручення підписує автор. Виконавці отримають його після Вашого підпису."
@@ -5248,6 +5290,10 @@ msgstr "До десяти документів, які найдовше стоя
 msgid "До десяти людей, на яких чекає найбільше прострочених документів."
 msgstr "До десяти людей, на яких чекає найбільше прострочених документів."
 
+#: src/shared/exchange/jobs.ts
+msgid "До договорів"
+msgstr "До договорів"
+
 #: src/shared/contracts/UnsettledConfirmation.tsx
 msgid "До договору є протокол розбіжностей, якого сторони ще не узгодили."
 msgstr "До договору є протокол розбіжностей, якого сторони ще не узгодили."
@@ -5259,6 +5305,8 @@ msgstr "До документа"
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/documents/components/PaperPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "До документів"
 msgstr "До документів"
 
@@ -5266,15 +5314,24 @@ msgstr "До документів"
 msgid "До документів, що очікують на мене"
 msgstr "До документів, що очікують на мене"
 
+#: src/shared/exchange/jobs.ts
+msgid "До доручень"
+msgstr "До доручень"
+
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "До журналів"
 msgstr "До журналів"
 
 #: src/features/admin/pages/AuditEventPage.tsx
 msgid "До журналу"
 msgstr "До журналу"
+
+#: src/shared/exchange/jobs.ts
+msgid "До журналу печатки"
+msgstr "До журналу печатки"
 
 #: src/features/casefiles/pages/CaseFilePage.tsx
 msgid "До закритої справи не можна додати документи, а її відомості не змінюються. Відкрити її знову не можна."
@@ -5287,6 +5344,10 @@ msgstr "До звернень"
 #: src/features/appeals/components/AppealMissing.tsx
 msgid "До звернень громадян"
 msgstr "До звернень громадян"
+
+#: src/shared/exchange/jobs.ts
+msgid "До звіту"
+msgstr "До звіту"
 
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "До імпортованих документів"
@@ -5302,12 +5363,12 @@ msgid "До кого звернутися та що зробити, щоб по�
 msgstr "До кого звернутися та що зробити, щоб повернути доступ."
 
 #: src/features/counterparties/components/CounterpartyMissing.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "До контрагентів"
 msgstr "До контрагентів"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/admin/pages/UsersImportPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "До користувачів"
 msgstr "До користувачів"
 
@@ -5378,6 +5439,10 @@ msgstr "До структури"
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "До типів підрозділів"
 msgstr "До типів підрозділів"
+
+#: src/features/exchange/pages/JobPage.tsx
+msgid "До файлів та імпорту"
+msgstr "До файлів та імпорту"
 
 #: src/features/chats/components/Conversation.tsx
 msgid "До чатів"
@@ -5516,6 +5581,7 @@ msgstr "Договір скоро продовжиться автоматичн�
 
 #: src/app/layout/navigation.ts
 #: src/features/contracts/pages/ContractsPage.tsx
+#: src/shared/exchange/jobs.ts
 #: src/shared/i18n/display.ts
 msgid "Договори"
 msgstr "Договори"
@@ -5555,6 +5621,10 @@ msgstr "Додайте до групи хоча б одну людину."
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Додайте його"
 msgstr "Додайте його"
+
+#: src/features/documents/components/DocumentSourceField.tsx
+msgid "Додайте його на сторінці виду документа, для якого він потрібен."
+msgstr "Додайте його на сторінці виду документа, для якого він потрібен."
 
 #: src/features/profile/components/PushCard.tsx
 msgid "Додайте кабінет на початковий екран"
@@ -6567,6 +6637,7 @@ msgstr "Документа-відповіді немає."
 #: src/features/documents/pages/SavedRoutesPage.tsx
 #: src/features/documents/pages/SealUsesPage.tsx
 #: src/features/documents/pages/SignerGroupsPage.tsx
+#: src/shared/exchange/jobs.ts
 #: src/shared/i18n/display.ts
 msgid "Документи"
 msgstr "Документи"
@@ -6769,6 +6840,7 @@ msgstr "дорівнює"
 #: src/features/documents/components/ControlRemovals.tsx
 #: src/features/documents/components/DocumentResolutions.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
+#: src/shared/exchange/jobs.ts
 #: src/shared/i18n/display.ts
 msgid "Доручення"
 msgstr "Доручення"
@@ -6933,6 +7005,12 @@ msgstr "Доступ і права"
 msgid "Доступ обмежено"
 msgstr "Доступ обмежено"
 
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/features/exchange/pages/JobPage.tsx
+msgctxt "job"
+msgid "Доступний до"
+msgstr "Доступний до"
+
 #: src/features/appeals/components/AppealFacts.tsx
 msgid "Дотримання строку"
 msgstr "Дотримання строку"
@@ -6952,10 +7030,6 @@ msgstr "Друкувати"
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Друкувати підрозділ документа"
 msgstr "Друкувати підрозділ документа"
-
-#: src/features/documents/pages/AcquaintanceSheetPage.tsx
-msgid "Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт."
-msgstr "Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт."
 
 #: src/shared/signing/certificates.ts
 msgid "ДСТУ 4145"
@@ -6981,48 +7055,12 @@ msgid "Експерт"
 msgstr "Експерт"
 
 #: src/features/admin/pages/UsersImportPage.tsx
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/shared/exchange/ExportButton.tsx
 msgid "Експорт"
 msgstr "Експорт"
 
-#. placeholder {0}: format.toUpperCase()
-#: src/features/admin/components/UserExportButtons.tsx
-msgid "Експорт {0}"
-msgstr "Експорт {0}"
-
-#: src/features/appeals/pages/AppealReportPage.tsx
-#: src/features/contracts/components/ContractExport.tsx
-#: src/features/documents/components/AcquaintanceTools.tsx
-#: src/features/documents/components/JournalExport.tsx
-#: src/features/documents/components/RegisterExport.tsx
-#: src/features/documents/components/ResolutionExport.tsx
-#: src/features/documents/pages/SealUsesPage.tsx
-msgid "Експорт {name}"
-msgstr "Експорт {name}"
-
-#: src/features/counterparties/pages/CounterpartiesPage.tsx
-msgid "Експорт CSV"
-msgstr "Експорт CSV"
-
-#: src/features/contracts/components/ContractExport.tsx
-msgid "Експорт договорів розпочато. Файл завантажиться, щойно буде готовий."
-msgstr "Експорт договорів розпочато. Файл завантажиться, щойно буде готовий."
-
-#: src/features/documents/components/RegisterExport.tsx
-msgid "Експорт документів розпочато. Файл завантажиться, щойно буде готовий."
-msgstr "Експорт документів розпочато. Файл завантажиться, щойно буде готовий."
-
-#: src/features/documents/components/ResolutionExport.tsx
-msgid "Експорт доручень розпочато. Файл завантажиться, щойно буде готовий."
-msgstr "Експорт доручень розпочато. Файл завантажиться, щойно буде готовий."
-
-#: src/features/admin/components/UserExportButtons.tsx
-#: src/features/appeals/pages/AppealReportPage.tsx
-#: src/features/contracts/components/ContractExport.tsx
-#: src/features/documents/components/AcquaintanceTools.tsx
-#: src/features/documents/components/JournalExport.tsx
-#: src/features/documents/components/RegisterExport.tsx
-#: src/features/documents/components/ResolutionExport.tsx
-#: src/features/documents/pages/SealUsesPage.tsx
+#: src/shared/exchange/ExportButton.tsx
 msgid "Експорт завершено: файл {fileName} завантажено."
 msgstr "Експорт завершено: файл {fileName} завантажено."
 
@@ -7031,13 +7069,25 @@ msgctxt "help"
 msgid "Експорт користувачів"
 msgstr "Експорт користувачів"
 
-#: src/features/admin/components/UserExportButtons.tsx
-msgid "Експорт користувачів розпочато. Файл завантажиться, щойно буде готовий."
-msgstr "Експорт користувачів розпочато. Файл завантажиться, щойно буде готовий."
+#: src/shared/exchange/ExportButton.tsx
+msgid "Експорт розпочато. Файл завантажиться, щойно буде готовий."
+msgstr "Експорт розпочато. Файл завантажиться, щойно буде готовий."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Експорт скасовано."
+msgstr "Експорт скасовано."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Експорт скасовано. Щоб почати знову, відкрийте потрібний перелік і натисніть «Експорт»."
+msgstr "Експорт скасовано. Щоб почати знову, відкрийте потрібний перелік і натисніть «Експорт»."
+
+#: src/features/exchange/pages/JobPage.tsx
+msgid "Експорт: {subject}"
+msgstr "Експорт: {subject}"
 
 #: src/features/admin/pages/UsersImportPage.tsx
-msgid "Експортує всіх користувачів у форматі, який приймає імпорт (без паролів)."
-msgstr "Експортує всіх користувачів у форматі, який приймає імпорт (без паролів)."
+msgid "Експортує всіх користувачів без паролів. Файли Excel і CSV можна змінити й імпортувати назад."
+msgstr "Експортує всіх користувачів без паролів. Файли Excel і CSV можна змінити й імпортувати назад."
 
 #: src/shared/signing/signatureRows.ts
 msgid "Електронна печатка"
@@ -7049,7 +7099,6 @@ msgid "Електронна печатка організації"
 msgstr "Електронна печатка організації"
 
 #: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/auth/pages/ActivationPage.tsx
@@ -7198,6 +7247,11 @@ msgstr "Є"
 msgid "є в довіднику контрагентів"
 msgstr "є в довіднику контрагентів"
 
+#. placeholder {0}: insideQuotes(starter.typeName)
+#: src/features/documents/components/DocumentTextEditor.tsx
+msgid "Є готовий початок для виду «{0}»"
+msgstr "Є готовий початок для виду «{0}»"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Є договором"
@@ -7211,6 +7265,11 @@ msgstr "Є зауваження"
 msgctxt "audit-field"
 msgid "Є організацією"
 msgstr "Є організацією"
+
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Є помилки"
+msgstr "Є помилки"
 
 #: src/shared/contracts/DisagreementBadge.tsx
 msgctxt "contract-disagreements"
@@ -7335,6 +7394,7 @@ msgstr "Журнал не знайдено"
 
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/SealUsesPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "Журнал печатки"
 msgstr "Журнал печатки"
 
@@ -7348,6 +7408,7 @@ msgstr "Журнал печатки експортовано"
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "Журнал реєстрації"
 msgstr "Журнал реєстрації"
 
@@ -7835,6 +7896,7 @@ msgstr "Завантажено"
 #: src/features/documents/components/DocumentAnnexes.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/tickets/components/TicketAttachments.tsx
+#: src/shared/exchange/JobView.tsx
 #: src/shared/pdf/PdfViewer.tsx
 #: src/shared/preview/FilePreview.tsx
 #: src/shared/signing/SigningWizard.tsx
@@ -7850,6 +7912,10 @@ msgstr "Завантажити {0}"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажити {fileName}"
 msgstr "Завантажити {fileName}"
+
+#: src/features/documents/components/PaperPage.tsx
+msgid "Завантажити PDF"
+msgstr "Завантажити PDF"
 
 #: src/features/documents/components/StaleChange.tsx
 msgid "Завантажити актуальну версію"
@@ -7892,6 +7958,10 @@ msgstr "Завантажити підпис (.p7s)"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Завантажити підписаний файл"
 msgstr "Завантажити підписаний файл"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Завантажити помилки (Excel)"
+msgstr "Завантажити помилки (Excel)"
 
 #: src/shared/signing/SignatureReport.tsx
 msgid "Завантажити протокол {fileName}"
@@ -7945,6 +8015,11 @@ msgstr "Завершення"
 #: src/features/documents/components/SigningRoute.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
+msgid "Завершено"
+msgstr "Завершено"
+
+#: src/features/exchange/pages/JobPage.tsx
+msgctxt "job"
 msgid "Завершено"
 msgstr "Завершено"
 
@@ -8270,6 +8345,10 @@ msgstr "Замінити учасника в документах?"
 msgid "Замінити файл"
 msgstr "Замінити файл"
 
+#: src/features/documents/components/DocumentSourceField.tsx
+msgid "Замініть кожен текст у квадратних дужках, як-от «[вкажіть строк]», своїми даними."
+msgstr "Замініть кожен текст у квадратних дужках, як-от «[вкажіть строк]», своїми даними."
+
 #: src/features/documents/pages/ReassignDocumentsPage.tsx
 msgid "Замінювати нічого: документи, якими Ви керуєте, на неї не чекають."
 msgstr "Замінювати нічого: документи, якими Ви керуєте, на неї не чекають."
@@ -8287,6 +8366,17 @@ msgstr "Замість кабінету люди бачать сторінку �
 msgid "Заміщує інших"
 msgstr "Заміщує інших"
 
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/features/exchange/pages/JobPage.tsx
+msgctxt "job"
+msgid "Замовлено"
+msgstr "Замовлено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Замовлено експорт"
+msgstr "Замовлено експорт"
+
 #: src/features/auth/pages/LoginPage.tsx
 msgid "Запам'ятати мене на цьому пристрої"
 msgstr "Запам'ятати мене на цьому пристрої"
@@ -8294,6 +8384,15 @@ msgstr "Запам'ятати мене на цьому пристрої"
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Запам'ятаються етапи, учасники з їхніми ролями та формат підпису. Наступного разу оберете їх одним натисканням."
 msgstr "Запам'ятаються етапи, учасники з їхніми ролями та формат підпису. Наступного разу оберете їх одним натисканням."
+
+#: src/shared/exchange/ImportReport.tsx
+msgctxt "import"
+msgid "Запис"
+msgstr "Запис"
+
+#: src/features/exchange/pages/JobPage.tsx
+msgid "Запис не знайдено"
+msgstr "Запис не знайдено"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -8371,6 +8470,10 @@ msgctxt "appeal"
 msgid "Запит на інформацію"
 msgstr "Запит на інформацію"
 
+#: src/shared/exchange/jobs.ts
+msgid "Запит прийнято"
+msgstr "Запит прийнято"
+
 #: src/shared/i18n/display.ts
 msgid "Запитання"
 msgstr "Запитання"
@@ -8425,6 +8528,10 @@ msgstr "Заплатити чи щось установити"
 #: src/shared/contracts/ContractCard.tsx
 msgid "Заповнити умови"
 msgstr "Заповнити умови"
+
+#: src/features/documents/components/TemplateFieldsPanel.tsx
+msgid "Заповніть поля шаблону"
+msgstr "Заповніть поля шаблону"
 
 #: src/features/documents/lib/documentFields.ts
 msgid "Заповніть це поле."
@@ -8639,6 +8746,10 @@ msgstr "Захистіть вхід"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Захищає файл ключа. Кабінет його не зберігає й відновити не може."
 msgstr "Захищає файл ключа. Кабінет його не зберігає й відновити не може."
+
+#: src/features/profile/components/ActiveSessionsCard.tsx
+msgid "Захищено"
+msgstr "Захищено"
 
 #: src/features/profile/lib/palettes.ts
 msgid "Захід сонця"
@@ -9299,6 +9410,7 @@ msgid "Звіт про виконання"
 msgstr "Звіт про виконання"
 
 #: src/features/appeals/pages/AppealReportPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "Звіт про звернення громадян"
 msgstr "Звіт про звернення громадян"
 
@@ -9364,6 +9476,11 @@ msgstr "Зміна строку доручення"
 msgctxt "audit-entity"
 msgid "Зміна умови договору"
 msgstr "Зміна умови договору"
+
+#: src/shared/exchange/ImportReport.tsx
+msgctxt "import"
+msgid "Змінені"
+msgstr "Змінені"
 
 #: src/features/chats/components/MessageItem.tsx
 msgid "змінено"
@@ -9661,11 +9778,9 @@ msgstr "знайдено"
 msgid "знайдено кілька однаково ймовірних значень"
 msgstr "знайдено кілька однаково ймовірних значень"
 
-#. placeholder {0}: report.errors.length
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Знайдено помилок: {0}"
-msgstr "Знайдено помилок: {0}"
+#: src/shared/exchange/JobView.tsx
+msgid "Знайдено помилок: {problems}"
+msgstr "Знайдено помилок: {problems}"
 
 #: src/features/help/components/HelpSearch.tsx
 msgid "Знайдено сторінок: {total}"
@@ -10099,8 +10214,23 @@ msgstr "Ім'я, контакти, зміст звернення та примі
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/ImportDocumentsPage.tsx
+#: src/features/exchange/pages/ExchangePage.tsx
 msgid "Імпорт"
 msgstr "Імпорт"
+
+#: src/shared/exchange/jobs.ts
+msgctxt "import"
+msgid "Імпорт"
+msgstr "Імпорт"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Імпорт або експорт скасовано"
+msgstr "Імпорт або експорт скасовано"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Імпорт виконано"
+msgstr "Імпорт виконано"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -10112,14 +10242,9 @@ msgctxt "audit-field"
 msgid "Імпорт документа"
 msgstr "Імпорт документа"
 
-#. placeholder {0}: answer.toCreate
-#. placeholder {0}: answer.usersToCreate
-#. placeholder {1}: answer.toUpdate
-#. placeholder {1}: answer.usersToUpdate
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Імпорт завершено. Створено: {0}, оновлено: {1}."
-msgstr "Імпорт завершено. Створено: {0}, оновлено: {1}."
+#: src/features/notifications/lib/display.ts
+msgid "Імпорт завершено"
+msgstr "Імпорт завершено"
 
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/shared/session/adminSections.ts
@@ -10131,22 +10256,30 @@ msgid "Імпорт і експорт користувачів"
 msgstr "Імпорт і експорт користувачів"
 
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/features/exchange/pages/ExchangePage.tsx
 msgid "Імпорт контрагентів"
 msgstr "Імпорт контрагентів"
+
+#: src/features/exchange/pages/ExchangePage.tsx
+msgid "Імпорт користувачів"
+msgstr "Імпорт користувачів"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Імпорт користувачів"
 msgstr "Імпорт користувачів"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-msgid "Імпорт користувачів розпочато. Це може тривати кілька хвилин."
-msgstr "Імпорт користувачів розпочато. Це може тривати кілька хвилин."
+#: src/features/notifications/lib/display.ts
+msgid "Імпорт не вдався"
+msgstr "Імпорт не вдався"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Імпорт не виконано. Знайдено помилок: {errors}."
-msgstr "Імпорт не виконано. Знайдено помилок: {errors}."
+#: src/shared/exchange/JobView.tsx
+msgid "Імпорт не виконано"
+msgstr "Імпорт не виконано"
+
+#: src/shared/exchange/ImportWizard.tsx
+msgid "Імпорт не знайдено"
+msgstr "Імпорт не знайдено"
 
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "Імпорт підписаних документів"
@@ -10162,6 +10295,27 @@ msgctxt "audit"
 msgid "Імпорт підписаних файлів відхилено"
 msgstr "Імпорт підписаних файлів відхилено"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Імпорт підтверджено"
+msgstr "Імпорт підтверджено"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Імпорт розпочато. Це може тривати кілька хвилин."
+msgstr "Імпорт розпочато. Це може тривати кілька хвилин."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Імпорт скасовано, дані кабінету не змінено."
+msgstr "Імпорт скасовано, дані кабінету не змінено."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Імпорт скасовано. Дані не змінено."
+msgstr "Імпорт скасовано. Дані не змінено."
+
+#: src/features/exchange/pages/JobPage.tsx
+msgid "Імпорт: {subject}"
+msgstr "Імпорт: {subject}"
+
 #: src/features/documents/components/ImportNote.tsx
 msgid "Імпортований документ"
 msgstr "Імпортований документ"
@@ -10175,22 +10329,31 @@ msgstr "Імпортовані"
 msgid "Імпортовано"
 msgstr "Імпортовано"
 
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Імпортовано"
+msgstr "Імпортовано"
+
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "Імпортовано документів: {accepted}"
 msgstr "Імпортовано документів: {accepted}"
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Імпортувати"
-msgstr "Імпортувати"
 
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "Імпортувати ({accepted})"
 msgstr "Імпортувати ({accepted})"
 
+#: src/shared/exchange/JobView.tsx
+msgid "Імпортувати {count, plural, one {# запис} few {# записи} many {# записів} other {# запису}}"
+msgstr "Імпортувати {count, plural, one {# запис} few {# записи} many {# записів} other {# запису}}"
+
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "Імпортувати інші файли"
 msgstr "Імпортувати інші файли"
+
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Імпортується"
+msgstr "Імпортується"
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
@@ -10449,6 +10612,10 @@ msgstr "Кабінет збереже текст як PDF. Зображення,
 msgid "Кабінет збереже чернетку й створить файл. Перегляньте його, а тоді надішліть документ."
 msgstr "Кабінет збереже чернетку й створить файл. Перегляньте його, а тоді надішліть документ."
 
+#: src/shared/exchange/JobView.tsx
+msgid "Кабінет зберігає записи"
+msgstr "Кабінет зберігає записи"
+
 #: src/features/documents/components/ImportNote.tsx
 msgid "Кабінет зберігає його без жодних змін."
 msgstr "Кабінет зберігає його без жодних змін."
@@ -10537,13 +10704,17 @@ msgstr "Кабінет організаційних<0/>документів"
 msgid "Кабінет отримає позначку часу для файлів справи сам. Вам нічого робити не потрібно."
 msgstr "Кабінет отримає позначку часу для файлів справи сам. Вам нічого робити не потрібно."
 
+#: src/shared/exchange/JobView.tsx
+msgid "Кабінет перевіряє файл"
+msgstr "Кабінет перевіряє файл"
+
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Кабінет перечитує кожен файл справ приблизно раз на {days} дн. і порівнює його з контрольною сумою."
 msgstr "Кабінет перечитує кожен файл справ приблизно раз на {days} дн. і порівнює його з контрольною сумою."
 
-#: src/features/documents/components/DocumentSourceField.tsx
-msgid "Кабінет підставить у шаблон реквізити й поля, які Ви заповните нижче."
-msgstr "Кабінет підставить у шаблон реквізити й поля, які Ви заповните нижче."
+#: src/features/documents/components/TemplateFieldsPanel.tsx
+msgid "Кабінет підставить сам: {automatic}."
+msgstr "Кабінет підставить сам: {automatic}."
 
 #: src/features/appeals/components/AppealFormCheck.tsx
 msgid "Кабінет позначить звернення й нагадає про строк повернення. Лист із роз'ясненнями надішліть окремо."
@@ -11788,6 +11959,7 @@ msgstr "Контрагента не знайдено"
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 #: src/features/documents/components/CounterpartiesField.tsx
 #: src/features/documents/components/DocumentCounterparties.tsx
+#: src/shared/exchange/jobs.ts
 #: src/shared/i18n/display.ts
 msgid "Контрагенти"
 msgstr "Контрагенти"
@@ -12008,6 +12180,7 @@ msgstr "Користувача створено"
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
+#: src/shared/exchange/jobs.ts
 #: src/shared/i18n/display.ts
 #: src/shared/session/adminSections.ts
 msgid "Користувачі"
@@ -12170,6 +12343,7 @@ msgstr "Лист не прийшов? Перевірте «Спам» і адр�
 
 #: src/features/documents/components/DocumentAcquaintance.tsx
 #: src/features/documents/pages/AcquaintanceSheetPage.tsx
+#: src/shared/exchange/jobs.ts
 msgid "Лист ознайомлення"
 msgstr "Лист ознайомлення"
 
@@ -12670,6 +12844,10 @@ msgstr "Можливо, її вже видалено."
 msgid "Можливо, його вже видалено."
 msgstr "Можливо, його вже видалено."
 
+#: src/shared/exchange/ImportWizard.tsx
+msgid "Можливо, його звіт уже видалено. Почніть з файлу знову."
+msgstr "Можливо, його звіт уже видалено. Почніть з файлу знову."
+
 #: src/app/pages/NotFoundPage.tsx
 msgid "Можливо, посилання застаріло або сторінку перенесено."
 msgstr "Можливо, посилання застаріло або сторінку перенесено."
@@ -12686,6 +12864,10 @@ msgstr "Можливо, посилання неправильне або Ви н
 #: src/features/documents/components/DocumentChecks.tsx
 msgid "Можливо, такий документ уже є"
 msgstr "Можливо, такий документ уже є"
+
+#: src/features/exchange/pages/JobPage.tsx
+msgid "Можливо, термін зберігання минув або посилання неправильне. Файли зберігаються недовго."
+msgstr "Можливо, термін зберігання минув або посилання неправильне. Файли зберігаються недовго."
 
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Можна додати не більше {maxFiles} файлів."
@@ -12989,6 +13171,10 @@ msgid "Надіслати документ?"
 msgstr "Надіслати документ?"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Надіслати з незаповненими місцями?"
+msgstr "Надіслати з незаповненими місцями?"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Надіслати за маршрутом"
 msgstr "Надіслати за маршрутом"
@@ -13101,7 +13287,6 @@ msgstr "Назад"
 #: src/features/appeals/components/NonWorkingDayDialog.tsx
 #: src/features/appeals/components/TopicDialog.tsx
 #: src/features/appeals/pages/NonWorkingDaysPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/documents/components/AddresseeSearch.tsx
 #: src/features/documents/components/DocumentTemplates.tsx
@@ -13311,6 +13496,10 @@ msgstr "Назвіть ключ API, щоб потім упізнати його
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Назвіть ключ, щоб потім упізнати його в списку."
 msgstr "Назвіть ключ, щоб потім упізнати його в списку."
+
+#: src/features/documents/components/TemplateFieldsPanel.tsx
+msgid "Назву документа кабінет візьме з розділу «Реквізити» нижче."
+msgstr "Назву документа кабінет візьме з розділу «Реквізити» нижче."
 
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Найбільша довжина"
@@ -13585,6 +13774,11 @@ msgctxt "backup"
 msgid "Не вдалося"
 msgstr "Не вдалося"
 
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Не вдалося"
+msgstr "Не вдалося"
+
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Не вдалося видалити бланк. Спробуйте ще раз."
 msgstr "Не вдалося видалити бланк. Спробуйте ще раз."
@@ -13765,37 +13959,9 @@ msgstr "Не вдалося додати набір. Спробуйте ще р�
 msgid "Не вдалося додати реакцію. Спробуйте ще раз."
 msgstr "Не вдалося додати реакцію. Спробуйте ще раз."
 
-#: src/features/contracts/components/ContractExport.tsx
-msgid "Не вдалося експортувати договори. Спробуйте ще раз."
-msgstr "Не вдалося експортувати договори. Спробуйте ще раз."
-
-#: src/features/documents/components/RegisterExport.tsx
-msgid "Не вдалося експортувати документи. Спробуйте ще раз."
-msgstr "Не вдалося експортувати документи. Спробуйте ще раз."
-
-#: src/features/documents/components/ResolutionExport.tsx
-msgid "Не вдалося експортувати доручення. Спробуйте ще раз."
-msgstr "Не вдалося експортувати доручення. Спробуйте ще раз."
-
-#: src/features/documents/pages/SealUsesPage.tsx
-msgid "Не вдалося експортувати журнал печатки. Спробуйте ще раз."
-msgstr "Не вдалося експортувати журнал печатки. Спробуйте ще раз."
-
-#: src/features/documents/components/JournalExport.tsx
-msgid "Не вдалося експортувати журнал. Спробуйте ще раз."
-msgstr "Не вдалося експортувати журнал. Спробуйте ще раз."
-
-#: src/features/appeals/pages/AppealReportPage.tsx
-msgid "Не вдалося експортувати звіт. Спробуйте ще раз."
-msgstr "Не вдалося експортувати звіт. Спробуйте ще раз."
-
-#: src/features/admin/components/UserExportButtons.tsx
-msgid "Не вдалося експортувати користувачів. Спробуйте ще раз."
-msgstr "Не вдалося експортувати користувачів. Спробуйте ще раз."
-
-#: src/features/documents/components/AcquaintanceTools.tsx
-msgid "Не вдалося експортувати лист ознайомлення. Спробуйте ще раз."
-msgstr "Не вдалося експортувати лист ознайомлення. Спробуйте ще раз."
+#: src/shared/exchange/ExportButton.tsx
+msgid "Не вдалося експортувати дані. Спробуйте ще раз."
+msgstr "Не вдалося експортувати дані. Спробуйте ще раз."
 
 #: src/features/integrations/lib/display.ts
 msgid "Не вдалося з'єднатися"
@@ -13888,7 +14054,9 @@ msgid "Не вдалося завантажити файл документа. �
 msgstr "Не вдалося завантажити файл документа. Спробуйте ще раз."
 
 #: src/features/counterparties/components/DownloadButton.tsx
+#: src/features/documents/components/PaperPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
+#: src/shared/exchange/JobView.tsx
 msgid "Не вдалося завантажити файл. Спробуйте ще раз."
 msgstr "Не вдалося завантажити файл. Спробуйте ще раз."
 
@@ -14142,6 +14310,10 @@ msgstr "Не вдалося знайти сертифікат ключа. Обе
 msgid "Не вдалося зняти заборону. Спробуйте ще раз."
 msgstr "Не вдалося зняти заборону. Спробуйте ще раз."
 
+#: src/shared/exchange/JobView.tsx
+msgid "Не вдалося зробити файл"
+msgstr "Не вдалося зробити файл"
+
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 msgid "Не вдалося імпортувати документи. Спробуйте ще раз."
 msgstr "Не вдалося імпортувати документи. Спробуйте ще раз."
@@ -14182,11 +14354,6 @@ msgstr "Не вдалося надіслати подію ще раз."
 #: src/features/profile/components/PushCard.tsx
 msgid "Не вдалося надіслати пробне сповіщення."
 msgstr "Не вдалося надіслати пробне сповіщення."
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Не вдалося обробити файл. Спробуйте ще раз."
-msgstr "Не вдалося обробити файл. Спробуйте ще раз."
 
 #: src/shared/signing/client.ts
 msgid "Не вдалося отримати позначку часу. Спробуйте пізніше. Для власних файлів можна також обрати формат без неї: CAdES-BES, XAdES-B-B чи PAdES-B-B."
@@ -14231,6 +14398,10 @@ msgstr "Не вдалося перевірити файли. Спробуйте 
 msgid "Не вдалося перевірити, чи чинний сертифікат служби позначок часу."
 msgstr "Не вдалося перевірити, чи чинний сертифікат служби позначок часу."
 
+#: src/shared/exchange/ImportWizard.tsx
+msgid "Не вдалося передати файл. Спробуйте ще раз."
+msgstr "Не вдалося передати файл. Спробуйте ще раз."
+
 #: src/features/chats/components/ForwardDialog.tsx
 msgid "Не вдалося переслати повідомлення. Спробуйте ще раз."
 msgstr "Не вдалося переслати повідомлення. Спробуйте ще раз."
@@ -14238,6 +14409,10 @@ msgstr "Не вдалося переслати повідомлення. Спр�
 #: src/features/profile/components/TelegramCard.tsx
 msgid "Не вдалося підготувати посилання. Спробуйте ще раз."
 msgstr "Не вдалося підготувати посилання. Спробуйте ще раз."
+
+#: src/features/notifications/lib/display.ts
+msgid "Не вдалося підготувати файл експорту"
+msgstr "Не вдалося підготувати файл експорту"
 
 #: src/features/profile/components/AuthenticatorCard.tsx
 msgid "Не вдалося підключити автентифікатор. Спробуйте ще раз."
@@ -14343,6 +14518,10 @@ msgstr "Не вдалося прочитати цей PDF: можливо, фа�
 msgid "Не вдалося розпочати анулювання. Спробуйте ще раз."
 msgstr "Не вдалося розпочати анулювання. Спробуйте ще раз."
 
+#: src/shared/exchange/JobView.tsx
+msgid "Не вдалося розпочати імпорт. Спробуйте ще раз."
+msgstr "Не вдалося розпочати імпорт. Спробуйте ще раз."
+
 #: src/features/documents/components/SearchIndexPanel.tsx
 msgid "Не вдалося розпочати переіндексацію. Спробуйте ще раз."
 msgstr "Не вдалося розпочати переіндексацію. Спробуйте ще раз."
@@ -14350,6 +14529,10 @@ msgstr "Не вдалося розпочати переіндексацію. С�
 #: src/shared/signing/SigningWizard.tsx
 msgid "Не вдалося розпочати підписання. Спробуйте ще раз."
 msgstr "Не вдалося розпочати підписання. Спробуйте ще раз."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Не вдалося скасувати. Спробуйте ще раз."
+msgstr "Не вдалося скасувати. Спробуйте ще раз."
 
 #: src/features/casefiles/pages/DestructionActEditorPage.tsx
 msgid "Не вдалося скласти акт. Спробуйте ще раз."
@@ -14745,6 +14928,10 @@ msgctxt "help"
 msgid "Невдалі спроби та блокування"
 msgstr "Невдалі спроби та блокування"
 
+#: src/features/exchange/pages/ExchangePage.tsx
+msgid "Невеликий файл завантажується одразу після натискання «Експорт» у потрібному переліку. Великий кабінет готує у фоні, і він з'явиться тут."
+msgstr "Невеликий файл завантажується одразу після натискання «Експорт» у потрібному переліку. Великий кабінет готує у фоні, і він з'явиться тут."
+
 #: src/features/profile/components/ActiveSessionsCard.tsx
 #: src/features/profile/components/PushCard.tsx
 msgid "Невідомий браузер"
@@ -15036,6 +15223,14 @@ msgstr "Нічого не знайдено."
 #: src/features/help/components/HelpSearch.tsx
 msgid "Нічого не знайдено. Спробуйте інші слова або коротший запит."
 msgstr "Нічого не знайдено. Спробуйте інші слова або коротший запит."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Нічого не імпортовано"
+msgstr "Нічого не імпортовано"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Нічого не імпортовано. Виправте ці рядки у своєму файлі й перевірте його ще раз."
+msgstr "Нічого не імпортовано. Виправте ці рядки у своєму файлі й перевірте його ще раз."
 
 #: src/shared/signing/InternationalKeyAlert.tsx
 msgid "Нічого не підписано. Попросіть свого надавача електронних довірчих послуг видати ключ ECDSA або RSA, а тоді зчитайте його тут."
@@ -15380,22 +15575,16 @@ msgstr "Новину не можна змінити"
 msgid "Новину опубліковано"
 msgstr "Новину опубліковано"
 
-#. placeholder {0}: report.usersToCreate
-#. placeholder {1}: report.invitationsSent
-#: src/features/admin/pages/UsersImportPage.tsx
-msgid "Нових облікових записів: {0}. Запрошення надіслано: {1}. Користувачі активують облікові записи самі — паролі ніхто не передає."
-msgstr "Нових облікових записів: {0}. Запрошення надіслано: {1}. Користувачі активують облікові записи самі — паролі ніхто не передає."
-
-#. placeholder {0}: report.usersToCreate
-#: src/features/admin/pages/UsersImportPage.tsx
-msgid "Нових облікових записів: {0}. Надсилання листів не налаштовано: повідомте користувачів, що їм потрібно активувати обліковий запис на сторінці входу."
-msgstr "Нових облікових записів: {0}. Надсилання листів не налаштовано: повідомте користувачів, що їм потрібно активувати обліковий запис на сторінці входу."
-
 #: src/features/documents/components/AcquaintanceTools.tsx
 msgid "Нових працівників додано до ознайомлення"
 msgstr "Нових працівників додано до ознайомлення"
 
 #: src/features/news/components/Discussion.tsx
+msgid "Нові"
+msgstr "Нові"
+
+#: src/shared/exchange/ImportReport.tsx
+msgctxt "import"
 msgid "Нові"
 msgstr "Нові"
 
@@ -15411,6 +15600,10 @@ msgstr "Нові коментарі до документа: {0}"
 #: src/features/documents/components/DocumentComments.tsx
 msgid "Нові коментарі можна писати лише до надісланого документа, який не в архіві."
 msgstr "Нові коментарі можна писати лише до надісланого документа, який не в архіві."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Нові користувачі активують облікові записи самі, паролі ніхто не передає. Кабінет надсилає їм запрошення листом. Якщо надсилання листів не налаштовано, повідомте їх про активацію самі: вона починається на сторінці входу."
+msgstr "Нові користувачі активують облікові записи самі, паролі ніхто не передає. Кабінет надсилає їм запрошення листом. Якщо надсилання листів не налаштовано, повідомте їх про активацію самі: вона починається на сторінці входу."
 
 #: src/features/chats/components/MessageList.tsx
 msgid "Нові повідомлення"
@@ -15458,6 +15651,11 @@ msgstr "Номенклатура та справи"
 msgctxt "audit"
 msgid "Номенклатуру перенесено на наступний рік"
 msgstr "Номенклатуру перенесено на наступний рік"
+
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
+msgid "номер"
+msgstr "номер"
 
 #: src/features/casefiles/components/CaseInventory.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
@@ -15843,6 +16041,10 @@ msgstr "Оберіть тип"
 msgid "Оберіть тип."
 msgstr "Оберіть тип."
 
+#: src/shared/exchange/ImportWizard.tsx
+msgid "Оберіть файл"
+msgstr "Оберіть файл"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Оберіть файл документа."
@@ -16087,6 +16289,14 @@ msgstr "Обрати інше звернення"
 #: src/features/documents/components/AddLinkDialog.tsx
 msgid "Обрати інший документ"
 msgstr "Обрати інший документ"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Обрати інший файл"
+msgstr "Обрати інший файл"
+
+#: src/shared/exchange/ImportWizard.tsx
+msgid "Обрати файл"
+msgstr "Обрати файл"
 
 #: src/features/documents/pages/SavedRouteEditorPage.tsx
 msgid "Обрати формат"
@@ -16507,8 +16717,6 @@ msgstr "Оновити умови договору"
 msgid "Оновіть її або спробуйте пізніше."
 msgstr "Оновіть її або спробуйте пізніше."
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 #: src/features/tickets/pages/TicketsPage.tsx
 msgid "Оновлено"
@@ -16674,6 +16882,11 @@ msgid "Організацію призупинено: вона не відпов
 msgstr "Організацію призупинено: вона не відповідає на запити, а її база закрита для застосунку. Люди показані з їхніх облікових записів, без посад; кількість документів, новин і подій з'явиться після відновлення."
 
 #: src/features/admin/pages/UnitEditorPage.tsx
+msgid "організація"
+msgstr "організація"
+
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
 msgid "організація"
 msgstr "організація"
 
@@ -17290,8 +17503,7 @@ msgstr "Перевірено читанням"
 msgid "Перевірити"
 msgstr "Перевірити"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/shared/exchange/ImportWizard.tsx
 msgctxt "import"
 msgid "Перевірити"
 msgstr "Перевірити"
@@ -17357,6 +17569,11 @@ msgctxt "document-checks"
 msgid "Перевірка"
 msgstr "Перевірка"
 
+#: src/shared/exchange/jobs.ts
+msgctxt "import"
+msgid "Перевірка"
+msgstr "Перевірка"
+
 #: src/features/integrations/lib/display.ts
 msgctxt "webhook"
 msgid "Перевірка"
@@ -17394,16 +17611,6 @@ msgctxt "audit-entity"
 msgid "Перевірка цілості документа"
 msgstr "Перевірка цілості документа"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Перевірку завершено: помилок не знайдено."
-msgstr "Перевірку завершено: помилок не знайдено."
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Перевірку завершено. Знайдено помилок: {errors}."
-msgstr "Перевірку завершено. Знайдено помилок: {errors}."
-
 #: src/features/integrations/components/WebhooksTab.tsx
 msgid "Перевірку надіслано"
 msgstr "Перевірку надіслано"
@@ -17415,10 +17622,6 @@ msgstr "Перевірку не завершено"
 #: src/features/signing/components/VerifyPanel.tsx
 msgid "Перевірку не пройдено"
 msgstr "Перевірку не пройдено"
-
-#: src/features/admin/pages/UsersImportPage.tsx
-msgid "Перевірку файлу розпочато."
-msgstr "Перевірку файлу розпочато."
 
 #: src/features/documents/lib/capture.ts
 msgctxt "capture-level"
@@ -17484,6 +17687,11 @@ msgstr "Перевіряє, що строки минули й документи
 #: src/shared/signing/SigningWizard.tsx
 msgid "Перевіряємо, що файл не змінювався після реєстрації."
 msgstr "Перевіряємо, що файл не змінювався після реєстрації."
+
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Перевіряється"
+msgstr "Перевіряється"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -17563,9 +17771,20 @@ msgctxt "case-file"
 msgid "Передана до архіву"
 msgstr "Передана до архіву"
 
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/features/exchange/pages/JobPage.tsx
+msgctxt "job"
+msgid "Передано"
+msgstr "Передано"
+
 #: src/features/casefiles/pages/CaseFilePage.tsx
 msgid "Передано до архіву"
 msgstr "Передано до архіву"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Передано файл для імпорту"
+msgstr "Передано файл для імпорту"
 
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Передати"
@@ -17944,6 +18163,10 @@ msgstr "Під час реєстрації в журналі"
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Під час створення документа"
 msgstr "Під час створення документа"
+
+#: src/shared/exchange/jobs.ts
+msgid "Підготовка файлу"
+msgstr "Підготовка файлу"
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -18345,6 +18568,11 @@ msgstr "Підписант підписав документ"
 msgid "підписанта прибрано з маршруту"
 msgstr "підписанта прибрано з маршруту"
 
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
+msgid "підписанти"
+msgstr "підписанти"
+
 #: src/features/documents/components/SeveralSigning.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/signing/pages/SigningPages.tsx
@@ -18562,6 +18790,11 @@ msgstr "Підпишіть свій файл власним електронни
 msgid "Підпорядковані підрозділи: {0}"
 msgstr "Підпорядковані підрозділи: {0}"
 
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
+msgid "підрозділ"
+msgstr "підрозділ"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypesPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
@@ -18720,6 +18953,11 @@ msgstr "Підсумок і відповідь буде прибрано зі з
 #: src/features/appeals/components/CloseDialog.tsx
 msgid "Підсумок розгляду"
 msgstr "Підсумок розгляду"
+
+#: src/shared/exchange/jobs.ts
+msgctxt "import"
+msgid "Підтвердження"
+msgstr "Підтвердження"
 
 #: src/features/auth/pages/TwoFactorPage.tsx
 msgid "Підтвердження входу"
@@ -19595,6 +19833,7 @@ msgstr "Показано останніх, хто відкривав докум�
 msgid "Показано результати для «{corrected}»."
 msgstr "Показано результати для «{corrected}»."
 
+#: src/shared/exchange/ExportButton.tsx
 #: src/shared/ui/FilterBar.tsx
 msgid "Показати"
 msgstr "Показати"
@@ -19750,11 +19989,6 @@ msgstr "Поля, які можна вставити в шаблон"
 msgid "Поля: {fields}"
 msgstr "Поля: {fields}"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Помилка"
-msgstr "Помилка"
-
 #: src/shared/i18n/display.ts
 msgctxt "ticket-category"
 msgid "Помилка"
@@ -19765,8 +19999,12 @@ msgctxt "audit-field"
 msgid "Помилка видалення"
 msgstr "Помилка видалення"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/shared/exchange/ImportReport.tsx
+msgctxt "import"
+msgid "Помилки"
+msgstr "Помилки"
+
+#: src/shared/exchange/ImportReport.tsx
 msgid "Помилки імпорту"
 msgstr "Помилки імпорту"
 
@@ -19783,15 +20021,17 @@ msgstr "Помилки, пропозиції та запитання корис�
 msgid "Помилки, пропозиції та запитання користувачів: відповіді, виконавці, статус."
 msgstr "Помилки, пропозиції та запитання користувачів: відповіді, виконавці, статус."
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/shared/exchange/ImportReport.tsx
 msgid "Помилок не знайдено"
 msgstr "Помилок не знайдено"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Помилок не знайдено."
-msgstr "Помилок не знайдено."
+#: src/shared/exchange/JobView.tsx
+msgid "Помилок не знайдено, але змінювати нічого: у кабінеті вже такі самі дані."
+msgstr "Помилок не знайдено, але змінювати нічого: у кабінеті вже такі самі дані."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Помилок не знайдено. Дані зміняться лише після Вашого підтвердження."
+msgstr "Помилок не знайдено. Дані зміняться лише після Вашого підтвердження."
 
 #: src/features/casefiles/components/CaseEvidence.tsx
 msgid "Поновлення вимкнено"
@@ -20039,6 +20279,11 @@ msgctxt "audit-field"
 msgid "Посада або група"
 msgstr "Посада або група"
 
+#: src/features/documents/lib/templateFields.ts
+msgctxt "template-field"
+msgid "посада автора"
+msgstr "посада автора"
+
 #: src/features/documents/lib/capture.ts
 msgctxt "requisite"
 msgid "Посада підписанта"
@@ -20211,6 +20456,10 @@ msgstr "Почалося обслуговування. Кабінет працю
 #: src/features/admin/lib/maintenance.ts
 msgid "Почати зараз"
 msgstr "Почати зараз"
+
+#: src/features/documents/components/DocumentTextEditor.tsx
+msgid "Почати із заготовки"
+msgstr "Почати із заготовки"
 
 #: src/features/chats/components/ChatList.tsx
 msgid "Почати новий чат"
@@ -21834,16 +22083,6 @@ msgctxt "contract-disagreements"
 msgid "Розбіжності не врегульовано"
 msgstr "Розбіжності не врегульовано"
 
-#. placeholder {0}: report.activationCalls
-#: src/features/admin/pages/UsersImportPage.tsx
-msgid "Розблоковано тих, хто ще не активував обліковий запис: {0}. Їм надіслано лист із закликом активувати обліковий запис."
-msgstr "Розблоковано тих, хто ще не активував обліковий запис: {0}. Їм надіслано лист із закликом активувати обліковий запис."
-
-#. placeholder {0}: report.activationCalls
-#: src/features/admin/pages/UsersImportPage.tsx
-msgid "Розблоковано тих, хто ще не активував обліковий запис: {0}. Надсилання листів не налаштовано: повідомте їх, що обліковий запис потрібно активувати на сторінці входу."
-msgstr "Розблоковано тих, хто ще не активував обліковий запис: {0}. Надсилання листів не налаштовано: повідомте їх, що обліковий запис потрібно активувати на сторінці входу."
-
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Розблокувати"
 msgstr "Розблокувати"
@@ -21908,6 +22147,7 @@ msgstr "Розкласти по справах"
 #: src/features/admin/components/OrganizationBackupCard.tsx
 #: src/features/admin/pages/BackupsPage.tsx
 #: src/features/documents/components/DocumentTemplates.tsx
+#: src/features/exchange/pages/JobPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
 msgid "Розмір"
 msgstr "Розмір"
@@ -22114,15 +22354,9 @@ msgstr "Рядки з однаковим кодом — це кілька кон
 msgid "Рядки з однаковою електронною поштою — це кілька посад одного користувача."
 msgstr "Рядки з однаковою електронною поштою — це кілька посад одного користувача."
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
-msgid "Рядків у файлі"
-msgstr "Рядків у файлі"
-
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
+#: src/shared/exchange/ImportReport.tsx
 msgid "Рядок"
 msgstr "Рядок"
 
@@ -22523,6 +22757,11 @@ msgctxt "destruction-act"
 msgid "Скасовано"
 msgstr "Скасовано"
 
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Скасовано"
+msgstr "Скасовано"
+
 #: src/shared/i18n/display.ts
 msgctxt "maintenance"
 msgid "Скасовано"
@@ -22599,6 +22838,7 @@ msgstr "Скасовано."
 #: src/shared/contracts/CloseContractDialog.tsx
 #: src/shared/contracts/ContractTermsDialog.tsx
 #: src/shared/contracts/DisagreementNoteDialog.tsx
+#: src/shared/exchange/JobView.tsx
 #: src/shared/session/StepUpHost.tsx
 #: src/shared/signing/TaxNumberStatement.tsx
 #: src/shared/ui/ConfirmHost.tsx
@@ -22860,6 +23100,10 @@ msgstr "Спершу завантажте архівний пакет і пер�
 #: src/shared/signing/client.ts
 msgid "Спершу зчитайте ключ."
 msgstr "Спершу зчитайте ключ."
+
+#: src/shared/exchange/ImportWizard.tsx
+msgid "Спершу кабінет лише перевірить файл. Дані зміняться після того, як Ви переглянете звіт і підтвердите імпорт."
+msgstr "Спершу кабінет лише перевірить файл. Дані зміняться після того, як Ви переглянете звіт і підтвердите імпорт."
 
 #: src/features/appeals/components/ExtendDialog.tsx
 msgid "Спершу надішліть заявнику письмове повідомлення з обґрунтуванням. Кабінет його не надсилає. Найпізніший строк — {to}."
@@ -23282,6 +23526,8 @@ msgstr "Стаття переліку"
 #: src/features/documents/pages/LetterheadsPage.tsx
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
 #: src/features/documents/pages/ResolutionsPage.tsx
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/features/exchange/pages/JobPage.tsx
 #: src/features/integrations/components/DeliveriesDialog.tsx
 #: src/features/news/pages/NewsManagePage.tsx
 #: src/features/tickets/pages/TicketPage.tsx
@@ -23401,9 +23647,7 @@ msgstr "Створення, маршрут підписання, підпис, �
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
-#: src/features/admin/pages/UsersImportPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
@@ -23445,6 +23689,10 @@ msgstr "Створено до: {to}"
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Створено системою організації"
 msgstr "Створено системою організації"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Створено: {created}, оновлено: {updated}."
+msgstr "Створено: {created}, оновлено: {updated}."
 
 #: src/features/integrations/components/WebhookDialog.tsx
 #: src/features/integrations/components/WebhooksTab.tsx
@@ -23673,6 +23921,14 @@ msgstr "Сторінки файлу {fileName}"
 #: src/features/help/pages/HelpTopicPage.tsx
 msgid "Сторінку довідки не знайдено"
 msgstr "Сторінку довідки не знайдено"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Сторінку можна закрити: готовий файл чекатиме тут, а кабінет надішле Вам сповіщення."
+msgstr "Сторінку можна закрити: готовий файл чекатиме тут, а кабінет надішле Вам сповіщення."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Сторінку можна закрити: результат чекатиме у «Файли та імпорт», а кабінет надішле Вам сповіщення."
+msgstr "Сторінку можна закрити: результат чекатиме у «Файли та імпорт», а кабінет надішле Вам сповіщення."
 
 #: src/app/pages/NotFoundPage.tsx
 msgid "Сторінку не знайдено"
@@ -24687,9 +24943,17 @@ msgstr "Тут будуть усі звернення громадян, які �
 msgid "Тут видно лише ті документи, які Ви можете переглядати."
 msgstr "Тут видно лише ті документи, які Ви можете переглядати."
 
+#: src/features/documents/pages/AcquaintanceSheetPage.tsx
+msgid "Тут видно лише частину переліку. У PDF він є весь."
+msgstr "Тут видно лише частину переліку. У PDF він є весь."
+
 #: src/features/documents/pages/SealUsesPage.tsx
 msgid "Тут з'явиться запис про кожен документ, на який накладуть печатку."
 msgstr "Тут з'явиться запис про кожен документ, на який накладуть печатку."
+
+#: src/features/exchange/pages/ExchangePage.tsx
+msgid "Тут з'явиться кожен файл, який Ви передасте на імпорт: зі звітом перевірки та результатом."
+msgstr "Тут з'явиться кожен файл, який Ви передасте на імпорт: зі звітом перевірки та результатом."
 
 #: src/features/casefiles/pages/DestructionActsPage.tsx
 msgid "Тут з'являться акти, які Ви можете погодити як експерт або керівник."
@@ -24909,6 +25173,10 @@ msgstr "У справі"
 msgid "У справі ще немає документів"
 msgstr "У справі ще немає документів"
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "У тексті лишилися місця у квадратних дужках, як-от «[вкажіть строк]». Учасники маршруту побачать їх у документі."
+msgstr "У тексті лишилися місця у квадратних дужках, як-от «[вкажіть строк]». Учасники маршруту побачать їх у документі."
+
 #: src/shared/pdf/PdfViewer.tsx
 msgid "У файлі є вимкнені шари. Кабінет їх не показує, але інша програма може показати або надрукувати їх. Перед підписанням перевірте шари у своїй програмі."
 msgstr "У файлі є вимкнені шари. Кабінет їх не показує, але інша програма може показати або надрукувати їх. Перед підписанням перевірте шари у своїй програмі."
@@ -24973,6 +25241,15 @@ msgstr "У цьому PDF немає підписів. Якщо файл зав�
 msgid "У цьому журналі немає Ваших підрозділів. Оберіть інший журнал."
 msgstr "У цьому журналі немає Ваших підрозділів. Оберіть інший журнал."
 
+#: src/features/documents/components/TemplateFieldsPanel.tsx
+msgid "У цьому шаблоні немає полів, які треба заповнити тут."
+msgstr "У цьому шаблоні немає полів, які треба заповнити тут."
+
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "У черзі"
+msgstr "У черзі"
+
 #: src/shared/i18n/display.ts
 msgid "У черзі на створення"
 msgstr "У черзі на створення"
@@ -24992,6 +25269,11 @@ msgstr "Увага: час підпису не підтверджено квал
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Увесь журнал"
 msgstr "Увесь журнал"
+
+#: src/shared/exchange/ImportReport.tsx
+msgctxt "import"
+msgid "Увесь файл"
+msgstr "Увесь файл"
 
 #: src/features/auth/pages/RecoveryPage.tsx
 #: src/features/auth/pages/TwoFactorPage.tsx
@@ -25484,8 +25766,10 @@ msgstr "Учора"
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentProtocolPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
+#: src/features/exchange/pages/ExchangePage.tsx
 #: src/features/external/components/InvitedDocument.tsx
 #: src/features/signing/components/SignedFiles.tsx
+#: src/shared/exchange/jobs.ts
 msgid "Файл"
 msgstr "Файл"
 
@@ -25507,6 +25791,8 @@ msgstr "Файл «{0}» більший за 25 МБ."
 
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/counterparties/components/DownloadButton.tsx
+#: src/features/documents/components/PaperPage.tsx
+#: src/shared/exchange/JobView.tsx
 msgid "Файл {name} завантажено."
 msgstr "Файл {name} завантажено."
 
@@ -25518,12 +25804,25 @@ msgstr "Файл або підпис документа справи пошко�
 msgid "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора."
 msgstr "Файл бібліотеки підпису {0} не збігається з перевіреною версією. Підписання неможливе: повідомте адміністратора."
 
+#: src/shared/exchange/JobView.tsx
+msgid "Файл більше не доступний. Щоб отримати свіжий, відкрийте потрібний перелік і натисніть «Експорт»."
+msgstr "Файл більше не доступний. Щоб отримати свіжий, відкрийте потрібний перелік і натисніть «Експорт»."
+
 #: src/features/documents/lib/annexes.ts
 #: src/features/documents/lib/documentFiles.ts
 msgid "Файл більший за 25 МБ. Оберіть менший."
 msgstr "Файл більший за 25 МБ. Оберіть менший."
 
+#: src/shared/exchange/ExportButton.tsx
+msgid "Файл великий, тож кабінет готує його у фоні. Він з'явиться у «Файли та імпорт»."
+msgstr "Файл великий, тож кабінет готує його у фоні. Він з'явиться у «Файли та імпорт»."
+
 #: src/features/signing/components/SignedFiles.tsx
+msgid "Файл видалено"
+msgstr "Файл видалено"
+
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
 msgid "Файл видалено"
 msgstr "Файл видалено"
 
@@ -25534,6 +25833,15 @@ msgstr "Файл від кваліфікованого надавача, яки�
 #: src/features/documents/components/LocalFileCheck.tsx
 msgid "Файл відрізняється"
 msgstr "Файл відрізняється"
+
+#: src/shared/exchange/jobs.ts
+#: src/shared/exchange/JobView.tsx
+msgid "Файл готовий"
+msgstr "Файл готовий"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Файл готується"
+msgstr "Файл готується"
 
 #: src/shared/signing/client.ts
 msgid "Файл Довірчого списку {0} не збігається з тим, що схвалив сервер. Підписання неможливе: оновіть сторінку або повідомте адміністратора."
@@ -25567,6 +25875,24 @@ msgstr "Файл документа не вдалося прочитати"
 msgctxt "audit"
 msgid "Файл документа сформовано"
 msgstr "Файл документа сформовано"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Файл доступний до {until}. Дані в ньому — на мить, коли його зробили."
+msgstr "Файл доступний до {until}. Дані в ньому — на мить, коли його зробили."
+
+#: src/features/notifications/lib/display.ts
+msgid "Файл експорту готовий"
+msgstr "Файл експорту готовий"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Файл експорту завантажено"
+msgstr "Файл експорту завантажено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Файл експорту підготовлено"
+msgstr "Файл експорту підготовлено"
 
 #: src/shared/signing/documentSignature.ts
 #: src/shared/signing/SigningWizard.tsx
@@ -25608,8 +25934,7 @@ msgstr "Файл змінено після цього підпису. Підпи
 msgid "Файл із такою назвою вже додано"
 msgstr "Файл із такою назвою вже додано"
 
-#: src/features/admin/pages/UsersImportPage.tsx
-#: src/features/counterparties/pages/CounterpartiesImportPage.tsx
+#: src/shared/exchange/ImportWizard.tsx
 msgid "Файл імпорту не може бути більшим за 5 МБ."
 msgstr "Файл імпорту не може бути більшим за 5 МБ."
 
@@ -25625,9 +25950,21 @@ msgstr "Файл містить динамічну форму (XFA). Кабін�
 msgid "Файл не збережено в кабінеті"
 msgstr "Файл не збережено в кабінеті"
 
+#: src/shared/exchange/JobView.tsx
+msgid "Файл не підтвердили вчасно, тож кабінет його видалив. Дані не змінено."
+msgstr "Файл не підтвердили вчасно, тож кабінет його видалив. Дані не змінено."
+
 #: src/features/documents/components/TypeProposal.tsx
 msgid "Файл однаково схожий на кілька видів. Оберіть один:"
 msgstr "Файл однаково схожий на кілька видів. Оберіть один:"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Файл перевірено"
+msgstr "Файл перевірено"
+
+#: src/features/notifications/lib/display.ts
+msgid "Файл перевірено: перегляньте звіт імпорту"
+msgstr "Файл перевірено: перегляньте звіт імпорту"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файл підписано"
@@ -25672,6 +26009,10 @@ msgstr "Файл сформовано у форматі DOCX"
 msgid "Файл схожий на: {names}"
 msgstr "Файл схожий на: {names}"
 
+#: src/shared/exchange/JobView.tsx
+msgid "Файл треба виправити"
+msgstr "Файл треба виправити"
+
 #: src/features/documents/components/TemplateDialog.tsx
 msgid "Файл шаблону більший за 5 МБ. Оберіть менший."
 msgstr "Файл шаблону більший за 5 МБ. Оберіть менший."
@@ -25694,6 +26035,10 @@ msgstr "Файл, який підписуєте"
 msgctxt "audit-entity"
 msgid "Файл, який треба видалити"
 msgstr "Файл, який треба видалити"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Файла немає"
+msgstr "Файла немає"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/documents/pages/ImportDocumentsPage.tsx
@@ -25755,6 +26100,18 @@ msgstr "Файли справи не збігаються з тими, які о
 msgid "Файли справи не змінилися від часу першої позначки. Перевірено файлів: {files}, позначок часу: {stamps}."
 msgstr "Файли справи не змінилися від часу першої позначки. Перевірено файлів: {files}, позначок часу: {stamps}."
 
+#: src/app/layout/navigation.ts
+#: src/features/exchange/pages/ExchangePage.tsx
+#: src/features/exchange/pages/JobPage.tsx
+#: src/shared/i18n/display.ts
+msgid "Файли та імпорт"
+msgstr "Файли та імпорт"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Файли та імпорт"
+msgstr "Файли та імпорт"
+
 #. placeholder {0}: refused.name
 #: src/features/chats/components/Composer.tsx
 msgid "Файли такого типу не можна надсилати в чат: {0}"
@@ -25764,6 +26121,10 @@ msgstr "Файли такого типу не можна надсилати в �
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Файли такого типу не підтримуються: «{0}»."
 msgstr "Файли такого типу не підтримуються: «{0}»."
+
+#: src/features/exchange/pages/ExchangePage.tsx
+msgid "Файли, які кабінет готував у фоні, і файли, які Ви передали на імпорт. Їх бачите лише Ви."
+msgstr "Файли, які кабінет готував у фоні, і файли, які Ви передали на імпорт. Їх бачите лише Ви."
 
 #: src/features/documents/pages/VerifyDocumentPage.tsx
 msgid "Файли, які належать до цього документа. Кожен підписаний додаток має власну сторінку перевірки."
@@ -25776,6 +26137,10 @@ msgstr "Файли, які проходять маршрут разом із д�
 #: src/features/documents/components/StagedAnnexes.tsx
 msgid "Файли, які проходять маршрут разом із документом. Учасник підписує або погоджує їх усі за один раз."
 msgstr "Файли, які проходять маршрут разом із документом. Учасник підписує або погоджує їх усі за один раз."
+
+#: src/features/exchange/pages/ExchangePage.tsx
+msgid "Файлів на імпорт ще не було"
+msgstr "Файлів на імпорт ще не було"
 
 #: src/features/casefiles/components/CaseEvidence.tsx
 msgid "Файлів охоплено"
@@ -25812,6 +26177,7 @@ msgctxt "counterparty"
 msgid "ФОП"
 msgstr "ФОП"
 
+#: src/features/exchange/pages/JobPage.tsx
 #: src/features/signing/components/SignedFiles.tsx
 #: src/features/signing/components/SigningSupport.tsx
 #: src/shared/signing/SigningWizard.tsx
@@ -25858,6 +26224,10 @@ msgstr "Формат підпису змінили після того, як В�
 msgctxt "audit-field"
 msgid "Формат тексту"
 msgstr "Формат тексту"
+
+#: src/shared/exchange/ExportButton.tsx
+msgid "Формат файлу"
+msgstr "Формат файлу"
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат, розміщення й рівень підпису, алгоритм, копія в кабінеті."
@@ -25935,6 +26305,15 @@ msgstr "Хеш секрету"
 msgctxt "audit-field"
 msgid "Хеш токена"
 msgstr "Хеш токена"
+
+#: src/shared/exchange/JobView.tsx
+msgid "Хід експорту"
+msgstr "Хід експорту"
+
+#: src/shared/exchange/ImportWizard.tsx
+#: src/shared/exchange/JobView.tsx
+msgid "Хід імпорту"
+msgstr "Хід імпорту"
 
 #: src/features/documents/components/AcquaintanceTools.tsx
 msgid "Хід ознайомлення"
@@ -26208,6 +26587,10 @@ msgstr "Це не означає, що документ недійсний. Сп
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього."
 msgstr "Це неробочий день. Вкажіть день, коли звернення справді надійшло: кабінет рахує строк від нього."
+
+#: src/features/profile/pages/SecurityPage.tsx
+msgid "Це новий для Вас браузер, тому вийти звідси на давніших пристроях можна буде після {moment}."
+msgstr "Це новий для Вас браузер, тому вийти звідси на давніших пристроях можна буде після {moment}."
 
 #: src/features/admin/components/MaintenanceForm.tsx
 msgid "Це обслуговування вже завершено."
@@ -26784,6 +27167,11 @@ msgctxt "resolution-state"
 msgid "Чекає на підпис"
 msgstr "Чекає на підпис"
 
+#: src/shared/exchange/JobStateBadge.tsx
+msgctxt "job"
+msgid "Чекає на підтвердження"
+msgstr "Чекає на підтвердження"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Чекає на решту документів"
@@ -27047,6 +27435,10 @@ msgctxt "audit-field"
 msgid "Шаблон"
 msgstr "Шаблон"
 
+#: src/features/documents/components/DocumentSourceField.tsx
+msgid "Шаблон — це файл DOCX із позначками, на місце яких кабінет підставляє назву, номер, дату та інші дані."
+msgstr "Шаблон — це файл DOCX із позначками, на місце яких кабінет підставляє назву, номер, дату та інші дані."
+
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Шаблон {fileName} завантажено."
 msgstr "Шаблон {fileName} завантажено."
@@ -27054,6 +27446,10 @@ msgstr "Шаблон {fileName} завантажено."
 #: src/features/documents/components/DocumentTemplates.tsx
 msgid "Шаблон видалено"
 msgstr "Шаблон видалено"
+
+#: src/features/documents/components/DocumentSourceField.tsx
+msgid "Шаблон визначає й вид документа: кабінет обере його сам."
+msgstr "Шаблон визначає й вид документа: кабінет обере його сам."
 
 #: src/features/admin/pages/UsersImportPage.tsx
 msgid "Шаблон готується до завантаження."
@@ -27126,6 +27522,7 @@ msgctxt "help"
 msgid "Шаблони документів"
 msgstr "Шаблони документів"
 
+#: src/features/documents/components/DocumentSourceField.tsx
 #: src/features/documents/components/DocumentTemplates.tsx
 msgid "Шаблонів ще немає"
 msgstr "Шаблонів ще немає"
@@ -27223,6 +27620,10 @@ msgstr "Ще чекають на заміну: {remaining}. Повторіть �
 msgid "Що бачить браузер, а що сервер"
 msgstr "Що бачить браузер, а що сервер"
 
+#: src/features/documents/components/TemplateFieldsPanel.tsx
+msgid "Що буде в документі"
+msgstr "Що буде в документі"
+
 #: src/features/external/pages/SignPage.tsx
 msgid "Що буде далі"
 msgstr "Що буде далі"
@@ -27238,6 +27639,10 @@ msgstr "Що Ви робили, що очікували побачити і що
 #: src/features/help/pages/HelpHomePage.tsx
 msgid "Що Ви хочете зробити?"
 msgstr "Що Ви хочете зробити?"
+
+#: src/shared/exchange/ImportReport.tsx
+msgid "Що виправити"
+msgstr "Що виправити"
 
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Що виходить назовні"
@@ -27436,6 +27841,10 @@ msgstr "Що шукати у файлі"
 msgid "Щоб автор сам вписував реквізит, додайте для нього власне поле. Заповнене поле друкується замість даних кабінету."
 msgstr "Щоб автор сам вписував реквізит, додайте для нього власне поле. Заповнене поле друкується замість даних кабінету."
 
+#: src/features/documents/components/DocumentSourceField.tsx
+msgid "Щоб в організації з'явився шаблон, зверніться до адміністратора."
+msgstr "Щоб в організації з'явився шаблон, зверніться до адміністратора."
+
 #: src/features/admin/components/UserSignInLinks.tsx
 msgid "Щоб людина більше не входила цим способом, закрийте їй доступ також у провайдера: інакше наступний вхід під'єднає його знову."
 msgstr "Щоб людина більше не входила цим способом, закрийте їй доступ також у провайдера: інакше наступний вхід під'єднає його знову."
@@ -27463,6 +27872,10 @@ msgstr "Щоб повернутися до документа, введіть к
 #: src/features/profile/components/ActiveSessionsCard.tsx
 msgid "Щоб працювати в тому браузері далі, доведеться ввійти знову."
 msgstr "Щоб працювати в тому браузері далі, доведеться ввійти знову."
+
+#: src/shared/exchange/JobView.tsx
+msgid "Щоб спробувати ще раз, відкрийте потрібний перелік і натисніть «Експорт»."
+msgstr "Щоб спробувати ще раз, відкрийте потрібний перелік і натисніть «Експорт»."
 
 #: src/features/profile/pages/SecurityPage.tsx
 msgid "Щоб створити нові коди, введіть код із застосунку. Попередні коди перестануть діяти."
@@ -27669,6 +28082,11 @@ msgstr "Як захистити обліковий запис і ключ під
 msgctxt "help"
 msgid "Як зберегти етапи та учасників і використати їх знову."
 msgstr "Як зберегти етапи та учасників і використати їх знову."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Як зберегти перелік в Excel, PDF чи CSV, додати дані з файлу та де чекають великі файли."
+msgstr "Як зберегти перелік в Excel, PDF чи CSV, додати дані з файлу та де чекають великі файли."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Files;
-using ODC.SharedKernel.Results;
+using ODC.Platform.Infrastructure.Jobs;
 
 namespace ODC.Modules.People.Users.Queries.ExportUsers;
 
@@ -18,15 +16,19 @@ internal sealed class ExportUserSearchEndpoint : IEndpoint
 
     /// <summary>
     /// Exports the accounts holding a taxpayer number (platform administrators only). The number comes in the body, never
-    /// in the address, which the proxy's log keeps.
+    /// in the address, which the proxy's log keeps. A longer list than a file takes at once
+    /// (10 000 rows, 2 000 of a PDF) answers 400 <c>export_too_large</c>, or, when the request allows it with
+    /// <c>Prefer: respond-async</c>, 202 with the job that makes the file.
     /// </summary>
     /// <param name="export">The number with the filters and the format.</param>
-    /// <param name="handler">The handler.</param>
+    /// <param name="desk">Answers with the file or its job.</param>
+    /// <param name="context">The request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> HandleAsync(
+    /// <returns>The file, or the job that makes it.</returns>
+    private static Task<Results<FileStreamHttpResult, Accepted<JobDto>, ProblemHttpResult>> HandleAsync(
         UserExportRequestDto export,
-        IRequestHandler<ExportUsersQuery, Result<DownloadableFile>> handler,
+        IReportDesk desk,
+        HttpContext context,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ExportUsersQuery(export.ToFilter(), export.Format!.Value, export.TaxNumber ?? string.Empty), cancellationToken)).ToFile();
+        => desk.AnswerAsync(new ExportUsersQuery(export.ToFilter(), export.Format!.Value, export.TaxNumber ?? string.Empty), context, cancellationToken);
 }

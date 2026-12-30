@@ -43,6 +43,7 @@ function makeSettings(overrides: Partial<Schemas["NotificationSettingsDto"]> = {
         chats: "Off",
         news: "Off",
         requests: "Immediately",
+        exchange: "Immediately",
         emailConfirmed: true,
         emailAvailable: true,
         push: makeChannel(),
@@ -97,6 +98,7 @@ function makeChannel(overrides: Partial<Schemas["ChannelSettingsDto"]> = {}): Sc
         chats: false,
         news: false,
         requests: true,
+        exchange: true,
         ...overrides,
     };
 }
@@ -168,6 +170,7 @@ describe("NotificationSettingsPage", () => {
                 chats: "Digest",
                 news: "Off",
                 requests: "Immediately",
+                exchange: "Immediately",
                 revision: 1,
             },
         ]);
@@ -363,7 +366,8 @@ describe("notifications in the browser", () => {
             chats: "Off",
             news: "Off",
             requests: "Immediately",
-            push: { documentsAction: true, documentsProgress: false, chats: true, news: false, requests: false },
+            exchange: "Immediately",
+            push: { documentsAction: true, documentsProgress: false, chats: true, news: false, requests: false, exchange: true },
             revision: 2,
         });
         expect(group.getByRole("checkbox", { name: "Чати" })).toBeChecked();

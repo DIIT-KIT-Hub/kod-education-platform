@@ -26,6 +26,11 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
     /// </summary>
     private ClaimsPrincipal? _scoped;
 
+    /// <summary>
+    /// Where the person asked for the work of this scope from, when it is not done in their request (see <see cref="UseClient"/>).
+    /// </summary>
+    private (string? IpAddress, string? UserAgent)? _client;
+
     /// <inheritdoc />
     public bool IsAuthenticated => Principal?.Identity?.IsAuthenticated == true;
 
@@ -36,16 +41,27 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
     public string? DisplayName => IsAuthenticated ? Principal!.FullName : null;
 
     /// <inheritdoc />
-    public string? IpAddress => httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
+    public string? IpAddress => _client is { } client ? client.IpAddress : httpContextAccessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 
     /// <inheritdoc />
     /// <remarks>
     /// A request of an API key names the key first (<see cref="ApiKeyDefaults.DescribeClient"/>): the audit trail keeps it
     /// in the column its chain covers.
     /// </remarks>
-    public string? UserAgent => httpContextAccessor.HttpContext is { } context
-        ? ApiKeyDefaults.DescribeClient(context.User, context.Request.Headers.UserAgent.ToString())
-        : null;
+    public string? UserAgent
+    {
+        get
+        {
+            if (_client is { } client)
+            {
+                return client.UserAgent;
+            }
+
+            return httpContextAccessor.HttpContext is { } context
+                ? ApiKeyDefaults.DescribeClient(context.User, context.Request.Headers.UserAgent.ToString())
+                : null;
+        }
+    }
 
     /// <inheritdoc />
     public IReadOnlySet<string> Permissions
@@ -79,4 +95,12 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor) : ICur
     /// </summary>
     /// <param name="principal">The principal.</param>
     internal void Use(ClaimsPrincipal principal) => _scoped = principal;
+
+    /// <summary>
+    /// Names the address and the browser the person asked for the work of this scope from: a worker does it later, and the
+    /// audit trail names where it was ordered.
+    /// </summary>
+    /// <param name="ipAddress">The address.</param>
+    /// <param name="userAgent">The browser.</param>
+    internal void UseClient(string? ipAddress, string? userAgent) => _client = (ipAddress, userAgent);
 }

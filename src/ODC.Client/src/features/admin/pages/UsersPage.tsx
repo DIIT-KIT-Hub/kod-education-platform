@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Ban, MailQuestion, Timer, Upload, UserPlus, Users } from "lucide-react";
 import type { UserListItemDto, UserStatusFilter } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { userStatusNames } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -18,9 +19,8 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { userListQuery, userRolesQuery, userUnitsQuery, type UserFilters } from "@/features/admin/api/adminApi";
+import { exportUsers, userListQuery, userRolesQuery, userUnitsQuery, type UserFilters } from "@/features/admin/api/adminApi";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
-import { UserExportButtons } from "@/features/admin/components/UserExportButtons";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import { useListParams } from "@/shared/lib/listParams";
 
@@ -210,7 +210,7 @@ export function UsersPage() {
                         options={statuses.map((status) => ({ value: status, label: t(userStatusNames[status]) }))}
                     />
                 }
-                actions={canExport ? <UserExportButtons filters={filters} named /> : undefined}
+                actions={canExport ? <ExportButton run={(format) => exportUsers(filters, format)} /> : undefined}
                 applied={applied}
                 filtered={narrowed}
                 found={users.data?.totalCount}

@@ -116,7 +116,7 @@ public sealed class LiveSignInsTests(PostgresDatabase database) : IClassFixture<
         Assert.Equal(["phone"], _aborted);
 
         async Task<Guid> SignInAsync()
-            => (await store.CreateAsync(user.Id, "STAMP", "mfa", isPersistent: false, "127.0.0.1", "tests", token))!.SignIn!.Id;
+            => (await store.CreateAsync(user.Id, "STAMP", "mfa", isPersistent: false, "127.0.0.1", "tests", null, token))!.SignIn!.Id;
     }
 
     /// <summary>

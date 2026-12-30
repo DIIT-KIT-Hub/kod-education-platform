@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
+using ODC.Platform.Infrastructure.Pdf;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 

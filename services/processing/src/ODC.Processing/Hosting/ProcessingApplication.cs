@@ -13,11 +13,12 @@ using ODC.Processing.Images;
 using ODC.Processing.Logging;
 using ODC.Processing.Options;
 using ODC.Processing.Recognition;
+using ODC.Processing.Workbooks;
 
 namespace ODC.Processing.Hosting;
 
 /// <summary>
-/// Puts the service together: one listener with mutual TLS and HTTP/2, four addresses, nothing else.
+/// Puts the service together: one listener with mutual TLS and HTTP/2, five addresses, nothing else.
 /// </summary>
 internal static class ProcessingApplication
 {
@@ -57,6 +58,7 @@ internal static class ProcessingApplication
         var services = builder.Services;
         services.AddSingleton(settings.Conversion);
         services.AddSingleton(settings.Recognition);
+        services.AddSingleton(settings.Workbooks);
         services.AddSingleton(TimeProvider.System);
 
         // Made by the container, so it is disposed of with the service.
@@ -66,6 +68,7 @@ internal static class ProcessingApplication
         services.AddHostedService<ConverterStart>();
         services.AddSingleton<ScanRecognizer>();
         services.AddHostedService<RecognizerStart>();
+        services.AddSingleton<WorkbookLane>();
 
         var app = builder.Build();
         app.UseMiddleware<RequestGate>();
@@ -74,6 +77,7 @@ internal static class ProcessingApplication
         app.MapPost(ProcessingRoutes.Images, ImagesEndpoint.HandleAsync).WithMetadata(new RequestSizeLimitAttribute(ProcessingLimits.MaxImageBytes));
         app.MapPost(ProcessingRoutes.DocxToPdf, DocxToPdfEndpoint.HandleAsync).WithMetadata(new RequestSizeLimitAttribute(ProcessingLimits.MaxDocumentBytes));
         app.MapPost(ProcessingRoutes.Recognitions, RecognitionEndpoint.HandleAsync).WithMetadata(new RequestSizeLimitAttribute(ProcessingLimits.MaxScanBytes));
+        app.MapPost(ProcessingRoutes.Workbooks, WorkbooksEndpoint.HandleAsync).WithMetadata(new RequestSizeLimitAttribute(ProcessingLimits.MaxTableBytes));
         return app;
     }
 

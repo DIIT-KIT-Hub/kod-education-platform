@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Appeals.Options;
+using ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
 using ODC.Platform.Security;
@@ -32,6 +34,7 @@ internal static class AppealServices
         services.AddScoped<AppealRetention>();
         services.AddScoped<IAppealFacts, AppealFacts>();
         services.AddScoped<IPersonalDuties, AppealDuties>();
+        services.AddReportJob<ExportAppealReportQuery>("documents.appeals");
         services.AddBackgroundWork<AppealRetentionService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
         services.AddOptions<AppealOptions>().BindConfiguration(AppealOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

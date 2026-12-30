@@ -63,7 +63,7 @@ export function Content() {
                 </tr>
             </Table>
             <p>
-                The buttons <Ui>Export XLSX</Ui> and <Ui>Export CSV</Ui> save what the filters leave.
+                The <Ui>Export</Ui> button saves what the filters leave to a file.
             </p>
 
             <h2>Carry over the changes of a supplementary agreement</h2>

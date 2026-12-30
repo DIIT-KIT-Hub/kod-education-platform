@@ -6,8 +6,7 @@ using ODC.Modules.Documents.Counterparties.Queries.ExportCounterparties;
 using ODC.Modules.Documents.Counterparties.Queries.GetCounterparty;
 using ODC.Modules.Documents.Counterparties.Queries.GetCounterpartyImportTemplate;
 using ODC.Modules.Documents.Counterparties.Services;
-using ODC.Modules.Documents.Documents.Register.Dtos;
-using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
@@ -107,7 +106,7 @@ public sealed class CounterpartyImportTests(PostgresDatabase database) : Counter
         Assert.Equal(ErrorType.Validation, (await Keeper().SendAsync(new ImportCounterpartiesCommand(Upload("list.xlsx", length: ImportCounterpartiesHandler.MaxImportSize + 1), true))).Failure());
         Assert.Equal(ErrorType.Validation, (await ImportAsync(dryRun: true)).Failure());
 
-        var columns = RegisterSheet.Write(RegisterFormat.Xlsx, "Аркуш", ["Назва"], [["ТОВ"]]);
+        var columns = await WriteAsync(new ReportTable("Аркуш", [new ReportColumn("Назва")], [["ТОВ"]], []));
         Assert.Equal(ErrorType.Validation, (await SendAsync(columns, dryRun: true)).Failure());
     }
 
@@ -115,11 +114,9 @@ public sealed class CounterpartyImportTests(PostgresDatabase database) : Counter
     public async Task The_template_passes_the_import_as_it_is()
     {
         var file = (await Keeper().SendAsync(new GetCounterpartyImportTemplateQuery())).Ok();
-        await using var content = file.Content;
-        using var copy = new MemoryStream();
-        await content.CopyToAsync(copy, Token);
+        Assert.Equal("counterparties-import-template.xlsx", file.FileName);
 
-        var report = (await SendAsync(copy.ToArray(), dryRun: true)).Ok();
+        var report = (await SendAsync(await SavedFiles.BytesAsync(file), dryRun: true)).Ok();
         Assert.Empty(report.Errors);
         Assert.Equal((3, 2), (report.TotalRows, report.ToCreate));
     }
@@ -130,14 +127,37 @@ public sealed class CounterpartyImportTests(PostgresDatabase database) : Counter
         (await AddAsync(Entity("=ТОВ", contacts: [new("Перша", null, null, null, null), new("Друга", null, null, null, null)]))).Ok();
 
         var file = (await Keeper().SendAsync(new ExportCounterpartiesQuery("тов", null, null))).Ok();
-        await using var content = file.Content;
-        using var reader = new StreamReader(content);
-        var lines = (await reader.ReadToEndAsync(Token)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var lines = (await SavedFiles.TextAsync(file)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(3, lines.Length);
         Assert.DoesNotContain("\"=ТОВ", lines[1], StringComparison.Ordinal);
         Assert.Contains("Перша", lines[1], StringComparison.Ordinal);
         Assert.Contains("Друга", lines[2], StringComparison.Ordinal);
         Assert.Equal("Експортовано контрагентів: 1", Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.CounterpartiesExported).Details);
+    }
+
+    [Fact]
+    public async Task An_exported_workbook_reads_back_and_changes_nothing()
+    {
+        (await AddAsync(Entity(contacts: [new("Перша", null, "first@example.com", "+380501234567", null)]))).Ok();
+        var file = (await Keeper().SendAsync(new ExportCounterpartiesQuery(null, CounterpartyKind.LegalEntity, null, ReportFormat.Xlsx))).Ok();
+        var bytes = await SavedFiles.BytesAsync(file);
+
+        var report = (await SendAsync(bytes, dryRun: true)).Ok();
+
+        Assert.Empty(report.Errors);
+        Assert.Equal((1, 0, 0, 1), (report.TotalRows, report.ToCreate, report.ToUpdate, report.Unchanged));
+    }
+
+    [Fact]
+    public async Task The_directory_is_exported_as_a_pdf_too_without_the_searched_text()
+    {
+        (await AddAsync(Entity("ТОВ «Приклад»"))).Ok();
+
+        var text = await SavedFiles.PdfTextAsync((await Keeper().SendAsync(new ExportCounterpartiesQuery("прикл", null, null, ReportFormat.Pdf))).Ok());
+
+        Assert.True(SavedFiles.Holds(text, "ТОВ «Приклад»"));
+        Assert.True(SavedFiles.Holds(text, "Пошук Так"));
+        Assert.DoesNotContain("прикл", text, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -158,7 +178,16 @@ public sealed class CounterpartyImportTests(PostgresDatabase database) : Counter
     /// <param name="dryRun">Whether to only check it.</param>
     /// <param name="rows">The rows.</param>
     /// <returns>The report.</returns>
-    private Task<Result<CounterpartyImportReportDto>> ImportAsync(bool dryRun, params CounterpartySheetRow[] rows) => SendAsync(CounterpartySheet.Write(RegisterFormat.Xlsx, rows), dryRun);
+    private async Task<Result<CounterpartyImportReportDto>> ImportAsync(bool dryRun, params CounterpartySheetRow[] rows)
+        => await SendAsync(await WriteAsync(CounterpartyTable.Of("Контрагенти", rows, [])), dryRun);
+
+    /// <summary>
+    /// Writes a workbook as the cabinet does.
+    /// </summary>
+    /// <param name="table">The table.</param>
+    /// <returns>The bytes.</returns>
+    private async Task<byte[]> WriteAsync(ReportTable table)
+        => await SavedFiles.BytesAsync((await Keeper().Get<IReportWriter>().WriteAsync(table, ReportFormat.Xlsx, "counterparties", Token)).Ok());
 
     /// <summary>
     /// Imports a workbook.

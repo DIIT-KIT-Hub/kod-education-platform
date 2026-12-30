@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Unicode;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Security;
 using ODC.Platform.Shared.Domain.Maintenance;
@@ -65,6 +66,42 @@ internal static class MaintenanceRefusal
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(snapshot);
+        EndConnectionOfUnreadBody(context);
+        return ScimDefaults.IsFor(context) ? WriteScimAsync(context, Refuse(context, snapshot, now).Detail) : Describe(context, snapshot, now).ExecuteAsync(context);
+    }
+
+    /// <summary>
+    /// The refusal as a result, for an address that finds out only while it works that it would change something.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="snapshot">The maintenance as the process knows it.</param>
+    /// <param name="now">The moment.</param>
+    /// <returns>The refusal; its headers are set already.</returns>
+    public static ProblemHttpResult Describe(HttpContext context, MaintenanceSnapshot snapshot, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var (code, detail) = Refuse(context, snapshot, now);
+        return TypedResults.Problem(
+            detail: detail,
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            extensions: new Dictionary<string, object?>
+            {
+                ["code"] = code,
+                ["maintenance"] = MaintenanceNoticeDto.From(snapshot, now, Languages.Current == Languages.English),
+                ["traceId"] = OdcTelemetry.CurrentTraceId() ?? context.TraceIdentifier,
+            });
+    }
+
+    /// <summary>
+    /// Names the refusal and writes its headers.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <param name="snapshot">The maintenance.</param>
+    /// <param name="now">The moment.</param>
+    /// <returns>The code and what the refusal says.</returns>
+    private static (string Code, string Detail) Refuse(HttpContext context, MaintenanceSnapshot snapshot, DateTimeOffset now)
+    {
         var full = snapshot.PhaseAt(now) == MaintenancePhase.Full;
         var code = full ? FullCode : ReadOnlyCode;
         var detail = full
@@ -75,18 +112,7 @@ internal static class MaintenanceRefusal
         RequestStatistics.Current?.Answered(code);
         context.Response.Headers.CacheControl = "no-store";
         RetryAfter.Write(context.Response, WaitFor(snapshot, now));
-        EndConnectionOfUnreadBody(context);
-        return ScimDefaults.IsFor(context)
-            ? WriteScimAsync(context, detail)
-            : TypedResults.Problem(
-                detail: detail,
-                statusCode: StatusCodes.Status503ServiceUnavailable,
-                extensions: new Dictionary<string, object?>
-                {
-                    ["code"] = code,
-                    ["maintenance"] = MaintenanceNoticeDto.From(snapshot, now, Languages.Current == Languages.English),
-                    ["traceId"] = OdcTelemetry.CurrentTraceId() ?? context.TraceIdentifier,
-                }).ExecuteAsync(context);
+        return (code, detail);
     }
 
     /// <summary>

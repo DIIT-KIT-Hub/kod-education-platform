@@ -8,9 +8,9 @@ using ODC.Modules.Documents.Documents.Contracts.Queries.GetContractTotals;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
 using ODC.Modules.Documents.Documents.Contracts.Queries.SearchContractPeople;
 using ODC.Modules.Documents.Documents.Domain;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -128,7 +128,7 @@ public sealed class ContractRegisterTests(PostgresDatabase database) : ContractT
         await ContractAsync(Terms with { ResponsibleId = World.SignerS.Id, Subject = "Видимий предмет" });
         await ContractAsync(Terms with { Subject = "Прихований предмет" });
 
-        var file = (await Member(World.SignerS).SendAsync(new ExportContractsQuery(new ListContractsQuery { Search = "предмет" }, RegisterFormat.Csv))).Ok();
+        var file = (await Member(World.SignerS).SendAsync(new ExportContractsQuery(new ListContractsQuery { Search = "предмет" }, ReportFormat.Csv))).Ok();
 
         using var reader = new StreamReader(file.Content, Encoding.UTF8);
         var text = await reader.ReadToEndAsync(Token);
@@ -136,7 +136,7 @@ public sealed class ContractRegisterTests(PostgresDatabase database) : ContractT
         Assert.DoesNotContain("Прихований", text, StringComparison.Ordinal);
         var entry = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.ContractsExported);
         Assert.DoesNotContain("предмет", entry.Details!, StringComparison.Ordinal);
-        Assert.False((await Guest(World.SignerB).SendAsync(new ExportContractsQuery(new ListContractsQuery(), RegisterFormat.Csv))).IsSuccess);
+        Assert.False((await Guest(World.SignerB).SendAsync(new ExportContractsQuery(new ListContractsQuery(), ReportFormat.Csv))).IsSuccess);
     }
 
     [Fact]

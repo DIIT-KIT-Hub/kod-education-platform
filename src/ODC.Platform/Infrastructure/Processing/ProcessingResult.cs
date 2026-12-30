@@ -26,6 +26,11 @@ public enum ProcessingResult
     Failed,
 
     /// <summary>
+    /// The uploaded table is refused; the answer names the reason (<see cref="ProcessingAnswer.Outcome"/>).
+    /// </summary>
+    Refused,
+
+    /// <summary>
     /// The service has too much to do.
     /// </summary>
     Busy,

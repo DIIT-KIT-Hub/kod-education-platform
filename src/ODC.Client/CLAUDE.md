@@ -178,12 +178,22 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   While the cabinet is closed to the person, `MaintenanceLive` holds the live connection back (`holdLive` of
   `shared/realtime/live.ts`): a closed cabinet refuses a new one, so nothing knocks; it starts again, after a random pause,
   once the cabinet opens. `MaintenanceLive` stands before everything else of the shell that listens, so its effect runs first.
-- **Downloads the server prepares** (exports, templates) go through `downloadFile(url, fallbackName)`
+- **Downloads the server prepares** (templates, files of a job) go through `downloadFile(url, fallbackName)`
   (`shared/lib/download.ts`: fetch, `Content-Disposition` name, a temporary link) so the page knows when the file is
-  ready; a file asked for with a POST, whose body carries what must not stand in an address (the export by a taxpayer
-  number: `exportUsers`, review R2-Z01), through `downloadAnswer(api.POST(…, { parseAs: "blob" }), fallbackName)`.
+  ready. An export asks with `api.GET` or `api.POST` (the latter where the filter must not stand in an address: a taxpayer
+  number, review R2-Z01) and gives the answer to `receiveExport` (below).
   `DownloadButton` (`features/admin/components`, its `download` is one of them) toasts the start and the end and stays busy meanwhile. Tests
   answer with `file(name)` (`test/server.ts`) and record saved files with `captureDownloads()` (`test/downloads.ts`).
+- **Exports, imports and their jobs** (`shared/exchange`, ADR 0012; the page is the feature `exchange`): **`ExportButton` is the one
+  control of every export** (Excel, PDF, CSV): a list gives it `run(format)`, which calls the API with `headers: inBackground`
+  and `parseAs: "blob"` and ends with `receiveExport(answer, name)` — the saved file, or the job of a list too large for an
+  answer (202), whose toast leads to `/exchange/:id`. `ImportWizard` is the one way of an import: the file, the check in the
+  background, the report, the confirmation, the result; each step is a state of the job on the server, and the page keeps only
+  its identifier in the view (`job`), so a closed tab loses nothing. `JobView` draws a job on both pages; it shows steps, never
+  a percentage. A job under way is asked about every 2 s, growing to 10 s, and at once after the live hint `JobChanged`
+  (`useJobChanges`). A new kind gets its name, page and stale query keys in `subjectOf` (`shared/exchange/jobs.ts`).
+  `/exchange` is for the people of the organization (`requireMember`; `membersOnly` in the menu), not for guests. Tests:
+  `src/test/jobs.ts` (`makeJob`, `makeImport`, `serveJob`, `exportAs`).
 - **Session**: `authContextQuery` (`GET /api/v1/auth/context`: language, antiforgery token, user with permissions) is
   loaded by the root route. The antiforgery token is bound to the identity, so **after every sign-in, sign-out,
   password, photo or language change call `reloadAuthContext(queryClient)`**. Before signing in and after signing out
@@ -258,7 +268,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   dragging, and announces every move. A decision without a signature (`DecisionDialog`, the acknowledgement) sends the
   `submittedAt` of the card: a 409 closes the dialog, shows the server's message and reads the document again (`decide` in
   `DocumentPage`). `useRecordedView` tells the server once per opened card, never for the author. The register's filters
-  are `RegisterFilters`, its files `RegisterExport`; history, views and comments have components and queries of their own
+  are `RegisterFilters` with the `ExportButton`; history, views and comments have components and queries of their own
   (`api/documentCardApi.ts`). A document may have many signers: its signatures are paged grids over the whole width of the card
   (`DocumentSignatures`, `AnnulledSignatures`: the view parameters `signatures`, `signer`, `annulled`), the route
   (`SigningRoute`) shows ten at a time from the one the document waits for.
@@ -301,7 +311,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `MoveDeadline` stand on the card. The days belong to the stage: `RouteMember.daysLimit` changes only through `limitStage`,
   so everybody of a stage has the same. `/documents/overview` is a menu entry of `documents.manage`.
 - **Sheet, protocol and the public page**: `/documents/:id/sheet` (a page to print with the file: signatures, decisions, the
-  QR code) and `/documents/:id/protocol` are drawn by `PaperPage`, which prints the sheet alone; its literal black and white
+  QR code) and `/documents/:id/protocol` are drawn by `PaperPage`: «Завантажити PDF» saves the server's PDF and «Друкувати»
+  opens the same PDF in a new tab (`openPrintable`), since the CSP has no frame to print from; Ctrl+P still prints the sheet
+  on the screen alone. Its literal black and white
   are deliberate, since paper has no theme. `/verify` and `/verify/:code` (`VerifyDocumentPage`) stand outside the shell for
   anybody, signed in or not; the address bar shows `/verify` without the code. `LocalFileCheck` hashes a file in the browser
   and sends nothing. A PDF that carries signatures inside is another file than the registered one, and the text says so.
@@ -353,7 +365,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Administration**: `shared/session/adminSections.ts` lists the sections of the hub and who sees them; a person with a
   single section is led straight to it, and `useAdminCrumbs` leaves «Адміністрування» out of their breadcrumbs. Lists have
   no row actions: the row opens the record. «Скинути фільтри» (`ResetFilters`) stands in the toolbar while a filter is set
-  and in an empty list. The import offers «Імпортувати» only after a check without errors. The requests of all users
+  and in an empty list. The import (`ImportWizard`) offers «Імпортувати» only after a check without errors. The requests of all users
   start with the open ones (tabs «Відкриті», «Призначені мені», «Усі»).
 - **The news editor** has two verbs, «Опублікувати» and «Зберегти чернетку» («Зняти з публікації» for a published one), no
   check box; a line above them says that every user of the cabinet reads what is published. Everyone reads the news (no
@@ -362,8 +374,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   back through the activation; "Надіслати запрошення ще раз" for active accounts awaiting activation; status filter
   `AwaitingActivation`. No password is ever shown in the UI.
 - **Main menu** (`app/layout/navigation.ts`): `home` + sections (`NavigationGroup`) rendered by `NavGroups` as an
-  accordion — the section of the current page (on the home page the first one) is open until the user opens another (the
-  choice is kept per pathname, no effects); a one-item section renders as a plain link (the manual); the profile has no entry:
+  accordion: a page of a section opens it, until the user opens another; a page outside the sections (the notifications, the
+  profile) leaves the menu as it was, and one opened first of all shows the first section (state adjusted while drawing, no
+  effects); a one-item section renders as a plain link (the manual); the profile has no entry:
   the user's card (`UserMenu`) leads there; folded sections are `inert`. **Below 1024 px the burger is the only way to
   the menu** (the owner's decision of 2026-12-28: no bar at the bottom of phones, the same on tablets): the button «Меню»
   at the start of the top bar opens the drawer (`#app-drawer`, `popover="auto"`) with the same home link, sections and
@@ -665,7 +678,10 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - Buttons and button-like controls have the "ink" hover (only under `@media (hover: hover)`: a tapped one would keep it): a `::before` fill of the theme's contrast colour fades in
   (opacity, `--ds-hover-duration`/`--ds-hover-ease`; compose `ink` from `shared/styles/ink.module.css`). Hover shadows
   transition with the same tokens — add `box-shadow` to the `transition` of anything that gains a shadow. Inverse
-  surfaces flip the fill colours (`data-inverse`). Inputs show focus with the border only.
+  surfaces flip the fill colours (`data-inverse`). Inputs show focus with the border only, and not even that when a page put
+  the focus there by itself (`shared/lib/quietFocus.ts`: `data-quiet-focus` until the first key or press; Tab always shows
+  it). The ring of `global.module.css` stands in `:where()`, without weight, so a component's own look of the focus wins: a
+  new rule there with a class's weight would frame whole fields again.
 - Toasts are monochrome cards on the inverse surface; only the icon takes the tone colour (`--ds-color-*-on-inverse`).
 - Brand: the mark is the message `К` (English "C") and the short name `КОД` (English "ODC"), on the server too (e-mail
   header, authenticator issuer).

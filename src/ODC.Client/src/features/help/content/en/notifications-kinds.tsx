@@ -145,6 +145,18 @@ export function Content() {
                     <td>The person assigned</td>
                     <td>To the support request</td>
                 </tr>
+                <tr>
+                    <th scope="row">The export file is ready, or it could not be made</th>
+                    <td>The person who asked for a large file</td>
+                    <td>
+                        To the file in <Ref to="exchange">Files and imports</Ref>
+                    </td>
+                </tr>
+                <tr>
+                    <th scope="row">Import: the file is checked, the import is finished or has failed</th>
+                    <td>The person who gave the file</td>
+                    <td>To the report of the import</td>
+                </tr>
             </Table>
             <p>If a support request has no assignee yet, everyone who handles requests is told what its author does.</p>
             <h2>How many notifications come</h2>

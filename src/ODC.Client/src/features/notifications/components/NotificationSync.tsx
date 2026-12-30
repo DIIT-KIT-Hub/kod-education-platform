@@ -41,6 +41,8 @@ export function NotificationSync() {
             void queryClient.invalidateQueries({ queryKey: ["appeals"] });
             // Whoever carries out an appeal has it in the menu without a permission: the first one adds the entry.
             void refreshDuties(queryClient);
+        } else if (/^(Export|Import)/.test(notification.kind)) {
+            void queryClient.invalidateQueries({ queryKey: ["jobs"] });
         }
 
         // The page of the notification is open: it refreshes itself, no message needed.

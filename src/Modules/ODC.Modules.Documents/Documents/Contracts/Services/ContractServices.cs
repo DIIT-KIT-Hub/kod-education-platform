@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Contracts.Options;
+using ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 using ODC.Modules.Documents.PublicApi;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Documents.Contracts.Services;
@@ -25,6 +27,7 @@ internal static class ContractServices
         services.AddScoped<ContractRegister>();
         services.AddScoped<ContractReminders>();
         services.AddScoped<IContractFacts, ContractFacts>();
+        services.AddReportJob<ExportContractsQuery>("documents.contracts");
 
         services.AddOptions<ContractRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<ContractRateLimitOptions>>(static (options, settings) =>

@@ -14,7 +14,6 @@ using ODC.Modules.Communication.Tickets.Options;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Identity.Profile.Options;
-using ODC.Modules.People.Users.Options;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Media;
@@ -248,6 +247,11 @@ public sealed class SettingsValidationTests
             Assert.True(validator.Validate(null, new SessionLifetimeOptions()).Succeeded);
             Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.Zero }).Succeeded);
             Assert.False(validator.Validate(null, new SessionLifetimeOptions { IdleTimeout = TimeSpan.FromHours(1), AbsoluteLifetime = TimeSpan.FromMinutes(30) }).Succeeded);
+
+            // Zero turns the protection of the earlier sign-ins off; a week at most.
+            Assert.True(validator.Validate(null, new SessionLifetimeOptions { FreshDevicePeriod = TimeSpan.Zero }).Succeeded);
+            Assert.False(validator.Validate(null, new SessionLifetimeOptions { FreshDevicePeriod = TimeSpan.FromHours(-1) }).Succeeded);
+            Assert.False(validator.Validate(null, new SessionLifetimeOptions { FreshDevicePeriod = TimeSpan.FromDays(8) }).Succeeded);
 
             // Outside Development never longer than two factors allow (JWT-10).
             var local = environment == "Development";
@@ -551,7 +555,6 @@ public sealed class SettingsValidationTests
         AssertRefused<DocumentRateLimitOptions>(provider);
         AssertRefused<SigningRateLimitOptions>(provider);
         AssertRefused<ProfileRateLimitOptions>(provider);
-        AssertRefused<UserRateLimitOptions>(provider);
     }
 
     [Theory]

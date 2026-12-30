@@ -87,6 +87,15 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: [],
             },
             {
+                id: "exchange",
+                title: msg({ message: "Файли та імпорт", context: "help" }),
+                summary: msg({
+                    message: "Як зберегти перелік в Excel, PDF чи CSV, додати дані з файлу та де чекають великі файли.",
+                    context: "help",
+                }),
+                permissions: [],
+            },
+            {
                 id: "intro-glossary",
                 title: msg({ message: "Словник термінів", context: "help" }),
                 summary: msg({ message: "Що означають слова, які трапляються в кабінеті та довідці.", context: "help" }),

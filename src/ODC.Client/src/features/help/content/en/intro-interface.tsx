@@ -24,7 +24,7 @@ export function Content() {
                     <Ui>Communication</Ui> — chats, news and support;
                 </li>
                 <li>
-                    <Ui>Organization</Ui> — the structure and administration;
+                    <Ui>Organization</Ui> — the structure, <Ref to="exchange">files and imports</Ref>, and administration;
                 </li>
                 <li>
                     <Ui>Help</Ui> — these pages.

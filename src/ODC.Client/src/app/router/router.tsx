@@ -3,7 +3,7 @@ import { organizationBase } from "@/shared/api/organization";
 import { authContextQuery, Permissions } from "@/shared/session/session";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { NewRecoveryCodesPage } from "@/features/profile/pages/NewRecoveryCodesPage";
-import { requireAnonymous, requireActivation, requirePermission, requireReadyUser, requireUser } from "./guards";
+import { requireAnonymous, requireActivation, requireMember, requirePermission, requireReadyUser, requireUser } from "./guards";
 import { AppShell } from "@/app/layout/AppShell";
 import { SignedInOutlet } from "@/app/layout/SignedInOutlet";
 import { adminPermissions } from "@/app/layout/navigation";
@@ -595,6 +595,25 @@ const routes: RouteObject[] = [
                                                 path: ":id",
                                                 lazy: async () => ({
                                                     Component: (await import("@/features/tickets/pages/TicketPage")).TicketPage,
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                    {
+                                        path: "exchange",
+                                        children: [
+                                            {
+                                                index: true,
+                                                loader: requireMember,
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/exchange/pages/ExchangePage")).ExchangePage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id",
+                                                loader: requireMember,
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/exchange/pages/JobPage")).JobPage,
                                                 }),
                                             },
                                         ],

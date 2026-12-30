@@ -21,4 +21,7 @@ public enum NotificationCategory
 
     /// <summary>Requests to the support.</summary>
     Requests = 4,
+
+    /// <summary>The person's exports and imports made in the background.</summary>
+    Exchange = 5,
 }

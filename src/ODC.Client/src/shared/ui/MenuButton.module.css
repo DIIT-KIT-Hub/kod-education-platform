@@ -1,0 +1,95 @@
+.button svg:last-child {
+    transition: transform var(--ds-duration-base) var(--ds-ease-out);
+}
+
+.button[aria-expanded="true"] svg:last-child {
+    transform: rotate(180deg);
+}
+
+/* A popover in the top layer; its position is set next to the button when it opens. */
+.menu {
+    position: fixed;
+    inset: auto;
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 15rem;
+    /* `MenuButton` gives the width the page has: `100vw` counts the room of the page's scrollbar in. */
+    max-width: min(22rem, calc(var(--_window, 100vw) - 1rem));
+    max-height: var(--_room, 20rem);
+    margin: 0;
+    padding: 0.375rem;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    box-shadow: var(--ds-shadow-lg);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    animation: open var(--ds-duration-base) var(--ds-ease-out) both;
+}
+
+.menu[hidden] {
+    display: none;
+}
+
+.menu:focus {
+    outline: none;
+}
+
+@keyframes open {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.item {
+    display: flex;
+    gap: var(--ds-space-3);
+    align-items: center;
+    min-height: var(--ds-control-height);
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--ds-duration-fast) var(--ds-ease-out);
+}
+
+.item:hover,
+.item:focus-visible {
+    background: var(--ds-color-surface-3);
+}
+
+.item:focus-visible {
+    outline: 2px solid var(--ds-color-focus);
+    outline-offset: -2px;
+}
+
+.item svg {
+    flex: none;
+    color: var(--ds-color-text-muted);
+}
+
+.text {
+    display: grid;
+    min-width: 0;
+}
+
+.name {
+    font-size: var(--ds-fs-md);
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.hint {
+    color: var(--ds-color-text-muted);
+    font-size: var(--ds-fs-sm);
+    line-height: 1.35;
+}

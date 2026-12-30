@@ -165,11 +165,8 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
         var free = false;
         var outbox = new WatchedOutbox
         {
-            Sending = async () =>
-            {
-                await using var taken = await MasterLocks.TakeAsync(_world.Master.Database.GetConnectionString()!, MasterLocks.PlatformAdministrators, TimeSpan.FromSeconds(1), Token);
-                free = taken is not null;
-            },
+            // The invitations come last, when everything is saved.
+            Enqueued = () => free = IsLockFree(),
         };
         _world.SheetRows = [Row(_deputy.Email!, _world.Employee.Code, null), Row("new@example.com", _world.Employee.Code, null)];
 
@@ -198,7 +195,7 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
                 _world.Db.SaveChanges();
             },
         };
-        _world.SheetRows = [Row(waiting.Email!, _world.Employee.Code, null), Row(_world.EmployeeA.Email!, _world.Employee.Code, null), Row("new@example.com", _world.Employee.Code, null)];
+        _world.SheetRows = [Row(waiting.Email!, _world.Employee.Code, "Активний"), Row(_world.EmployeeA.Email!, _world.Employee.Code, null), Row("new@example.com", _world.Employee.Code, null)];
 
         var result = await _world.As(_world.Admin, services => services.AddSingleton<IEmailOutbox>(outbox)).SendAsync(new ImportUsersCommand(File(), DryRun: false));
 
@@ -227,7 +224,7 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
         };
         _world.SheetRows =
         [
-            Row(waiting.Email!, _world.Employee.Code, null),
+            Row(waiting.Email!, _world.Employee.Code, "Активний"),
             Row(_world.EmployeeA.Email!, _world.Employee.Code, "Заблокований") with { UnitCode = null, RoleCode = null },
         ];
 
@@ -328,19 +325,29 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
     }
 
     /// <summary>
-    /// An outbox that lets a test act while an import queues and sends its e-mails.
+    /// Whether another change could take the lock of the platform's administrators now.
+    /// </summary>
+    /// <returns>Whether the lock is free.</returns>
+    private bool IsLockFree()
+    {
+        var connection = _world.Master.Database.GetConnectionString()!;
+        return Task.Run(async () =>
+        {
+            await using var taken = await MasterLocks.TakeAsync(connection, MasterLocks.PlatformAdministrators, TimeSpan.FromSeconds(1), Token);
+            return taken is not null;
+        }).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// An outbox that lets a test act while an import queues its e-mails.
     /// </summary>
     private sealed class WatchedOutbox : IEmailOutbox
     {
         /// <summary>
-        /// Gets what happens when an e-mail is queued in the save of the accounts.
+        /// Gets what happens when an e-mail is queued: a call to an unblocked account in the save of the accounts, an invitation
+        /// in the last one.
         /// </summary>
         public Action? Enqueued { get; init; }
-
-        /// <summary>
-        /// Gets what happens when the invitations are sent.
-        /// </summary>
-        public Func<Task>? Sending { get; init; }
 
         /// <inheritdoc />
         public bool IsEnabled => true;
@@ -355,6 +362,6 @@ public sealed class LastAdministratorTests : IClassFixture<PostgresDatabase>, ID
         }
 
         /// <inheritdoc />
-        public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken) => Sending?.Invoke() ?? Task.CompletedTask;
+        public Task SendAsync(IReadOnlyCollection<EmailMessage> messages, CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

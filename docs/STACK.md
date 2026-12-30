@@ -1,7 +1,7 @@
 # Стек: кабінет із чотирьох процесів у Docker Compose
 
 `deploy/stack` запускає кабінет чотирма процесами — `auth` впускає людей і видає токени, `web` відповідає на решту запитів,
-`worker` виконує фонову роботу, `processing` відкриває чужі зображення й документи — разом з усіма серверами, які їм потрібні: PostgreSQL, RabbitMQ,
+`worker` виконує фонову роботу, `processing` відкриває чужі зображення, документи й таблиці для імпорту — разом з усіма серверами, які їм потрібні: PostgreSQL, RabbitMQ,
 Valkey, ClamAV, OpenSearch із Fluent Bit і проксі nginx. Чому поділ саме такий, пояснює
 [ADR 0009](adr/0009-services-around-the-monolith.md) і [ADR 0010](adr/0010-authentication-server.md); як улаштовано ролі, брокер і службу обробки —
 [ARCHITECTURE.md](ARCHITECTURE.md); налаштування — [CONFIGURATION.md](CONFIGURATION.md); робота оператора з кількома
@@ -53,6 +53,9 @@ COMPOSE_PROFILES=scan,logs,dashboards
 
 `compose.scan.yaml` без профілю `scan` Compose відхиляє («web depends on undefined service clamd») — так задумано: файл
 каже процесу `web`, що сканер є, отже він має бути.
+
+**Імпорт таблиць.** Файли XLSX і CSV перевіряє та імпортує `worker`, а читає їх служба `processing`, по одному; `compose.yaml`
+приймає таблиці лише від `odc-worker` (`Workbooks__AllowedClients__0`). Великі вивантаження теж виконує `worker`.
 
 **Розпізнавання тексту.** `ODC_RECOGNITION=true` у `.env` вмикає пошук у сканах: воркер надсилає їх службі `processing`,
 яка читає сторінки програмою Tesseract, українською та англійською. Типово вимкнено: сторінка забирає секунди

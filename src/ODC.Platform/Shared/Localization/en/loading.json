@@ -1,0 +1,12 @@
+{
+  "У файлі CSV забагато даних. Розділіть його на кілька файлів.": "The CSV file holds too much data. Split it into several files.",
+  "Перший аркуш файлу прихований. Покажіть його або видаліть і спробуйте ще раз.": "The first sheet of the file is hidden. Show it or delete it and try again.",
+  "Файл містить приховані рядки або стовпці. Покажіть їх або видаліть і спробуйте ще раз.": "The file has hidden rows or columns. Show them or delete them and try again.",
+  "Не вдалося прочитати файл CSV. Збережіть його в кодуванні UTF-8 і спробуйте ще раз.": "The CSV file could not be read. Save it in the UTF-8 encoding and try again.",
+  "Файл занадто складний для обробки. Скопіюйте дані в нову книгу Excel або збережіть їх у форматі CSV і спробуйте ще раз.": "The file is too complex to process. Copy the data into a new Excel workbook or save it as CSV and try again.",
+  "Невідомий статус «{0}». Впишіть «активний» або «заблокований» чи залиште клітинку порожньою.": "Unknown status “{0}”. Enter “active” or “blocked”, or leave the cell empty.",
+  "У рядках з однаковою електронною поштою вказано різні статуси.": "Rows with the same e-mail address give different statuses.",
+  "«активний» або «заблокований». Порожня клітинка залишає обліковий запис таким, як він є, а новий створює активним.": "“active” or “blocked”. An empty cell leaves an account as it is and creates a new one active.",
+  "Порожні клітинки": "Empty cells",
+  "По батькові, телефон і посада, які вже є в кабінеті, лишаються. Щоб стерти таке значення, впишіть «-».": "The patronymic, phone and position title the cabinet already has stay. To erase such a value, enter “-”."
+}

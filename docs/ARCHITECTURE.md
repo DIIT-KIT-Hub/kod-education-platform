@@ -19,13 +19,19 @@ CQRS (розділ 6), запити мають детальний журнал, 
 обробки чужих файлів, Valkey для живих повідомлень, ClamAV, OpenSearch для журналів
 ([ADR 0009](adr/0009-services-around-the-monolith.md); усе разом у Docker — [STACK.md](STACK.md)).
 
+![Архітектура системи: люди й програми, nginx, процеси auth, web і worker, внутрішні служби, зовнішні системи, бази, файли, копії та журнали](images/architecture.svg)
+
+Схему малює `node tools/ArchitectureDiagram/draw.mjs`: після зміни складу системи виправте скрипт і запустіть його.
+Вивантаження, друковані аркуші й імпорт таблиць роблять сервіс звітів і сервіс завантаження
+([ADR 0012](adr/0012-loading-and-reports.md)).
+
 ## 2. Проєкти
 
 | Проєкт | Що в ньому | На що посилається |
 | --- | --- | --- |
 | `src/ODC.SharedKernel` | `Entity`, `AuditableEntity`, `Result`/`Error`, `Guard`, доменні й інтеграційні події, маркери запитів (`IRequest`/`ICommand`/`IQuery`), атрибути й каталог дозволів (`Permissions`, `[RequirePermission]`, `[NoPermission]`), переклади `Texts`/`Languages`, моделі, сторінки, адреси зображень `MediaUrls` | ні на що свого (BCL і фреймворк ASP.NET Core — лише заради `AuthorizeAttribute`) |
 | `src/Modules/ODC.Modules.<Module>.Contracts` (7) | інтерфейси фактів, запити, записи, інтеграційні події модуля | лише ядро |
-| `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, брокер (`Infrastructure/Broker`), сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро, `ODC.Processing.Core` |
+| `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, брокер (`Infrastructure/Broker`), фонові завдання (`Infrastructure/Jobs`), сервіс звітів і PDF (`Infrastructure/Reporting`, `Pdf`), сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро, `ODC.Processing.Core` |
 | `src/ODC.Processing.Core` | обробка чужих файлів: кодування зображень (libvips → AVIF), запуск LibreOffice, формат розпізнаного тексту, перевірка готових зображень, протокол і межі служби обробки, закріплений центр сертифікації | ні на що свого |
 | `src/Modules/ODC.Modules.<Module>` (7) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується; Documents — ще й `ODC.Processing.Core` |
 | `src/ODC.Web` | хост: `Program`, конвеєр ASP.NET Core і SPA (`Hosting`), SignalR (`Realtime`), склад модулів (`Composition/ApplicationModules` — у порядку залежностей), міграції обох баз, нативні модулі IIT, бібліотека підпису в `wwwroot` | платформа й усі модулі |
@@ -38,7 +44,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 засів, кінцеві точки) і публічні типи платформи; те, що потрібно модулям
 чи хосту (`Catalog`, `PositionDirectory`, `MediaLibrary`, `OrganizationProvisioning`, проміжне ПЗ безпеки, обробники
 автентифікації, …), публічне. Політики обмеження частоти своїх кінцевих точок модуль додає сам (наприклад,
-`activation`, `eusign-proxy`, `user-imports`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів; між кількома процесами живі повідомлення передає сервер із протоколом Redis (`Realtime/BackplaneExtensions`; у стеку — Valkey);
+`activation`, `eusign-proxy`, `exchange`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів; між кількома процесами живі повідомлення передає сервер із протоколом Redis (`Realtime/BackplaneExtensions`; у стеку — Valkey);
 хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIdsQuery`).
 
 ### Монорепозиторій на два рішення
@@ -91,15 +97,15 @@ CQRS (розділ 6), запити мають детальний журнал, 
 
 ### Служба обробки файлів
 
-Зображення й .docx — чужі байти, які розбирає нативний код. З `Processing:Url` це робить `services/processing`: процес без бази,
-ключів кабінету й коду, що їх знає. Без `Processing:Url` усе відбувається в процесі кабінету, як раніше. Текст сканів розпізнає
+Зображення, .docx і таблиці для імпорту (XLSX, CSV) — чужі байти. З `Processing:Url` їх розбирає `services/processing`: процес
+без бази, ключів кабінету й коду, що їх знає. Без `Processing:Url` усе відбувається в процесі кабінету. Текст сканів розпізнає
 лише ця служба (Tesseract); просить про це воркер, коли розпізнавання ввімкнено.
 
 - **До служби** кабінет сам перевіряє розмір, тип, підпис вмісту й місце, сканує файл антивірусом (якщо його налаштовано) і
   ділить чергу між людьми (`FairImageProcessor`, `ConversionLane`).
 - **Служба** слухає лише порт 8443 (HTTP/2, TLS 1.2 або 1.3) і впускає лише клієнта з сертифікатом закріпленого центру й
-  дозволеним ім'ям (`ClientGate`, `Tls:AllowedClients`). Адрес чотири: зображення, .docx → PDF,
-  розпізнавання тексту, `/health/live`.
+  дозволеним ім'ям (`ClientGate`, `Tls:AllowedClients`). Адрес п'ять: зображення, .docx → PDF,
+  розпізнавання тексту, читання таблиць для імпорту, `/health/live`.
 - **Відповіді кабінет не довіряє**: зображення перевіряє `RenditionCheck` (будова AVIF, розміри, обсяг; без libvips), PDF —
   той самий суворий читач, що й свої (`ConvertedPdf`).
 - Служба, що не відповідає, — 503 `processing_unavailable` з `Retry-After: 30` для фото й перетворень; решта працює.
@@ -120,7 +126,7 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | **Documents** | документи, їхні види з власними полями й нумерацією, теги, зв'язки, маршрути з етапами й ролями та збережені маршрути, строки етапів із нагадуваннями й огляд виконання, протокол і публічна перевірка паперових копій, реєстр із фільтрами й вивантаженням, історія, перегляди й коментарі документа, додатки (`Packages`), реєстрація в журналах (`Registration`), пошук у текстах файлів (`Search`), шаблони й тексти, з яких сервер робить файл (`Templates`, `Composition`), готові набори видів (`Packs`), контрагенти й договори, імпорт документів, підписаних деінде, підписання за запрошенням без облікового запису (`External`), печатка організації (`Seals`), заступники, групи й заміна учасника, ознайомлення працівників, доручення, анулювання за згодою сторін (`Annulment`), звернення громадян (`Appeals`), справи зі строками зберігання та знищенням, перевірка підписів (`DocumentSignatureVerifier`, IIT), підписані файли інструмента підпису (з квотами), проксі EUSign, список довіри, підтвердження РНОКПП, головна сторінка | org + master (підтвердження списку довіри й РНОКПП) | `IDocumentFacts`, `IRouteFacts`, `IAcquaintanceFacts`, `IResolutionFacts`, `IContractFacts`, `IAppealFacts`, `IDocumentReader` (запити модуля від імені власника ключа: MCP), `ITrustListApproval` (список довіри, що чекає рішення; ним користується команда оператора `trust-list` хоста), події `documents.signing-progressed`, `documents.comment-posted`, `documents.deadline-due`, `documents.deadline-moved`, `documents.external-deadline-due`, `documents.task-taken`, `documents.step-unfilled`, `documents.registered`, `documents.acquaintance-*`, `documents.resolution-*`, `documents.contract-*`, `documents.annulled`, `documents.appeal-*` |
 | **Communication** | чати (+ `ChatOffboarding`), новини (+ обговорення, `NewsSeed`), звернення (+ `TicketMail`), зображення новин | org (чати) + master (новини, звернення) | `ICommunicationFacts` (чати), `INewsFacts`, `ITicketFacts`, `ListNewsQuery`, `GetChatMemberIdsQuery`, події `communication.*` |
 | **Notifications** | сповіщення, реакції на події, `Notifier`, `NotificationInbox`, живі повідомлення сповіщень; доставка поза кабінет (`Delivery`): налаштування людини, негайні листи й щоденний дайджест, відписка, сповіщення в браузері (Web Push) і Telegram | org (сповіщення й черга доставки) + master (налаштування, дайджести, облік листів і повідомлень, браузери, зв'язки з Telegram) | доменна подія `ItemSeen` (річ побачено), інтеграційні `ContentDeleted` і `ItemWithheld` (процитований текст стирається), `ItemDeleted` (річ видалено) |
-| **Integrations** | особисті ключі API (схема автентифікації `ApiKey`, перелік дозволених адрес), читання для ШІ-асистентів (`Mcp`), облікові записи із системи організації (`Scim`) і вебхуки організації (черга доставок і відправник); [ADR 0008](adr/0008-integrations-and-api-keys.md), [INTEGRATIONS.md](INTEGRATIONS.md) | master (ключі, з'єднання SCIM) + org (вебхуки й доставки) | — (`Integrations.Contracts` порожній, доки іншим щось не знадобиться) |
+| **Integrations** | особисті ключі API (схема автентифікації `ApiKey`, перелік дозволених адрес), читання для ШІ-асистентів (`Mcp`), облікові записи із системи організації (`Scim`) і вебхуки організації (черга доставок і відправник), адреси фонових завдань вивантаження та імпорту (`Exchange`); [ADR 0008](adr/0008-integrations-and-api-keys.md), [INTEGRATIONS.md](INTEGRATIONS.md) | master (ключі, з'єднання SCIM) + org (вебхуки й доставки) | — (`Integrations.Contracts` порожній, доки іншим щось не знадобиться) |
 
 ```mermaid
 flowchart TB
@@ -322,7 +328,7 @@ flowchart LR
 [ADR 0007](adr/0007-endpoints-in-slices.md) (замінив контролери з [ADR 0006](adr/0006-controllers.md)); модуль інтеграцій —
 [ADR 0008](adr/0008-integrations-and-api-keys.md); ролі процесу, брокер і служби довкола —
 [ADR 0009](adr/0009-services-around-the-monolith.md), сервер автентифікації — [ADR 0010](adr/0010-authentication-server.md),
-режим обслуговування — [ADR 0011](adr/0011-maintenance-mode.md).
+режим обслуговування — [ADR 0011](adr/0011-maintenance-mode.md), вивантаження, друковані аркуші й імпорт — [ADR 0012](adr/0012-loading-and-reports.md).
 
 ```
 ODC.Modules.<Module>/

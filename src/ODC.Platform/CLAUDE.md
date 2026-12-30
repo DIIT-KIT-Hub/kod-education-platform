@@ -41,9 +41,14 @@ Rules of this project:
 - `Infrastructure/Net/PublicAddresses` connects only to public addresses, checked after the name is resolved
   (`AddressRefusedException` otherwise): every call to an address that comes from outside goes through it.
 - **Files of people**: `Infrastructure/Scanning/UploadScan` is called by every module path that takes a file, before it is
-  processed or stored and never inside a transaction (root `CLAUDE.md`, "The malware scan"). `Infrastructure/Spreadsheets`
-  (`WorkbookGuard`, `WorkbookReader`, `SpreadsheetLane`) is the only way a workbook is read: the import of people and that of the
-  counterparties both use it.
+  processed or stored and never inside a transaction (root `CLAUDE.md`, "The malware scan"). `ITableReader`
+  (`Infrastructure/Spreadsheets`: `LocalTableReader` in the `SpreadsheetLane`, or `RemoteTableReader` with `Processing:Url`;
+  the parsing is `ODC.Processing.Core/Workbooks`) is the only way a table of a person is read.
+- **Files the cabinet makes of its data** (lists, sheets, protocols, templates) are written only by `IReportWriter`
+  (`Infrastructure/Reporting`, the PDF writer in `Infrastructure/Pdf`; root `CLAUDE.md`, "Reports, exports and imports").
+- **Background jobs** (`Infrastructure/Jobs`): `AddReportJob` / `AddImportJob` register a kind, `IReportDesk` answers an
+  export, `BackgroundJobService` (worker) runs the rows of `background_jobs` as their owner by sealed orders; the job's
+  files are the storage category `jobs`, and `JobTraces` / `PreparedFiles.ExpireAllAsync` take them away on erasure.
 - **Where files lie**: `IBlobStore` (`FolderBlobStore`, `S3BlobStore`, chosen by `Storage:Provider`) under `LocalFileStorage` and the
   media storage; the encryption is above it. Nobody else opens a file of the storage, and `StorageCopy` moves them all.
 - **The place of the background work** (`Modules/`): `AddBackgroundWork<T>(WorkPlace.Worker | Web | Auth | Every,
@@ -108,7 +113,7 @@ Rules of this project:
   tests only. Integration events of the platform's own (`LeftOrganization`, `GuestsAdmitted`) live in `Shared/Domain`.
 - The interface translations of every project live here (`Shared/Localization/en/*.json`, embedded by
   `Directory.Build.props`).
-- References the shared kernel, `src/ODC.Processing.Core` (which brings NetVips) and the packages of the infrastructure
-  (EF Core and Npgsql, Identity, Data Protection, JWT, MailKit, HtmlSanitizer, Markdig, OpenAPI, ClosedXML, AWSSDK.S3,
-  DnsClient, RabbitMQ.Client); imports `src/ODC.Server.props` (ASP.NET Core and the web
+- References the shared kernel, `src/ODC.Processing.Core` (which brings NetVips, ClosedXML and CsvHelper) and the packages of the infrastructure
+  (EF Core and Npgsql, Identity, Data Protection, JWT, MailKit, HtmlSanitizer, Markdig, OpenAPI,
+  QRCoder, AWSSDK.S3, DnsClient, RabbitMQ.Client); imports `src/ODC.Server.props` (ASP.NET Core and the web
   SDK's global usings).

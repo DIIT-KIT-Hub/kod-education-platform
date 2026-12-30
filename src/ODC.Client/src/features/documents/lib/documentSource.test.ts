@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { sameSource, sourceOf, sourceToSend, templateOptions, withUntold, type DocumentSource } from "./documentSource";
+import {
+    sameSource,
+    sourceOf,
+    sourceToSend,
+    templateOptions,
+    typeOfTemplate,
+    withType,
+    withUntold,
+    type DocumentSource,
+} from "./documentSource";
 
 /** A source with something entered for every kind. */
 const everything: DocumentSource = { kind: "file", templateId: "t-1", bodyHtml: "<p>Текст</p>" };
@@ -30,15 +39,28 @@ describe("documentSource", () => {
         expect(withUntold(everything, { untold: () => "" }).bodyHtml).toBe("");
     });
 
-    it("keeps the template of the document on offer, but only for its own type", () => {
-        const templates = [{ id: "t-2", name: "Новий", documentTypeId: "order" }];
+    it("offers the templates of every type by the type and the name, and the document its own one", () => {
+        const templates = [{ id: "t-2", name: "Про відпустку", documentTypeId: "memo", typeName: "Службова записка", fields: [] }];
         const existing = { templateId: "t-1", type: { id: "order", name: "Наказ" } };
 
-        expect(templateOptions(templates, "order", existing, "Обраний")).toEqual([
-            { value: "t-1", label: "Обраний" },
-            { value: "t-2", label: "Новий" },
+        expect(templateOptions(templates, null, "Обраний")).toEqual([{ value: "t-2", label: "Службова записка — Про відпустку" }]);
+        expect(templateOptions(templates, existing, "Обраний")).toEqual([
+            { value: "t-1", label: "Наказ — Обраний" },
+            { value: "t-2", label: "Службова записка — Про відпустку" },
         ]);
-        expect(templateOptions(templates, "memo", existing, "Обраний").map(({ value }) => value)).toEqual(["t-2"]);
-        expect(templateOptions(templates, "order", null, "Обраний")).toHaveLength(1);
+        expect(templateOptions(templates, { ...existing, templateId: "t-2" }, "Обраний")).toHaveLength(1);
+
+        expect(typeOfTemplate(templates, existing, "t-2")).toBe("memo");
+        expect(typeOfTemplate(templates, existing, "t-1")).toBe("order");
+        expect(typeOfTemplate(templates, null, "t-1")).toBeNull();
+    });
+
+    it("gives up a template of another type, and nothing else", () => {
+        const source: DocumentSource = { ...everything, kind: "template" };
+
+        expect(withType(source, "order", "order")).toBe(source);
+        expect(withType(source, "order", "memo")).toEqual({ ...source, templateId: "" });
+        const without = { ...source, templateId: "" };
+        expect(withType(without, null, "memo")).toBe(without);
     });
 });

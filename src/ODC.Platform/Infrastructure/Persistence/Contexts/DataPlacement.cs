@@ -6,6 +6,7 @@ using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
@@ -81,7 +82,8 @@ public static class DataPlacement
         typeof(OutboxMessage),
         typeof(InboxMessage),
         typeof(StorageReservation),
-        typeof(StorageSweepCursor));
+        typeof(StorageSweepCursor),
+        typeof(BackgroundJob));
 
     /// <summary>
     /// Gets the platform's entities of the master database whose rows the requests only read and add: the audit trail with its

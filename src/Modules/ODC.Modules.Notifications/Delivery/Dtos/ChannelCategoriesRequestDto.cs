@@ -11,12 +11,14 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Chats">New messages.</param>
 /// <param name="News">Answers under the news.</param>
 /// <param name="Requests">Requests to the support.</param>
+/// <param name="Exchange">The person's exports and imports made in the background.</param>
 public sealed record ChannelCategoriesRequestDto(
     [Display(Name = "Документи, що чекають на Вас"), Required] bool? DocumentsAction,
     [Display(Name = "Перебіг Ваших документів"), Required] bool? DocumentsProgress,
     [Display(Name = "Чати"), Required] bool? Chats,
     [Display(Name = "Відповіді в новинах"), Required] bool? News,
-    [Display(Name = "Звернення до підтримки"), Required] bool? Requests)
+    [Display(Name = "Звернення до підтримки"), Required] bool? Requests,
+    [Display(Name = "Файли та імпорт"), Required] bool? Exchange)
 {
     /// <summary>
     /// The modes the choice stands for.
@@ -29,6 +31,7 @@ public sealed record ChannelCategoriesRequestDto(
         [NotificationCategory.Chats] = ModeOf(Chats),
         [NotificationCategory.News] = ModeOf(News),
         [NotificationCategory.Requests] = ModeOf(Requests),
+        [NotificationCategory.Exchange] = ModeOf(Exchange),
     };
 
     /// <summary>

@@ -130,23 +130,7 @@
 }
 
 @media print {
-    /* A page of its own name: the other pages of the cabinet keep the margins of the printer. */
-    @page odc-paper {
-        size: A4;
-        margin: 15mm;
-    }
-
-    /* The dark theme leaves no dark margins round the sheet. */
-    :global(body):has(.paper) {
-        background: #fff;
-    }
-
-    .screenOnly {
-        display: none;
-    }
-
     .paper {
-        page: odc-paper;
         max-width: none;
         padding: 0;
         border: 0;

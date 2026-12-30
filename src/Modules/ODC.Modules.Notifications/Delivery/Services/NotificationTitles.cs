@@ -61,6 +61,11 @@ internal static class NotificationTitles
         NotificationKind.AppealToReturn => Texts.T("Поверніть звернення заявнику"),
         NotificationKind.AppealFirstReview => Texts.T("Перевірте, чи не треба переслати звернення"),
         NotificationKind.AppealExtensionNotice => Texts.T("Дайте відповідь або письмово повідомте про продовження"),
+        NotificationKind.ExportReady => Texts.T("Файл експорту готовий"),
+        NotificationKind.ExportFailed => Texts.T("Не вдалося підготувати файл експорту"),
+        NotificationKind.ImportReady => Texts.T("Файл перевірено: перегляньте звіт імпорту"),
+        NotificationKind.ImportFinished => Texts.T("Імпорт завершено"),
+        NotificationKind.ImportFailed => Texts.T("Імпорт не вдався"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };
@@ -76,6 +81,7 @@ internal static class NotificationTitles
         NotificationCategory.Chats => Texts.T("Чати"),
         NotificationCategory.News => Texts.T("Відповіді в новинах"),
         NotificationCategory.Requests => Texts.T("Звернення до підтримки"),
+        NotificationCategory.Exchange => Texts.T("Файли та імпорт"),
         _ => Texts.T("Перебіг Ваших документів"),
     };
 }

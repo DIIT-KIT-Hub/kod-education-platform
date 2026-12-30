@@ -10,7 +10,9 @@ import {
     ClipboardPen,
     ClipboardX,
     FileCheck2,
+    FileDown,
     FileText,
+    FileUp,
     FileX2,
     Forward,
     LifeBuoy,
@@ -73,6 +75,11 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     AppealToReturn: Undo2,
     AppealFirstReview: Forward,
     AppealExtensionNotice: CalendarClock,
+    ExportReady: FileDown,
+    ExportFailed: FileX2,
+    ImportReady: FileUp,
+    ImportFinished: FileCheck2,
+    ImportFailed: FileX2,
 };
 
 /**
@@ -106,6 +113,11 @@ const titles = {
     DocumentToSeal: msg`Документ очікує на печатку організації`,
     AppealAssigned: msg`Вам призначено звернення громадянина`,
     AppealOverdue: msg`Строк минув: звернення громадянина без відповіді`,
+    ExportReady: msg`Файл експорту готовий`,
+    ExportFailed: msg`Не вдалося підготувати файл експорту`,
+    ImportReady: msg`Файл перевірено: перегляньте звіт імпорту`,
+    ImportFinished: msg`Імпорт завершено`,
+    ImportFailed: msg`Імпорт не вдався`,
 } as const;
 
 /**

@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { RegisterFormat } from "@/shared/api/schema";
-import { downloadAnswer } from "@/shared/lib/download";
+import type { ReportFormat } from "@/shared/api/schema";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
 
 /**
@@ -113,10 +113,10 @@ export const filterUnitsQuery = queryOptions({
  * Exports what the register shows (every page of it) to a file and saves it.
  * @param filters The filters and the sorting.
  * @param format The format.
- * @returns The name the file was saved under.
+ * @returns How the export ended.
  */
-export function exportDocuments(filters: DocumentFilters, format: RegisterFormat): Promise<string> {
-    return downloadAnswer(
+export function exportDocuments(filters: DocumentFilters, format: ReportFormat): Promise<ExportOutcome> {
+    return receiveExport(
         api.POST("/api/v1/document-exports", {
             body: {
                 format,
@@ -141,6 +141,7 @@ export function exportDocuments(filters: DocumentFilters, format: RegisterFormat
                 sortBy: filters.sortBy,
                 descending: filters.descending,
             },
+            headers: inBackground,
             parseAs: "blob",
         }),
         `documents.${format.toLowerCase()}`,

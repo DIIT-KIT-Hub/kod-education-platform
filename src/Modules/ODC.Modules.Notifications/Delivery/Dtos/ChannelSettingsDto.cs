@@ -10,6 +10,7 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Chats">New messages.</param>
 /// <param name="News">Answers under the news.</param>
 /// <param name="Requests">Requests to the support.</param>
+/// <param name="Exchange">The person's exports and imports made in the background.</param>
 public sealed record ChannelSettingsDto(
     bool Available,
     bool Connected,
@@ -17,4 +18,5 @@ public sealed record ChannelSettingsDto(
     bool DocumentsProgress,
     bool Chats,
     bool News,
-    bool Requests);
+    bool Requests,
+    bool Exchange);

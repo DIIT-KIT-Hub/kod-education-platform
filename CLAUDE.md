@@ -220,15 +220,16 @@ src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected
                         translations), Modules (IModule, ModuleCatalog, IModuleSeed), Infrastructure (EF Core +
                         PostgreSQL: MasterDbContext, OrganizationDbContext, DataPlacement, MemberSync, seeding; tenancy,
                         Identity + JWT, e-mail outbox, file/media storage (libvips → AVIF), sanitizer, audit, the
-                        transactional outbox, the broker's and the processing service's clients). Knows no module.
+                        transactional outbox, background jobs, the report service and its PDF writer, the broker's and
+                        the processing service's clients). Knows no module.
 src/ODC.Processing.Core  The leaf library the cabinet and the processing service share: encoding (libvips), the launch
-                        of the converter and of other programs, lanes, protocol, limits, the pinned authority.
-                        References nothing of the cabinet.
+                        of the converter and of other programs, reading tables (XLSX, CSV), lanes, protocol, limits,
+                        the pinned authority. References nothing of the cabinet.
 src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
                         activation, profile), Documents (documents, signatures, signing relay, trust list, home page,
                         packages, registration, resolutions, acquaintance, cases, contracts, counterparties, templates),
                         Communication (chats, news + discussion, requests, news images), Notifications (in the
-                        cabinet, by e-mail, push and Telegram), Integrations (API keys, webhooks, MCP). The root holds
+                        cabinet, by e-mail, push and Telegram), Integrations (API keys, webhooks, MCP, the jobs' addresses). The root holds
                         <Module>Module.cs, feature folders (the main one too: Documents/Documents) and PublicApi/ (the
                         implementations of its contracts). References the platform and contracts.
 src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind: Dtos/, Events/ (integration
@@ -236,7 +237,7 @@ src/Modules/ODC.Modules.<Module>.Contracts   What other modules may use, by kind
 src/ODC.Web             The host: Program, Hosting (DI, pipeline), Logging, Spa, Realtime (SignalR hub),
                         Composition (ApplicationModules), the migrations of both databases.
 src/ODC.Client          React SPA at / (see "React client").
-services/processing     The processing service: images, .docx files and the text of scans in a process of its own (its
+services/processing     The processing service: images, .docx files, scans and tables in a process of its own (its
                         own solution).
 deploy/container        The cabinet in one container for a trial (its image is the stack's too); deploy/stack: the
                         Compose stack of web, worker, processing, PostgreSQL, RabbitMQ, Valkey, nginx, scanner and logs.
@@ -364,8 +365,10 @@ One process that does everything is the default and stays supported; everything 
 - **The processing service** (`services/processing`, its own guide there; `Processing:*`): with `Processing:Url` set
   images are encoded and .docx files converted there, over HTTP/2 with mutual TLS on port 8443: `POST /v1/images`,
   `POST /v1/conversions/docx-to-pdf`, `POST /v1/recognitions` (the text of a scan, asked by the worker: "Search in the
-  texts"), `GET /health/live`. Its callers are `RemoteImageProcessor` (`IImageProcessor`), `RemoteDocumentConverter`
-  (`IDocumentConverter`) and `RemoteTextRecognizer` (`ITextRecognizer`), through `ProcessingClient`. One that does not answer, or answers
+  texts"), `POST /v1/workbooks` (the rows of an XLSX or CSV file, only for `Workbooks:AllowedClients` when set),
+  `GET /health/live`. Its callers are `RemoteImageProcessor` (`IImageProcessor`), `RemoteDocumentConverter`
+  (`IDocumentConverter`), `RemoteTextRecognizer` (`ITextRecognizer`) and `RemoteTableReader` (`ITableReader`), through
+  `ProcessingClient`. One that does not answer, or answers
   what the cabinet does not accept, is 503 `processing_unavailable` and never a fall back to this process; the readiness
   is degraded. **A new consumer of strangers' bytes goes there, not into the cabinet's process**: a parser with a bug
   then meets no database, no key and no way out. Size, type, signature, quota and the malware scan stay in the cabinet
@@ -389,6 +392,37 @@ One process that does everything is the default and stays supported; everything 
   its own (`edge`, one that only publishes a port, a companion's) lets nothing leave its bridge; an `apply` first finishes
   one that was cut off, so rules in force never go before the new ones stand; `check` also fails while a rule stands
   before the stack's (W4A-03, W4A-06, W4A-07).
+
+### Reports, exports and imports
+
+ADR 0012. **Two kinds of files**: the cabinet's own (lists, sheets, protocols, import templates, the inventory of a case
+archive) are written only by the report service; organizations' documents (and what `Composition` makes) never pass
+through it.
+
+- **The report service** (`Infrastructure/Reporting`, `IReportWriter`): a `ReportTable` as XLSX, CSV or PDF, a
+  `ReportPaper` as PDF (the writer and the embedded Manrope are `Infrastructure/Pdf`; no browser). The house style has no
+  parameter that turns it off: never write such a file another way (`ReportingBoundaryTests`). `ReportLane` bounds the
+  writing (503 `report_busy`). A search shows in a file only that there was one.
+- **A new export**: a query returning `DownloadableFile` that asks `ReportLimits` for its rows (10 000 at once, 2 000 of a
+  PDF, 50 000 in the background; beyond them `export_too_large`), an endpoint that answers through `IReportDesk`
+  (with `Prefer: respond-async` a too large one becomes 202 and a job; never for an API key or a guest), and
+  `AddReportJob<TQuery>(kind, version)`. A change of the query's shape takes a new version (else queued ones run as before;
+  `job_outdated` for another).
+- **A new import**: an `IImportJob` (permission, step-up, size, extensions; `RunAsync(input, apply)` answering problems
+  per row) registered with `AddImportJob<TImport>`. It saves all at once and bears a second run. `POST /api/v1/imports/{kind}`
+  checks size, extension, signature, quota and malware and stores the file encrypted; the worker only checks it, the person
+  confirms a report without problems, the worker runs it again to save. Kinds: `people.users`, `documents.counterparties`.
+- **Tables of strangers** are read by `ITableReader` alone (the processing service when `Processing:Url` is set): no
+  formula is evaluated, hidden data refuses the file, limits of size, rows, columns, characters and time.
+- **Jobs** (`Infrastructure/Jobs`, table `background_jobs` of the organization; addresses `/api/v1/jobs`, module
+  Integrations `Exchange/`): the worker claims rows (`SKIP LOCKED`, a lease; signal `job.due`), runs one export and one
+  import of an organization at a time and pauses in maintenance. **The row is no authority**: the order, the
+  confirmation and the result are sealed with Data Protection and compared before anything runs; the work runs through
+  the usual pipeline as the person (`OrganizationScopes.RunAsPersonAsync`, banned elsewhere) only while their security
+  stamp stands; rights that change between making and saving, or before a download (409 `job_rights_changed`), fail it.
+  Only the owner sees a job. Limits `Jobs:*`, `Storage:Quotas:Jobs*`, `RateLimits:Exchange`; prepared files live 72 h, an
+  import's source 24 h, rows 30 days; **backups leave jobs and their files out**; erasing a person or an appeal's
+  applicant expires the organization's prepared files. Metrics `odc.jobs.finished`, `odc.reports.written`.
 
 ### Maintenance mode
 
@@ -817,8 +851,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   the status word.
 - **Room for files** (audit RATE-01, `Infrastructure/Files`): `StorageQuota` reserves the bytes of a chat, request or
   document file under an advisory lock (`storage_reservations` of the database that keeps the rows; an hour at most)
-  before they are stored, within `Storage:Quotas:*` per person and per organization (409 `storage_quota`; a holder of
-  `administration.all` is never refused). Below `Storage:AttachmentReserveMegabytes` of free space `AttachmentStore`
+  before they are stored (the files of jobs too: `Jobs*`), within `Storage:Quotas:*` per person and per organization (409
+  `storage_quota`; a holder of `administration.all` is never refused). Below `Storage:AttachmentReserveMegabytes` of free space `AttachmentStore`
   answers 503 `storage_low`, while documents and signatures still use the reserve.
 - **Files nobody names** (`Infrastructure/Files`): one mechanism sweeps the whole storage. `StoredFileOrphanService` (the worker, at
   the start and every 6 h) walks every category of the private files, the platform's by the master and each ready
@@ -1255,6 +1289,10 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `GET /api/v1/profile/sessions` lists the person's families that stand, never a key or a token;
   `DELETE …/{id}` (`[RequiresStepUp]`) ends another one (404 for anybody else's, 400 `current_session` for this one),
   audited as `auth.session-revoked` in the transaction of the deletion.
+  **A new device puts nobody out** (`FreshSignIns`, `Authentication:Session:FreshDevicePeriod`, a day): a sign-in on a device the
+  account first used less than that ago ends no other one of an earlier device (403 `fresh_sign_in`) — one, all, by a new
+  password or authenticator, or an administrator's own on their card. The device cookie keeps the first sign-in's moment
+  (`KnownDevices.SinceOf`), the family has it as `DeviceSince`. Whatever ends other sign-ins of one's own asks it first.
   **No session outlives an administrator's change** (review R1-Z01: a request that read the account again after a reset
   took its new stamp for its own). A new sign-in: `RefreshTokenStore.CreateAsync` begins the family only while the
   account still has the stamp the sign-in was made under, is active and has a password — checked with the row locked
@@ -1612,11 +1650,11 @@ when it was never activated, else the notice of the reset with its button; its w
   (both storages write through a temporary name).
 - **Uploads and input**: the first bytes of every document, chat and request file must match its extension
   (`FileSignatures`, 400 `file_content_mismatch`); the name of a file is kept through `Guard.FileName` — no path, control
-  character or mark of the text's direction (U+202E made a .docx read as a .pdf: security test S10-04); an XLSX import is checked before anything opens it
-  (`WorkbookGuard`: parts, unpacked size, compression ratio) and read as a stream by `WorkbookReader`, never by ClosedXML,
-  which evaluates formulas and walks the whole range of a link or an array formula (audit WEB-01): a cell with a formula is
-  refused by its address, at most 10 001 × 100 cells, a deadline, and `SpreadsheetLane` reads a few files of the server at
-  once (503 `import_busy` after 10 s). CSV export quotes every field and neutralizes formulas after any separator
+  character or mark of the text's direction (U+202E made a .docx read as a .pdf: security test S10-04); a table to import is read by `ITableReader` (`ODC.Processing.Core/Workbooks`): an
+  XLSX is checked before anything opens it (`WorkbookGuard`: parts, unpacked size, compression ratio) and read as a stream,
+  never by ClosedXML, which evaluates formulas and walks the whole range of a link or an array formula (audit WEB-01): a
+  cell with a formula is refused by its address, at most 10 001 × 100 cells, a deadline, a few files at once (503
+  `import_busy`). CSV export quotes every field and neutralizes formulas after any separator
   except plain phone numbers (WEB-05); Markdown renders without raw HTML or generic attributes and through the sanitizer,
   which tells a link of the cabinet from another site's by the address resolved as a browser does it (`//host`, `/\host`: WEB-06).
   `ApiEndpoints.MapModules` holds every bound request to the annotations of its contract (`RequestContracts`, 400
@@ -1806,7 +1844,7 @@ when it was never activated, else the notice of the reset with its button; its w
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
   every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03) — a chat message only for the chat's audience of that moment (`ICommunicationFacts.GetChatQuotationAsync`: `ChatAudience`), while whoever was taken out of the chat since keeps no quotation (review R4-D01); a suspended organization keeps its quotations as they were (a risk that remains: `docs/threat-model.md`); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Seals, contracts, rounds, resolutions, appeals, an annulment and steps taken over or left unfilled have kinds of their own too
-  (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `Appeal*`, `DocumentAnnulled`, `DocumentTaskDone`, `DocumentStepUnfilled`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
+  (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `Appeal*`, `DocumentAnnulled`, `DocumentTaskDone`, `DocumentStepUnfilled`). A job that took longer than `Jobs:NoticeAfter` notifies its owner (`Export*`, `Import*`; category `Exchange`, at once by default; link `/exchange/{id}`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -2175,8 +2213,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   number it is in another organization (review R2-V02), and nobody occupies another person's number: the owner's
   confirmation binds it. `ix_users_tax_number` only indexes the numbers. The import counts what its accounts that
   work elsewhere hold everywhere in one pass (`IAccountPermissions.GetCompleteUnionsAsync`: one read per organization,
-  review R2-Q06). The import (and its trial run)
-  is limited per person (rate limit `user-imports`, `RateLimits:UserImports`, 20 an hour). The demo accounts are seeded with numbers (the director 1234567899) and their addresses counted as proven (they get a
+  review R2-Q06). The import is a background job
+  (check, then confirm), limited by `RateLimits:Exchange` and `Jobs:*`. The demo accounts are seeded with numbers (the director 1234567899) and their addresses counted as proven (they get a
   password from the settings instead of the activation). ECDSA/RSA with SHA-2 are verified
   by .NET with the chain to the CA certificates of the trust list (`QualifiedCertificateTrust`: only CA certificates of
   the bundle are anchors, plus `Signing:AdditionalTrustAnchors`; `CertificateStatus` when `Signing:CheckRevocation`: an OCSP request of our own per signature — only the good state of a certificate the trust list holds byte for byte, an authority's or a time-stamping service's, is remembered for an hour (`CertificateStatus.ListedKept`, review R3-C06) —, its nonce and age checked, a CRL of the last day only without an OCSP server — .NET on Linux took a cached CRL first, audit SIG-05 —; outside Development the start refuses extra anchors or no revocation check, `SigningSettings`; a downloaded
@@ -2623,8 +2661,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   sees it by a unit or an organization everything, a participant or a guest only from their `AdmittedAt`. `DocumentRegister`
   alone filters and sorts the register (it honours the version sent, so a filter tells nothing of a correction; `exclude`
   leaves out up to 50 documents, as the pickers do with the one they are opened from); a guest
-  filters by days alone and exports nothing. The export (`POST /api/v1/document-exports`, at most 10 000 rows, formulas
-  neutralized) is audited with its filters, of a search only that there was one. The history is worked out from the document
+  filters by days alone and exports nothing. The export (`POST /api/v1/document-exports`, formulas neutralized; its limits
+  are `ReportLimits`) is audited with its filters, of a search only that there was one. The history is worked out from the document
   and its audit entries (`HistoryTimeline.Actions`, and the approvals and acknowledgements that stand on the route; a participant is told only the
   sending, the signatures and other decisions, the refusals and the end — of a signed route and an approved one alike). Who opened a document is shown to its author and whoever manages it; a download is audited once an hour per person
   and kind of file, and a record that fails never spoils it. Comments are plain text, taken while a document is in signing,

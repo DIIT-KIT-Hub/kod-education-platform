@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Jobs;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Databases;
 
@@ -82,9 +83,15 @@ internal static class BackupFolder
             IEnumerable<string> files = Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories) : [];
             foreach (var file in files.Where(static file => !file.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)))
             {
+                var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
+                if (JobFileReferences.IsOwn(name))
+                {
+                    continue;
+                }
+
                 try
                 {
-                    await archive.CreateEntryFromFileAsync(file, Path.GetRelativePath(folder, file).Replace('\\', '/'), CompressionLevel.NoCompression, cancellationToken);
+                    await archive.CreateEntryFromFileAsync(file, name, CompressionLevel.NoCompression, cancellationToken);
                 }
                 catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
                 {
@@ -98,7 +105,7 @@ internal static class BackupFolder
 
     /// <summary>
     /// Packs the files of an owner out of an object storage, as <see cref="PackAsync"/> packs a folder: the same names and
-    /// bytes, so either store restores the backup of the other. Each object is brought whole into a file beside the archive
+    /// bytes, so either store restores the backup of the other (the files of the jobs are left out of both). Each object is brought whole into a file beside the archive
     /// before its entry begins, so one deleted meanwhile leaves no half of an entry.
     /// </summary>
     /// <param name="objects">The object storage.</param>
@@ -115,7 +122,7 @@ internal static class BackupFolder
         {
             await foreach (var file in objects.ListAsync(prefix, cancellationToken))
             {
-                if (BlobNames.IsTemporary(file.Name) || !await objects.DownloadAsync(file.Name, part, cancellationToken))
+                if (BlobNames.IsTemporary(file.Name) || JobFileReferences.IsOwn(file.Name[prefix.Length..]) || !await objects.DownloadAsync(file.Name, part, cancellationToken))
                 {
                     continue;
                 }

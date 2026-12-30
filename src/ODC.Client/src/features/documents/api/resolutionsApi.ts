@@ -3,14 +3,14 @@ import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type {
-    RegisterFormat,
+    ReportFormat,
     ResolutionListScope,
     ResolutionListState,
     ResolutionPersonDto,
     ResolutionReportRequestDto,
     ResolutionRequestDto,
 } from "@/shared/api/schema";
-import { downloadAnswer } from "@/shared/lib/download";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 
 /** The longest text of a resolution (matches Resolution.TextMaxLength). */
@@ -195,12 +195,13 @@ export function resolutionPeopleQuery(term: string) {
  * Exports a list of resolutions (every page of it) to a file and saves it.
  * @param filters The filters.
  * @param format The format.
- * @returns The name the file was saved under.
+ * @returns How the export ended.
  */
-export function exportResolutions(filters: ResolutionFilters, format: RegisterFormat): Promise<string> {
-    return downloadAnswer(
+export function exportResolutions(filters: ResolutionFilters, format: ReportFormat): Promise<ExportOutcome> {
+    return receiveExport(
         api.POST("/api/v1/resolutions/exports", {
             body: { format, scope: filters.scope, state: filters.state, search: filters.search },
+            headers: inBackground,
             parseAs: "blob",
         }),
         `resolutions.${format.toLowerCase()}`,

@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { captureDownloads } from "@/test/downloads";
 import type { Schemas } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { renderPage } from "@/test/render";
 import { file, mockApi } from "@/test/server";
 import { AppealReportPage } from "./AppealReportPage";
@@ -42,7 +43,7 @@ describe("AppealReportPage", () => {
         expect(within(screen.getByRole("table", { name: "Вид звернення" })).getByText("Скарга")).toBeInTheDocument();
         expect(calls[0]?.query.get("from")).toBe("2026-01-01");
 
-        await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
         await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["appeals-2026.xlsx"]));
         expect(exported[0]?.body).toEqual({ format: "Xlsx", from: "2026-01-01", to: "2026-06-30" });
     });
@@ -83,7 +84,7 @@ describe("AppealReportPage", () => {
         const period = within(screen.getByRole("group", { name: "Період звіту" }));
         expect(period.getByRole("textbox", { name: "Перший день" })).toHaveAccessibleDescription(/^Оберіть період до п'яти років/);
         expect(period.getByRole("textbox", { name: "Останній день" })).toBeInvalid();
-        expect(screen.queryByRole("button", { name: "Експорт XLSX" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Експорт" })).not.toBeInTheDocument();
         expect(calls).toHaveLength(0);
     });
 });

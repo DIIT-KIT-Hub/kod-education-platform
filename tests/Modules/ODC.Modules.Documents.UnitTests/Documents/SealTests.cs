@@ -9,7 +9,6 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
 using ODC.Modules.Documents.Documents.Seals.Queries.ListSealUsers;
 using ODC.Modules.Documents.Documents.Seals.Queries.ListSealUses;
@@ -19,6 +18,7 @@ using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerificati
 using ODC.Modules.Documents.Documents.Verification.Services;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Organization;
 using ODC.Platform.Shared.Domain.Users;
@@ -290,7 +290,7 @@ public sealed class SealTests(PostgresDatabase database) : DocumentCardTestBase(
         var id = await SendAsync(RouteOf.Stage((keeper.Id, ParticipantRole.Seal)));
         (await SignAsync(keeper, id)).Ok();
 
-        var file = (await Member(keeper).SendAsync(new ExportSealUsesQuery(RegisterFormat.Csv, null, null, keeper.Id))).Ok();
+        var file = (await Member(keeper).SendAsync(new ExportSealUsesQuery(ReportFormat.Csv, null, null, keeper.Id))).Ok();
         await using var content = file.Content;
         using var reader = new StreamReader(content, Encoding.UTF8);
         var text = await reader.ReadToEndAsync(Token);

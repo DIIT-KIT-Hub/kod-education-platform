@@ -21,6 +21,41 @@ public static class ProcessingOutcomes
     public const string Failed = "failed";
 
     /// <summary>
+    /// The upload is no table of its kind, or a damaged one (422).
+    /// </summary>
+    public const string NotATable = "not-a-table";
+
+    /// <summary>
+    /// The table holds or unpacks into too much, or took too long (422).
+    /// </summary>
+    public const string TableTooLarge = "table-too-large";
+
+    /// <summary>
+    /// A cell of the table lies beyond the rows and columns asked for (422).
+    /// </summary>
+    public const string TableTooWide = "table-too-wide";
+
+    /// <summary>
+    /// The table has more lines than asked for (422).
+    /// </summary>
+    public const string TooManyRows = "too-many-rows";
+
+    /// <summary>
+    /// A cell holds a formula, which <see cref="ProcessingHeaders.Cell"/> names (422).
+    /// </summary>
+    public const string Formula = "formula";
+
+    /// <summary>
+    /// The sheet to read is hidden and holds data (422).
+    /// </summary>
+    public const string HiddenSheet = "hidden-sheet";
+
+    /// <summary>
+    /// A hidden row or column holds data (422).
+    /// </summary>
+    public const string HiddenCells = "hidden-cells";
+
+    /// <summary>
     /// The lane is full, or the program is not ready (503 with <c>Retry-After</c>): the same upload may be sent later.
     /// </summary>
     public const string Busy = "busy";

@@ -1,10 +1,8 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Platform.Endpoints;
-using ODC.Platform.Messaging;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Security;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
-using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 
@@ -21,19 +19,23 @@ internal sealed class ExportAcquaintanceEndpoint : IEndpoint
             .WorksWhileReadOnly("a read: an export");
 
     /// <summary>
-    /// Writes the sheet of a round to an XLSX or CSV file.
+    /// Writes the people of a round to a file. A longer list than a file takes at once (10 000
+    /// rows, 2 000 of a PDF) answers 400 <c>export_too_large</c>, or, when the request allows it with
+    /// <c>Prefer: respond-async</c>, 202 with the job that makes the file.
     /// </summary>
     /// <param name="id">The document.</param>
     /// <param name="roundId">The round.</param>
     /// <param name="body">The format and the filters.</param>
-    /// <param name="handler">The handler.</param>
+    /// <param name="desk">Answers with the file or its job.</param>
+    /// <param name="context">The request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The file.</returns>
-    private static async Task<Results<FileStreamHttpResult, ProblemHttpResult>> HandleAsync(
+    /// <returns>The file, or the job that makes it.</returns>
+    private static Task<Results<FileStreamHttpResult, Accepted<JobDto>, ProblemHttpResult>> HandleAsync(
         Guid id,
         Guid roundId,
         AcquaintanceExportRequestDto body,
-        IRequestHandler<ExportAcquaintanceQuery, Result<DownloadableFile>> handler,
+        IReportDesk desk,
+        HttpContext context,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new ExportAcquaintanceQuery(id, roundId, body.Format!.Value, body.UnitId, body.State), cancellationToken)).ToFile();
+        => desk.AnswerAsync(new ExportAcquaintanceQuery(id, roundId, body.Format!.Value, body.UnitId, body.State), context, cancellationToken);
 }

@@ -434,9 +434,11 @@ services:
       Tls__CertificatePath: /etc/odc/tls.crt
       Tls__KeyPath: /etc/odc/tls.key
       Tls__ClientAuthorityPath: /etc/odc/ca.crt
-      # The web process sends images and .docx files, the worker the scans whose text it indexes.
+      # The web process sends images and .docx files, the worker the scans whose text it indexes and the tables of the imports.
       Tls__AllowedClients__0: odc-web
       Tls__AllowedClients__1: odc-worker
+      # Strangers' tables are read for the imports, which the worker does: nobody else has one to send.
+      Workbooks__AllowedClients__0: odc-worker
       Logs__FilePath: /var/log/odc/processing-.log
     secrets:
       - source: processing_key

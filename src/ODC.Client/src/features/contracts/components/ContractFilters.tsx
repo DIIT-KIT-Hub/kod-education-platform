@@ -5,14 +5,14 @@ import type { UserLookupItemDto } from "@/shared/api/schema";
 import { contractPeopleQuery, contractUnitsQuery } from "@/shared/contracts/contractsApi";
 import { contractCurrencies, formatMoney, parseAmount } from "@/shared/contracts/contractTerms";
 import { disagreementFilterNames } from "@/shared/contracts/disagreements";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { Field } from "@/shared/ui/Field";
 import { FilterBar, FilterGroup } from "@/shared/ui/FilterBar";
 import { PersonSearch } from "@/shared/ui/PersonSearch";
 import { Select } from "@/shared/ui/Select";
 import { TextInput } from "@/shared/ui/TextInput";
-import { filterCounterpartyQuery, type ContractFilters as Filters } from "@/features/contracts/api/contractsRegisterApi";
-import { ContractExport } from "./ContractExport";
+import { exportContracts, filterCounterpartyQuery, type ContractFilters as Filters } from "@/features/contracts/api/contractsRegisterApi";
 import { DisagreementFilter } from "./DisagreementFilter";
 import { CounterpartyFilter } from "./CounterpartyFilter";
 
@@ -80,7 +80,7 @@ export function ContractFilters({ search, quick, filters, responsibleName, filte
         <FilterBar
             search={search}
             quick={quick}
-            actions={<ContractExport filters={filters} />}
+            actions={<ExportButton run={(format) => exportContracts(filters, format)} />}
             applied={applied}
             filtered={filtered}
             onReset={onReset}

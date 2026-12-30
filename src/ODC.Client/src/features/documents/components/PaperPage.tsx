@@ -1,14 +1,19 @@
 import { useLingui } from "@lingui/react/macro";
-import { ArrowLeft, FileX, Printer } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, Download, FileX, Printer } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { isRefusal } from "@/shared/api/loadErrors";
+import { apiUrl } from "@/shared/api/organization";
+import { describeError } from "@/shared/api/problem";
+import { openPrintable } from "@/shared/exchange/print";
 import { numberLabel } from "@/shared/i18n/display";
 import { formatDateTime } from "@/shared/i18n/format";
+import { downloadFile } from "@/shared/lib/download";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
 import { Card } from "@/shared/ui/Card";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { PageHeader } from "@/shared/ui/PageHeader";
+import { toast } from "@/shared/ui/Toast";
 import styles from "./PaperPage.module.css";
 
 /**
@@ -21,6 +26,8 @@ export interface PaperPageProps {
     readonly number: string | null;
     /** What the paper is («Аркуш підписів»). */
     readonly title: string;
+    /** The address of the same paper as a PDF of the server (`/api/v1/documents/{id}/sheet.pdf`). */
+    readonly pdf: string;
     /** The organization the document belongs to. */
     readonly organization: string | undefined;
     /** A line under the title on the paper. */
@@ -32,28 +39,26 @@ export interface PaperPageProps {
 }
 
 /**
- * A page made for paper: the sheet as it will be printed, with the print button above it. Printing leaves the sheet alone.
+ * A page made for paper: the sheet on the screen, and above it the ways to take it as the server's PDF or to print that PDF.
+ * The browser's own printing of the page leaves the sheet alone too.
  * @param props The props.
  * @returns The page.
  */
-export function PaperPage({ documentId, number, title, organization, lead, tools, children }: PaperPageProps) {
+export function PaperPage({ documentId, number, title, pdf, organization, lead, tools, children }: PaperPageProps) {
     const { t } = useLingui();
     return (
         <div className={layout.stackLg}>
-            <div className={[styles.screenOnly, layout.stackLg].join(" ")}>
+            <div className={layout.stackLg} data-screen-only="">
                 <PageHeader
                     title={title}
+                    subtitle={t`«Друкувати» відкриває готовий PDF у новій вкладці: надрукуйте його звідти.`}
                     documentTitle={`${title} ${t(numberLabel(number))}`}
                     breadcrumbs={[
                         { text: t`Документи`, to: "/documents" },
                         { text: t(numberLabel(number)), to: `/documents/${documentId}` },
                         { text: title },
                     ]}
-                    actions={
-                        <Button icon={Printer} onClick={() => window.print()}>
-                            {t`Друкувати`}
-                        </Button>
-                    }
+                    actions={<PaperActions pdf={pdf} title={title} />}
                 />
                 {tools}
             </div>
@@ -66,6 +71,53 @@ export function PaperPage({ documentId, number, title, organization, lead, tools
                 {children}
             </article>
         </div>
+    );
+}
+
+/**
+ * Props of {@link PaperActions}.
+ */
+interface PaperActionsProps {
+    /** The address of the PDF. */
+    readonly pdf: string;
+    /** What the paper is: the file is called so when the server gives no name. */
+    readonly title: string;
+}
+
+/**
+ * The PDF of the paper: saved, or opened in a new tab, where the browser prints a finished file without the address of the
+ * site and without empty sheets.
+ * @param props The props.
+ * @returns The buttons.
+ */
+function PaperActions({ pdf, title }: PaperActionsProps) {
+    const { t } = useLingui();
+    const [busy, setBusy] = useState(false);
+
+    /**
+     * Saves the PDF.
+     */
+    async function save(): Promise<void> {
+        setBusy(true);
+        try {
+            const name = await downloadFile(apiUrl(pdf), `${title}.pdf`);
+            toast(t`Файл ${name} завантажено.`);
+        } catch (failure) {
+            toast(describeError(failure, t`Не вдалося завантажити файл. Спробуйте ще раз.`), { tone: "error" });
+        }
+
+        setBusy(false);
+    }
+
+    return (
+        <>
+            <Button icon={Download} busy={busy} onClick={() => void save()}>
+                {t`Завантажити PDF`}
+            </Button>
+            <Button variant="secondary" icon={Printer} onClick={() => openPrintable(pdf)}>
+                {t`Друкувати`}
+            </Button>
+        </>
     );
 }
 

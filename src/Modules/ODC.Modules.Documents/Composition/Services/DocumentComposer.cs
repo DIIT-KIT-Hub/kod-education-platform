@@ -6,6 +6,7 @@ using ODC.Modules.Documents.DocumentTypes.Persistence;
 using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Modules.Documents.Templates.Persistence;
 using ODC.Modules.Documents.Templates.Services;
+using ODC.Platform.Infrastructure.Pdf;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;

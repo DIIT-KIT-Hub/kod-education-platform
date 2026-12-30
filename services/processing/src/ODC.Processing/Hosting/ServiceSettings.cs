@@ -10,8 +10,9 @@ namespace ODC.Processing.Hosting;
 /// <param name="Images">The encoding of images.</param>
 /// <param name="Conversion">The conversion of documents.</param>
 /// <param name="Recognition">The reading of scans.</param>
+/// <param name="Workbooks">The reading of tables.</param>
 /// <param name="Logs">The log.</param>
-internal sealed record ServiceSettings(TlsOptions Tls, ImageOptions Images, ConversionOptions Conversion, RecognitionOptions Recognition, LogOptions Logs)
+internal sealed record ServiceSettings(TlsOptions Tls, ImageOptions Images, ConversionOptions Conversion, RecognitionOptions Recognition, WorkbookOptions Workbooks, LogOptions Logs)
 {
     /// <summary>
     /// Reads the settings.
@@ -25,6 +26,7 @@ internal sealed record ServiceSettings(TlsOptions Tls, ImageOptions Images, Conv
             Read<ImageOptions>(configuration, ImageOptions.SectionName),
             Read<ConversionOptions>(configuration, ConversionOptions.SectionName),
             Read<RecognitionOptions>(configuration, RecognitionOptions.SectionName),
+            Read<WorkbookOptions>(configuration, WorkbookOptions.SectionName),
             Read<LogOptions>(configuration, LogOptions.SectionName));
 
     /// <summary>

@@ -8,6 +8,7 @@ M:ODC.Platform.Infrastructure.Persistence.Contexts.OrganizationDbContext.#ctor(M
 M:ODC.Platform.Infrastructure.Tenancy.Routing.OrganizationContext.Enter(ODC.Platform.Shared.Domain.Tenancy.Organization,ODC.Platform.Infrastructure.Tenancy.Routing.OrganizationAccess);Only the request pipeline (OrganizationMiddleware, OrganizationHubFilter) and the server's own scopes (OrganizationScopes) choose the organization of a unit of work
 P:ODC.Platform.Infrastructure.Files.StorageOptions.PrivateRoot;The private folder is reached only through the storages (IFileStorage, IMediaStorage): files are encrypted with the key of their owner
 M:ODC.Platform.Infrastructure.Files.StorageOptions.OrganizationFolder(System.String,System.Guid);The private folder is reached only through the storages (IFileStorage, IMediaStorage): files are encrypted with the key of their owner
+M:ODC.Platform.Infrastructure.Tenancy.Across.OrganizationScopes.RunAsPersonAsync``1(ODC.Platform.Shared.Domain.Tenancy.Organization,ODC.Platform.Infrastructure.Tenancy.Across.PersonalWork,System.Func{System.IServiceProvider,System.Threading.Tasks.Task{``0}},System.Threading.CancellationToken);Only the runner of the jobs (JobRunner, by a sealed order) and the desk that gives their files (JobDesk) act as a person without that person's request
 
 # The place of every background service (Hosting:Role; BackgroundWorkTests holds the table to the roles).
 

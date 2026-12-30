@@ -10,6 +10,7 @@ import {
     ClipboardList,
     FileText,
     FolderArchive,
+    FolderSync,
     Handshake,
     House,
     LifeBuoy,
@@ -40,6 +41,8 @@ export interface NavigationItem {
     readonly permissions: readonly string[];
     /** The duty that reveals the entry to somebody without any of these permissions. */
     readonly duty?: string;
+    /** Whether a guest of the organization does not see the entry, whatever they may do. */
+    readonly membersOnly?: boolean;
 }
 
 /**
@@ -168,6 +171,21 @@ const groups: readonly NavigationGroup[] = [
         items: [
             { to: "/structure", text: msg`Структура`, icon: Network, permissions: [Permissions.structureView] },
             {
+                to: "/exchange",
+                text: msg`Файли та імпорт`,
+                icon: FolderSync,
+                // Whoever exports or imports something: the documents, the appeals, the counterparties or the people.
+                permissions: [
+                    Permissions.documentsView,
+                    Permissions.appealsView,
+                    Permissions.appealsManage,
+                    Permissions.counterpartiesManage,
+                    Permissions.usersImport,
+                    Permissions.usersExport,
+                ],
+                membersOnly: true,
+            },
+            {
                 to: "/integrations",
                 text: msg`Інтеграції`,
                 icon: Webhook,
@@ -198,13 +216,15 @@ export function isCurrent(to: string, pathname: string): boolean {
  * The main menu of a user: only the entries their permissions or duties reveal and the sections that keep any.
  * @param user The signed-in user.
  * @param duties The work they have in the organization that no permission tells of (the start context lists it).
+ * @param isGuest Whether they are a guest of the organization.
  * @returns The menu.
  */
-export function navigationFor(user: CurrentUser, duties: string[] = []): Navigation {
+export function navigationFor(user: CurrentUser, duties: string[] = [], isGuest = false): Navigation {
     const allowed = (item: NavigationItem) =>
-        item.permissions.length === 0 ||
-        item.permissions.some((permission) => hasPermission(user, permission)) ||
-        (item.duty !== undefined && hasDuty({ duties }, item.duty));
+        !(isGuest && item.membersOnly === true) &&
+        (item.permissions.length === 0 ||
+            item.permissions.some((permission) => hasPermission(user, permission)) ||
+            (item.duty !== undefined && hasDuty({ duties }, item.duty)));
     const visible = groups.map((group) => ({ ...group, items: group.items.filter(allowed) })).filter((group) => group.items.length > 0);
     return { home, groups: visible, items: [home, ...visible.flatMap((group) => group.items)] };
 }

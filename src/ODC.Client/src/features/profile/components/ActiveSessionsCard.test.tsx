@@ -17,6 +17,8 @@ const current: Schemas["ActiveSessionDto"] = {
     expiresAt: "2026-12-23T10:00:00Z",
     absoluteExpiresAt: "2026-12-23T20:00:00Z",
     isDeviceBound: false,
+    canEnd: false,
+    freshUntil: null,
 };
 
 /** The sign-in of another browser. */
@@ -26,6 +28,7 @@ const other: Schemas["ActiveSessionDto"] = {
     isCurrent: false,
     userAgent: "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0",
     ipAddress: "198.51.100.7",
+    canEnd: true,
 };
 
 /**
@@ -49,6 +52,21 @@ describe("ActiveSessionsCard", () => {
         expect(within(mine).getByText(/192\.0\.2\.10/)).toBeInTheDocument();
         expect(within(mine).queryByRole("button")).not.toBeInTheDocument();
         expect(screen.getByText(/198\.51\.100\.7/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Завершити сеанс «Невідомий браузер»" })).toBeInTheDocument();
+    });
+
+    it("offers no end of an earlier session in a browser new to the account and says until when", async () => {
+        mockApi("get", "/api/v1/profile/sessions", [
+            { ...current, freshUntil: "2026-12-24T08:00:00Z" },
+            { ...other, canEnd: false },
+            { ...other, id: "s-3", userAgent: null },
+        ]);
+        renderPage(<ActiveSessionsCard />, { path: "/profile/security" });
+
+        const earlier = (await screen.findByText("Firefox, Linux")).closest("li") as HTMLElement;
+        expect(within(earlier).getByText("Захищено")).toBeInTheDocument();
+        expect(within(earlier).queryByRole("button")).not.toBeInTheDocument();
+        expect(screen.getByText(/можна буде після 24\.12\.2026, 10:00/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Завершити сеанс «Невідомий браузер»" })).toBeInTheDocument();
     });
 

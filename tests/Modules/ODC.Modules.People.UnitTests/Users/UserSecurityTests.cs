@@ -1,3 +1,5 @@
+using System.Text;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Identity.Auth.Activation.Domain;
@@ -14,9 +16,11 @@ using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.GetUserImportTemplate;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
+using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Results;
@@ -31,6 +35,21 @@ namespace ODC.Modules.People.UnitTests.Users;
 /// </summary>
 public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDisposable
 {
+    /// <summary>
+    /// The column of an exported file with the address.
+    /// </summary>
+    private const int Email = 0;
+
+    /// <summary>
+    /// The column with the code of the unit.
+    /// </summary>
+    private const int UnitCode = 5;
+
+    /// <summary>
+    /// The column with the state of the account.
+    /// </summary>
+    private const int Status = 8;
+
     /// <summary>
     /// The cabinet with organizations A (with subsidiary S) and B.
     /// </summary>
@@ -284,16 +303,15 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     [Fact]
     public async Task The_export_lists_only_the_people_and_positions_of_the_administrators_organizations()
     {
-        var file = (await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv))).Ok();
+        var file = (await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Csv))).Ok();
 
-        var (rows, format) = _world.Written!.Value;
-        Assert.Equal(SpreadsheetFormat.Csv, format);
-        Assert.DoesNotContain(rows, r => r.Email == _world.EmployeeB.Email || r.Email == _world.HelpDeskB.Email);
-        Assert.DoesNotContain(rows, static r => r.UnitCode == "B-PROJ");
-        Assert.Single(rows, r => r.Email == _world.Shared.Email);
-        Assert.Contains(rows, r => r.Email == _world.EmployeeA.Email && r.UnitCode == "A-HR" && r.Status == "активний");
+        var rows = await RowsOfAsync(file);
+        Assert.DoesNotContain(rows, r => r[Email] == _world.EmployeeB.Email || r[Email] == _world.HelpDeskB.Email);
+        Assert.DoesNotContain(rows, static r => r[UnitCode] == "B-PROJ");
+        Assert.Single(rows, r => r[Email] == _world.Shared.Email);
+        Assert.Contains(rows, r => r[Email] == _world.EmployeeA.Email && r[UnitCode] == "A-HR" && r[Status] == "активний");
         Assert.Matches(@"^users-\d{8}-\d{4}\.csv$", file.FileName);
-        Assert.Equal("text/csv", file.ContentType);
+        Assert.Equal("text/csv; charset=utf-8", file.ContentType);
         Assert.Equal([AuditActions.UsersExported], _audit.Actions());
     }
 
@@ -303,11 +321,39 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         _world.EmployeeA.SetActive(false);
         _world.Master.SaveChanges();
 
-        await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto { Search = "employee.a" }, SpreadsheetFormat.Xlsx));
+        var row = Assert.Single(await RowsOfAsync((await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto { Search = "employee.a" }, ReportFormat.Csv))).Ok()));
 
-        var row = Assert.Single(_world.Written!.Value.Rows);
-        Assert.Equal(_world.EmployeeA.Email, row.Email);
-        Assert.Equal("заблокований", row.Status);
+        Assert.Equal(_world.EmployeeA.Email, row[Email]);
+        Assert.Equal("заблокований", row[Status]);
+    }
+
+    [Fact]
+    public async Task The_workbook_names_its_filters_and_never_the_searched_text()
+    {
+        var filter = new UserFilterDto { Search = "employee.a", Status = UserStatusFilter.Active, UnitId = _world.AHr.Id };
+        var file = (await As(_world.HrA).SendAsync(new ExportUsersQuery(filter, ReportFormat.Xlsx))).Ok();
+
+        Assert.EndsWith(".xlsx", file.FileName, StringComparison.Ordinal);
+        await using var content = file.Content;
+        using var workbook = new XLWorkbook(content);
+        Assert.Equal(_world.EmployeeA.Email, workbook.Worksheet(1).Cell(2, 1).GetString());
+        var facts = workbook.Worksheet(2).RowsUsed().Where(static r => !r.Cell(1).IsEmpty()).ToDictionary(static r => r.Cell(1).GetString(), static r => r.Cell(2).GetString(), StringComparer.Ordinal);
+        Assert.Equal(("Активні", _world.AHr.Name, "Так"), (facts["Стан"], facts["Підрозділ"], facts["Пошук"]));
+        Assert.DoesNotContain(facts, static f => f.Value.Contains("employee.a", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task The_people_are_exported_as_a_pdf_too()
+    {
+        var file = (await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Pdf))).Ok();
+
+        Assert.Matches(@"^users-\d{8}-\d{4}\.pdf$", file.FileName);
+        Assert.Equal("application/pdf", file.ContentType);
+        Assert.Equal([AuditActions.UsersExported], _audit.Actions());
+        await using var content = file.Content;
+        var start = new byte[5];
+        await content.ReadExactlyAsync(start, TestContext.Current.CancellationToken);
+        Assert.Equal("%PDF-"u8.ToArray(), start);
     }
 
     [Fact]
@@ -315,45 +361,55 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     {
         var number = _world.EmployeeA.TaxNumber!;
 
-        var refused = await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
-        var invalid = await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, "1234567890"));
+        var refused = await As(_world.HrA).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Csv, number));
+        var invalid = await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Csv, "1234567890"));
 
         Assert.Equal(ErrorType.Forbidden, refused.Failure());
         Assert.Equal(ErrorType.Validation, invalid.Failure());
-        Assert.Null(_world.Written);
+        Assert.Empty(_audit.Actions());
 
-        await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv, number));
+        var rows = await RowsOfAsync((await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Csv, number))).Ok());
 
-        Assert.All(_world.Written!.Value.Rows, r => Assert.Equal(_world.EmployeeA.Email, r.Email));
-        Assert.NotEmpty(_world.Written.Value.Rows);
+        Assert.NotEmpty(rows);
+        Assert.All(rows, r => Assert.Equal(_world.EmployeeA.Email, r[Email]));
     }
 
     [Fact]
     public async Task A_cabinet_wide_export_includes_everyone()
     {
-        await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Xlsx));
+        var rows = await RowsOfAsync((await As(_world.Admin).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Csv))).Ok());
 
-        Assert.Contains(_world.Written!.Value.Rows, r => r.Email == _world.EmployeeB.Email);
+        Assert.Contains(rows, r => r[Email] == _world.EmployeeB.Email);
     }
 
     [Fact]
     public async Task Only_holders_of_the_export_permission_export()
     {
-        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new ExportUsersQuery(new UserFilterDto(), SpreadsheetFormat.Csv))).Failure());
-        Assert.Null(_world.Written);
+        Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new ExportUsersQuery(new UserFilterDto(), ReportFormat.Csv))).Failure());
+        Assert.Empty(_audit.Actions());
     }
 
     [Theory]
     [InlineData(SpreadsheetFormat.Xlsx, "users-import-template.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
-    [InlineData(SpreadsheetFormat.Csv, "users-import-template.csv", "text/csv")]
+    [InlineData(SpreadsheetFormat.Csv, "users-import-template.csv", "text/csv; charset=utf-8")]
     public async Task The_import_template_shows_sample_rows_in_the_chosen_format(SpreadsheetFormat format, string name, string type)
     {
         var file = (await As(_world.HrA).SendAsync(new GetUserImportTemplateQuery(format))).Ok();
 
         Assert.Equal(name, file.FileName);
         Assert.Equal(type, file.ContentType);
-        Assert.Equal(3, _world.Written!.Value.Rows.Count);
-        Assert.All(_world.Written.Value.Rows, static r => Assert.EndsWith("@example.com", r.Email, StringComparison.Ordinal));
+        if (format == SpreadsheetFormat.Csv)
+        {
+            var rows = await RowsOfAsync(file);
+            Assert.Equal(3, rows.Count);
+            Assert.All(rows, static r => Assert.EndsWith("@example.com", r[Email], StringComparison.Ordinal));
+            return;
+        }
+
+        await using var content = file.Content;
+        using var workbook = new XLWorkbook(content);
+        Assert.Equal(4, workbook.Worksheet(1).LastRowUsed()?.RowNumber());
+        Assert.Equal("Email", workbook.Worksheet(1).Cell(1, 1).GetString());
     }
 
     [Fact]
@@ -424,7 +480,7 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.Contains(outbox.Saves, static save => save.Changed.Contains(nameof(User.SecurityStamp)) && save.Notices == 1);
         var notice = Assert.Single(outbox.Stored());
         Assert.Equal((person.Email, "Автентифікатор КОД скинуто"), (notice.To, notice.Subject));
-        Assert.Equal(active, notice.Text.Contains("https://odc.test/", StringComparison.Ordinal));
+        Assert.Equal(active, notice.Text.Contains("Відкрити кабінет", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -691,6 +747,19 @@ public sealed class UserSecurityTests : IClassFixture<PostgresDatabase>, IDispos
     public async Task Only_holders_of_the_import_permission_get_the_template()
     {
         Assert.Equal(ErrorType.Forbidden, (await As(_world.EmployeeA).SendAsync(new GetUserImportTemplateQuery(SpreadsheetFormat.Csv))).Failure());
+    }
+
+    /// <summary>
+    /// Reads the rows of an exported CSV file: every field stands in quotes, and none of these holds a quote or a line break.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The fields of every row but the headings.</returns>
+    private static async Task<IReadOnlyList<string[]>> RowsOfAsync(DownloadableFile file)
+    {
+        await using var content = file.Content;
+        using var reader = new StreamReader(content, Encoding.UTF8);
+        var lines = (await reader.ReadToEndAsync(TestContext.Current.CancellationToken)).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        return [.. lines.Skip(1).Select(static line => line[1..^1].Split("\";\""))];
     }
 
     /// <summary>

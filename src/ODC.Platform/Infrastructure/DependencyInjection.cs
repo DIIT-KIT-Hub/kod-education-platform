@@ -16,6 +16,7 @@ using ODC.Platform.Infrastructure.Identity.Passwords;
 using ODC.Platform.Infrastructure.Identity.SignIn;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Identity.TwoFactor;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Media;
 using ODC.Platform.Infrastructure.Outbox;
@@ -23,7 +24,9 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
 using ODC.Platform.Infrastructure.Persistence.Seeding;
 using ODC.Platform.Infrastructure.Processing;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -246,12 +249,14 @@ public static class DependencyInjection
             services.AddSingleton<OrphanSweep>();
             services.AddBackgroundWork<StoredFileOrphanService>(WorkPlace.Worker, DuringMaintenance.Pauses);
             services.AddFileScanning(configuration);
+            services.AddJobs(configuration);
             services.AddSingleton<StorageUsage>();
             services.AddSingleton<IStorageSpace, StorageSpace>();
             services.AddSingleton<DatabaseSizes>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             services.AddProcessing(configuration);
+            services.AddReporting();
             services.AddSingleton<VipsImageProcessor>();
             services.AddSingleton<RemoteImageProcessor>();
             services.AddSingleton<ImageFairness>();
@@ -266,6 +271,14 @@ public static class DependencyInjection
                 provider.GetRequiredService<ICurrentUser>(),
                 provider.GetRequiredService<ImageFairness>()));
             services.AddSingleton<IMediaStorage, LocalMediaStorage>();
+
+            // The tables people upload (the imports): a service configured is the only one that opens them.
+            services.AddSingleton<SpreadsheetLane>();
+            services.AddSingleton<LocalTableReader>();
+            services.AddSingleton<RemoteTableReader>();
+            services.AddSingleton<ITableReader>(static provider => provider.GetRequiredService<IOptions<ProcessingOptions>>().Value.IsConfigured
+                ? provider.GetRequiredService<RemoteTableReader>()
+                : provider.GetRequiredService<LocalTableReader>());
             services.AddBackgroundWork<MediaCleanupService>(WorkPlace.Worker, DuringMaintenance.Pauses);
             services.AddSingleton<EmailQueue>();
             services.AddScoped<EmailWakeInterceptor>();
@@ -373,6 +386,7 @@ public static class DependencyInjection
             services.AddScoped<SignInCookies>();
             services.AddScoped<SignInRenewal>();
             services.AddScoped<IStepUp, StepUp>();
+            services.AddScoped<FreshSignIns>();
             services.AddSingleton<TwoFactorRedemptions>();
             services.AddBackgroundWork<RefreshTokenCleanupService>(WorkPlace.Worker, DuringMaintenance.Pauses);
             services.AddSingleton<SignInGuardStore>();

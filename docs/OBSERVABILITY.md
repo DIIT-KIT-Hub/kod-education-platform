@@ -158,7 +158,9 @@ AWS CloudTrail чи ledger SQL Server):
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
 результатом: clean, infected, unavailable), `odc.capture.readings` (файли, прочитані для картки документа, за джерелом тексту й станом читання), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
-unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.log.failures`,
+unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.reports.written` (файли, які сформував кабінет, за
+`odc.report.format`: xlsx, csv, pdf, і результатом: written, busy, too_large), `odc.jobs.finished` (фонові завдання за `odc.job.direction`: export, import, і
+результатом: succeeded, failed, retried, checked, cancelled, released, lost), `odc.log.failures`,
 `odc.maintenance.phase` (стан обслуговування: 0 — немає, 1 — оголошено, 2 — лише читання, 3 — закрито) і `odc.maintenance.refusals`
 (запити, відхилені через нього, за `odc.maintenance.mode`: read_only, full). З брокером ще `odc.broker.published` (вказівники й сигнали за
 `odc.broker.message` і результатом: published, dropped, failed), `odc.broker.consumed` (вказівники, взяті воркером: delivered,

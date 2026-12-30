@@ -44,12 +44,18 @@ function makeProfile(overrides: Partial<Schemas["ProfileDto"]> = {}): Schemas["P
  * @param profile The profile.
  * @param links The providers the person signs in through.
  * @param user The person.
+ * @param sessions The active sessions.
  * @returns The rendered page.
  */
-function renderSecurity(profile: Schemas["ProfileDto"] = makeProfile(), links: Schemas["SignInLinkDto"][] = [], user = makeUser()) {
+function renderSecurity(
+    profile: Schemas["ProfileDto"] = makeProfile(),
+    links: Schemas["SignInLinkDto"][] = [],
+    user = makeUser(),
+    sessions: Schemas["ActiveSessionDto"][] = [],
+) {
     mockApi("get", "/api/v1/profile", profile);
     mockApi("get", "/api/v1/profile/passkeys", []);
-    mockApi("get", "/api/v1/profile/sessions", []);
+    mockApi("get", "/api/v1/profile/sessions", sessions);
     mockApi("get", "/api/v1/profile/sign-in-links", links);
     return renderPage(<SecurityPage />, {
         path: "/profile/security",
@@ -283,6 +289,26 @@ describe("SecurityPage", () => {
 
         await waitFor(() => expect(calls).toHaveLength(1));
         expect(await screen.findByText("Сеанси на інших пристроях завершено")).toBeInTheDocument();
+    });
+
+    it("does not sign out earlier devices from a browser new to the account and says until when", async () => {
+        const session = {
+            isPersistent: false,
+            userAgent: null,
+            ipAddress: null,
+            createdAt: "2026-12-23T08:00:00Z",
+            lastActivityAt: "2026-12-23T09:00:00Z",
+            expiresAt: "2026-12-23T10:00:00Z",
+            absoluteExpiresAt: "2026-12-23T20:00:00Z",
+            isDeviceBound: false,
+        };
+        renderSecurity(undefined, undefined, undefined, [
+            { ...session, id: "s-1", isCurrent: true, canEnd: false, freshUntil: "2026-12-24T08:00:00Z" },
+            { ...session, id: "s-2", isCurrent: false, canEnd: false, freshUntil: null },
+        ]);
+
+        expect(await screen.findByText(/на давніших пристроях можна буде після 24\.12\.2026, 10:00/)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Вийти на інших пристроях" })).toBeDisabled();
     });
 
     it("does nothing when signing out elsewhere is cancelled", async () => {

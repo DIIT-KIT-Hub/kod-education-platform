@@ -47,6 +47,11 @@ internal sealed class ProcessingUpload : HttpContent
     /// </summary>
     public bool IsOfAnotherLength { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the whole of it was handed over.
+    /// </summary>
+    public bool IsWhole { get; private set; }
+
     /// <inheritdoc />
     protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) => CopyAsync(stream, CancellationToken.None);
 
@@ -90,6 +95,8 @@ internal sealed class ProcessingUpload : HttpContent
 
                 await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
             }
+
+            IsWhole = true;
         }
         finally
         {

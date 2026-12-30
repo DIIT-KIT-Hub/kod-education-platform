@@ -36,6 +36,7 @@ export const cabinetRoutes: readonly string[] = [
     "/signing",
     "/signing/verify",
     "/structure",
+    "/exchange",
     "/integrations",
     "/requests",
     "/requests/new",

@@ -380,9 +380,9 @@
     border-radius: var(--ds-radius-lg);
     background: var(--ds-color-surface-2);
 }
-/* The profile and its security page: the card is their entry of the menu. */
+/* The profile and its pages: the card is their entry of the menu, so it is highlighted like one, without a frame. */
 .user:has(.current) {
-    box-shadow: inset 0 0 0 2px var(--ds-color-primary);
+    background: var(--ds-color-surface-3);
 }
 
 .userCard {
@@ -701,11 +701,13 @@
 @media print {
     .topbar,
     .sidebar,
-    .sidebarToggle {
+    .sidebarToggle,
+    .skip {
         display: none !important;
     }
     .shell {
         display: block;
+        min-height: 0;
         padding-left: 0;
     }
     .main {

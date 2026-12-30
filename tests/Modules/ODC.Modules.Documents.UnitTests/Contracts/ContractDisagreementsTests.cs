@@ -14,10 +14,10 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.EventHandlers;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -204,7 +204,7 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
         await ProtocolAsync((await FindAsync(World.AuthorA, ContractDisagreementState.None))[0], DocumentLinkKind.DisagreementsTo);
         await ContractAsync(Terms with { Subject = "Узгоджений предмет" });
 
-        var query = new ExportContractsQuery(new ListContractsQuery { Disagreements = ContractDisagreementState.Raised }, RegisterFormat.Csv);
+        var query = new ExportContractsQuery(new ListContractsQuery { Disagreements = ContractDisagreementState.Raised }, ReportFormat.Csv);
         var file = (await Member(World.AuthorA).SendAsync(query)).Ok();
 
         using var reader = new StreamReader(file.Content, Encoding.UTF8);

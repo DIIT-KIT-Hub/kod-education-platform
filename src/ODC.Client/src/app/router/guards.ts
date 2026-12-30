@@ -114,6 +114,19 @@ export async function requireAnonymous(): Promise<null> {
 }
 
 /**
+ * A page of the people of the organization: a guest, and somebody without any organization, sees "access restricted" (403).
+ * @returns Nothing.
+ */
+export async function requireMember(): Promise<null> {
+    const { user, organization } = await queryClient.ensureQueryData(authContextQuery);
+    if (!user || !organization || organization.access === "Guest") {
+        throw data(null, { status: 403 });
+    }
+
+    return null;
+}
+
+/**
  * A page that needs one of the permissions: without them the route shows "access restricted" (403).
  * @param permissions The permission codes (any of them is enough).
  * @returns The loader.

@@ -1,11 +1,21 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import type { UserEvent } from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilePreviewDialogProps } from "@/shared/preview/FilePreviewDialog";
-import { makeProfile, type Schemas } from "@/test/factories";
+import { makeProfile, makeUser, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
-import { chooseOption } from "@/test/signing";
-import { answerQuestion, inTurn, makeCapture, makeManagedType, makeTypeOptions, typeIds } from "@/features/documents/testing/helpers";
+import { chooseOption, optionsOf } from "@/test/signing";
+import {
+    answerQuestion,
+    inTurn,
+    makeCapture,
+    makeField,
+    makeManagedType,
+    makeTypeOption,
+    makeTypeOptions,
+    typeIds,
+} from "@/features/documents/testing/helpers";
 import { DocumentEditorPage } from "./DocumentEditorPage";
 import { DocumentTypeEditorPage } from "./DocumentTypeEditorPage";
 
@@ -23,7 +33,38 @@ vi.mock("@/shared/preview/FilePreviewDialog", () => ({
 const unit: Schemas["UnitOptionDto"] = { id: "unit-1", name: "Відділ кадрів", code: "HR", isOrganization: false, depth: 1 };
 
 /** The template of memos. */
-const template: Schemas["DocumentTemplateOptionDto"] = { id: "t-1", name: "Записка про відпустку", documentTypeId: typeIds.memo };
+const template: Schemas["DocumentTemplateOptionDto"] = {
+    id: "t-1",
+    name: "Записка про відпустку",
+    documentTypeId: typeIds.memo,
+    typeName: "Службова записка",
+    fields: [{ key: "title", label: "Назва документа", source: "Title" }],
+};
+
+/** The template of orders: it holds one of the two own fields of its type. */
+const orderTemplate: Schemas["DocumentTemplateOptionDto"] = {
+    id: "t-2",
+    name: "Наказ про відпустку",
+    documentTypeId: typeIds.order,
+    typeName: "Наказ",
+    fields: [
+        { key: "number", label: "Реєстраційний номер", source: "Automatic" },
+        { key: "title", label: "Назва документа", source: "Title" },
+        { key: "days", label: "Кількість днів", source: "TypeField" },
+        { key: "signer1_name", label: "Прізвище, ім'я та по батькові підписанта 1", source: "Automatic" },
+    ],
+};
+
+/** The types while the orders have two own fields, both required. */
+const typesWithFields = [
+    makeTypeOption(typeIds.order, "Наказ", {
+        fields: [
+            makeField({ key: "reason", label: "Підстава", isRequired: true }),
+            makeField({ key: "days", label: "Кількість днів", kind: "Number", isRequired: true }),
+        ],
+    }),
+    makeTypeOption(typeIds.memo, "Службова записка"),
+];
 
 /**
  * A draft whose file the cabinet made, with one signer.
@@ -68,10 +109,11 @@ function draft(changes: Partial<Schemas["DocumentEditModelDto"]> = {}): Schemas[
 
 /**
  * Opens the editor of a new document.
+ * @param permissions What the author may do; everything unless it matters.
  * @returns The page.
  */
-function renderNew() {
-    return renderPage(<DocumentEditorPage />, { path: "/documents/new" });
+function renderNew(permissions?: string[]) {
+    return renderPage(<DocumentEditorPage />, { path: "/documents/new", user: makeUser(permissions && { permissions }) });
 }
 
 /**
@@ -84,6 +126,15 @@ function renderExisting(answer: () => Schemas["DocumentEditModelDto"]) {
     return renderPage(<DocumentEditorPage />, { path: "/documents/:id/edit", url: "/documents/doc-1/edit" });
 }
 
+/**
+ * Chooses the way of the templates and waits until they are read: the list cannot be opened before.
+ * @param user The simulated user.
+ */
+async function openTemplates(user: UserEvent): Promise<void> {
+    await user.click(await screen.findByRole("radio", { name: "Створити з шаблону" }));
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Шаблон документа" })).toBeEnabled());
+}
+
 beforeEach(() => {
     mockApi("post", "/api/v1/documents/readings", makeCapture());
     mockApi("get", "/api/v1/saved-routes", []);
@@ -91,7 +142,7 @@ beforeEach(() => {
     mockApi("get", "/api/v1/profile", makeProfile());
     mockApi("get", "/api/v1/document-types", makeTypeOptions());
     mockApi("get", "/api/v1/documents/{id}/annexes", []);
-    mockApi("get", "/api/v1/document-templates", ({ query }) => Response.json(query.get("typeId") === typeIds.memo ? [template] : []));
+    mockApi("get", "/api/v1/document-templates", [orderTemplate, template]);
 });
 
 describe("a document made from a template", () => {
@@ -100,13 +151,13 @@ describe("a document made from a template", () => {
         const composed = mockApi("post", "/api/v1/documents/{id}/composition", draft().file);
         const { user, router } = renderNew();
 
-        await user.click(await screen.findByRole("radio", { name: "Створити з шаблону" }));
+        await openTemplates(user);
         await user.type(screen.getByRole("textbox", { name: "Назва" }), "Про відпустку");
         await user.click(screen.getByRole("button", { name: "Сформувати документ" }));
         expect(await screen.findByText("Оберіть шаблон документа.")).toBeInTheDocument();
         expect(created).toHaveLength(0);
 
-        await chooseOption(user, "Шаблон документа", "Записка про відпустку");
+        await chooseOption(user, "Шаблон документа", "Службова записка — Записка про відпустку");
         await user.click(screen.getByRole("button", { name: "Сформувати документ" }));
 
         expect(await navigatedTo()).toBe("/documents/doc-9/edit");
@@ -119,14 +170,103 @@ describe("a document made from a template", () => {
         expect(router.state.location.state).toMatchObject({ made: true });
     });
 
-    it("is offered only for a type that has templates", async () => {
+    it("brings its type and asks right under it for the fields it holds", async () => {
+        mockApi("get", "/api/v1/document-types", typesWithFields);
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        mockApi("post", "/api/v1/documents/{id}/composition", draft().file);
         const { user } = renderNew();
-        expect(await screen.findByRole("radio", { name: "Створити з шаблону" })).toBeInTheDocument();
 
-        await chooseOption(user, "Вид документа", "Наказ");
+        await openTemplates(user);
+        expect(await optionsOf(user, "Шаблон документа")).toEqual([
+            "Наказ — Наказ про відпустку",
+            "Службова записка — Записка про відпустку",
+        ]);
+        await chooseOption(user, "Шаблон документа", "Наказ — Наказ про відпустку");
 
-        await waitFor(() => expect(screen.queryByRole("radio", { name: "Створити з шаблону" })).not.toBeInTheDocument());
-        expect(screen.getByRole("radio", { name: "Завантажити файл" })).toBeChecked();
+        expect(screen.getByRole("combobox", { name: "Вид документа" })).toHaveTextContent("Наказ");
+        const panel = within(await screen.findByRole("region", { name: "Заповніть поля шаблону" }));
+        const days = panel.getByRole("textbox", { name: "Кількість днів" });
+        // Each field stands once: the one the file does not hold stays among the details.
+        expect(screen.getAllByRole("textbox", { name: "Кількість днів" })).toHaveLength(1);
+        expect(panel.queryByRole("textbox", { name: "Підстава" })).not.toBeInTheDocument();
+        const reason = screen.getByRole("textbox", { name: "Підстава" });
+        expect(panel.getByText("Назву документа кабінет візьме з розділу «Реквізити» нижче.")).toBeInTheDocument();
+        expect(panel.getByText("Кабінет підставить сам: номер, підписанти.")).toBeInTheDocument();
+
+        // The first mistake takes the cursor wherever its field stands.
+        await user.type(screen.getByRole("textbox", { name: "Назва" }), "Про відпустку");
+        await user.click(screen.getByRole("button", { name: "Сформувати документ" }));
+        await waitFor(() => expect(days).toHaveFocus());
+        await user.keyboard("14");
+        await user.click(screen.getByRole("button", { name: "Сформувати документ" }));
+        await waitFor(() => expect(reason).toHaveFocus());
+        expect(created).toHaveLength(0);
+
+        await user.keyboard("Заява");
+        await user.click(screen.getByRole("button", { name: "Сформувати документ" }));
+        expect(await navigatedTo()).toBe("/documents/doc-9/edit");
+        const form = created[0]?.body as FormData;
+        expect(form.get("templateId")).toBe("t-2");
+        expect(form.get("typeId")).toBe(typeIds.order);
+    });
+
+    it("is chosen no more once the author chooses another type", async () => {
+        mockApi("get", "/api/v1/document-types", typesWithFields);
+        const { user } = renderNew();
+        await openTemplates(user);
+        await chooseOption(user, "Шаблон документа", "Наказ — Наказ про відпустку");
+        await screen.findByRole("region", { name: "Заповніть поля шаблону" });
+
+        await chooseOption(user, "Вид документа", "Службова записка");
+
+        await waitFor(() => expect(screen.queryByRole("region", { name: "Заповніть поля шаблону" })).not.toBeInTheDocument());
+        expect(screen.getByRole("radio", { name: "Створити з шаблону" })).toBeChecked();
+        expect(screen.getByRole("combobox", { name: "Шаблон документа" })).toHaveTextContent("Оберіть шаблон");
+    });
+
+    it("says that a template has nothing to fill in by hand", async () => {
+        const { user } = renderNew();
+        await openTemplates(user);
+        await chooseOption(user, "Шаблон документа", "Службова записка — Записка про відпустку");
+
+        const panel = within(await screen.findByRole("region", { name: "Що буде в документі" }));
+        expect(panel.getByText("У цьому шаблоні немає полів, які треба заповнити тут.")).toBeInTheDocument();
+        expect(panel.queryByText(/^Кабінет підставить сам/)).not.toBeInTheDocument();
+    });
+
+    it("explains what a template is while there are none, and who adds one", async () => {
+        mockApi("get", "/api/v1/document-templates", []);
+        const keeper = renderNew();
+        await keeper.user.click(await screen.findByRole("radio", { name: "Створити з шаблону" }));
+        expect(await screen.findByText("Шаблонів ще немає")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Види документів" })).toHaveAttribute("href", "/admin/document-types");
+        keeper.unmount();
+
+        const author = renderNew(["documents.view", "documents.create"]);
+        await author.user.click(await screen.findByRole("radio", { name: "Створити з шаблону" }));
+        expect(await screen.findByText("Щоб в організації з'явився шаблон, зверніться до адміністратора.")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Види документів" })).not.toBeInTheDocument();
+    });
+
+    it("of a type that is offered no more still serves the document that has it", async () => {
+        mockApi("get", "/api/v1/document-types", [
+            makeTypeOption(typeIds.order, "Наказ"),
+            makeTypeOption(typeIds.memo, "Службова записка", { isActive: false }),
+        ]);
+        mockApi("get", "/api/v1/document-templates", ({ query }) =>
+            Response.json(query.get("typeId") === typeIds.memo ? [template] : [orderTemplate]),
+        );
+        const { user } = renderExisting(() => draft());
+
+        await waitFor(() =>
+            expect(screen.getByRole("combobox", { name: "Шаблон документа" })).toHaveTextContent(
+                "Службова записка — Записка про відпустку",
+            ),
+        );
+        expect(await optionsOf(user, "Шаблон документа")).toEqual([
+            "Службова записка — Записка про відпустку",
+            "Наказ — Наказ про відпустку",
+        ]);
     });
 
     it("is made anew after a change, shown, and only then sent", async () => {
@@ -177,8 +317,8 @@ describe("a document made from a template", () => {
         mockApi("post", "/api/v1/documents/{id}/composition", problem(503, "conversion_busy", "Зараз формується багато документів."));
         const { user } = renderNew();
 
-        await user.click(await screen.findByRole("radio", { name: "Створити з шаблону" }));
-        await chooseOption(user, "Шаблон документа", "Записка про відпустку");
+        await openTemplates(user);
+        await chooseOption(user, "Шаблон документа", "Службова записка — Записка про відпустку");
         await user.type(screen.getByRole("textbox", { name: "Назва" }), "Про відпустку");
         await user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
 
@@ -266,6 +406,52 @@ describe("a document written in the cabinet", () => {
         await user.click(screen.getByRole("radio", { name: "Написати текст" }));
 
         expect(await screen.findByRole("textbox", { name: "Текст документа" })).toHaveTextContent("Прошу");
+    });
+
+    it("may begin with a ready-made text of its type, whose places a draft may leave unfilled", async () => {
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        mockApi("post", "/api/v1/documents/{id}/composition", draft().file);
+        const { user } = renderNew();
+        await screen.findByRole("combobox", { name: "Вид документа" });
+        await chooseOption(user, "Вид документа", "Наказ");
+        await user.click(screen.getByRole("radio", { name: "Написати текст" }));
+        expect(await screen.findByText("Є готовий початок для виду «Наказ»")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Почати із заготовки" }));
+
+        await waitFor(() => expect(screen.getByRole("textbox", { name: "Текст документа" })).toHaveTextContent("НАКАЗУЮ:"));
+        expect(screen.queryByRole("button", { name: "Почати із заготовки" })).not.toBeInTheDocument();
+        expect(await screen.findByText(/^Замініть кожен текст у квадратних дужках/)).toBeInTheDocument();
+
+        await user.type(screen.getByRole("textbox", { name: "Назва" }), "Про відпустку");
+        await user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+        expect(await navigatedTo()).toBe("/documents/doc-9");
+        expect(String((created[0]?.body as FormData).get("bodyHtml"))).toContain("[вкажіть");
+    });
+
+    it("has no ready-made text for a type the organization made itself", async () => {
+        mockApi("get", "/api/v1/document-types", [makeTypeOption("type-1", "Рахунок")]);
+        const { user } = renderNew();
+        await user.click(await screen.findByRole("radio", { name: "Написати текст" }));
+
+        expect(await screen.findByRole("textbox", { name: "Текст документа" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Почати із заготовки" })).not.toBeInTheDocument();
+    });
+
+    it("asks before it is sent with places nobody filled in", async () => {
+        const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
+        const { user } = renderExisting(() => draft({ templateId: null, bodyHtml: "<p>Прошу до [вкажіть строк].</p>" }));
+
+        await user.click(await screen.findByRole("button", { name: "Надіслати на підпис" }));
+        expect(await screen.findByRole("dialog", { name: "Надіслати з незаповненими місцями?" })).toBeInTheDocument();
+        await answerQuestion(user, "Скасувати");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        expect(sent).toHaveLength(0);
+
+        await user.click(screen.getByRole("button", { name: "Надіслати на підпис" }));
+        await answerQuestion(user, "Надіслати");
+        expect(await navigatedTo()).toBe("/documents/doc-1");
+        expect(sent).toHaveLength(1);
     });
 
     it("opens with its text and offers no picture, link or colour", async () => {

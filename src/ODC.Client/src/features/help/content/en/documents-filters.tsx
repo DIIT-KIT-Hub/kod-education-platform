@@ -65,12 +65,9 @@ export function Content() {
 
             <h2>Save the list to a file</h2>
             <p>
-                Click <Ui>Export XLSX</Ui> for Excel or <Ui>Export CSV</Ui> for other programs. The file holds everything found on the tab,
-                not only the current page: the number, title, type, status, author, unit, dates, participants, tags and custom fields. The
-                documents themselves aren't in it.
-            </p>
-            <p>
-                One file holds up to 10,000 documents. If there are more, narrow the list down, for example by dates, and save it in parts.
+                Click <Ui>Export</Ui> and choose a <Ref to="exchange">format</Ref>. The file holds everything found on the tab, not only the
+                current page: the number, title, type, status, author, unit, dates, participants, tags and custom fields. The documents
+                themselves aren't in it.
             </p>
             <Note>Every export is recorded in the audit log.</Note>
 

@@ -129,4 +129,19 @@ public enum NotificationKind
 
     /// <summary>The last day comes to answer a request for information or to tell in writing that the answer takes longer.</summary>
     AppealExtensionNotice = 55,
+
+    /// <summary>A file the user asked for is ready.</summary>
+    ExportReady = 70,
+
+    /// <summary>A file the user asked for could not be made.</summary>
+    ExportFailed = 71,
+
+    /// <summary>A file the user gave was checked: its report waits for them.</summary>
+    ImportReady = 72,
+
+    /// <summary>The user's confirmed import was saved.</summary>
+    ImportFinished = 73,
+
+    /// <summary>The user's import could not be done.</summary>
+    ImportFailed = 74,
 }

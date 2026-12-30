@@ -55,6 +55,11 @@ internal static class NotificationCategories
         [NotificationKind.AppealToReturn] = NotificationCategory.DocumentsAction,
         [NotificationKind.AppealFirstReview] = NotificationCategory.DocumentsAction,
         [NotificationKind.AppealExtensionNotice] = NotificationCategory.DocumentsAction,
+        [NotificationKind.ExportReady] = NotificationCategory.Exchange,
+        [NotificationKind.ExportFailed] = NotificationCategory.Exchange,
+        [NotificationKind.ImportReady] = NotificationCategory.Exchange,
+        [NotificationKind.ImportFinished] = NotificationCategory.Exchange,
+        [NotificationKind.ImportFailed] = NotificationCategory.Exchange,
     };
 
     /// <summary>
@@ -84,6 +89,8 @@ internal static class NotificationCategories
             ("Chat", NotificationCategory.Chats),
             ("News", NotificationCategory.News),
             ("Ticket", NotificationCategory.Requests),
+            ("Export", NotificationCategory.Exchange),
+            ("Import", NotificationCategory.Exchange),
         ];
         foreach (var (prefix, category) in prefixes)
         {

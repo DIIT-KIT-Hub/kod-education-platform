@@ -20,7 +20,13 @@ namespace ODC.Modules.Identity.Profile.Commands.EndSession;
 /// <param name="currentUser">The current user.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="standings">The sign-ins this server takes for standing.</param>
-internal sealed class EndSessionHandler(MasterDbContext db, ICurrentUser currentUser, IAuditLogger audit, SignInStandings standings) : IRequestHandler<EndSessionCommand, Result>
+/// <param name="fresh">Keeps a sign-in on a new device from ending those of earlier ones.</param>
+internal sealed class EndSessionHandler(
+    MasterDbContext db,
+    ICurrentUser currentUser,
+    IAuditLogger audit,
+    SignInStandings standings,
+    FreshSignIns fresh) : IRequestHandler<EndSessionCommand, Result>
 {
     /// <summary>
     /// The error code of the refusal to end the sign-in of the request.
@@ -39,6 +45,11 @@ internal sealed class EndSessionHandler(MasterDbContext db, ICurrentUser current
         if (request.Id == request.CurrentId)
         {
             return Error.Validation(Texts.T("Це сеанс, у якому Ви працюєте зараз. Щоб завершити його, натисніть «Вийти» біля свого імені."), CurrentSessionCode);
+        }
+
+        if (await fresh.FindRefusalAsync(request.Id, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         // Not the request's token: a closed tab must not leave the sign-in alive.

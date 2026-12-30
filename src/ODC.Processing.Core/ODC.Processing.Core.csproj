@@ -1,11 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- What parses the files of other people (docs/SERVICES-ANALYSIS.md): the encoding of images with libvips, the launch of
-       the program that converts documents, the check of what a processing service answers and the protocol between it and
+  <!-- What parses the files of other people (docs/SERVICES-ANALYSIS.md): the encoding of images with libvips, the reading
+       of uploaded tables, the launch of the program that converts documents, the check of what a processing service answers and the protocol between it and
        the cabinet. It references nothing of the cabinet and logs nothing: the platform and the module Documents call it in
        their own process, services/processing in a process of its own, and each says what happened in its own words. -->
 
   <ItemGroup>
+    <!-- Uploaded tables as texts (Workbooks): the numbers and dates of a workbook, with the Open XML SDK it brings, and CSV. -->
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="CsvHelper" />
     <!-- libvips: fast, low-memory image processing with an AVIF (AV1) encoder; native binaries for Windows, Linux and macOS. -->
     <PackageReference Include="NetVips" />
     <PackageReference Include="NetVips.Native" />

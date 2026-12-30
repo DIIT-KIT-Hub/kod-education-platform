@@ -436,14 +436,12 @@
     touch-action: manipulation;
 }
 
-:global(:focus-visible) {
+/* The ring of the keyboard's focus. Without any weight, so whatever a component says of its own focus or shape stands: this
+   file is loaded after the shared components, and with the weight of a class it drew a frame around the whole field of a
+   code, whose cells show the focus themselves, and squared the corners of every focused button. */
+:global(:where(:focus-visible)) {
     outline: 2px solid var(--ds-color-focus);
     outline-offset: 3px;
-}
-
-/* Rounded only where the element has no shape of its own: this file is loaded after the shared components, and with the
-   weight of a class it squared the corners of every focused field and button. */
-:global(:where(:focus-visible)) {
     border-radius: 6px;
 }
 
@@ -646,4 +644,30 @@
 /* The application root. */
 .root {
     min-height: 100dvh;
+}
+
+/*
+ * Printing. One kind of page for the whole cabinet: a sheet with a page of its own name began after a page that held
+ * nothing but the line above it. No box keeps the height of the window, which would end on a page of its own, and what
+ * floats over the page (toasts, menus, dialogs, tooltips) stays on the screen.
+ */
+@media print {
+    @page {
+        size: A4;
+        margin: 15mm;
+    }
+
+    :global(html),
+    :global(body),
+    .root {
+        height: auto;
+        min-height: 0;
+        background: #fff;
+    }
+
+    :global([popover]),
+    :global(dialog),
+    :global([data-screen-only]) {
+        display: none !important;
+    }
 }

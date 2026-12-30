@@ -33,7 +33,9 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Scanning;
+using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Members;
@@ -456,6 +458,11 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<OrganizationScopes>();
         services.AddSingleton<DeliveredMessage>();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
+
+        // The files are written and read for real: a fake would hide a value the report service does not take.
+        services.AddReporting();
+        services.AddSingleton<SpreadsheetLane>();
+        services.AddSingleton<ITableReader, LocalTableReader>();
         Configure?.Invoke(services);
         return new Session(services.BuildServiceProvider());
     }

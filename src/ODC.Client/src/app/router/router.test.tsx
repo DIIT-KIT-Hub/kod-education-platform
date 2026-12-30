@@ -181,6 +181,8 @@ describe("pages of the cabinet", () => {
         "/signing/verify",
         "/structure",
         "/structure/2",
+        "/exchange",
+        "/exchange/5",
         "/integrations",
         "/requests",
         "/requests/new",
@@ -372,7 +374,18 @@ describe("guards in the table", () => {
     it("keeps the home and the personal pages open for a user without permissions", async () => {
         signedIn(makeUser({ permissions: [] }));
 
-        for (const url of ["/", "/news", "/news/some-article", "/notifications", "/profile", "/requests", "/requests/new", "/help"]) {
+        const addresses = [
+            "/",
+            "/news",
+            "/news/some-article",
+            "/notifications",
+            "/profile",
+            "/requests",
+            "/requests/new",
+            "/exchange",
+            "/help",
+        ];
+        for (const url of addresses) {
             const router = await open(url);
             expect(at(router)).toBe(url);
             expect(router.state.errors).toBeNull();

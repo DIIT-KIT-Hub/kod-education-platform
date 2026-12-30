@@ -280,6 +280,15 @@ describe("NotificationSync", () => {
         await waitFor(() => expect(queryClient.getQueryData(authContextQuery.queryKey)?.duties).toEqual(["appeals"]));
     });
 
+    it("refreshes the exports and imports for a notification about one of them", () => {
+        const { queryClient } = renderPage(<NotificationSync />, { path: "/" });
+        queryClient.setQueryData(["jobs", "list"], "stale");
+
+        emitLive("NotificationReceived", makeNotification({ kind: "ExportReady", link: "/exchange/job-1" }), 1);
+
+        expect(queryClient.getQueryState(["jobs", "list"])?.isInvalidated).toBe(true);
+    });
+
     it("stays quiet for chat messages and for the page the user is already on", () => {
         renderPage(<NotificationSync />, { path: "/documents/:id", url: "/documents/doc-1" });
 

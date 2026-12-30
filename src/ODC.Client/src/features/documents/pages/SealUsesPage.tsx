@@ -1,15 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { Award, Download } from "lucide-react";
-import { useState } from "react";
-import { describeError } from "@/shared/api/problem";
-import type { RegisterFormat, SealUseDto } from "@/shared/api/schema";
+import { Award } from "lucide-react";
+import type { SealUseDto } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { formatDateTime, formatDay } from "@/shared/i18n/format";
 import { readGridView } from "@/shared/lib/gridView";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
 import { DataGrid, GridPrimary, type GridColumn } from "@/shared/ui/DataGrid";
 import { DatePicker } from "@/shared/ui/DatePicker";
 import { FilterBar, FilterGroup, FilterRange, type AppliedFilter } from "@/shared/ui/FilterBar";
@@ -17,11 +15,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { ResetFilters } from "@/shared/ui/ResetFilters";
 import { Select } from "@/shared/ui/Select";
 import { SkeletonTable } from "@/shared/ui/Skeleton";
-import { toast } from "@/shared/ui/Toast";
 import { exportSealUses, sealUsersQuery, sealUsesQuery, type SealUseFilters } from "@/features/documents/api/sealsApi";
-
-/** The formats, in the order of the buttons. */
-const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
 
 /**
  * The journal of the organization's electronic seal: who put it, when, on which document and with which certificate, by days
@@ -130,7 +124,7 @@ export function SealUsesPage() {
                         ]}
                     />
                 }
-                actions={<JournalExport filters={filters} disabled={uses.data?.totalCount === 0} />}
+                actions={<ExportButton run={(format) => exportSealUses(filters, format)} disabled={uses.data?.totalCount === 0} />}
                 applied={applied}
                 filtered={narrowed}
                 found={uses.data?.totalCount}
@@ -192,61 +186,5 @@ function UsedOn({ use }: { readonly use: SealUseDto }) {
             )}
             {isAnnulled && <Badge tone="warning">{t`Анульовано після змін документа`}</Badge>}
         </span>
-    );
-}
-
-/**
- * Props of {@link JournalExport}.
- */
-interface JournalExportProps {
-    /** The filters of the journal. */
-    readonly filters: SealUseFilters;
-    /** Whether there is nothing to export. */
-    readonly disabled: boolean;
-}
-
-/**
- * The export of the journal: a button for each format, busy until the file is saved.
- * @param props The props.
- * @returns The buttons.
- */
-function JournalExport({ filters, disabled }: JournalExportProps) {
-    const { t } = useLingui();
-    const [running, setRunning] = useState<RegisterFormat | null>(null);
-
-    /**
-     * Exports the uses and reports the end.
-     * @param format The format.
-     */
-    async function run(format: RegisterFormat): Promise<void> {
-        setRunning(format);
-        try {
-            const fileName = await exportSealUses(filters, format);
-            toast(t`Експорт завершено: файл ${fileName} завантажено.`);
-        } catch (failure) {
-            toast(describeError(failure, t`Не вдалося експортувати журнал печатки. Спробуйте ще раз.`), { tone: "error" });
-        }
-
-        setRunning(null);
-    }
-
-    return (
-        <>
-            {formats.map((format) => {
-                const name = format.toUpperCase();
-                return (
-                    <Button
-                        key={format}
-                        variant="secondary"
-                        icon={Download}
-                        busy={running === format}
-                        disabled={disabled || running !== null}
-                        onClick={() => void run(format)}
-                    >
-                        {t`Експорт ${name}`}
-                    </Button>
-                );
-            })}
-        </>
     );
 }

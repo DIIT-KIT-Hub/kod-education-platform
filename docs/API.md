@@ -102,9 +102,11 @@
 | `/documents/{id}/import/file` | `GET` |
 | `/documents/{id}/links` | `GET`, `POST` |
 | `/documents/{id}/links/{linkId}` | `DELETE` |
+| `/documents/{id}/protocol.pdf` | `GET` |
 | `/documents/{id}/registration` | `GET`, `POST`, `PUT` |
 | `/documents/{id}/rejections` | `POST` |
 | `/documents/{id}/restore` | `POST` |
+| `/documents/{id}/sheet.pdf` | `GET` |
 | `/documents/{id}/signatures` | `GET`, `POST` |
 | `/documents/{id}/signatures/{signatureId}/file` | `GET` |
 | `/documents/{id}/signing-session` | `POST`, `DELETE` |
@@ -188,7 +190,6 @@
 | `/counterparties` | `GET`, `POST` |
 | `/counterparties/contacts` | `GET` |
 | `/counterparties/export` | `GET` |
-| `/counterparties/import` | `POST` |
 | `/counterparties/import/template` | `GET` |
 | `/counterparties/options` | `GET` |
 | `/counterparties/{id}` | `GET`, `PUT`, `DELETE` |
@@ -232,6 +233,7 @@
 | `/documents/{id}/acquaintance/rounds/{roundId}/exports` | `POST` |
 | `/documents/{id}/acquaintance/rounds/{roundId}/recipients` | `POST` |
 | `/documents/{id}/acquaintance/rounds/{roundId}/reminders` | `POST` |
+| `/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf` | `GET` |
 | `/documents/{id}/acquaintance/signature` | `POST` |
 | `/documents/{id}/acquaintance/statement` | `POST` |
 
@@ -530,7 +532,6 @@
 
 | Адреса | Методи |
 | --- | --- |
-| `/user-imports` | `POST` |
 | `/user-imports/roles` | `GET` |
 | `/user-imports/template` | `GET` |
 
@@ -591,6 +592,17 @@
 | `/integrations/api-keys/all/{id}` | `DELETE` |
 | `/integrations/api-keys/options` | `GET` |
 | `/integrations/api-keys/{id}` | `DELETE` |
+
+## Файли та імпорт
+
+| Адреса | Методи |
+| --- | --- |
+| `/imports/{kind}` | `POST` |
+| `/jobs` | `GET` |
+| `/jobs/{id}` | `GET`, `DELETE` |
+| `/jobs/{id}/confirmation` | `POST` |
+| `/jobs/{id}/file` | `GET` |
+| `/jobs/{id}/problems.xlsx` | `GET` |
 
 ## Вебхуки
 

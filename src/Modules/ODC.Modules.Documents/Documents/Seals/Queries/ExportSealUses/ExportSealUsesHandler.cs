@@ -1,82 +1,51 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Documents.Documents.Register.Dtos;
-using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
-using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Seals.Services;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
-using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
 
 /// <summary>
-/// Writes the journal (at most <see cref="MaxRows"/> uses) through the writer of the register, which neutralizes formulas.
-/// An export is audited.
+/// Writes the journal of the uses of the seal into a file and audits it.
 /// </summary>
 /// <param name="db">The organization's database (its trail).</param>
 /// <param name="journal">The journal.</param>
+/// <param name="limits">How many rows a file takes.</param>
+/// <param name="writer">Writes the file.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="timeProvider">The clock.</param>
-internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJournal journal, IAuditLogger audit, TimeProvider timeProvider)
+internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJournal journal, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
     : IRequestHandler<ExportSealUsesQuery, Result<DownloadableFile>>
 {
-    /// <summary>
-    /// The most uses in one file.
-    /// </summary>
-    public const int MaxRows = 10_000;
-
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(ExportSealUsesQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var selected = await journal.SelectAsync(request.From, request.To, request.UserId, cancellationToken);
 
-        // One row more than the file takes tells that there are too many, without counting them all.
-        var found = await selected.Take(MaxRows + 1).ToListAsync(cancellationToken);
-        if (found.Count > MaxRows)
+        // Everything is read first, at one moment; the file is written after the read ended.
+        var max = limits.RowsOf(request.Format);
+        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request, max, token), cancellationToken);
+        if (!table.IsSuccess)
         {
-            return Error.Validation(Texts.T("Знайдено понад {0} записів. Звузьте відбір, щоб експортувати їх частинами.", MaxRows), ExportDocumentsHandler.TooLargeErrorCode);
+            return table.Error;
         }
 
-        var uses = await journal.DescribeAsync(found, cancellationToken);
-        string[] headers =
-        [
-            Texts.T("Дата й час"),
-            Texts.T("Наклав(ла)"),
-            Texts.T("Організація в сертифікаті"),
-            Texts.T("Код ЄДРПОУ"),
-            Texts.T("Документ"),
-            Texts.T("Назва"),
-            Texts.T("Серійний номер сертифіката"),
-            Texts.T("Видавець сертифіката"),
-            Texts.T("Статус"),
-        ];
-        var rows = uses.Select(IReadOnlyList<string?> (u) =>
-        [
-            TimeZoneInfo.ConvertTime(u.UsedAt, KyivTime.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture),
-            u.UserName,
-            u.OrganizationName,
-            u.OrganizationCode,
-            u.RegistrationNumber,
-            u.DocumentTitle,
-            u.CertificateSerialNumber,
-            u.CertificateIssuer,
-            u.IsAnnulled ? Texts.In("seal", "Анульовано") : Texts.In("seal", "Чинна"),
-        ]);
-        var content = RegisterSheet.Write(request.Format, Texts.T("Журнал печатки"), headers, rows);
-        audit.Add(AuditActions.SealUsesExported, details: Describe(request, uses.Count));
-        await db.SaveChangesAsync(cancellationToken);
+        var file = await writer.WriteAsync(table.Value, request.Format, "seal-uses", cancellationToken);
+        if (!file.IsSuccess)
+        {
+            return file.Error;
+        }
 
-        var name = string.Create(CultureInfo.InvariantCulture, $"seal-uses-{TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KyivTime.Zone):yyyyMMdd-HHmm}");
-        return request.Format == RegisterFormat.Csv
-            ? new DownloadableFile(new MemoryStream(content), $"{name}.csv", "text/csv")
-            : new DownloadableFile(new MemoryStream(content), $"{name}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        audit.Add(AuditActions.SealUsesExported, details: Describe(request, table.Value.Rows.Count));
+        await db.SaveChangesAsync(cancellationToken);
+        return file;
     }
 
     /// <summary>
@@ -104,5 +73,58 @@ internal sealed class ExportSealUsesHandler(OrganizationDbContext db, SealJourna
         }
 
         return string.Join("; ", parts);
+    }
+
+    /// <summary>
+    /// Reads the uses of the file.
+    /// </summary>
+    /// <param name="request">The filters.</param>
+    /// <param name="max">The most rows of the file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The table, or why there is none.</returns>
+    private async Task<Result<ReportTable>> ReadAsync(ExportSealUsesQuery request, int max, CancellationToken cancellationToken)
+    {
+        // One row more than the file takes tells that there are too many, without counting them all.
+        var selected = await journal.SelectAsync(request.From, request.To, request.UserId, cancellationToken);
+        var found = await selected.Take(max + 1).ToListAsync(cancellationToken);
+        if (found.Count > max)
+        {
+            return ReportRowLimits.TooLarge(max);
+        }
+
+        ReportColumn[] columns =
+        [
+            new(Texts.T("Дата й час"), ReportColumnKind.Moment),
+            new(Texts.T("Наклав(ла)")),
+            new(Texts.T("Організація в сертифікаті"), Weight: 1.5),
+            new(Texts.T("Код ЄДРПОУ"), ReportColumnKind.Code),
+            new(Texts.T("Документ"), ReportColumnKind.Code),
+            new(Texts.T("Назва"), Weight: 1.5),
+            new(Texts.T("Серійний номер сертифіката"), ReportColumnKind.Code, 1.5),
+            new(Texts.T("Видавець сертифіката")),
+            new(Texts.T("Статус")),
+        ];
+        List<IReadOnlyList<object?>> rows = [];
+        foreach (var use in await journal.DescribeAsync(found, cancellationToken))
+        {
+            rows.Add([
+                use.UsedAt,
+                use.UserName,
+                use.OrganizationName,
+                use.OrganizationCode,
+                use.RegistrationNumber,
+                use.DocumentTitle,
+                use.CertificateSerialNumber,
+                use.CertificateIssuer,
+                use.IsAnnulled ? Texts.In("seal", "Анульовано") : Texts.In("seal", "Чинна"),
+            ]);
+        }
+
+        var names = new FilterNames(db, rows.Count > 0);
+        var facts = new ReportFactList()
+            .AddPeriod(Texts.T("Накладено"), request.From, request.To)
+            .Add(Texts.T("Наклав(ла)"), await names.OfPersonAsync(request.UserId, cancellationToken))
+            .Items;
+        return new ReportTable(Texts.T("Журнал печатки"), columns, rows, facts);
     }
 }

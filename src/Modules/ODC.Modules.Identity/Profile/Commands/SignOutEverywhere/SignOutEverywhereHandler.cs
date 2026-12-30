@@ -1,4 +1,5 @@
 using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -14,7 +15,8 @@ namespace ODC.Modules.Identity.Profile.Commands.SignOutEverywhere;
 /// <param name="account">The current user's account.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class SignOutEverywhereHandler(ProfileAccount account, IIdentityService identity, IAuditLogger audit) : IRequestHandler<SignOutEverywhereCommand, Result>
+/// <param name="fresh">Keeps a sign-in on a new device from ending those of earlier ones.</param>
+internal sealed class SignOutEverywhereHandler(ProfileAccount account, IIdentityService identity, IAuditLogger audit, FreshSignIns fresh) : IRequestHandler<SignOutEverywhereCommand, Result>
 {
     /// <inheritdoc />
     public async Task<Result> HandleAsync(SignOutEverywhereCommand request, CancellationToken cancellationToken)
@@ -23,6 +25,11 @@ internal sealed class SignOutEverywhereHandler(ProfileAccount account, IIdentity
         if (user is null)
         {
             return Error.Unauthorized();
+        }
+
+        if (await fresh.FindRefusalAsync(null, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         // Written by the save that changes the stamp (review R4-W05).

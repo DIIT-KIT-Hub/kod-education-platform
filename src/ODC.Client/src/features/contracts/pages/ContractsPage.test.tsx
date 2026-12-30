@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, type Schemas } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
@@ -165,7 +166,7 @@ describe("ContractsPage", () => {
         const calls = mockApi("post", "/api/v1/contracts/exports", () => file("contracts.xlsx"));
         const { user } = renderRegister([makeItem()], "/contracts?state=Active&sortBy=amount&descending=true");
 
-        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
 
         await waitFor(() => expect(saved).toHaveLength(1));
         expect(calls[0]?.body).toEqual({ format: "Xlsx", state: "Active", sortBy: "amount", descending: true });
@@ -185,6 +186,6 @@ describe("ContractsPage", () => {
         renderPage(<ContractsPage />, { path: "/contracts" });
 
         expect(await screen.findByText("Реєстр договорів недоступний")).toBeInTheDocument();
-        expect(screen.queryByRole("button", { name: "Експорт XLSX" })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Експорт" })).not.toBeInTheDocument();
     });
 });

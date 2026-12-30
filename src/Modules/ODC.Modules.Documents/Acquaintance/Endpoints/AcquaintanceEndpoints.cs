@@ -11,6 +11,7 @@ using ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 using ODC.Modules.Documents.Acquaintance.Queries.GetAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Queries.GetDocumentAcquaintance;
 using ODC.Modules.Documents.Acquaintance.Queries.ListAcquaintanceEntries;
+using ODC.Modules.Documents.Acquaintance.Queries.PrintAcquaintanceSheet;
 using ODC.Modules.Documents.Acquaintance.Queries.SearchAcquaintanceRecipients;
 using ODC.Platform.Endpoints;
 using ODC.SharedKernel.Access;
@@ -43,6 +44,7 @@ internal static class AcquaintanceEndpoints
             .MapEndpoint<AddNewEmployeesEndpoint>()
             .MapEndpoint<RemindAcquaintanceEndpoint>()
             .MapEndpoint<CloseAcquaintanceEndpoint>()
+            .MapEndpoint<PrintAcquaintanceSheetEndpoint>()
             .MapEndpoint<ExportAcquaintanceEndpoint>();
         endpoints.MapGroup($"{ApiRoutes.Root}/acquaintance-recipients")
             .WithTags("Acquaintance")

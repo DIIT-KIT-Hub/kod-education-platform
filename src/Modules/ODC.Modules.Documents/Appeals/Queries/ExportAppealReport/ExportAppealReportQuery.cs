@@ -1,4 +1,4 @@
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -14,4 +14,4 @@ namespace ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 /// <param name="From">The first Kyiv day of the registration.</param>
 /// <param name="To">The last one.</param>
 [RequirePermission(Permissions.Appeals.View, Permissions.Appeals.Manage)]
-public sealed record ExportAppealReportQuery(RegisterFormat Format, DateOnly From, DateOnly To) : IQuery<Result<DownloadableFile>>;
+public sealed record ExportAppealReportQuery(ReportFormat Format, DateOnly From, DateOnly To) : IQuery<Result<DownloadableFile>>;

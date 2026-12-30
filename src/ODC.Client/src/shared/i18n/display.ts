@@ -64,6 +64,7 @@ export const notificationCategoryNames: Record<NotificationCategory, MessageDesc
     Chats: msg`Чати`,
     News: msg`Відповіді в новинах`,
     Requests: msg`Звернення до підтримки`,
+    Exchange: msg`Файли та імпорт`,
 };
 
 /**
@@ -458,6 +459,7 @@ export const auditCategories: readonly { readonly prefix: string; readonly name:
     { prefix: "platform.", platform: true, name: msg`Платформа` },
     { prefix: "maintenance.", platform: true, name: msg`Обслуговування` },
     { prefix: "notifications.", platform: true, name: msg`Сповіщення` },
+    { prefix: "exchange.", name: msg`Файли та імпорт` },
     { prefix: "data.", name: msg`Інші зміни даних` },
 ];
 
@@ -773,6 +775,12 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "integrations.api-key-created": msg({ message: "Ключ API створено", context: "audit" }),
     "integrations.api-key-revoked": msg({ message: "Ключ API відкликано", context: "audit" }),
     "integrations.api-key-expired": msg({ message: "Строк дії ключа API минув", context: "audit" }),
+    "exchange.export-ordered": msg({ message: "Замовлено експорт", context: "audit" }),
+    "exchange.import-ordered": msg({ message: "Передано файл для імпорту", context: "audit" }),
+    "exchange.import-confirmed": msg({ message: "Імпорт підтверджено", context: "audit" }),
+    "exchange.job-cancelled": msg({ message: "Імпорт або експорт скасовано", context: "audit" }),
+    "exchange.file-prepared": msg({ message: "Файл експорту підготовлено", context: "audit" }),
+    "exchange.file-downloaded": msg({ message: "Файл експорту завантажено", context: "audit" }),
     "integrations.mcp-called": msg({ message: "Програма читала дані через MCP", context: "audit" }),
     "integrations.webhook-created": msg({ message: "Вебхук створено", context: "audit" }),
     "integrations.webhook-updated": msg({ message: "Вебхук змінено", context: "audit" }),

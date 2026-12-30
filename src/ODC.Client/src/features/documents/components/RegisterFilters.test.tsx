@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { authContextQuery } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makeAuthContext, makeOrganization, makePage } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
@@ -233,7 +234,7 @@ describe("RegisterFilters", () => {
         const calls = mockApi("post", "/api/v1/document-exports", () => file("documents-20261109-1200.csv"));
         const { user } = renderFilters({ createdTo: "2026-11-05", status: "Signed", search: "наказ" });
 
-        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
         await waitFor(() => expect(calls).toHaveLength(1));
         expect(calls[0]?.body).toEqual({
@@ -249,13 +250,13 @@ describe("RegisterFilters", () => {
     });
 
     it("says why an export was refused and offers it again", async () => {
-        mockApi("post", "/api/v1/document-exports", () => problem(400, "export_too_large", "Знайдено понад 10000 документів."));
+        mockApi("post", "/api/v1/document-exports", () => problem(400, "export_too_large", "Знайдено понад 50000 документів."));
         const { user } = renderFilters();
 
-        await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
 
-        expect(await screen.findByText("Знайдено понад 10000 документів.")).toBeInTheDocument();
-        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeEnabled());
+        expect(await screen.findByText("Знайдено понад 50000 документів.")).toBeInTheDocument();
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).toBeEnabled());
     });
 
     it("offers a guest the document's own filters and the days alone, no search in the texts and no export", async () => {
@@ -267,7 +268,7 @@ describe("RegisterFilters", () => {
             });
         });
 
-        await waitFor(() => expect(screen.queryByRole("button", { name: "Експорт CSV" })).not.toBeInTheDocument());
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Експорт" })).not.toBeInTheDocument());
         await user.click(screen.getByRole("button", { name: "Фільтри" }));
 
         expect(screen.getByLabelText("Створено від")).toBeInTheDocument();

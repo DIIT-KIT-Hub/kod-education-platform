@@ -13,6 +13,7 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Chats">New messages.</param>
 /// <param name="News">Answers under the news.</param>
 /// <param name="Requests">Requests to the support.</param>
+/// <param name="Exchange">The person's exports and imports made in the background.</param>
 /// <param name="Revision">The revision of the settings that were shown.</param>
 /// <param name="Push">What the person's browsers tell of; left out, it does not change.</param>
 /// <param name="Telegram">What Telegram tells of; left out, it does not change.</param>
@@ -24,6 +25,7 @@ public sealed record NotificationSettingsRequestDto(
     [Display(Name = "Чати"), Required] DeliveryMode? Chats,
     [Display(Name = "Відповіді в новинах"), Required] DeliveryMode? News,
     [Display(Name = "Звернення до підтримки"), Required] DeliveryMode? Requests,
+    [Display(Name = "Файли та імпорт"), Required] DeliveryMode? Exchange,
     [Display(Name = "Версія налаштувань"), Required] int? Revision,
     ChannelCategoriesRequestDto? Push = null,
     ChannelCategoriesRequestDto? Telegram = null)
@@ -44,6 +46,7 @@ public sealed record NotificationSettingsRequestDto(
             [NotificationCategory.Chats] = Chats ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.Chats),
             [NotificationCategory.News] = News ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.News),
             [NotificationCategory.Requests] = Requests ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.Requests),
+            [NotificationCategory.Exchange] = Exchange ?? DeliveryPreferences.DefaultModeOf(NotificationCategory.Exchange),
         },
         Push = Push?.ToModes() ?? current.Push,
         Telegram = Telegram?.ToModes() ?? current.Telegram,

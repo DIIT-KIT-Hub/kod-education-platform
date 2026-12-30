@@ -94,6 +94,7 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
             documentId={document.id}
             number={document.registrationNumber}
             title={t`Аркуш підписів`}
+            pdf={`/api/v1/documents/${document.id}/sheet.pdf`}
             organization={organization?.name}
             lead={t`Додаток до паперової копії електронного документа`}
             tools={code && <VerificationCodeTools documentId={document.id} code={code} />}

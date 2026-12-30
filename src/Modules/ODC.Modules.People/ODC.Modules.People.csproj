@@ -5,11 +5,6 @@
   <Import Project="../../ODC.Server.props" />
 
   <ItemGroup>
-    <PackageReference Include="ClosedXML" />
-    <PackageReference Include="CsvHelper" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
     <ProjectReference Include="..\ODC.Modules.People.Contracts\ODC.Modules.People.Contracts.csproj" />
   </ItemGroup>

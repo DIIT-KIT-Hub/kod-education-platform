@@ -1,7 +1,8 @@
 # CLAUDE.md — services/processing (the processing service)
 
 A process of its own that parses other people's files for the cabinet: images become AVIF (libvips), .docx files PDFs
-(LibreOffice), and the text of scans is recognized (Poppler and Tesseract). A bug in any of them then meets a process
+(LibreOffice), the text of scans is recognized (Poppler and Tesseract), and the rows of XLSX and CSV tables to import are
+read (`ODC.Processing.Core/Workbooks`). A bug in any of them then meets a process
 without a database, keys of the cabinet or a way out. It has
 its own solution (`ODC.Processing.slnx`) and the versions, analyzers and conventions of the repository's root. The
 cabinet uses it only with `Processing:Url` (`src/ODC.Platform/Infrastructure/Processing`); how it is deployed:
@@ -45,6 +46,7 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
 | `POST /v1/images`, the file as the body | `ODC-Image-Kind: avatar\|news\|chat`; optionally `ODC-Image-Area: left,top,width,height`, fractions | 200 `application/vnd.odc.renditions` (`RenditionFrame`): `ODCR`, then version (1), width, height, length of the main file and of the thumbnail (32 bits each, big-endian), then both files |
 | `POST /v1/conversions/docx-to-pdf`, the file as the body | — | 200 `application/pdf` |
 | `POST /v1/recognitions`, a PDF or an image as the body | optionally `ODC-Max-Pages: 3`, never above the service's own limit; anything but a whole number from 1 is passed over | 200 `application/vnd.odc.text` (`RecognitionFrame`): `ODCT`, then version, pages, whether the text was cut (32 bits each, big-endian), then the text in UTF-8, a form feed between the pages |
+| `POST /v1/workbooks`, an XLSX or CSV file as the body | `ODC-Table-Kind` (which of the two), `ODC-Table-Size: rows,columns` (the most the caller takes) | 200 `application/vnd.odc.table` (`TableFrame`, `ODCW`, version 1): the number of the first row and the rows |
 | `GET /health/live` | — | 200 |
 
 Every request may carry `ODC-Trace-Id` (32 lower-case hexadecimal digits); anything else there is ignored. An answer
@@ -56,8 +58,9 @@ without a result names the reason in `ODC-Outcome` (`ProcessingOutcomes`):
 | 422 | `not-an-image` | an image that cannot be read |
 | 422 | `too-complex` (pixels or time) | 400 `image_too_complex` |
 | 422 | `failed` | 503 `conversion_failed` |
-| 503 with `Retry-After` | `busy` | 503 `image_busy` or `conversion_busy`; a scan waits 5 minutes |
-| 400 (headers), 403 (a stranger), 411 (no length), 413 (too long), anything else, no answer | — | 503 `processing_unavailable` |
+| 422, of a table | `not-a-table`, `table-too-large`, `table-too-wide`, `too-many-rows`, `formula`, `hidden-sheet`, `hidden-cells`; `ODC-Cell` names the cell | a 400 that tells what to do with the file |
+| 503 with `Retry-After` | `busy` | 503 `image_busy`, `conversion_busy` or `import_busy`; a scan waits 5 minutes |
+| 400 (headers), 403 (a stranger, or one not in `Workbooks:AllowedClients`), 411 (no length), 413 (too long), anything else, no answer | — | 503 `processing_unavailable` |
 
 A change of the protocol is deployed on both sides together: there is one version and no negotiation.
 
@@ -70,6 +73,7 @@ A change of the protocol is deployed on both sides together: there is one versio
 | pixels, by the header alone | 64 million for JPEG and WebP (the whole frame of a 50-megapixel phone camera, 8192 × 6144), 25 million for the others | `ImageEncoder` |
 | time | 20 s an image, 40 s a conversion; 30 s and 15 s of waiting for a turn | `ImageEncoder`, `Conversion:TimeoutSeconds`, `DocumentConverter` |
 | at once | 2 images and 1 profile photo, 16 waiting in each lane; 1 conversion, 2 waiting | `WorkLane`, the settings below |
+| a table | 5 MB, 10 001 rows, 100 columns; one at a time, `Workbooks:Waiting` more, 15 s for a turn; `TableBudget`: 8 000 000 characters, 400 000 cells, 1 000 000 shared texts, 20 s; unpacked 100 MB | `ProcessingLimits`, `TableReader`, `WorkbookGuard`, `WorkbookLane` |
 | connections | 64, 32 requests each; headers of 8 KB; 10 s for the handshake and for the headers | `ProcessingApplication` |
 
 A recognition: a file of 25 MB, 1 MB of text, one scan at a time with `Recognition:Waiting` more (15 s for a turn),
@@ -95,11 +99,13 @@ minutes).
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `Tls:CertificatePath`, `Tls:KeyPath`, `Tls:ClientAuthorityPath` | empty | PEM files, all needed |
-| `Tls:AllowedClients` | `odc-web`, `odc-worker` (`appsettings.json`) | common names; a setting replaces them by position (naming one twice allows it alone). The stack names both: the web process sends images and .docx files, the worker scans |
+| `Tls:AllowedClients` | `odc-web`, `odc-worker` (`appsettings.json`) | common names; a setting replaces them by position (naming one twice allows it alone). The stack names both: the web process sends images and .docx files, the worker scans and tables |
 | `Images:Concurrent`, `ConcurrentProfilePhotos`, `Waiting` | 2, 1, 16 | the two lanes |
 | `Conversion:Command` | empty (the image: `/usr/bin/soffice`) | without it conversions fail and images work |
 | `Conversion:WorkFolder` | `work` (the image: `/work`) | the service makes `odc-processing` in it and empties that at every start |
 | `Conversion:TimeoutSeconds`, `Waiting` | 40 (5–600), 2 | |
+| `Workbooks:Waiting` | 4 (0–64) | tables waiting; one is read at a time |
+| `Workbooks:AllowedClients` | empty | who may send tables, of the names of `Tls:AllowedClients`; empty admits all of them. Only the worker needs to |
 | `Recognition:Command`, `RasterizerCommand`, `PageCountCommand` | empty (the image: Tesseract, `pdftoppm`, `pdfinfo`) | all three needed; without them a recognition answers 503 and the rest works |
 | `Recognition:LimiterCommand`, `DataFolder` | empty (the image: `prlimit`, the folder of the trained data) | |
 | `Recognition:Languages` | `ukr+eng` | as Tesseract names them |

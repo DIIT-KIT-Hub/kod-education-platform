@@ -20,4 +20,9 @@ public enum StorageArea
     /// The files and photos of requests to the platform support.
     /// </summary>
     Requests = 3,
+
+    /// <summary>
+    /// The files of an organization's imports and exports done in the background.
+    /// </summary>
+    Jobs = 4,
 }

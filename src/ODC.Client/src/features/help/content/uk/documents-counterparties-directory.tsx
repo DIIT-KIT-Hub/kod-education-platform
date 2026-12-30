@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-counterparties-directory" (Ukrainian).
@@ -34,7 +34,7 @@ export function Content() {
                 <li>Заповніть його: до 5 000 рядків, файл XLSX до 5 МБ.</li>
                 <li>
                     Оберіть файл і натисніть <Ui>Перевірити</Ui>. Кабінет покаже, скільки контрагентів буде створено й оновлено та які рядки
-                    мають помилки.
+                    треба <Ref to="exchange">виправити</Ref>.
                 </li>
                 <li>
                     Якщо помилок немає, натисніть <Ui>Імпортувати</Ui>.
@@ -65,8 +65,7 @@ export function Content() {
                 документах його не пропонуватимуть, а в наявних він залишиться. Неактивних показує кнопка <Ui>Неактивні</Ui> над переліком.
             </p>
             <Note>
-                Кнопка <Ui>Експорт CSV</Ui> зберігає те, що зараз показує перелік. Для імпорту цей файл не підходить: скористайтеся
-                шаблоном.
+                Кнопка <Ui>Експорт</Ui> зберігає те, що зараз показує перелік. Для імпорту цей файл не підходить: скористайтеся шаблоном.
             </Note>
 
             <Related topics={["documents-counterparties", "admin-document-types", "roles-permissions"]} />

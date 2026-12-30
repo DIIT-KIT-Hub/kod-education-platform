@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -24,6 +25,7 @@ namespace ODC.Modules.Identity.Profile.Commands.ReplaceAuthenticator;
 /// <param name="audit">The audit logger.</param>
 /// <param name="outbox">Queues the notice to the owner.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
+/// <param name="fresh">Keeps a sign-in on a new device from ending those of earlier ones.</param>
 internal sealed class ReplaceAuthenticatorHandler(
     ProfileAccount account,
     IIdentityService identity,
@@ -31,7 +33,8 @@ internal sealed class ReplaceAuthenticatorHandler(
     TimeProvider timeProvider,
     IAuditLogger audit,
     IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions) : IRequestHandler<ReplaceAuthenticatorCommand, Result<IReadOnlyList<string>>>
+    IOptions<EmailOptions> emailOptions,
+    FreshSignIns fresh) : IRequestHandler<ReplaceAuthenticatorCommand, Result<IReadOnlyList<string>>>
 {
     /// <summary>
     /// The error code of a token that opens nothing (too late, used, or the account changed since).
@@ -46,6 +49,11 @@ internal sealed class ReplaceAuthenticatorHandler(
         if (user is null)
         {
             return Error.Unauthorized();
+        }
+
+        if (await fresh.FindRefusalAsync(null, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         if (drafts.Read(request.Token, user.Id) is not { } draft)

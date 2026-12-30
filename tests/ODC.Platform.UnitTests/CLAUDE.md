@@ -61,6 +61,12 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   `FakeObjectStorage`, a storage in memory under the SDK's real client; `ObjectStorageTests`: encryption, a changed key, a backup
   of either store restored into the other, a replacement cut off at every step, deletion by prefix, `storage copy`); nothing
   checks a signature or a real MinIO or Ceph;
+- the report service (`Infrastructure/Reporting`: `ReportPdfTests`, `ReportWorkbookTests`, `ReportCsvTests`,
+  `ReportWriterTests` — the lane, the page limit, the log that names nobody; `ODC_REPORT_SAMPLES=<folder>` writes sample
+  files —, `ReportFactListTests`);
+- reading a table of a person (`Infrastructure/Spreadsheets`: `TableReaderTests` on the leaf library (WEB-01, hidden data,
+  unpacked size), `LocalTableReaderTests`, `RemoteTableReaderTests` against a stand-in service, `TableFrameTests`,
+  `SpreadsheetTextTests`);
 - the image processor (`FairImageProcessorTests`: one person works one image at a time, waits in a line of their own,
   the overflow is refused at once, another person is served meanwhile, a photo counts apart, the server's own work is
   not limited, a place is given back when the work fails);

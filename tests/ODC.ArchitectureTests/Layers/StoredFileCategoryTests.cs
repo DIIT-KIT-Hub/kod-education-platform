@@ -10,7 +10,7 @@ namespace ODC.ArchitectureTests.Layers;
 
 /// <summary>
 /// The platform deletes every stored file its module does not name (<see cref="StoredFileOrphanService"/>), so each category
-/// is spoken for by one module and every column that holds a storage key is known.
+/// is spoken for by one module (or by the platform, for the files of its own tables) and every column that holds a storage key is known.
 /// </summary>
 public sealed partial class StoredFileCategoryTests
 {
@@ -20,13 +20,13 @@ public sealed partial class StoredFileCategoryTests
         await using var pipeline = new RealPipeline();
         var spoken = pipeline.App.Services.GetServices<IStoredFileReferences>().SelectMany(static r => r.Categories).Order(StringComparer.Ordinal).ToList();
         var declared = ServerAssemblies.Types()
-            .Where(static t => t.Namespace?.StartsWith("ODC.Modules.", StringComparison.Ordinal) == true)
+            .Where(static t => t.Namespace?.StartsWith("ODC.Modules.", StringComparison.Ordinal) == true || t.Namespace?.StartsWith("ODC.Platform.", StringComparison.Ordinal) == true)
             .SelectMany(static t => t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
             .Where(static f => f is { IsLiteral: true, Name: "Category" or "StorageCategory" or "SignatureCategory" } && f.FieldType == typeof(string))
             .Select(static f => (string)f.GetRawConstantValue()!)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["chats", "documents", "signatures", "signed", "templates", "tickets"], spoken);
+        Assert.Equal(["chats", "documents", "jobs", "signatures", "signed", "templates", "tickets"], spoken);
         Assert.Equal(spoken, declared);
         Assert.Empty(ModuleCatalog.All.SelectMany(static m => m.Data.PlatformFileCategories).Except(spoken));
     }
@@ -54,6 +54,8 @@ public sealed partial class StoredFileCategoryTests
             [
                 "annulled_signatures.file_storage_key",
                 "annulled_signatures.signed_file_storage_key",
+                "background_jobs.result_storage_key",
+                "background_jobs.source_storage_key",
                 "case_evidence_files.storage_key",
                 "chat_attachments.storage_key",
                 "chat_attachments.thumbnail_key",

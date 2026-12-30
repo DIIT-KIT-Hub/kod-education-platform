@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { RegisterFormat } from "@/shared/api/schema";
-import { downloadAnswer } from "@/shared/lib/download";
+import type { ReportFormat } from "@/shared/api/schema";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 
 /**
@@ -59,12 +59,13 @@ export const sealUsersQuery = queryOptions({
  * Exports the journal with its filters to a file and saves it.
  * @param filters The filters.
  * @param format The format.
- * @returns The name the file was saved under.
+ * @returns How the export ended.
  */
-export function exportSealUses(filters: SealUseFilters, format: RegisterFormat): Promise<string> {
-    return downloadAnswer(
+export function exportSealUses(filters: SealUseFilters, format: ReportFormat): Promise<ExportOutcome> {
+    return receiveExport(
         api.POST("/api/v1/documents/seal-uses/exports", {
             body: { format, from: filters.from, to: filters.to, userId: filters.userId },
+            headers: inBackground,
             parseAs: "blob",
         }),
         `seal-uses.${format.toLowerCase()}`,

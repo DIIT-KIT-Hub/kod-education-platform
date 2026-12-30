@@ -1,5 +1,5 @@
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Resolutions.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -16,4 +16,4 @@ namespace ODC.Modules.Documents.Resolutions.Queries.ExportResolutions;
 /// <param name="State">The state filter.</param>
 /// <param name="Search">The searched text.</param>
 [RequirePermission(Permissions.Documents.View)]
-public sealed record ExportResolutionsQuery(RegisterFormat Format, ResolutionListScope Scope, ResolutionListState? State, string? Search) : IQuery<Result<DownloadableFile>>;
+public sealed record ExportResolutionsQuery(ReportFormat Format, ResolutionListScope Scope, ResolutionListState? State, string? Search) : IQuery<Result<DownloadableFile>>;

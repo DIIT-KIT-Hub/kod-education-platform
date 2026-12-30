@@ -2,7 +2,7 @@ using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 using ODC.Modules.Documents.Appeals.Queries.GetAppealReport;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -51,9 +51,9 @@ public sealed class AppealReportTests(PostgresDatabase database) : AppealTestBas
     {
         await PrepareAsync();
 
-        var file = (await Member(Manager).SendAsync(new ExportAppealReportQuery(RegisterFormat.Csv, Today, Today))).Ok();
+        var file = (await Member(Manager).SendAsync(new ExportAppealReportQuery(ReportFormat.Csv, Today, Today))).Ok();
 
-        Assert.Equal("appeals-20261021-20261021.csv", file.FileName);
+        Assert.Matches(@"^appeals-\d{8}-\d{4}\.csv$", file.FileName);
         using var reader = new StreamReader(file.Content);
         var text = await reader.ReadToEndAsync(Token);
         Assert.Contains("Запит на інформацію", text, StringComparison.Ordinal);

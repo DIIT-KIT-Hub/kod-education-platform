@@ -1,18 +1,19 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Persistence;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
-using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -25,25 +26,17 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="db">The organization's database.</param>
 /// <param name="register">The filters of the register.</param>
 /// <param name="visibility">Why the user sees documents (a guest exports nothing).</param>
+/// <param name="limits">How many documents a file takes.</param>
+/// <param name="writer">Writes the file.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="timeProvider">The clock.</param>
 internal sealed class ExportDocumentsHandler(
     OrganizationDbContext db,
     DocumentRegister register,
     DocumentVisibility visibility,
-    IAuditLogger audit,
-    TimeProvider timeProvider) : IRequestHandler<ExportDocumentsQuery, Result<DownloadableFile>>
+    ReportLimits limits,
+    IReportWriter writer,
+    IAuditLogger audit) : IRequestHandler<ExportDocumentsQuery, Result<DownloadableFile>>
 {
-    /// <summary>
-    /// The most documents of one file.
-    /// </summary>
-    public const int MaxRows = 10_000;
-
-    /// <summary>
-    /// The error code of an export of more documents than a file takes.
-    /// </summary>
-    public const string TooLargeErrorCode = "export_too_large";
-
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(ExportDocumentsQuery request, CancellationToken cancellationToken)
     {
@@ -53,7 +46,106 @@ internal sealed class ExportDocumentsHandler(
             return DocumentRegister.NotForGuests();
         }
 
-        var found = await register.FindAsync(request.Filter, cancellationToken);
+        // Everything is read first, at one moment; the file is written after the read ended.
+        var max = limits.RowsOf(request.Format);
+        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request.Filter, max, token), cancellationToken);
+        if (!table.IsSuccess)
+        {
+            return table.Error;
+        }
+
+        var file = await writer.WriteAsync(table.Value, request.Format, "documents", cancellationToken);
+        if (!file.IsSuccess)
+        {
+            return file.Error;
+        }
+
+        audit.Add(AuditActions.DocumentsExported, details: Describe(request, table.Value.Rows.Count));
+        await db.SaveChangesAsync(cancellationToken);
+        return file;
+    }
+
+    /// <summary>
+    /// What the audit entry says of an export: how many documents, the format and the filters; that a text was searched
+    /// for, never the text.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="count">How many documents the file has.</param>
+    /// <returns>The details.</returns>
+    private static string Describe(ExportDocumentsQuery request, int count)
+    {
+        var filter = request.Filter;
+        List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"Експортовано документів: {count} ({request.Format})")];
+        Add("розділ", filter.Scope);
+        Add("стан", filter.Status);
+        Add("вид", filter.TypeId);
+        Add("тегів", filter.Tags is { Length: > 0 } wanted ? wanted.Length : (int?)null);
+        Add("від", filter.CreatedFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Add("до", filter.CreatedTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        Add("автор", filter.AuthorId);
+        Add("підрозділ", filter.UnitId);
+        Add("учасник", filter.ParticipantId);
+        Add("контрагент", filter.CounterpartyId);
+        Add("справа", filter.CaseFileId);
+        Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
+        Add("прострочені", filter.Overdue == true ? "так" : null);
+        Add("з моїми дорученнями", filter.WithMyResolutions == true ? "так" : null);
+        Add("додатки окремо", filter.ShowAnnexes == true ? "так" : null);
+        Add("походження", filter.Origin);
+        Add("пошук", filter.Search is null ? null : "так");
+        Add("пошук у тексті", filter.Search is not null && filter.Content == true ? "так" : null);
+        return string.Join("; ", parts);
+
+        void Add(string name, object? value)
+        {
+            if (value is not null)
+            {
+                parts.Add($"{name}: {value}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// The values of the own fields in one cell: each with its label.
+    /// </summary>
+    /// <param name="fields">The values.</param>
+    /// <returns>The text.</returns>
+    private static string FieldsOf(IReadOnlyList<DocumentFieldValue>? fields)
+        => string.Join("; ", (fields ?? []).Select(static f => $"{f.Label}: {DocumentFields.Display(f)}"));
+
+    /// <summary>
+    /// The name of where a document comes from.
+    /// </summary>
+    /// <param name="origin">The origin.</param>
+    /// <returns>The name.</returns>
+    private static string NameOf(DocumentOrigin origin)
+        => origin == DocumentOrigin.Imported ? Texts.In("document-origin", "Імпортовано") : Texts.In("document-origin", "Створено в кабінеті");
+
+    /// <summary>
+    /// The name of a section of the register.
+    /// </summary>
+    /// <param name="scope">The section.</param>
+    /// <returns>The name.</returns>
+    private static string NameOf(DocumentScope scope) => scope switch
+    {
+        DocumentScope.AwaitingMe => Texts.T("Очікують на мене"),
+        DocumentScope.Authored => Texts.T("Створені мною"),
+        DocumentScope.Involved => Texts.T("Я в маршруті"),
+        DocumentScope.SignedByMe => Texts.T("Підписані мною"),
+        DocumentScope.Archive => Texts.T("Архів"),
+        _ => Texts.T("Усі доступні"),
+    };
+
+    /// <summary>
+    /// Reads the documents of the file.
+    /// </summary>
+    /// <param name="filter">The filters and the sorting of the register.</param>
+    /// <param name="max">The most documents of the file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The table, or why there is none.</returns>
+    private async Task<Result<ReportTable>> ReadAsync(ListDocumentsQuery filter, int max, CancellationToken cancellationToken)
+    {
+        var found = await register.FindAsync(filter, cancellationToken);
         if (!found.IsSuccess)
         {
             return found.Error;
@@ -63,7 +155,7 @@ internal sealed class ExportDocumentsHandler(
         var withheld = found.Value.Withheld;
         var all = db.Documents;
         var documents = await found.Value.Documents
-            .Take(MaxRows + 1)
+            .Take(max + 1)
             .Select(d => new
             {
                 d.Id,
@@ -89,9 +181,9 @@ internal sealed class ExportDocumentsHandler(
                 Annexes = withheld.Contains(d.Id) ? all.Count(a => a.PackageId == d.Id && a.SubmittedAt != null) : d.AnnexCount,
             })
             .ToListAsync(cancellationToken);
-        if (documents.Count > MaxRows)
+        if (documents.Count > max)
         {
-            return Error.Validation(Texts.T("Знайдено понад {0} документів. Звузьте відбір, щоб експортувати їх частинами.", MaxRows), TooLargeErrorCode);
+            return ReportRowLimits.TooLarge(max);
         }
 
         var current = documents.Where(static d => !d.IsWithheld).Select(static d => d.Id).ToList();
@@ -136,141 +228,75 @@ internal sealed class ExportDocumentsHandler(
                 .ToDictionaryAsync(static v => v.DocumentId, static v => v.Fields, cancellationToken);
         var tags = await register.GetTagsAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
         var counterparties = await register.GetCounterpartiesAsync(documents.ConvertAll(static d => d.Id), withheld, cancellationToken);
-        var participants = routes.ToLookup(static s => s.DocumentId, static s => s.Actor is null ? $"{s.Name} — {NameOf(s.Status)}" : $"{s.Name} — {NameOf(s.Status)} ({s.Actor})");
-        string[] headers =
+        var participants = routes.ToLookup(static s => s.DocumentId, static s => s.Actor is null ? $"{s.Name} — {DocumentNames.Of(s.Status)}" : $"{s.Name} — {DocumentNames.Of(s.Status)} ({s.Actor})");
+        ReportColumn[] columns =
         [
-            Texts.T("Номер"),
-            Texts.T("Назва"),
-            Texts.T("Вид документа"),
-            Texts.T("Статус"),
-            Texts.T("Автор"),
-            Texts.T("Підрозділ"),
-            Texts.T("Створено"),
-            Texts.T("Надіслано на підписання"),
-            Texts.T("Завершено"),
-            Texts.T("Строк"),
-            Texts.T("Учасники"),
-            Texts.T("Поля"),
-            Texts.T("Теги"),
-            Texts.T("Контрагенти"),
-            Texts.T("Додатків"),
-            Texts.T("Походження"),
+            new(Texts.T("Номер"), ReportColumnKind.Code),
+            new(Texts.T("Назва"), Weight: 2),
+            new(Texts.T("Вид документа")),
+            new(Texts.T("Статус")),
+            new(Texts.T("Автор")),
+            new(Texts.T("Підрозділ")),
+            new(Texts.T("Створено"), ReportColumnKind.Moment),
+            new(Texts.T("Надіслано на підписання"), ReportColumnKind.Moment),
+            new(Texts.T("Завершено"), ReportColumnKind.Moment),
+            new(Texts.T("Строк"), ReportColumnKind.Moment),
+            new(Texts.T("Учасники"), Weight: 2),
+            new(Texts.T("Поля"), Weight: 2),
+            new(Texts.T("Теги")),
+            new(Texts.T("Контрагенти")),
+            new(Texts.T("Додатків"), ReportColumnKind.Number),
+            new(Texts.T("Походження")),
         ];
-        var rows = documents.Select(IReadOnlyList<string?> (d) =>
+        var rows = documents.ConvertAll(IReadOnlyList<object?> (d) =>
         [
             d.RegistrationNumber,
             d.Title,
             DocumentTypeNames.Display(d.TypeName, d.IsBuiltInType),
-            NameOf(d.Status),
+            DocumentNames.Of(d.Status),
             d.Author,
             d.Unit,
-            Moment(d.CreatedAt),
-            Moment(d.SubmittedAt),
-            Moment(d.CompletedAt),
-            Moment(d.DueAt),
+            d.CreatedAt,
+            d.SubmittedAt,
+            d.CompletedAt,
+            d.DueAt,
             string.Join("; ", participants[d.Id]),
             FieldsOf(d.IsWithheld ? sentFields.GetValueOrDefault(d.Id) : d.Fields),
             string.Join(", ", tags[d.Id]),
             string.Join("; ", counterparties[d.Id]),
-            d.Annexes.ToString(CultureInfo.InvariantCulture),
-            d.Origin == DocumentOrigin.Imported ? Texts.In("document-origin", "Імпортовано") : Texts.In("document-origin", "Створено в кабінеті"),
+            d.Annexes,
+            NameOf(d.Origin),
         ]);
-
-        var content = RegisterSheet.Write(request.Format, Texts.T("Документи"), headers, rows);
-        audit.Add(AuditActions.DocumentsExported, details: Describe(request, documents.Count));
-        await db.SaveChangesAsync(cancellationToken);
-
-        var name = string.Create(CultureInfo.InvariantCulture, $"documents-{TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KyivTime.Zone):yyyyMMdd-HHmm}");
-        return request.Format == RegisterFormat.Csv
-            ? new DownloadableFile(new MemoryStream(content), $"{name}.csv", "text/csv")
-            : new DownloadableFile(new MemoryStream(content), $"{name}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        return new ReportTable(Texts.T("Документи"), columns, rows, await GetFactsAsync(filter, rows.Count > 0, cancellationToken));
     }
 
     /// <summary>
-    /// What the audit entry says of an export: how many documents, the format and the filters; that a text was searched
-    /// for, never the text.
+    /// The filters in words.
     /// </summary>
-    /// <param name="request">The request.</param>
-    /// <param name="count">How many documents the file has.</param>
-    /// <returns>The details.</returns>
-    private static string Describe(ExportDocumentsQuery request, int count)
+    /// <param name="filter">The filters.</param>
+    /// <param name="hasFound">Whether they found anything.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The facts.</returns>
+    private async Task<IReadOnlyList<ReportFact>> GetFactsAsync(ListDocumentsQuery filter, bool hasFound, CancellationToken cancellationToken)
     {
-        var filter = request.Filter;
-        List<string> parts = [string.Create(CultureInfo.InvariantCulture, $"Експортовано документів: {count} ({request.Format})")];
-        Add("розділ", filter.Scope);
-        Add("стан", filter.Status);
-        Add("вид", filter.TypeId);
-        Add("тегів", filter.Tags is { Length: > 0 } wanted ? wanted.Length : (int?)null);
-        Add("від", filter.CreatedFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        Add("до", filter.CreatedTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-        Add("автор", filter.AuthorId);
-        Add("підрозділ", filter.UnitId);
-        Add("учасник", filter.ParticipantId);
-        Add("контрагент", filter.CounterpartyId);
-        Add("справа", filter.CaseFileId);
-        Add("підписані мною цього місяця", filter.SignedThisMonth == true ? "так" : null);
-        Add("прострочені", filter.Overdue == true ? "так" : null);
-        Add("з моїми дорученнями", filter.WithMyResolutions == true ? "так" : null);
-        Add("додатки окремо", filter.ShowAnnexes == true ? "так" : null);
-        Add("походження", filter.Origin);
-        Add("пошук", filter.Search is null ? null : "так");
-        Add("пошук у тексті", filter.Search is not null && filter.Content == true ? "так" : null);
-        return string.Join("; ", parts);
-
-        void Add(string name, object? value)
-        {
-            if (value is not null)
-            {
-                parts.Add($"{name}: {value}");
-            }
-        }
+        var names = new FilterNames(db, hasFound);
+        return new ReportFactList()
+            .Add(Texts.T("Розділ"), NameOf(filter.Scope ?? DocumentScope.Accessible))
+            .Add(Texts.T("Статус"), filter.Status is { } status ? DocumentNames.Of(status) : null)
+            .Add(Texts.T("Вид документа"), await names.OfTypeAsync(filter.TypeId, cancellationToken))
+            .AddPeriod(Texts.T("Створено"), filter.CreatedFrom, filter.CreatedTo)
+            .Add(Texts.T("Автор"), await names.OfPersonAsync(filter.AuthorId, cancellationToken))
+            .Add(Texts.T("Підрозділ"), await names.OfUnitAsync(filter.UnitId, cancellationToken))
+            .Add(Texts.T("У маршруті"), await names.OfPersonAsync(filter.ParticipantId, cancellationToken))
+            .Add(Texts.T("Контрагент"), await names.OfCounterpartyAsync(filter.CounterpartyId, cancellationToken))
+            .Add(Texts.T("Справа"), await names.OfCaseFileAsync(filter.CaseFileId, cancellationToken))
+            .Add(Texts.T("Теги"), filter.Tags is { Length: > 0 } tags ? string.Join(", ", tags) : null)
+            .Add(Texts.T("Походження"), filter.Origin is { } origin ? NameOf(origin) : null)
+            .AddFlag(Texts.T("Підписані мною цього місяця"), filter.SignedThisMonth)
+            .AddFlag(Texts.T("Прострочені"), filter.Overdue)
+            .AddFlag(Texts.T("З моїми дорученнями"), filter.WithMyResolutions)
+            .AddFlag(Texts.T("Додатки окремо"), filter.ShowAnnexes)
+            .AddSearch(filter.Search)
+            .Items;
     }
-
-    /// <summary>
-    /// A moment in Kyiv time.
-    /// </summary>
-    /// <param name="moment">The moment.</param>
-    /// <returns>The text, or <see langword="null"/>.</returns>
-    private static string? Moment(DateTimeOffset? moment)
-        => moment is { } value ? TimeZoneInfo.ConvertTime(value, KyivTime.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : null;
-
-    /// <summary>
-    /// The values of the own fields in one cell: each with its label.
-    /// </summary>
-    /// <param name="fields">The values.</param>
-    /// <returns>The text.</returns>
-    private static string FieldsOf(IReadOnlyList<DocumentFieldValue>? fields)
-        => string.Join("; ", (fields ?? []).Select(static f => $"{f.Label}: {DocumentFields.Display(f)}"));
-
-    /// <summary>
-    /// The name of a state of a document in the language of the interface.
-    /// </summary>
-    /// <param name="status">The state.</param>
-    /// <returns>The name.</returns>
-    private static string NameOf(DocumentStatus status) => status switch
-    {
-        DocumentStatus.Draft => Texts.In("document-status", "Чернетка"),
-        DocumentStatus.InSigning => Texts.In("document-status", "На розгляді"),
-        DocumentStatus.Signed => Texts.In("document-status", "Підписано"),
-        DocumentStatus.Approved => Texts.In("document-status", "Погоджено"),
-        DocumentStatus.Rejected => Texts.In("document-status", "Відхилено"),
-        DocumentStatus.Annulled => Texts.In("document-status", "Анульовано"),
-        _ => Texts.In("document-status", "В архіві"),
-    };
-
-    /// <summary>
-    /// The name of what a participant decided in the language of the interface.
-    /// </summary>
-    /// <param name="status">The decision.</param>
-    /// <returns>The name.</returns>
-    private static string NameOf(SignerStatus status) => status switch
-    {
-        SignerStatus.Signed => Texts.In("signer-status", "підписано"),
-        SignerStatus.Approved => Texts.In("signer-status", "погоджено"),
-        SignerStatus.Acknowledged => Texts.In("signer-status", "ознайомлено"),
-        SignerStatus.Informed => Texts.In("signer-status", "копію надіслано"),
-        SignerStatus.Rejected => Texts.In("signer-status", "відмова"),
-        SignerStatus.Superseded => Texts.In("signer-status", "виконано іншим учасником"),
-        _ => Texts.In("signer-status", "очікується"),
-    };
 }

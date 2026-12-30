@@ -72,7 +72,6 @@ using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.ReorderAnnexes;
 using ODC.Modules.Documents.Documents.Reassignment.Commands.ReassignDocuments;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.Letterheads.Domain;
@@ -110,6 +109,8 @@ using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Dtos;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Platform.Endpoints;
+using ODC.Platform.Infrastructure.Jobs;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Domain.Access;
@@ -998,6 +999,10 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         {
             ("audit-entries", "trail") => "FUND",
             ("audit-entries", "id") => fund.AuditEntryId.ToString(),
+            ("jobs", "id") => fund.JobId.ToString(),
+
+            // A kind made up: the kind is looked up before anything, so it is 404 like any unknown object (a real one names no object).
+            ("imports", "kind") => "unknown.kind",
             ("documents", "id") => fund.DocumentId.ToString(),
             ("documents", "signatureId") => Guid.NewGuid().ToString(),
             ("documents", "commentId") => Guid.NewGuid().ToString(),
@@ -1086,6 +1091,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}") => Form(
                 [("Revision", "1"), ("Title", Taken), ("TypeId", BuiltInDocumentTypes.Order.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Stages[0].Participants[0].UserId", fund.EmployeeId.ToString()), ("Stages[0].Participants[0].Role", nameof(ParticipantRole.Sign)), ("Submit", "true")],
                 new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
+            ("POST", "/api/v1/imports/{kind}") => Form([], new UploadedFile("file", "taken.xlsx", [0x50, 0x4B, 0x03, 0x04], "application/octet-stream")),
             ("PUT", "/api/v1/documents/{id}/status") => Json(new DocumentStatusRequestDto(DocumentStatus.Archived)),
             ("POST", "/api/v1/documents/{id}/rejections") => Json(new RejectionRequestDto(Taken)),
             ("POST", "/api/v1/documents/{id}/approval") => Json(new ApprovalRequestDto(DateTimeOffset.UnixEpoch, Taken)),
@@ -1115,14 +1121,14 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("POST", "/api/v1/documents/{id}/acquaintance/signature") => Json(new SignAcquaintanceRequestDto(Guid.NewGuid(), Taken, "MAMCAQA=")),
             ("POST", "/api/v1/documents/{id}/acquaintance/recipient-counts") => Json(new RecipientCountRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)])),
             ("POST", "/api/v1/documents/{id}/acquaintance/rounds") => Json(new StartAcquaintanceRequestDto([new AcquaintanceRecipientDto(AcquaintanceSourceKind.Person, fund.EmployeeId)], Note: Taken)),
-            ("POST", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports") => Json(new AcquaintanceExportRequestDto(RegisterFormat.Csv)),
+            ("POST", "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports") => Json(new AcquaintanceExportRequestDto(ReportFormat.Csv)),
             ("PUT", "/api/v1/documents/{id}/contract") => Json(new ContractTermsRequestDto(Taken, ContractProlongation.None, false)),
             ("PUT", "/api/v1/documents/{id}/contract/disagreement-note") => Json(new DisagreementNoteRequestDto(DateTimeOffset.UnixEpoch, Taken)),
             ("POST", "/api/v1/documents/{id}/contract/termination") => Json(new ContractTerminationRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), Taken, DateTimeOffset.UnixEpoch)),
             ("POST", "/api/v1/documents/{id}/contract/completion") => Json(new ContractCompletionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), DateTimeOffset.UnixEpoch, Taken)),
             ("PUT", "/api/v1/document-types/{id}") => Json(new DocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null, false, false)),
             ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken, true)),
-            ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(RegisterFormat.Csv)),
+            ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(ReportFormat.Csv)),
             ("POST", "/api/v1/documents/{id}/registration") => Json(new RegisterDocumentRequestDto(BuiltInRegistrationJournals.Internal)),
             ("PUT", "/api/v1/documents/{id}/registration") => Json(new RegistrationFactsRequestDto(Summary: Taken)),
             ("PUT", "/api/v1/letterheads/{id}") => Json(new LetterheadRequestDto(Taken, LetterheadKind.General, LetterheadLayout.Centered, true, false)),
@@ -1277,6 +1283,26 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     private static partial Regex Parameter();
 
     /// <summary>
+    /// Orders an import of the fund's head, giving up the earlier unfinished ones first: a person has only a few at once.
+    /// </summary>
+    /// <param name="head">The fund's head.</param>
+    /// <returns>The job.</returns>
+    private static async Task<Guid> OrderImportAsync(ApiClient head)
+    {
+        var earlier = await head.GetAsync<PagedResult<JobDto>>("/api/v1/jobs?PageSize=100");
+        foreach (var unfinished in earlier.Items.Where(static j => j.CanCancel))
+        {
+            using var removed = await head.DeleteAsync($"/api/v1/jobs/{unfinished.Id}");
+            await ApiClient.ExpectAsync(removed, HttpStatusCode.NoContent);
+        }
+
+        // The check happens in the background; the matrix needs only a job that is the fund's.
+        using var ordered = await head.SendFormAsync(HttpMethod.Post, "/api/v1/imports/documents.counterparties", [], new UploadedFile("file", "counterparties.xlsx", [0x50, 0x4B, 0x03, 0x04], "application/octet-stream"));
+        await ApiClient.ExpectAsync(ordered, HttpStatusCode.Accepted);
+        return (await ordered.Content.ReadFromJsonAsync<JobDto>(ApiClient.Json, Token))!.Id;
+    }
+
+    /// <summary>
     /// The refusal a request of the body tests is due (review R7-Q02): the 403 of the endpoint's permission policy
     /// (code <c>permission_required</c>) when the person lacks a permission it names where the request lands, else the
     /// handler's own refusal of the identifier.
@@ -1397,6 +1423,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var auditEntry = Assert.Single(trail.Items);
         Assert.Equal("FUND", auditEntry.OrganizationCode);
 
+        var job = await OrderImportAsync(head);
+
         return new FundWork(
             document,
             chat.Id,
@@ -1426,7 +1454,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             invitation,
             appeal.Id,
             letterhead.Id,
-            auditEntry.Id);
+            auditEntry.Id,
+            job);
     }
 
     /// <summary>
@@ -1515,6 +1544,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="AppealId">A citizen's appeal registered in the unit.</param>
     /// <param name="LetterheadId">A letterhead of the fund.</param>
     /// <param name="AuditEntryId">An entry of the fund's own audit trail.</param>
+    /// <param name="JobId">A background job of the fund's head.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1544,5 +1574,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid InvitationId,
         Guid AppealId,
         Guid LetterheadId,
-        Guid AuditEntryId);
+        Guid AuditEntryId,
+        Guid JobId);
 }

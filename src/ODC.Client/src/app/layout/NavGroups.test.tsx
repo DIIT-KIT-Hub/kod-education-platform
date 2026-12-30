@@ -59,16 +59,38 @@ describe("NavGroups", () => {
         expect(header("Організація")).toHaveAttribute("aria-expanded", "true");
     });
 
-    it("keeps every section folded on a page that belongs to none", () => {
-        renderMenu("/notifications");
+    it.each(["/notifications", "/profile", "/profile/security", "/"])(
+        "leaves the open section alone on %s, which belongs to none",
+        async (url) => {
+            const page = renderMenu("/structure");
 
+            await act(() => page.router.navigate(url));
+            expect(header("Організація")).toHaveAttribute("aria-expanded", "true");
+            expect(header("Організація")).not.toHaveAttribute("data-current");
+            expect(header("Документообіг")).toHaveAttribute("aria-expanded", "false");
+
+            await act(() => page.router.navigate("/documents"));
+            expect(header("Документообіг")).toHaveAttribute("aria-expanded", "true");
+            expect(header("Організація")).toHaveAttribute("aria-expanded", "false");
+        },
+    );
+
+    it("keeps the section the user opened or folded when a page outside the sections follows", async () => {
+        const page = renderMenu("/documents");
+
+        await page.user.click(header("Спілкування"));
+        await act(() => page.router.navigate("/notifications"));
+        expect(header("Спілкування")).toHaveAttribute("aria-expanded", "true");
+
+        await page.user.click(header("Спілкування"));
+        await act(() => page.router.navigate("/profile"));
         for (const name of ["Документообіг", "Спілкування", "Організація"]) {
             expect(header(name)).toHaveAttribute("aria-expanded", "false");
         }
     });
 
-    it("opens the first section on the home page, which belongs to none", () => {
-        renderMenu("/");
+    it.each(["/", "/notifications"])("opens the first section when the visit begins at %s, which belongs to none", (url) => {
+        renderMenu(url);
 
         expect(header("Документообіг")).toHaveAttribute("aria-expanded", "true");
         expect(header("Документообіг")).not.toHaveAttribute("data-current");

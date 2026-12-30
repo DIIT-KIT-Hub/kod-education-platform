@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { captureDownloads } from "@/test/downloads";
 import { makeUserRef, type Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { file, mockApi, problem } from "@/test/server";
 import { DocumentSheetPage } from "./DocumentSheetPage";
 
 /** The public address of the code in these tests. */
@@ -187,11 +188,11 @@ function renderSheet() {
 }
 
 describe("DocumentSheetPage", () => {
-    it("prints the document, its signatures, its approvals and the QR code", async () => {
+    it("shows the document, its signatures, its approvals and the QR code, and prints the finished PDF", async () => {
         mockApi("get", "/api/v1/documents/{id}", makeDocument());
         mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode());
-        const print = vi.fn();
-        vi.stubGlobal("print", print);
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        onTestFinished(() => open.mockRestore());
         const { user } = renderSheet();
 
         const sheet = within(await screen.findByRole("article", { name: "Аркуш підписів" }));
@@ -214,8 +215,25 @@ describe("DocumentSheetPage", () => {
         expect(sheet.queryByText(/1234567890/)).not.toBeInTheDocument();
 
         await user.click(screen.getByRole("button", { name: "Друкувати" }));
-        expect(print).toHaveBeenCalledOnce();
-        vi.unstubAllGlobals();
+        expect(open).toHaveBeenCalledWith("/api/v1/documents/doc-1/sheet.pdf?inline=true", "_blank", "noopener,noreferrer");
+    });
+
+    it("saves the sheet as the server's PDF, and says why it could not", async () => {
+        const saved = captureDownloads();
+        mockApi("get", "/api/v1/documents/{id}", makeDocument());
+        mockApi("get", "/api/v1/documents/{id}/verification-code", makeCode());
+        const calls = mockApi("get", "/api/v1/documents/{id}/sheet.pdf", () => file("sheet-2026-0001.pdf"));
+        const { user } = renderSheet();
+
+        await user.click(await screen.findByRole("button", { name: "Завантажити PDF" }));
+        expect(await screen.findByText("Файл sheet-2026-0001.pdf завантажено.")).toBeInTheDocument();
+        expect(calls[0]?.query.size).toBe(0);
+        expect(saved.map(({ name }) => name)).toEqual(["sheet-2026-0001.pdf"]);
+
+        mockApi("get", "/api/v1/documents/{id}/sheet.pdf", () => problem(503, "report_busy", "Кабінет уже готує кілька файлів."));
+        await user.click(screen.getByRole("button", { name: "Завантажити PDF" }));
+        expect(await screen.findByText("Кабінет уже готує кілька файлів.")).toBeInTheDocument();
+        expect(saved).toHaveLength(1);
     });
 
     it("marks the sheet of an annulled document with the day and the act", async () => {

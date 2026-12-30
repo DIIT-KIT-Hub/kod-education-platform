@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
 import { makePage, makeUser, makeUserRef, type Schemas } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
 import { file, mockApi, problem } from "@/test/server";
 import { chooseOption } from "@/test/signing";
@@ -169,13 +170,13 @@ describe("ResolutionsPage", () => {
         const { user } = renderLists("/documents/resolutions?scope=Controlled&state=Overdue");
         await screen.findByRole("table", { name: "На контролі" });
 
-        await user.click(screen.getByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
         await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["resolutions-2027.xlsx"]));
         expect(exported[0]?.body).toEqual({ format: "Xlsx", scope: "Controlled", state: "Overdue" });
 
         mockApi("post", "/api/v1/resolutions/exports", () => problem(400, "export_too_large", "Доручень забагато для одного файлу."));
-        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт CSV" })).toBeEnabled());
-        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).toBeEnabled());
+        await exportAs(user, "CSV");
         expect(await screen.findByText("Доручень забагато для одного файлу.")).toBeInTheDocument();
     });
 });

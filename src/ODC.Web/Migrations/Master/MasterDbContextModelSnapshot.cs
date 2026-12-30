@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227172202_MaintenanceWindows";
+    public override string LastMigrationId => "20261229193707_BackgroundJobs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1247,7 +1247,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("notification_preferences", t =>
                     {
-                        t.HasCheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests')");
+                        t.HasCheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests', 'Exchange')");
 
                         t.HasCheckConstraint("ck_notification_preferences_email", "\"email\" IN ('Off', 'Immediately', 'Digest')");
 
@@ -1815,7 +1815,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("storage_reservations", t =>
                     {
-                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests', 'Jobs')");
 
                         t.HasCheckConstraint("ck_storage_reservations_size", "size > 0");
                     });
@@ -1921,6 +1921,10 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeviceSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("device_since");
 
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")

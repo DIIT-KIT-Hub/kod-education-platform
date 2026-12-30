@@ -8,7 +8,6 @@ using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.Documents.Search.Commands.RebuildSearchIndex;
 using ODC.Modules.Documents.Documents.Search.Domain;
@@ -17,6 +16,7 @@ using ODC.Modules.Documents.Documents.Search.Persistence;
 using ODC.Modules.Documents.Documents.Search.Queries.GetSearchIndex;
 using ODC.Modules.Documents.Documents.Search.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -285,7 +285,7 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
         _ = await SearchIndex.RunAsync(World);
         var filter = new ListDocumentsQuery { Search = "потаємне", Content = true };
 
-        (await World.As(World.AuditorB).SendAsync(new ExportDocumentsQuery(filter, RegisterFormat.Csv))).Ok();
+        (await World.As(World.AuditorB).SendAsync(new ExportDocumentsQuery(filter, ReportFormat.Csv))).Ok();
 
         var details = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.DocumentsExported).Details;
         Assert.Contains("пошук у тексті", details, StringComparison.Ordinal);

@@ -12,10 +12,4 @@ public sealed class CounterpartyRateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int Counterparties { get; set; } = 120;
-
-    /// <summary>
-    /// Gets or sets how many times an hour one person imports counterparties (a trial run counts).
-    /// </summary>
-    [Range(1, 10_000)]
-    public int CounterpartyImports { get; set; } = 20;
 }

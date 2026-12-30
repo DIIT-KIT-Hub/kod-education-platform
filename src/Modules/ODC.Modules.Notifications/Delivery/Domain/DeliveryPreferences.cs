@@ -64,7 +64,7 @@ internal sealed record DeliveryPreferences
     /// <returns>The mode.</returns>
     public static DeliveryMode DefaultModeOf(NotificationCategory category) => category switch
     {
-        NotificationCategory.DocumentsAction or NotificationCategory.Requests => DeliveryMode.Immediately,
+        NotificationCategory.DocumentsAction or NotificationCategory.Requests or NotificationCategory.Exchange => DeliveryMode.Immediately,
         NotificationCategory.DocumentsProgress => DeliveryMode.Digest,
         _ => DeliveryMode.Off,
     };
@@ -76,7 +76,7 @@ internal sealed record DeliveryPreferences
     /// <param name="category">The category.</param>
     /// <returns>The mode.</returns>
     public static DeliveryMode DefaultMessageModeOf(NotificationCategory category)
-        => category is NotificationCategory.DocumentsAction or NotificationCategory.Requests ? DeliveryMode.Immediately : DeliveryMode.Off;
+        => category is NotificationCategory.DocumentsAction or NotificationCategory.Requests or NotificationCategory.Exchange ? DeliveryMode.Immediately : DeliveryMode.Off;
 
     /// <summary>
     /// The chosen mode of a category for the e-mails, whatever the master switch says.

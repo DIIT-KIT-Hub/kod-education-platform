@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -7,8 +8,9 @@ namespace ODC.Platform.Messaging;
 /// Registers the request handlers and the domain event handlers of an assembly. Our own replacement for MediatR
 /// (commercial since July 2025): every <see cref="IRequestHandler{TRequest, TResponse}"/> implementation is found once at
 /// startup and registered as a scoped service; the interface resolves to
-/// <c>Logging(Authorization(AuditScope(DomainEvents(handler))))</c>. The decorator factories are compiled once per request type, so
-/// resolving a handler costs no reflection.
+/// <c>Logging(Authorization(AuditScope(DomainEvents(handler))))</c>. The factory of a decorator is
+/// compiled once in the process, when its request is first sent: compiling those of every request took two seconds of each
+/// start and of each container a test built (review R14-02).
 /// </summary>
 public static class MessagingServiceCollectionExtensions
 {
@@ -16,6 +18,11 @@ public static class MessagingServiceCollectionExtensions
     /// The pipeline steps from the innermost (closest to the handler) to the outermost.
     /// </summary>
     private static readonly Type[] Pipeline = [typeof(DomainEventsDecorator<,>), typeof(AuditScopeDecorator<,>), typeof(AuthorizationDecorator<,>), typeof(LoggingDecorator<,>)];
+
+    /// <summary>
+    /// The compiled factories of the pipeline steps, by the closed type of the step.
+    /// </summary>
+    private static readonly ConcurrentDictionary<Type, ObjectFactory> Factories = new();
 
     /// <param name="services">The service collection.</param>
     extension(IServiceCollection services)
@@ -56,15 +63,14 @@ public static class MessagingServiceCollectionExtensions
                 var arguments = contract.GetGenericArguments();
                 RequiredPermissions.EnsureStated(arguments[0]);
                 services.AddScoped(handler);
-                var factories = Pipeline
-                    .Select(step => ActivatorUtilities.CreateFactory(step.MakeGenericType(arguments), [contract]))
-                    .ToArray();
+                var steps = Array.ConvertAll(Pipeline, step => step.MakeGenericType(arguments));
 
                 services.AddScoped(contract, provider =>
                 {
                     var current = provider.GetRequiredService(handler);
-                    foreach (var factory in factories)
+                    foreach (var step in steps)
                     {
+                        var factory = Factories.GetOrAdd(step, static (type, wrapped) => ActivatorUtilities.CreateFactory(type, [wrapped]), contract);
                         current = factory(provider, [current]);
                     }
 

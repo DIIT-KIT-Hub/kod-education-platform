@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using ODC.Modules.Documents.Composition.Writing.Services;
 using ODC.Modules.Documents.Signing.Services;
+using ODC.Platform.Infrastructure.Pdf;
 
 namespace ODC.Modules.Documents.UnitTests.Support;
 

@@ -14,6 +14,15 @@ namespace ODC.ArchitectureTests.Layers;
 public sealed class NamingConventionTests : IAsyncDisposable
 {
     /// <summary>
+    /// The types the API writes under another name, each with its reason.
+    /// </summary>
+    private static readonly Dictionary<string, string> WithoutDto = new(StringComparer.Ordinal)
+    {
+        ["ODC.Platform.Infrastructure.Jobs.ImportOutcome"] = "What an import job returns to the platform, stored sealed with the job and shown as it is inside JobDto.",
+        ["ODC.Platform.Infrastructure.Jobs.ImportProblem"] = "A line of that outcome.",
+    };
+
+    /// <summary>
     /// The host.
     /// </summary>
     private readonly RealPipeline _pipeline = new();
@@ -102,7 +111,11 @@ public sealed class NamingConventionTests : IAsyncDisposable
             .ToList();
 
         Assert.NotEmpty(seen);
-        Assert.True(offenders.Count == 0, string.Join(Environment.NewLine, offenders));
+
+        // An exception the API no longer writes leaves the list.
+        Assert.Empty(WithoutDto.Keys.Except(offenders, StringComparer.Ordinal));
+        var unexplained = offenders.Except(WithoutDto.Keys, StringComparer.Ordinal).ToList();
+        Assert.True(unexplained.Count == 0, string.Join(Environment.NewLine, unexplained));
     }
 
     /// <summary>

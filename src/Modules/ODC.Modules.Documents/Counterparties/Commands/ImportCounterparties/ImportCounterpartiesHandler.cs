@@ -3,14 +3,12 @@ using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Errors;
-using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -21,23 +19,21 @@ namespace ODC.Modules.Documents.Counterparties.Commands.ImportCounterparties;
 /// Reads the workbook, applies every row to the counterparties it names and saves them all at once. A trial run and a file
 /// with a wrong row take the very same way and are thrown away before the save, so both report what the import would.
 /// </summary>
+/// <remarks>
+/// The loading service runs it in the background (<see cref="CounterpartyImportJob"/>), for the file was looked at for malware as
+/// it was taken, and twice when a process died: what was saved is found unchanged then.
+/// </remarks>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared rules of the directory.</param>
-/// <param name="scan">Looks for malware in the file.</param>
-/// <param name="lane">The server's places for reading workbooks.</param>
+/// <param name="reader">Reads the uploaded tables.</param>
 /// <param name="audit">The audit logger.</param>
-internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, CounterpartyDesk desk, UploadScan scan, SpreadsheetLane lane, IAuditLogger audit)
+internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, CounterpartyDesk desk, ITableReader reader, IAuditLogger audit)
     : IRequestHandler<ImportCounterpartiesCommand, Result<CounterpartyImportReportDto>>
 {
     /// <summary>
     /// The largest workbook (5 MB).
     /// </summary>
     public const long MaxImportSize = 5L * 1024 * 1024;
-
-    /// <summary>
-    /// The largest request with the workbook.
-    /// </summary>
-    public const long MaxRequestSize = MaxImportSize + UploadRequestLimits.FormOfFile;
 
     /// <inheritdoc />
     public async Task<Result<CounterpartyImportReportDto>> HandleAsync(ImportCounterpartiesCommand request, CancellationToken cancellationToken)
@@ -54,27 +50,19 @@ internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, Coun
             return Error.Validation(Texts.T("Підтримуються лише файли .xlsx."));
         }
 
-        if (await scan.RefuseAsync(file, "import", AuditTrail.Organization, cancellationToken) is { } refused)
+        var table = await reader.ReadAsync(file.Content, file.Length, TableFormat.Xlsx, CounterpartySheet.MaxRows + 1, CounterpartySheet.MaxColumns, cancellationToken);
+        if (!table.IsSuccess)
         {
-            return refused;
+            return table.Error;
         }
 
-        List<CounterpartySheetRow> rows;
-        try
+        var read = CounterpartySheet.Map(table.Value);
+        if (!read.IsSuccess)
         {
-            var (entered, read) = await lane.RunAsync(() => CounterpartySheet.Read(file.Content), cancellationToken);
-            if (!entered)
-            {
-                return new Error("import_busy", Texts.T("Сервер зараз читає інші файли імпорту. Спробуйте ще раз за хвилину."), ErrorType.Unavailable);
-            }
-
-            rows = read ?? [];
-        }
-        catch (InvalidDataException exception)
-        {
-            return Error.Validation(exception.Message);
+            return read.Error;
         }
 
+        var rows = read.Value;
         if (rows.Count == 0)
         {
             return Error.Validation(Texts.T("Файл не містить жодного рядка з даними."));
@@ -84,15 +72,20 @@ internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, Coun
         var plans = Plan(rows, errors);
         return await DomainErrors.RunGuardedAsync<CounterpartyImportReportDto>(async () =>
         {
-            var (created, updated) = await ApplyAsync(plans, errors, cancellationToken);
-            var report = new CounterpartyImportReportDto(rows.Count, created, updated, Applied: false, [.. errors.OrderBy(static e => e.Row)]);
+            var (created, updated, unchanged) = await ApplyAsync(plans, errors, cancellationToken);
+            var report = new CounterpartyImportReportDto(rows.Count, created, updated, unchanged, Applied: false, [.. errors.OrderBy(static e => e.Row)]);
             if (request.DryRun || errors.Count > 0)
             {
                 db.DiscardChanges();
                 return report;
             }
 
-            audit.Add(AuditActions.CounterpartiesImported, details: $"Імпорт контрагентів: додано {created}, оновлено {updated}");
+            if (created + updated == 0)
+            {
+                return report with { Applied = true };
+            }
+
+            audit.Add(AuditActions.CounterpartiesImported, details: $"Імпорт контрагентів: додано {created}, оновлено {updated}, без змін {unchanged}");
             var saved = await desk.SaveAsync(cancellationToken);
             return saved.IsSuccess ? report with { Applied = true } : saved.Error;
         });
@@ -191,17 +184,26 @@ internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, Coun
     }
 
     /// <summary>
+    /// What an import may change of a counterparty.
+    /// </summary>
+    /// <param name="counterparty">The counterparty.</param>
+    /// <returns>Its own values and its contacts in their order.</returns>
+    private static ((CounterpartyKind Kind, string Name, string? ShortName, string? Address) Head, List<CounterpartyContactData> Contacts) StateOf(Counterparty counterparty)
+        => ((counterparty.Kind, counterparty.Name, counterparty.ShortName, counterparty.Address), [.. counterparty.Contacts.OrderBy(static c => c.Order).Select(static c => c.ToData())]);
+
+    /// <summary>
     /// Writes the plans into the tracked counterparties, without saving.
     /// </summary>
     /// <param name="plans">The counterparties of the file.</param>
     /// <param name="errors">Where the wrong rows go.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>How many are new and how many are updated.</returns>
-    private async Task<(int Created, int Updated)> ApplyAsync(List<CounterpartyImportPlan> plans, List<CounterpartyImportErrorDto> errors, CancellationToken cancellationToken)
+    /// <returns>How many are new, how many are updated and how many are the same already.</returns>
+    private async Task<(int Created, int Updated, int Unchanged)> ApplyAsync(List<CounterpartyImportPlan> plans, List<CounterpartyImportErrorDto> errors, CancellationToken cancellationToken)
     {
         var existing = await FindExistingAsync(plans, cancellationToken);
         var created = 0;
         var updated = 0;
+        var unchanged = 0;
         foreach (var plan in plans)
         {
             var head = plan.Head;
@@ -226,8 +228,17 @@ internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, Coun
                 {
                     var known = matches[0];
                     var contacts = known.Contacts.OrderBy(static c => c.Order).Select(static c => c.ToData()).ToList();
+                    var before = StateOf(known);
                     desk.Apply(known, new CounterpartyData(plan.Kind, head.Name ?? known.Name, head.ShortName ?? known.ShortName, code, head.Address ?? known.Address, known.Note, Merge(contacts, plan.Contacts.Select(static c => c.Contact))));
-                    updated++;
+                    var after = StateOf(known);
+                    if (after.Head == before.Head && after.Contacts.SequenceEqual(before.Contacts))
+                    {
+                        unchanged++;
+                    }
+                    else
+                    {
+                        updated++;
+                    }
                 }
             }
             catch (DomainException exception)
@@ -236,7 +247,7 @@ internal sealed class ImportCounterpartiesHandler(OrganizationDbContext db, Coun
             }
         }
 
-        return (created, updated);
+        return (created, updated, unchanged);
     }
 
     /// <summary>

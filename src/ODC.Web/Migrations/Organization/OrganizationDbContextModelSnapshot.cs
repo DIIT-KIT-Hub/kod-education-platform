@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226230828_AppealTermsTypeSignsLongTermCopies";
+    public override string LastMigrationId => "20261229193701_BackgroundJobs";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -7132,7 +7132,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_notifications_count", "count >= 1");
 
-                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'AppealToReturn', 'AppealFirstReview', 'AppealExtensionNotice', 'DocumentAnnulled')");
+                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'AppealToReturn', 'AppealFirstReview', 'AppealExtensionNotice', 'DocumentAnnulled', 'ExportReady', 'ExportFailed', 'ImportReady', 'ImportFinished', 'ImportFailed')");
                     });
 
                 b
@@ -7294,7 +7294,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("storage_reservations", t =>
                     {
-                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests', 'Jobs')");
 
                         t.HasCheckConstraint("ck_storage_reservations_size", "size > 0");
                     });
@@ -7325,6 +7325,220 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_storage_sweeps");
 
                 b.ToTable("storage_sweeps");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Jobs.BackgroundJob", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
+                b.Property<DateTimeOffset?>("CancelRequestedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("cancel_requested_at");
+
+                b.Property<string>("ConfirmationSeal")
+                    .HasColumnType("text")
+                    .HasColumnName("confirmation_seal");
+
+                b.Property<DateTimeOffset?>("ConfirmedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("confirmed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<string>("Direction")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("direction");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("error");
+
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<DateTimeOffset?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
+
+                b.Property<string>("Format")
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("format");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("kind");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(8)
+                    .HasColumnType("character varying(8)")
+                    .HasColumnName("language");
+
+                b.Property<Guid?>("LeaseToken")
+                    .HasColumnType("uuid")
+                    .HasColumnName("lease_token");
+
+                b.Property<DateTimeOffset?>("LeasedUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("leased_until");
+
+                b.Property<DateTimeOffset>("NextAttemptAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_at");
+
+                b.Property<string>("OrderSeal")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("order_seal")
+                    .HasComment("Who ordered what, sealed with Data Protection: the row alone runs nothing");
+
+                b.Property<string>("Parameters")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("parameters")
+                    .HasComment("Encrypted with Data Protection; empty once the job ended");
+
+                b.Property<int>("ParametersVersion")
+                    .HasColumnType("integer")
+                    .HasColumnName("parameters_version");
+
+                b.Property<int>("Postponed")
+                    .HasColumnType("integer")
+                    .HasColumnName("postponed");
+
+                b.Property<int>("ProblemCount")
+                    .HasColumnType("integer")
+                    .HasColumnName("problem_count");
+
+                b.Property<string>("Report")
+                    .HasColumnType("text")
+                    .HasColumnName("report")
+                    .HasComment("Encrypted with Data Protection: it names people");
+
+                b.Property<Guid?>("RequestKey")
+                    .HasColumnType("uuid")
+                    .HasColumnName("request_key");
+
+                b.Property<Guid>("RequestedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("requested_by_id");
+
+                b.Property<string>("ResultName")
+                    .HasMaxLength(260)
+                    .HasColumnType("character varying(260)")
+                    .HasColumnName("result_name");
+
+                b.Property<string>("ResultSeal")
+                    .HasColumnType("text")
+                    .HasColumnName("result_seal");
+
+                b.Property<long?>("ResultSize")
+                    .HasColumnType("bigint")
+                    .HasColumnName("result_size");
+
+                b.Property<string>("ResultStorageKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("result_storage_key");
+
+                b.Property<string>("ResultType")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("result_type");
+
+                b.Property<string>("SourceName")
+                    .HasMaxLength(260)
+                    .HasColumnType("character varying(260)")
+                    .HasColumnName("source_name");
+
+                b.Property<string>("SourceSha256")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("source_sha256");
+
+                b.Property<long?>("SourceSize")
+                    .HasColumnType("bigint")
+                    .HasColumnName("source_size");
+
+                b.Property<string>("SourceStorageKey")
+                    .HasMaxLength(200)
+                    .HasColumnType("character varying(200)")
+                    .HasColumnName("source_storage_key");
+
+                b.Property<DateTimeOffset?>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(24)
+                    .HasColumnType("character varying(24)")
+                    .HasColumnName("state");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_background_jobs");
+
+                b.HasIndex("RequestedById", "CreatedAt")
+                    .IsDescending(false, true)
+                    .HasDatabaseName("ix_background_jobs_requested_by_id_created_at");
+
+                b.HasIndex(new[] { "Direction", "NextAttemptAt", "Id" }, "ix_background_jobs_due")
+                    .HasDatabaseName("ix_background_jobs_due")
+                    .HasFilter("state = 'Queued'");
+
+                b.HasIndex(new[] { "ExpiresAt" }, "ix_background_jobs_expiry")
+                    .HasDatabaseName("ix_background_jobs_expiry")
+                    .HasFilter("expires_at IS NOT NULL");
+
+                b.HasIndex(new[] { "RequestedById", "RequestKey" }, "ix_background_jobs_request")
+                    .IsUnique()
+                    .HasDatabaseName("ix_background_jobs_request")
+                    .HasFilter("request_key IS NOT NULL");
+
+                b.HasIndex(new[] { "Direction" }, "ix_background_jobs_running")
+                    .IsUnique()
+                    .HasDatabaseName("ix_background_jobs_running")
+                    .HasFilter("state = 'Running'");
+
+                b.ToTable("background_jobs", t =>
+                    {
+                        t.HasCheckConstraint("ck_background_jobs_confirmation", "direction = 'Import' OR (confirmed_at IS NULL AND confirmation_seal IS NULL AND state <> 'AwaitingConfirmation')");
+
+                        t.HasCheckConstraint("ck_background_jobs_direction", "\"direction\" IN ('Export', 'Import')");
+
+                        t.HasCheckConstraint("ck_background_jobs_lease", "(state = 'Running') = (lease_token IS NOT NULL) AND (lease_token IS NULL) = (leased_until IS NULL)");
+
+                        t.HasCheckConstraint("ck_background_jobs_result", "result_storage_key IS NULL OR (direction = 'Export' AND result_name IS NOT NULL AND result_type IS NOT NULL AND result_size IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_background_jobs_source", "source_storage_key IS NULL OR (direction = 'Import' AND source_name IS NOT NULL AND source_size IS NOT NULL AND source_sha256 IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_background_jobs_state", "\"state\" IN ('Queued', 'Running', 'AwaitingConfirmation', 'Succeeded', 'Failed', 'Cancelled', 'Expired')");
+                    });
+
+                b
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+                    .HasAnnotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
             });
 
         modelBuilder.Entity("ODC.Platform.Infrastructure.Outbox.InboxMessage", b =>
@@ -9224,6 +9438,16 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_notifications_members_user_id");
 
                 b.Navigation("Actor");
+            });
+
+        modelBuilder.Entity("ODC.Platform.Infrastructure.Jobs.BackgroundJob", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("RequestedById")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_background_jobs_members_requested_by_id");
             });
 
         modelBuilder.Entity("ODC.Platform.Shared.Domain.Access.UserPermissionOverride", b =>

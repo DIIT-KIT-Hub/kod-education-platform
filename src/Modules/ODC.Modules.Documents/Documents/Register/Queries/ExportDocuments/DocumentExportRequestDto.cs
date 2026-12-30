@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 
@@ -31,7 +31,7 @@ namespace ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 /// <param name="WithMyResolutions">Whether to take only the documents with a resolution that waits for the user's report.</param>
 /// <param name="CaseFileId">The case every document must lie in.</param>
 public sealed record DocumentExportRequestDto(
-    [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     DocumentScope? Scope = null,
     DocumentStatus? Status = null,
     Guid? TypeId = null,

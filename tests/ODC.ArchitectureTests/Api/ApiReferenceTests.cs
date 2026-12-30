@@ -76,6 +76,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("Profile", "Профіль"),
         ("AuditEntries", "Журнал аудиту"),
         ("ApiKeys", "Ключі доступу до API"),
+        ("Exchange", "Файли та імпорт"),
         ("Webhooks", "Вебхуки"),
         ("Mcp", "Сервер MCP"),
         ("ScimConnections", "З'єднання SCIM"),

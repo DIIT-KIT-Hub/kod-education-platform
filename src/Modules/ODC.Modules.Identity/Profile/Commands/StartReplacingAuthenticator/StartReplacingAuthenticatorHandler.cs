@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Profile.Services;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -25,6 +26,7 @@ namespace ODC.Modules.Identity.Profile.Commands.StartReplacingAuthenticator;
 /// <param name="audit">The audit logger.</param>
 /// <param name="outbox">Queues the notice of a used recovery code.</param>
 /// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
+/// <param name="fresh">Keeps a sign-in on a new device from ending those of earlier ones.</param>
 internal sealed class StartReplacingAuthenticatorHandler(
     ProfileAccount account,
     IIdentityService identity,
@@ -32,7 +34,8 @@ internal sealed class StartReplacingAuthenticatorHandler(
     TimeProvider timeProvider,
     IAuditLogger audit,
     IEmailOutbox outbox,
-    IOptions<EmailOptions> emailOptions) : IRequestHandler<StartReplacingAuthenticatorCommand, Result<AuthenticatorDraftDto>>
+    IOptions<EmailOptions> emailOptions,
+    FreshSignIns fresh) : IRequestHandler<StartReplacingAuthenticatorCommand, Result<AuthenticatorDraftDto>>
 {
     /// <inheritdoc />
     public async Task<Result<AuthenticatorDraftDto>> HandleAsync(StartReplacingAuthenticatorCommand request, CancellationToken cancellationToken)
@@ -47,6 +50,12 @@ internal sealed class StartReplacingAuthenticatorHandler(
         if (!user.TwoFactorEnabled)
         {
             return Error.Validation(Texts.T("Спершу підключіть застосунок-автентифікатор."));
+        }
+
+        // Before a recovery code is used up for nothing: the replacement ends the other sign-ins.
+        if (await fresh.FindRefusalAsync(null, cancellationToken) is { } refusal)
+        {
+            return refusal;
         }
 
         var digits = SignInFlow.NormalizeCode(request.Code);

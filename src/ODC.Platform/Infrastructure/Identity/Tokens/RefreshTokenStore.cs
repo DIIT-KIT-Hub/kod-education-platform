@@ -68,6 +68,7 @@ public sealed partial class RefreshTokenStore(
     /// <param name="isPersistent">Whether the sign-in survives closing the browser.</param>
     /// <param name="ipAddress">The client IP address.</param>
     /// <param name="userAgent">The client user agent.</param>
+    /// <param name="deviceSince">When the account first signed in on this device; now when nobody says.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The sign-in and its first refresh token, or <see langword="null"/> when the account changed meanwhile.</returns>
     public async Task<RefreshResult?> CreateAsync(
@@ -77,13 +78,14 @@ public sealed partial class RefreshTokenStore(
         bool isPersistent,
         string? ipAddress,
         string? userAgent,
+        DateTimeOffset? deviceSince,
         CancellationToken cancellationToken)
     {
         var now = Truncate(timeProvider.GetUtcNow());
         var key = RefreshToken.NewKey();
         try
         {
-            var family = new RefreshTokenFamily(userId, _protector.Protect(key), securityStamp, authenticationMethod, isPersistent, now, ExpiresAt(now, now), ipAddress, userAgent);
+            var family = new RefreshTokenFamily(userId, _protector.Protect(key), securityStamp, authenticationMethod, isPersistent, now, ExpiresAt(now, now), ipAddress, userAgent, deviceSince ?? now);
             await using var scope = scopeFactory.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
             var created = await ModelRules.InTransactionAsync(

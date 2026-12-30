@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Registration.Domain;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.Documents.Registration.Queries.ExportJournal;
 
@@ -13,7 +13,7 @@ namespace ODC.Modules.Documents.Registration.Queries.ExportJournal;
 /// <param name="Correspondent">A part of the correspondent's name.</param>
 /// <param name="Search">A part of the index, the title, the summary or the correspondent's number.</param>
 public sealed record JournalExportRequestDto(
-    [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     DateOnly? From = null,
     DateOnly? To = null,
     [Display(Name = "Кореспондент")][MaxLength(DocumentRegistration.CorrespondentNameMaxLength)] string? Correspondent = null,

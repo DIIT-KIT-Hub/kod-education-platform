@@ -9,7 +9,8 @@ namespace ODC.Modules.Identity.Auth.Services;
 /// <summary>
 /// The browsers that signed in successfully (OWASP device cookies, review L2): the <c>__Host-Http-odc.device</c> cookie,
 /// encrypted with Data Protection, holds a random nonce per account that completed a sign-in there (at most
-/// <see cref="MaxAccounts"/>, the newest kept) with the moment it was issued. A password typed on such a browser is
+/// <see cref="MaxAccounts"/>, the newest kept) with the moment it was issued and that of the account's first sign-in there,
+/// which the sign-ins that follow keep (<see cref="SinceOf"/>). A password typed on such a browser is
 /// guarded per device (<see cref="ODC.Platform.Infrastructure.Identity.Guards.SignInGuardStore.DeviceKey"/>) and by
 /// nothing else (review R1-Q03: not by the pause of its source either), so wrong passwords from elsewhere, which lock the
 /// account for unknown devices, never lock its owner out of a known one.
@@ -48,12 +49,30 @@ internal sealed class KnownDevices(
     private readonly IDataProtector _protector = dataProtection.CreateProtector("ODC.Identity.KnownDevice.v1");
 
     /// <summary>
+    /// The moment of this request, in the whole seconds the cookie keeps, once it was told as the first of a browser.
+    /// </summary>
+    private DateTimeOffset? _firstSeen;
+
+    /// <summary>
     /// Finds the nonce this browser holds for an account.
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <returns>The nonce, or <see langword="null"/> when the browser is unknown to the account.</returns>
     public string? Find(Guid userId)
         => Read().FirstOrDefault(d => d.UserId == userId).Nonce;
+
+    /// <summary>
+    /// Tells when an account first signed in on this browser: a sign-in on a new device ends no other of an earlier one
+    /// (<see cref="ODC.Platform.Infrastructure.Identity.Tokens.FreshSignIns"/>).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <returns>The moment; for a browser unknown to the account that of this request, the same however often it is asked, so
+    /// that the sign-in and the cookie tell one moment.</returns>
+    public DateTimeOffset SinceOf(Guid userId)
+    {
+        var known = Read().Where(d => d.UserId == userId).Select(static d => (DateTimeOffset?)d.Since).FirstOrDefault();
+        return known ?? (_firstSeen ??= DateTimeOffset.FromUnixTimeSeconds(timeProvider.GetUtcNow().ToUnixTimeSeconds()));
+    }
 
     /// <summary>
     /// Remembers this browser for an account that completed a sign-in here: a new nonce for it.
@@ -69,10 +88,10 @@ internal sealed class KnownDevices(
         var now = timeProvider.GetUtcNow();
         Device[] devices =
         [
-            new(userId, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), now),
+            new(userId, Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), now, SinceOf(userId)),
             .. Read().Where(d => d.UserId != userId).OrderByDescending(static d => d.IssuedAt).Take(MaxAccounts - 1),
         ];
-        var value = string.Join(';', devices.Select(static d => string.Create(CultureInfo.InvariantCulture, $"{d.UserId:N}:{d.Nonce}:{d.IssuedAt.ToUnixTimeSeconds()}")));
+        var value = string.Join(';', devices.Select(static d => string.Create(CultureInfo.InvariantCulture, $"{d.UserId:N}:{d.Nonce}:{d.IssuedAt.ToUnixTimeSeconds()}:{d.Since.ToUnixTimeSeconds()}")));
         context.Response.Cookies.Append(CookieName, _protector.Protect(value), new CookieOptions
         {
             HttpOnly = true,
@@ -83,6 +102,16 @@ internal sealed class KnownDevices(
             MaxAge = options.Value.KnownDeviceLifetime,
         });
     }
+
+    /// <summary>
+    /// Reads a moment of the cookie.
+    /// </summary>
+    /// <param name="text">The seconds since the Unix epoch.</param>
+    /// <returns>The moment, or <see langword="null"/> when the text is none.</returns>
+    private static DateTimeOffset? ReadMoment(string text)
+        => long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
+            ? DateTimeOffset.FromUnixTimeSeconds(seconds)
+            : null;
 
     /// <summary>
     /// Reads the devices of the request's cookie that are still within their lifetime.
@@ -110,15 +139,15 @@ internal sealed class KnownDevices(
         foreach (var entry in value.Split(';', StringSplitOptions.RemoveEmptyEntries).Take(MaxAccounts))
         {
             var parts = entry.Split(':');
-            if (parts.Length == 3
+            if (parts.Length is 3 or 4
                 && Guid.TryParseExact(parts[0], "N", out var userId)
                 && parts[1].Length == 32
-                && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var seconds)
-                && seconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
-                && DateTimeOffset.FromUnixTimeSeconds(seconds) is var issuedAt
+                && ReadMoment(parts[2]) is { } issuedAt
+                && ReadMoment(parts[^1]) is { } since
                 && issuedAt > oldest)
             {
-                devices.Add(new Device(userId, parts[1], issuedAt));
+                // A cookie of an earlier version has no fourth part: its device is known since that sign-in.
+                devices.Add(new Device(userId, parts[1], issuedAt, since));
             }
         }
 
@@ -131,5 +160,6 @@ internal sealed class KnownDevices(
     /// <param name="UserId">The account.</param>
     /// <param name="Nonce">The random nonce (hex).</param>
     /// <param name="IssuedAt">When it was issued.</param>
-    private readonly record struct Device(Guid UserId, string? Nonce, DateTimeOffset IssuedAt);
+    /// <param name="Since">When the account first signed in here.</param>
+    private readonly record struct Device(Guid UserId, string? Nonce, DateTimeOffset IssuedAt, DateTimeOffset Since);
 }

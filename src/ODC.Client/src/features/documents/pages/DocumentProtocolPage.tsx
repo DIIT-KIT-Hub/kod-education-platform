@@ -56,6 +56,7 @@ function Protocol({ documentId, protocol }: { readonly documentId: string; reado
             documentId={documentId}
             number={protocol.registrationNumber}
             title={t`Протокол перевірки`}
+            pdf={`/api/v1/documents/${documentId}/protocol.pdf`}
             organization={organization?.name}
             lead={
                 protocol.importedSignatures

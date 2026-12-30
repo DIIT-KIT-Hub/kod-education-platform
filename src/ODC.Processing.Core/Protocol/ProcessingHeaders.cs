@@ -23,6 +23,21 @@ public static class ProcessingHeaders
     public const string MaxPages = "ODC-Max-Pages";
 
     /// <summary>
+    /// How an uploaded table is written (<see cref="TableRequest.KindOf"/>).
+    /// </summary>
+    public const string TableKind = "ODC-Table-Kind";
+
+    /// <summary>
+    /// The most rows and columns of a table the cabinet takes (<see cref="TableRequest.Format"/>): <c>10001,100</c>.
+    /// </summary>
+    public const string TableSize = "ODC-Table-Size";
+
+    /// <summary>
+    /// The address of the cell a table is refused for (<c>B12</c>).
+    /// </summary>
+    public const string Cell = "ODC-Cell";
+
+    /// <summary>
     /// Why the service gives no result (<see cref="ProcessingOutcomes"/>).
     /// </summary>
     public const string Outcome = "ODC-Outcome";

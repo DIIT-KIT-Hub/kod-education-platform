@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { BellRing, Download, Lock, UserPlus } from "lucide-react";
+import { BellRing, Lock, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { describeError } from "@/shared/api/problem";
-import type { AcquaintanceSheetDto, RegisterFormat } from "@/shared/api/schema";
+import type { AcquaintanceSheetDto } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { formatNumber } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -20,10 +21,7 @@ import styles from "./AcquaintanceTools.module.css";
 import { RoundBadges } from "./RoundBadges";
 
 /** What is under way: its button is busy and the others wait. */
-type Running = "remind" | "add" | "close" | RegisterFormat;
-
-/** The formats, in the order of the buttons. */
-const formats: readonly RegisterFormat[] = ["Xlsx", "Csv"];
+type Running = "remind" | "add" | "close";
 
 /**
  * Props of {@link AcquaintanceTools}.
@@ -197,30 +195,10 @@ export function AcquaintanceTools({ documentId, sheet, filters, onFilter }: Acqu
                     </Field>
                 </div>
                 <div className={layout.cluster}>
-                    {formats.map((format) => {
-                        const name = format.toUpperCase();
-                        return (
-                            <Button
-                                key={format}
-                                variant="secondary"
-                                icon={Download}
-                                busy={running === format}
-                                disabled={running !== null}
-                                onClick={() =>
-                                    void run(
-                                        format,
-                                        async () => {
-                                            const fileName = await acquaintanceApi.exportSheet(documentId, round.id, filters, format);
-                                            return t`Експорт завершено: файл ${fileName} завантажено.`;
-                                        },
-                                        t`Не вдалося експортувати лист ознайомлення. Спробуйте ще раз.`,
-                                    )
-                                }
-                            >
-                                {t`Експорт ${name}`}
-                            </Button>
-                        );
-                    })}
+                    <ExportButton
+                        run={(format) => acquaintanceApi.exportSheet(documentId, round.id, filters, format)}
+                        disabled={running !== null}
+                    />
                 </div>
             </div>
         </Card>

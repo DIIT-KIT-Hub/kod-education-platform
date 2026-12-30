@@ -104,14 +104,16 @@ test.describe("administration", () => {
             await expect(page.getByText(`Шаблон users-import-template.${extension} завантажено.`)).toBeVisible();
         }
 
-        // A file that is no table is refused with its message.
+        // A file that is no table is refused with its message. The check runs in the background, so its end is waited for longer.
+        const checked = { timeout: 30_000 };
         const file = page.locator("input[type=file]");
         await file.setInputFiles({ name: "wrong.csv", mimeType: "text/csv", buffer: Buffer.from("це не таблиця імпорту") });
         await page.getByRole("button", { name: "Перевірити" }).click();
         await expect(
             page.getByText("У файлі немає обов'язкових стовпців: Email, Прізвище, Ім'я. Додайте їх або візьміть шаблон."),
-        ).toBeVisible();
-        await expect(page.getByRole("button", { name: "Імпортувати" })).toHaveCount(0);
+        ).toBeVisible(checked);
+        await expect(page.getByRole("button", { name: /^Імпортувати/ })).toHaveCount(0);
+        await page.getByRole("button", { name: "Обрати інший файл" }).click();
 
         // A table with an unknown unit and role reports errors by row and cannot be imported.
         const header = "Email;Прізвище;Ім'я;По батькові;Телефон;Код підрозділу;Код ролі;Посада;Статус";
@@ -121,10 +123,14 @@ test.describe("administration", () => {
             buffer: Buffer.from(`${header}\n${email};Імпортенко${suffix};Ігор;;;NO-SUCH-UNIT-${suffix};no-such-role;Посада;активний\n`),
         });
         await page.getByRole("button", { name: "Перевірити" }).click();
-        await expect(page.getByRole("heading", { name: "2. Результат перевірки" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Файл треба виправити" })).toBeVisible(checked);
         await expect(page.getByText(/Знайдено помилок: \d+/).first()).toBeVisible();
         await expect(page.getByRole("table", { name: "Помилки імпорту" })).toContainText(email);
-        await expect(page.getByRole("button", { name: "Імпортувати" })).toHaveCount(0);
+        await expect(page.getByRole("button", { name: /^Імпортувати/ })).toHaveCount(0);
+        const problemsFile = page.waitForEvent("download");
+        await page.getByRole("button", { name: "Завантажити помилки (Excel)" }).click();
+        expect((await problemsFile).suggestedFilename()).toContain("xlsx");
+        await page.getByRole("button", { name: "Обрати інший файл" }).click();
 
         // A right table is checked and then imported.
         await file.setInputFiles({
@@ -133,9 +139,14 @@ test.describe("administration", () => {
             buffer: Buffer.from(`${header}\n${email};Імпортенко${suffix};Ігор;;;HR;hr-specialist;Інспектор імпорту;активний\n`),
         });
         await page.getByRole("button", { name: "Перевірити" }).click();
-        await expect(page.getByText("Помилок не знайдено.", { exact: true })).toBeVisible();
-        await page.getByRole("button", { name: "Імпортувати" }).click();
-        await expect(page.getByRole("heading", { name: "2. Імпорт виконано" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "Файл перевірено" })).toBeVisible(checked);
+
+        // A closed page loses nothing: the import waits in «Файли та імпорт» and is confirmed there.
+        await page.goto("/exchange");
+        await page.getByRole("link", { name: "Імпорт", exact: true }).click();
+        await page.getByRole("link", { name: "good.csv" }).first().click();
+        await page.getByRole("button", { name: "Імпортувати 1 запис" }).click();
+        await expect(page.getByRole("heading", { name: "Імпорт виконано" })).toBeVisible(checked);
 
         await page.goto("/admin/users");
         await search(page, "Прізвище або пошта", email);

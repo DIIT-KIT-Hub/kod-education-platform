@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { documentStatusNames } from "@/shared/i18n/display";
 import { formatDay } from "@/shared/i18n/format";
 import { hasPermission, Permissions, useCurrentUser, useOrganization } from "@/shared/session/session";
@@ -8,14 +9,13 @@ import { FilterBar, type AppliedFilter } from "@/shared/ui/FilterBar";
 import { SearchInput } from "@/shared/ui/SearchInput";
 import { Select } from "@/shared/ui/Select";
 import { filterCaseQuery } from "@/features/documents/api/caseFilingApi";
-import { filterPersonQuery, filterUnitsQuery } from "@/features/documents/api/documentCardApi";
+import { exportDocuments, filterPersonQuery, filterUnitsQuery } from "@/features/documents/api/documentCardApi";
 import { filterCounterpartyQuery } from "@/features/documents/api/documentCounterpartiesApi";
 import type { DocumentFilters } from "@/features/documents/api/documentsApi";
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { quickFilters } from "@/features/documents/lib/registerFilters";
 import { ContentSearchSwitch } from "./ContentSearchSwitch";
 import { OverdueFilter } from "./OverdueFilter";
-import { RegisterExport } from "./RegisterExport";
 import { RegisterFilterPanel } from "./RegisterFilterPanel";
 import { StatusFilter } from "./StatusFilter";
 
@@ -160,7 +160,7 @@ export function RegisterFilters({ filters, inTexts, filtered, found, actions, on
                 ) : (
                     <>
                         {actions}
-                        <RegisterExport filters={filters} />
+                        <ExportButton run={(format) => exportDocuments(filters, format)} />
                     </>
                 )
             }

@@ -34,6 +34,7 @@ public sealed class RefreshTokenFamily : Entity
     /// <param name="expiresAt">The end of the idle timeout (never after the absolute lifetime).</param>
     /// <param name="ipAddress">The client IP address.</param>
     /// <param name="userAgent">The client user agent.</param>
+    /// <param name="deviceSince">When the account first signed in on this device.</param>
     public RefreshTokenFamily(
         Guid userId,
         byte[] protectedKey,
@@ -43,7 +44,8 @@ public sealed class RefreshTokenFamily : Entity
         DateTimeOffset createdAt,
         DateTimeOffset expiresAt,
         string? ipAddress,
-        string? userAgent)
+        string? userAgent,
+        DateTimeOffset? deviceSince = null)
     {
         UserId = userId;
         ProtectedKey = protectedKey;
@@ -57,6 +59,7 @@ public sealed class RefreshTokenFamily : Entity
         ExpiresAt = expiresAt;
         IpAddress = ipAddress;
         UserAgent = Cut(userAgent);
+        DeviceSince = deviceSince;
     }
 
     /// <summary>
@@ -143,6 +146,13 @@ public sealed class RefreshTokenFamily : Entity
     /// Gets the client user agent of the last refresh.
     /// </summary>
     public string? UserAgent { get; private set; }
+
+    /// <summary>
+    /// Gets the moment the account first signed in on this device, by the cookie its browser keeps: a sign-in on a new one ends
+    /// no other of an earlier one (<see cref="FreshSignIns"/>). <see langword="null"/> for a sign-in begun before the column
+    /// existed.
+    /// </summary>
+    public DateTimeOffset? DeviceSince { get; private set; }
 
     /// <summary>
     /// Gets when an already rotated token was accepted from another network or browser, or the cookie of a sign-in bound to

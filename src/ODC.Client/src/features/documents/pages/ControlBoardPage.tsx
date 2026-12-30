@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarClock, CircleCheck, CircleX, ClipboardPen, EyeOff, Hourglass, TriangleAlert } from "lucide-react";
 import type { ControlBoardDto, ControlBoardPersonDto, ControlBoardUnitDto } from "@/shared/api/schema";
+import { ExportButton } from "@/shared/exchange/ExportButton";
 import { formatNumber } from "@/shared/i18n/format";
 import { useViewParams } from "@/shared/lib/viewParams";
 import layout from "@/shared/styles/layout.module.css";
@@ -12,9 +13,8 @@ import { PersonName } from "@/shared/ui/PersonName";
 import { Segmented } from "@/shared/ui/Segmented";
 import { SkeletonCards, SkeletonTable } from "@/shared/ui/Skeleton";
 import { StatCard } from "@/shared/ui/StatCard";
-import { controlBoardQuery, controlPeriods, type ControlPeriod } from "@/features/documents/api/resolutionsApi";
+import { controlBoardQuery, controlPeriods, exportResolutions, type ControlPeriod } from "@/features/documents/api/resolutionsApi";
 import { ControlRemovals } from "@/features/documents/components/ControlRemovals";
-import { ResolutionExport } from "@/features/documents/components/ResolutionExport";
 import styles from "./DocumentsOverviewPage.module.css";
 
 /** The list the figures lead to. */
@@ -59,7 +59,7 @@ export function ControlBoardPage() {
                 title={t`Контроль виконання`}
                 subtitle={t`Як виконують доручення, узяті на контроль.`}
                 breadcrumbs={[{ text: t`Документи`, to: "/documents" }, { text: t`Контроль виконання` }]}
-                actions={<ResolutionExport filters={{ scope: "Controlled" }} />}
+                actions={<ExportButton run={(format) => exportResolutions({ scope: "Controlled" }, format)} />}
             />
             {board.isPending && (
                 <div className={layout.stackLg}>

@@ -1,15 +1,14 @@
 using System.Globalization;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
 using ODC.Modules.Documents.Documents.Contracts.Services;
-using ODC.Modules.Documents.Documents.Register.Dtos;
-using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
-using ODC.Modules.Documents.Documents.Register.Services;
+using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Files;
-using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -21,79 +20,34 @@ namespace ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 /// </summary>
 /// <param name="db">The organization's database (the audit entry).</param>
 /// <param name="register">The filters, the sorting and the rows.</param>
+/// <param name="limits">How many rows a file takes.</param>
+/// <param name="writer">Writes the file.</param>
 /// <param name="audit">The audit logger.</param>
-/// <param name="timeProvider">The clock.</param>
-internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractRegister register, IAuditLogger audit, TimeProvider timeProvider)
+internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractRegister register, ReportLimits limits, IReportWriter writer, IAuditLogger audit)
     : IRequestHandler<ExportContractsQuery, Result<DownloadableFile>>
 {
     /// <inheritdoc />
     public async Task<Result<DownloadableFile>> HandleAsync(ExportContractsQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var found = await register.FindAsync(request.Filter, cancellationToken);
-        if (!found.IsSuccess)
+
+        // Everything is read first, at one moment; the file is written after the read ended.
+        var max = limits.RowsOf(request.Format);
+        var table = await ModelRules.InSnapshotAsync(db, token => ReadAsync(request.Filter, max, token), cancellationToken);
+        if (!table.IsSuccess)
         {
-            return found.Error;
+            return table.Error;
         }
 
-        // One row more than the file takes tells that there are too many, without counting them all.
-        var contracts = await register.ReadRowsAsync(register.Sort(found.Value, request.Filter).Take(ExportDocumentsHandler.MaxRows + 1), cancellationToken);
-        if (contracts.Count > ExportDocumentsHandler.MaxRows)
+        var file = await writer.WriteAsync(table.Value, request.Format, "contracts", cancellationToken);
+        if (!file.IsSuccess)
         {
-            return Error.Validation(
-                Texts.T("Знайдено понад {0} документів. Звузьте відбір, щоб експортувати їх частинами.", ExportDocumentsHandler.MaxRows),
-                ExportDocumentsHandler.TooLargeErrorCode);
+            return file.Error;
         }
 
-        string[] headers =
-        [
-            Texts.T("Реєстраційний номер"),
-            Texts.T("Назва"),
-            Texts.T("Номер договору"),
-            Texts.T("Дата договору"),
-            Texts.T("Предмет договору"),
-            Texts.T("Контрагенти"),
-            Texts.T("Сума"),
-            Texts.T("Валюта"),
-            Texts.T("ПДВ"),
-            Texts.T("Діє з"),
-            Texts.T("Діє до"),
-            Texts.T("Продовження"),
-            Texts.T("Повідомити про непродовження до"),
-            Texts.T("Статус"),
-            Texts.T("Розбіжності"),
-            Texts.T("Відповідальна особа"),
-            Texts.T("Підрозділ"),
-        ];
-        var rows = contracts.Select(IReadOnlyList<string?> (c) =>
-        [
-            c.RegistrationNumber,
-            c.Title,
-            c.Number,
-            Day(c.SignedOn),
-            c.Subject,
-            string.Join("; ", c.Counterparties),
-            c.Amount?.ToString("0.00", CultureInfo.CurrentCulture),
-            c.Currency,
-            VatOf(c.Amount, c.IncludesVat),
-            Day(c.StartsOn),
-            c.EndsOn is null ? Texts.T("Безстроково") : Day(c.EndsOn),
-            c.Prolongation == ContractProlongation.Automatic ? Texts.T("Автоматично") : Texts.T("Без продовження"),
-            Day(c.NoticeOn),
-            NameOf(c.State),
-            NameOf(c.Disagreements),
-            c.Responsible?.FullName,
-            c.Unit,
-        ]);
-        var content = RegisterSheet.Write(request.Format, Texts.T("Договори"), headers, rows);
-
-        audit.Add(AuditActions.ContractsExported, details: Describe(request, contracts.Count));
+        audit.Add(AuditActions.ContractsExported, details: Describe(request, table.Value.Rows.Count));
         await db.SaveChangesAsync(cancellationToken);
-
-        var name = string.Create(CultureInfo.InvariantCulture, $"contracts-{TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), KyivTime.Zone):yyyyMMdd-HHmm}");
-        return request.Format == RegisterFormat.Csv
-            ? new DownloadableFile(new MemoryStream(content), $"{name}.csv", "text/csv")
-            : new DownloadableFile(new MemoryStream(content), $"{name}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        return file;
     }
 
     /// <summary>
@@ -127,13 +81,6 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
             }
         }
     }
-
-    /// <summary>
-    /// A day as people write it.
-    /// </summary>
-    /// <param name="day">The day.</param>
-    /// <returns>The text, or <see langword="null"/>.</returns>
-    private static string? Day(DateOnly? day) => day?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Whether an amount includes VAT, in words.
@@ -177,4 +124,107 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
         ContractDisagreementState.Settled => Texts.In("contract-disagreements", "Врегульовано"),
         _ => null,
     };
+
+    /// <summary>
+    /// The range of amounts in words.
+    /// </summary>
+    /// <param name="from">The least amount.</param>
+    /// <param name="to">The largest one.</param>
+    /// <returns>The words, or <see langword="null"/> without a filter.</returns>
+    private static string? RangeOf(decimal? from, decimal? to) => (from, to) switch
+    {
+        ({ } least, { } largest) => Texts.T("від {0} до {1}", Amount(least), Amount(largest)),
+        ({ } least, null) => Texts.T("від {0}", Amount(least)),
+        (null, { } largest) => Texts.T("до {0}", Amount(largest)),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Writes an amount.
+    /// </summary>
+    /// <param name="value">The amount.</param>
+    /// <returns>The text.</returns>
+    private static string Amount(decimal value) => value.ToString("#,0.00", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// Reads the contracts of the file.
+    /// </summary>
+    /// <param name="filter">The filters and the sorting.</param>
+    /// <param name="max">The most rows of the file.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The table, or why there is none.</returns>
+    private async Task<Result<ReportTable>> ReadAsync(ListContractsQuery filter, int max, CancellationToken cancellationToken)
+    {
+        var found = await register.FindAsync(filter, cancellationToken);
+        if (!found.IsSuccess)
+        {
+            return found.Error;
+        }
+
+        // One row more than the file takes tells that there are too many, without counting them all.
+        var contracts = await register.ReadRowsAsync(register.Sort(found.Value, filter).Take(max + 1), cancellationToken);
+        if (contracts.Count > max)
+        {
+            return ReportRowLimits.TooLarge(max);
+        }
+
+        ReportColumn[] columns =
+        [
+            new(Texts.T("Реєстраційний номер"), ReportColumnKind.Code),
+            new(Texts.T("Назва"), Weight: 1.5),
+            new(Texts.T("Номер договору"), ReportColumnKind.Code),
+            new(Texts.T("Дата договору"), ReportColumnKind.Day),
+            new(Texts.T("Предмет договору"), Weight: 1.5),
+            new(Texts.T("Контрагенти"), Weight: 1.5),
+            new(Texts.T("Сума"), ReportColumnKind.Money),
+            new(Texts.T("Валюта")),
+            new(Texts.T("ПДВ")),
+            new(Texts.T("Діє з"), ReportColumnKind.Day),
+            new(Texts.T("Діє до"), ReportColumnKind.Day),
+            new(Texts.T("Продовження")),
+            new(Texts.T("Повідомити про непродовження до"), ReportColumnKind.Day),
+            new(Texts.T("Статус")),
+            new(Texts.T("Розбіжності")),
+            new(Texts.T("Відповідальна особа")),
+            new(Texts.T("Підрозділ")),
+        ];
+        List<IReadOnlyList<object?>> rows = [];
+        foreach (var contract in contracts)
+        {
+            rows.Add([
+                contract.RegistrationNumber,
+                contract.Title,
+                contract.Number,
+                contract.SignedOn,
+                contract.Subject,
+                string.Join("; ", contract.Counterparties),
+                contract.Amount,
+                contract.Currency,
+                VatOf(contract.Amount, contract.IncludesVat),
+                contract.StartsOn,
+                contract.EndsOn,
+                contract.Prolongation == ContractProlongation.Automatic ? Texts.T("Автоматично") : Texts.T("Без продовження"),
+                contract.NoticeOn,
+                NameOf(contract.State),
+                NameOf(contract.Disagreements),
+                contract.Responsible?.FullName,
+                contract.Unit,
+            ]);
+        }
+
+        var names = new FilterNames(db, rows.Count > 0);
+        var facts = new ReportFactList()
+            .Add(Texts.T("Статус"), filter.State is { } state ? NameOf(state) : null)
+            .Add(Texts.T("Розбіжності"), filter.Disagreements is { } disagreements ? NameOf(disagreements) ?? Texts.T("Немає") : null)
+            .Add(Texts.T("Контрагент"), await names.OfCounterpartyAsync(filter.CounterpartyId, cancellationToken))
+            .Add(Texts.T("Відповідальна особа"), await names.OfPersonAsync(filter.ResponsibleId, cancellationToken))
+            .Add(Texts.T("Підрозділ"), await names.OfUnitAsync(filter.UnitId, cancellationToken))
+            .Add(Texts.T("Закінчуються протягом днів"), filter.EndsWithin?.ToString(CultureInfo.CurrentCulture))
+            .Add(Texts.T("Сума"), RangeOf(filter.AmountFrom, filter.AmountTo))
+            .Add(Texts.T("Валюта"), filter.Currency)
+            .AddSearch(filter.Search)
+            .Items;
+        var note = contracts.Exists(static c => c.EndsOn is null) ? Texts.T("Договір без дати в колонці «Діє до» безстроковий.") : null;
+        return new ReportTable(Texts.T("Договори"), columns, rows, facts, note);
+    }
 }

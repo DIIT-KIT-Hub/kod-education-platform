@@ -8,8 +8,6 @@
   <ItemGroup>
     <!-- The private files in an S3-compatible object storage (Infrastructure/Files/S3BlobStore; Storage:Provider=S3). -->
     <PackageReference Include="AWSSDK.S3" />
-    <!-- The numbers and dates of an uploaded workbook as text (Infrastructure/Spreadsheets/WorkbookReader). -->
-    <PackageReference Include="ClosedXML" />
     <!-- The records that protect the letters from forgery (Infrastructure/Email/SenderDomain; the command «email domain»). -->
     <PackageReference Include="DnsClient" />
     <PackageReference Include="EFCore.NamingConventions" />
@@ -22,6 +20,8 @@
     <!-- JWT access tokens (ES256): the token handler used by ASP.NET Core JwtBearer. -->
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <!-- The QR codes on the sheets of the report service (Infrastructure/Reporting). -->
+    <PackageReference Include="QRCoder" />
     <!-- The message broker between the processes: pointers to the outbox and wake-up signals (Infrastructure/Broker; Broker:Host). -->
     <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
@@ -29,6 +29,14 @@
   <!-- The words of common passwords (CommonPasswords; audit AUTH-10). -->
   <ItemGroup>
     <EmbeddedResource Include="Infrastructure\Identity\Passwords\common-passwords.txt" LogicalName="common-passwords.txt" WithCulture="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The font of every PDF the server writes (Infrastructure/Pdf: the reports of the cabinet, the texts written in it), with
+         its licence (SIL OFL 1.1): the same files the client draws the sheet of signatures with. -->
+    <EmbeddedResource Include="..\ODC.Client\src\shared\signing\fonts\Manrope-Regular.ttf" LogicalName="ODC.Platform.Fonts.Manrope-Regular.ttf" Link="Infrastructure\Pdf\Fonts\Manrope-Regular.ttf" Visible="false" />
+    <EmbeddedResource Include="..\ODC.Client\src\shared\signing\fonts\Manrope-Bold.ttf" LogicalName="ODC.Platform.Fonts.Manrope-Bold.ttf" Link="Infrastructure\Pdf\Fonts\Manrope-Bold.ttf" Visible="false" />
+    <EmbeddedResource Include="..\ODC.Client\src\shared\signing\fonts\OFL.txt" LogicalName="ODC.Platform.Fonts.OFL.txt" Link="Infrastructure\Pdf\Fonts\OFL.txt" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

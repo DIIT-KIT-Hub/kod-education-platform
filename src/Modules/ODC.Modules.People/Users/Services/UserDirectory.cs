@@ -10,7 +10,6 @@ using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Email;
-using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
@@ -113,17 +112,6 @@ internal sealed class UserDirectory(
         ".csv" => SpreadsheetFormat.Csv,
         _ => null,
     };
-
-    /// <summary>
-    /// Wraps spreadsheet bytes into a downloadable file.
-    /// </summary>
-    /// <param name="content">The bytes.</param>
-    /// <param name="baseName">The file name without extension.</param>
-    /// <param name="format">The format.</param>
-    /// <returns>The file.</returns>
-    public static DownloadableFile ToFile(byte[] content, string baseName, SpreadsheetFormat format) => format == SpreadsheetFormat.Csv
-        ? new DownloadableFile(new MemoryStream(content), $"{baseName}.csv", "text/csv")
-        : new DownloadableFile(new MemoryStream(content), $"{baseName}.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     /// <summary>
     /// Restricts a query to the people with at least one position in the scope.

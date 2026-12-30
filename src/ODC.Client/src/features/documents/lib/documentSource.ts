@@ -1,8 +1,8 @@
 import type { DocumentEditModelDto, DocumentTemplateOptionDto } from "@/shared/api/schema";
 
 /**
- * Where the file of a document comes from: the author uploads it, or the cabinet makes it from a template of the type or
- * of a text written in the editor.
+ * Where the file of a document comes from: the author uploads it, or the cabinet makes it from a template or of a text
+ * written in the editor.
  */
 export type SourceKind = "file" | "template" | "text";
 
@@ -66,22 +66,52 @@ export function sourceToSend(source: DocumentSource): { readonly templateId: str
     };
 }
 
+/** What of a document being changed decides on its templates. */
+type TemplatedDocument = Pick<DocumentEditModelDto, "templateId" | "type">;
+
 /**
- * The templates on offer for the chosen type. The one a document was made from stays on offer to it although it is offered
- * no more.
- * @param templates The active templates of the type.
- * @param typeId The chosen type.
+ * The templates on offer, each with its type before its name: a template brings the type of the document with it. The one a
+ * document was made from stays on offer to it although it is offered no more.
+ * @param templates The templates of every type.
  * @param existing The document being changed, or null.
  * @param currentName What to call the template of the document when its name is not known here.
  * @returns The options.
  */
 export function templateOptions(
     templates: readonly DocumentTemplateOptionDto[],
-    typeId: string,
-    existing: Pick<DocumentEditModelDto, "templateId" | "type"> | null,
+    existing: TemplatedDocument | null,
     currentName: string,
 ): { readonly value: string; readonly label: string }[] {
-    const options = templates.map(({ id, name }) => ({ value: id, label: name }));
-    const current = existing?.type.id === typeId ? existing.templateId : null;
-    return current && !options.some((option) => option.value === current) ? [{ value: current, label: currentName }, ...options] : options;
+    const options = templates.map(({ id, name, typeName }) => ({ value: id, label: `${typeName} — ${name}` }));
+    const current = existing?.templateId;
+    return existing && current && !options.some((option) => option.value === current)
+        ? [{ value: current, label: `${existing.type.name} — ${currentName}` }, ...options]
+        : options;
+}
+
+/**
+ * The type of the documents made from a template.
+ * @param templates The templates of every type.
+ * @param existing The document being changed, or null: its own template may be offered no more.
+ * @param templateId The template.
+ * @returns The type, or null for a template nobody knows here.
+ */
+export function typeOfTemplate(
+    templates: readonly DocumentTemplateOptionDto[],
+    existing: TemplatedDocument | null,
+    templateId: string,
+): string | null {
+    const found = templates.find(({ id }) => id === templateId);
+    return found?.documentTypeId ?? (existing && existing.templateId === templateId ? existing.type.id : null);
+}
+
+/**
+ * The source after a change of the type: a template of another type is chosen no more.
+ * @param source The source.
+ * @param templateType The type of the chosen template, or null.
+ * @param typeId The type of the document from now on.
+ * @returns The source; the same one when nothing changes.
+ */
+export function withType(source: DocumentSource, templateType: string | null, typeId: string): DocumentSource {
+    return source.templateId === "" || templateType === typeId ? source : { ...source, templateId: "" };
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Appeals.Options;
 using ODC.Modules.Documents.Appeals.Persistence;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
@@ -63,6 +64,12 @@ internal sealed class AppealRetention(OrganizationDbContext db, AppealDesk desk,
                 }
 
                 await db.SaveChangesAsync(ct);
+                if (due.Count > 0)
+                {
+                    // A file prepared before may still name them.
+                    await PreparedFiles.ExpireAllAsync(db, ct);
+                }
+
                 return due.Count;
             },
             cancellationToken);

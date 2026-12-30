@@ -105,6 +105,13 @@ public sealed partial class OrganizationBackups(
     private const string RestoreSuffix = ".restore";
 
     /// <summary>
+    /// Leaves the rows of the exports and imports done in the background out of a dump (their files are left out by
+    /// <see cref="BackupFolder"/>): a restored organization begins without them, so nothing ordered before the backup is
+    /// done after a restore, and no prepared file comes back.
+    /// </summary>
+    private const string WithoutJobs = "--exclude-table-data=public.background_jobs";
+
+    /// <summary>
     /// The suffix of the replaced files folder while the restored one takes its place.
     /// </summary>
     private const string PreviousSuffix = ".previous";
@@ -181,7 +188,7 @@ public sealed partial class OrganizationBackups(
                 await tools.DumpAsync(
                     databases.OwnerConnectionStringOf(organization),
                     organization.Code,
-                    [],
+                    [WithoutJobs],
                     dump => EncryptedFile.EncryptAsync(dump, target, key, BackupFolder.DumpBinding(id), cancellationToken),
                     cancellationToken);
                 await target.FlushAsync(cancellationToken);

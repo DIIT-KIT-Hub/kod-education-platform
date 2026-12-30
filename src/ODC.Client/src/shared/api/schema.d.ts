@@ -254,6 +254,251 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                    pageSize?: number;
+                    direction?: components["schemas"]["JobDirection"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfJobDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/problems.xlsx": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    kind: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backups": {
         parameters: {
             query?: never;
@@ -1374,7 +1619,7 @@ export interface paths {
                     SortBy?: string;
                     /** @description Gets a value indicating whether sorting is descending. */
                     Descending?: boolean;
-                    format?: components["schemas"]["SpreadsheetFormat"];
+                    format?: components["schemas"]["ReportFormat"];
                 };
                 header?: never;
                 path?: never;
@@ -1388,6 +1633,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -1412,56 +1666,13 @@ export interface paths {
                     };
                     content?: never;
                 };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/user-imports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: {
-                    dryRun?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file: components["schemas"]["IFormFile"];
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
+                /** @description Accepted */
+                202: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["UserImportReportDto"];
-                    };
-                };
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["UserImportReportDto"];
+                        "application/json": components["schemas"]["JobDto"];
                     };
                 };
             };
@@ -7339,6 +7550,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -7827,6 +8047,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{id}/sheet.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    inline?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/protocol.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    inline?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{id}/verification": {
         parameters: {
             query?: never;
@@ -8249,6 +8543,7 @@ export interface paths {
                     search?: string;
                     kind?: components["schemas"]["CounterpartyKind"];
                     isActive?: boolean;
+                    format?: components["schemas"]["ReportFormat"];
                 };
                 header?: never;
                 path?: never;
@@ -8262,6 +8557,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -8300,58 +8604,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/counterparties/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: {
-                    dryRun?: boolean;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        file: components["schemas"]["IFormFile"];
-                    };
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CounterpartyImportReportDto"];
-                    };
-                };
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["CounterpartyImportReportDto"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9175,8 +9427,8 @@ export interface paths {
         };
         get: {
             parameters: {
-                query: {
-                    typeId: string;
+                query?: {
+                    typeId?: string;
                 };
                 header?: never;
                 path?: never;
@@ -10147,6 +10399,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    unitId?: string;
+                    state?: components["schemas"]["AcquaintanceEntryState"];
+                    inline?: boolean;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    roundId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports": {
         parameters: {
             query?: never;
@@ -10178,6 +10470,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -10671,6 +10972,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -11373,6 +11683,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -13468,6 +13787,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -13809,6 +14137,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -14791,6 +15128,15 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
                 };
             };
         };
@@ -16753,7 +17099,7 @@ export interface components {
         AcquaintanceEntryState: "Pending" | "Acknowledged";
         /** @description Body of `POST /api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports`. */
         AcquaintanceExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             /**
              * Format: uuid
              * @description Only people of this unit.
@@ -16980,6 +17326,17 @@ export interface components {
              *                 nothing.
              */
             isDeviceBound: boolean;
+            /**
+             * @description Whether the sign-in of the request may end it: never itself, nor one of an earlier device while its own
+             *     is new to the account.
+             */
+            canEnd: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the sign-in of the request, the current one alone, ends none of an earlier device; empty
+             *     once its device is no longer new.
+             */
+            freshUntil: null | string;
         };
         /** @description The client's report that the person used the pointer or the keyboard. */
         ActivityRequestDto: {
@@ -17831,7 +18188,7 @@ export interface components {
         };
         /** @description Body of `POST /api/v1/appeals/report-exports`. */
         AppealReportExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             /**
              * Format: date
              * @description The first Kyiv day of the registration.
@@ -18851,6 +19208,8 @@ export interface components {
             news: null | boolean;
             /** @description Requests to the support. */
             requests: null | boolean;
+            /** @description The person's exports and imports made in the background. */
+            exchange: null | boolean;
         };
         /** @description What a channel other than e-mail tells the person of: at once or not at all, since only the e-mails have a digest. */
         ChannelSettingsDto: {
@@ -18868,6 +19227,8 @@ export interface components {
             news: boolean;
             /** @description Requests to the support. */
             requests: boolean;
+            /** @description The person's exports and imports made in the background. */
+            exchange: boolean;
         };
         /** @description A file or a photo of a chat message. */
         ChatAttachmentDto: {
@@ -19341,7 +19702,7 @@ export interface components {
         };
         /** @description Body of `POST /api/v1/contracts/exports`: the file format with the filters and the sorting of the register. */
         ContractExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             state?: null | components["schemas"]["ContractState"];
             /**
              * Format: uuid
@@ -19876,40 +20237,6 @@ export interface components {
             canManage: boolean;
             /** @description Whether they may delete this one: no document names it. */
             canDelete: boolean;
-        };
-        /** @description A row of an imported file that cannot be taken. */
-        CounterpartyImportErrorDto: {
-            /**
-             * Format: int32
-             * @description The number of the row.
-             */
-            row: number;
-            /** @description The name of the counterparty in it. */
-            name: null | string;
-            /** @description What is wrong. */
-            message: string;
-        };
-        /** @description What an import of counterparties does, or would do. */
-        CounterpartyImportReportDto: {
-            /**
-             * Format: int32
-             * @description How many rows the file has.
-             */
-            totalRows: number;
-            /**
-             * Format: int32
-             * @description How many counterparties are new.
-             */
-            toCreate: number;
-            /**
-             * Format: int32
-             * @description How many are in the directory already and are updated.
-             */
-            toUpdate: number;
-            /** @description Whether the import was carried out (never after a trial run or with an error). */
-            applied: boolean;
-            /** @description The rows that cannot be taken. */
-            errors: components["schemas"]["CounterpartyImportErrorDto"][];
         };
         /**
          * @description Who a counterparty is, which decides the code it is known by.
@@ -20803,7 +21130,7 @@ export interface components {
         };
         /** @description Body of `POST /api/v1/document-exports`: the file format with the filters and the sorting of the register. */
         DocumentExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             scope?: null | components["schemas"]["DocumentScope"];
             status?: null | components["schemas"]["DocumentStatus"];
             /**
@@ -21593,6 +21920,10 @@ export interface components {
              * @description The type of documents made from it.
              */
             documentTypeId: string;
+            /** @description The name of that type. */
+            typeName: string;
+            /** @description The places its file holds, in their order there. */
+            fields: components["schemas"]["TemplateOptionFieldDto"][];
         };
         /** @enum {unknown} */
         DocumentTextStatus: "Pending" | "Indexed" | "NoText" | "Unsupported" | "Failed";
@@ -22252,6 +22583,45 @@ export interface components {
             /** @description Gets or sets the counterparties. */
             counterpartyIds?: null | string[];
         };
+        /** @description What an import did, or would do once it is confirmed. */
+        ImportOutcome: {
+            /**
+             * Format: int32
+             * @description How many rows the file has.
+             */
+            rows: number;
+            /**
+             * Format: int32
+             * @description How many records are new.
+             */
+            created: number;
+            /**
+             * Format: int32
+             * @description How many records change.
+             */
+            updated: number;
+            /**
+             * Format: int32
+             * @description How many records are the same already.
+             */
+            unchanged: number;
+            /** @description Whether the import was carried out. */
+            applied: boolean;
+            /** @description What must be corrected; with any of them nothing is saved. */
+            problems: components["schemas"]["ImportProblem"][];
+        };
+        /** @description Something of an imported file that must be corrected. */
+        ImportProblem: {
+            /**
+             * Format: int32
+             * @description The number of the row in the file; none for a problem of the whole file.
+             */
+            row: null | number;
+            /** @description The record of the row: an address, a name. */
+            subject: null | string;
+            /** @description What is wrong, in the language of the person. */
+            message: string;
+        };
         /**
          * @description Why a signature made outside the cabinet is not simply valid.
          * @enum {unknown}
@@ -22273,18 +22643,6 @@ export interface components {
             refused: number;
             /** @description The files in the order they were sent. */
             files: components["schemas"]["ImportedFileDto"][];
-        };
-        /** @description A validation problem of an imported row. */
-        ImportRowErrorDto: {
-            /**
-             * Format: int32
-             * @description The 1-based row number.
-             */
-            row: number;
-            /** @description The e-mail of the row. */
-            email: string;
-            /** @description The user-facing message. */
-            message: string;
         };
         /**
          * @description Where the signing time of a signature made outside the cabinet comes from.
@@ -22418,6 +22776,63 @@ export interface components {
             edrpou: null | string;
         };
         /**
+         * @description Which way the data of a job goes.
+         * @enum {unknown}
+         */
+        JobDirection: "Export" | "Import";
+        /** @description A job of the person: an export or an import that is made in the background. */
+        JobDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description Which way its data goes. */
+            direction: components["schemas"]["JobDirection"];
+            /** @description What is exported or imported (`people.users`). */
+            kind: string;
+            /** @description Where it is. */
+            state: components["schemas"]["JobState"];
+            /** @description The format of an exported file. */
+            format: null | string;
+            /** @description The name of the file. */
+            fileName: null | string;
+            /**
+             * Format: int64
+             * @description Its size in bytes.
+             */
+            fileSize: null | number;
+            /** @description Whether the file can be downloaded now. */
+            canDownload: boolean;
+            /** @description Whether the job can be cancelled. */
+            canCancel: boolean;
+            /** @description Whether an import waits for the person's confirmation. */
+            canConfirm: boolean;
+            report: null | components["schemas"]["ImportOutcome"];
+            /** @description Why it failed, in the language of the person. */
+            error: null | string;
+            /**
+             * Format: date-time
+             * @description When it was asked for.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it ended.
+             */
+            finishedAt: null | string;
+            /**
+             * Format: date-time
+             * @description Until when its file is kept.
+             */
+            expiresAt: null | string;
+        };
+        /**
+         * @description Where a job is.
+         * @enum {unknown}
+         */
+        JobState: "Queued" | "Running" | "AwaitingConfirmation" | "Succeeded" | "Failed" | "Cancelled" | "Expired";
+        /**
          * @description A line of a book. Every index is there, so nothing looks missing; of a document the reader does not see there is only its
          *     index and day.
          */
@@ -22460,7 +22875,7 @@ export interface components {
         };
         /** @description Body of `POST /api/v1/registration-journals/{id}/exports`: the filters never travel in an address. */
         JournalExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             /**
              * Format: date
              * @description The first day of registration.
@@ -23168,7 +23583,7 @@ export interface components {
             name: string;
         };
         /** @enum {unknown} */
-        NotificationCategory: "DocumentsAction" | "DocumentsProgress" | "Chats" | "News" | "Requests";
+        NotificationCategory: "DocumentsAction" | "DocumentsProgress" | "Chats" | "News" | "Requests" | "Exchange";
         /** @description A notification for display. */
         NotificationDto: {
             /**
@@ -23220,7 +23635,7 @@ export interface components {
          * @description What a notification tells about. The client builds the translated title from it.
          * @enum {unknown}
          */
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled" | "DocumentToAcquaint" | "AcquaintanceOverdue" | "ResolutionAssigned" | "ResolutionReported" | "ResolutionReturned" | "ResolutionDone" | "ResolutionDueSoon" | "ResolutionOverdue" | "ResolutionOverdueForAuthor" | "ResolutionDueMoved" | "DocumentToSeal" | "ContractExpiring" | "ContractNoticeDeadline" | "ContractExpired" | "AppealAssigned" | "AppealDueSoon" | "AppealOverdue" | "AppealToReturn" | "AppealFirstReview" | "AppealExtensionNotice" | "DocumentAnnulled";
+        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled" | "DocumentToAcquaint" | "AcquaintanceOverdue" | "ResolutionAssigned" | "ResolutionReported" | "ResolutionReturned" | "ResolutionDone" | "ResolutionDueSoon" | "ResolutionOverdue" | "ResolutionOverdueForAuthor" | "ResolutionDueMoved" | "DocumentToSeal" | "ContractExpiring" | "ContractNoticeDeadline" | "ContractExpired" | "AppealAssigned" | "AppealDueSoon" | "AppealOverdue" | "AppealToReturn" | "AppealFirstReview" | "AppealExtensionNotice" | "DocumentAnnulled" | "ExportReady" | "ExportFailed" | "ImportReady" | "ImportFinished" | "ImportFailed";
         /** @description How the person is told of notifications outside the cabinet. */
         NotificationSettingsDto: {
             /** @description Whether e-mails about notifications are sent (the master switch). */
@@ -23240,6 +23655,8 @@ export interface components {
             news: components["schemas"]["DeliveryMode"];
             /** @description Requests to the support. */
             requests: components["schemas"]["DeliveryMode"];
+            /** @description The person's exports and imports made in the background. */
+            exchange: components["schemas"]["DeliveryMode"];
             /** @description Whether the owner proved the address: until then nothing is sent to it. */
             emailConfirmed: boolean;
             /** @description Whether the server sends e-mails. */
@@ -23268,6 +23685,7 @@ export interface components {
             chats: null | components["schemas"]["DeliveryMode"];
             news: null | components["schemas"]["DeliveryMode"];
             requests: null | components["schemas"]["DeliveryMode"];
+            exchange: null | components["schemas"]["DeliveryMode"];
             /**
              * Format: int32
              * @description The revision of the settings that were shown.
@@ -24102,6 +24520,45 @@ export interface components {
         PagedResultOfIntegrityItemDto: {
             /** @description The items of the current page. */
             items: components["schemas"]["IntegrityItemDto"][];
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description The total number of items matching the query.
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description Gets the total number of pages (at least one).
+             */
+            totalPages?: number;
+            /** @description Gets a value indicating whether a previous page exists. */
+            hasPrevious?: boolean;
+            /** @description Gets a value indicating whether a next page exists. */
+            hasNext?: boolean;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the first item on the page (0 when empty).
+             */
+            firstItemIndex?: number;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the last item on the page.
+             */
+            lastItemIndex?: number;
+        };
+        /** @description A single page of items with the information needed to render pagination. */
+        PagedResultOfJobDto: {
+            /** @description The items of the current page. */
+            items: components["schemas"]["JobDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -25154,8 +25611,6 @@ export interface components {
              */
             answersDocumentId?: null | string;
         };
-        /** @enum {unknown} */
-        RegisterFormat: "Xlsx" | "Csv";
         /** @description Multipart form of `POST /api/v1/incoming-documents`, beside the file. */
         RegisterIncomingDocumentFormDto: {
             /** @description Gets or sets the title. */
@@ -25336,6 +25791,11 @@ export interface components {
             /** @description The reason of the rejection. */
             reason: string;
         };
+        /**
+         * @description The formats of the files the cabinet makes.
+         * @enum {unknown}
+         */
+        ReportFormat: "Xlsx" | "Csv" | "Pdf";
         /** @description Body of `POST /api/v1/resolutions/{id}/reports/{userId}/return`. */
         ReportReturnRequestDto: {
             /** @description What is missing: the person is shown it. */
@@ -25593,7 +26053,7 @@ export interface components {
         };
         /** @description Body of `POST /api/v1/resolutions/exports`: the file format with the filters of the list. */
         ResolutionExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             scope: null | components["schemas"]["ResolutionListScope"];
             state?: null | components["schemas"]["ResolutionListState"];
             /** @description A part of the text, or of the document's number or title. */
@@ -26229,7 +26689,7 @@ export interface components {
         };
         /** @description Body of `POST /api/v1/documents/seal-uses/exports`. */
         SealUsesExportRequestDto: {
-            format: null | components["schemas"]["RegisterFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             /**
              * Format: date
              * @description The first Kyiv day of the uses.
@@ -26769,7 +27229,7 @@ export interface components {
             seen: string;
         };
         /**
-         * @description Supported spreadsheet formats for import and export.
+         * @description Supported spreadsheet formats for the templates of an import.
          * @enum {unknown}
          */
         SpreadsheetFormat: "Xlsx" | "Csv";
@@ -26972,6 +27432,17 @@ export interface components {
             key: string;
             /** @description What is put there. */
             label: string;
+        };
+        /** @enum {unknown} */
+        TemplateFieldSource: "TypeField" | "Title" | "Automatic";
+        /** @description A place the file of a template holds. */
+        TemplateOptionFieldDto: {
+            /** @description The key, written as `{{key}}`. Of an own field of the type it is the key of that field. */
+            key: string;
+            /** @description What is put there. */
+            label: string;
+            /** @description Where the value comes from. */
+            source: components["schemas"]["TemplateFieldSource"];
         };
         /** @description Body of `PUT /api/v1/tickets/{id}/assignee`. */
         TicketAssigneeRequestDto: {
@@ -27674,7 +28145,7 @@ export interface components {
         UserExportRequestDto: {
             /** @description The exact taxpayer number (РНОКПП, ten digits) the accounts hold, confirmed or not. */
             taxNumber: string;
-            format: null | components["schemas"]["SpreadsheetFormat"];
+            format: null | components["schemas"]["ReportFormat"];
             /** @description The free-text search term. */
             search?: null | string;
             status?: null | components["schemas"]["UserStatusFilter"];
@@ -27720,45 +28191,6 @@ export interface components {
              * @description The user identifier.
              */
             id: string;
-        };
-        /** @description The outcome of a user import (or of its dry run). */
-        UserImportReportDto: {
-            /**
-             * Format: int32
-             * @description The number of data rows.
-             */
-            totalRows: number;
-            /**
-             * Format: int32
-             * @description The number of accounts that are (or would be) created.
-             */
-            usersToCreate: number;
-            /**
-             * Format: int32
-             * @description The number of accounts that are (or would be) updated.
-             */
-            usersToUpdate: number;
-            /** @description Whether the changes were saved. */
-            applied: boolean;
-            /** @description The validation problems; the import is applied only when there are none. */
-            errors: components["schemas"]["ImportRowErrorDto"][];
-            /**
-             * Format: int32
-             * @description How many of the new accounts were e-mailed an invitation: zero while the cabinet sends no e-mail.
-             */
-            invitationsSent: number;
-            /**
-             * Format: int32
-             * @description How many accounts the import unblocked while they awaited activation: their
-             *                 owners are called to it by e-mail when the cabinet sends e-mail, and the administrator tells them otherwise. They are no new
-             *                 accounts and are not counted among the invitations.
-             */
-            activationCalls: number;
-            /**
-             * @description Whether the cabinet sends e-mail: when it does not, nobody was written to, whatever the import
-             *                 created or unblocked.
-             */
-            emailConfigured: boolean;
         };
         /** @description A row of the user grid. */
         UserListItemDto: {
@@ -28313,8 +28745,6 @@ export type CounterpartyContactDto = components['schemas']['CounterpartyContactD
 export type CounterpartyContactInputDto = components['schemas']['CounterpartyContactInputDto'];
 export type CounterpartyContactOptionDto = components['schemas']['CounterpartyContactOptionDto'];
 export type CounterpartyDetailsDto = components['schemas']['CounterpartyDetailsDto'];
-export type CounterpartyImportErrorDto = components['schemas']['CounterpartyImportErrorDto'];
-export type CounterpartyImportReportDto = components['schemas']['CounterpartyImportReportDto'];
 export type CounterpartyKind = components['schemas']['CounterpartyKind'];
 export type CounterpartyListItemDto = components['schemas']['CounterpartyListItemDto'];
 export type CounterpartyOptionDto = components['schemas']['CounterpartyOptionDto'];
@@ -28435,9 +28865,10 @@ export type ImportedContentDto = components['schemas']['ImportedContentDto'];
 export type ImportedFileDto = components['schemas']['ImportedFileDto'];
 export type ImportedSignatureDto = components['schemas']['ImportedSignatureDto'];
 export type ImportItemInputDto = components['schemas']['ImportItemInputDto'];
+export type ImportOutcome = components['schemas']['ImportOutcome'];
+export type ImportProblem = components['schemas']['ImportProblem'];
 export type ImportReason = components['schemas']['ImportReason'];
 export type ImportReportDto = components['schemas']['ImportReportDto'];
-export type ImportRowErrorDto = components['schemas']['ImportRowErrorDto'];
 export type ImportTimeSource = components['schemas']['ImportTimeSource'];
 export type ImportVerdict = components['schemas']['ImportVerdict'];
 export type IncomingDuplicateDto = components['schemas']['IncomingDuplicateDto'];
@@ -28450,6 +28881,9 @@ export type IntegrityItemDto = components['schemas']['IntegrityItemDto'];
 export type IntegrityReportDto = components['schemas']['IntegrityReportDto'];
 export type InterfaceColorsDto = components['schemas']['InterfaceColorsDto'];
 export type InviteeEditDto = components['schemas']['InviteeEditDto'];
+export type JobDirection = components['schemas']['JobDirection'];
+export type JobDto = components['schemas']['JobDto'];
+export type JobState = components['schemas']['JobState'];
 export type JournalEntryDto = components['schemas']['JournalEntryDto'];
 export type JournalExportRequestDto = components['schemas']['JournalExportRequestDto'];
 export type KeyMediaType = components['schemas']['KeyMediaType'];
@@ -28522,6 +28956,7 @@ export type PagedResultOfDestructionActListItemDto = components['schemas']['Page
 export type PagedResultOfDocumentCommentDto = components['schemas']['PagedResultOfDocumentCommentDto'];
 export type PagedResultOfDocumentListItemDto = components['schemas']['PagedResultOfDocumentListItemDto'];
 export type PagedResultOfIntegrityItemDto = components['schemas']['PagedResultOfIntegrityItemDto'];
+export type PagedResultOfJobDto = components['schemas']['PagedResultOfJobDto'];
 export type PagedResultOfJournalEntryDto = components['schemas']['PagedResultOfJournalEntryDto'];
 export type PagedResultOfMaintenanceWindowDto = components['schemas']['PagedResultOfMaintenanceWindowDto'];
 export type PagedResultOfNewsListItemDto = components['schemas']['PagedResultOfNewsListItemDto'];
@@ -28569,13 +29004,13 @@ export type RecipientCountRequestDto = components['schemas']['RecipientCountRequ
 export type RecipientOptionDto = components['schemas']['RecipientOptionDto'];
 export type RecoveryCodesResponseDto = components['schemas']['RecoveryCodesResponseDto'];
 export type RegisterDocumentRequestDto = components['schemas']['RegisterDocumentRequestDto'];
-export type RegisterFormat = components['schemas']['RegisterFormat'];
 export type RegisterIncomingDocumentFormDto = components['schemas']['RegisterIncomingDocumentFormDto'];
 export type RegistrationDetailsDto = components['schemas']['RegistrationDetailsDto'];
 export type RegistrationFactsRequestDto = components['schemas']['RegistrationFactsRequestDto'];
 export type RegistrationJournalDto = components['schemas']['RegistrationJournalDto'];
 export type RegistrationJournalOptionDto = components['schemas']['RegistrationJournalOptionDto'];
 export type RejectionRequestDto = components['schemas']['RejectionRequestDto'];
+export type ReportFormat = components['schemas']['ReportFormat'];
 export type ReportReturnRequestDto = components['schemas']['ReportReturnRequestDto'];
 export type RequestBackupDto = components['schemas']['RequestBackupDto'];
 export type RequestExtensionGround = components['schemas']['RequestExtensionGround'];
@@ -28687,6 +29122,8 @@ export type TaxNumberHolderDto = components['schemas']['TaxNumberHolderDto'];
 export type TelegramInvitationDto = components['schemas']['TelegramInvitationDto'];
 export type TelegramSettingsDto = components['schemas']['TelegramSettingsDto'];
 export type TemplateFieldDto = components['schemas']['TemplateFieldDto'];
+export type TemplateFieldSource = components['schemas']['TemplateFieldSource'];
+export type TemplateOptionFieldDto = components['schemas']['TemplateOptionFieldDto'];
 export type TicketAssigneeRequestDto = components['schemas']['TicketAssigneeRequestDto'];
 export type TicketAttachmentDto = components['schemas']['TicketAttachmentDto'];
 export type TicketCategory = components['schemas']['TicketCategory'];
@@ -28726,7 +29163,6 @@ export type UserDetailsDto = components['schemas']['UserDetailsDto'];
 export type UserExportRequestDto = components['schemas']['UserExportRequestDto'];
 export type UserFormDto = components['schemas']['UserFormDto'];
 export type UserIdResponseDto = components['schemas']['UserIdResponseDto'];
-export type UserImportReportDto = components['schemas']['UserImportReportDto'];
 export type UserListItemDto = components['schemas']['UserListItemDto'];
 export type UserLookupItemDto = components['schemas']['UserLookupItemDto'];
 export type UserPositionDto = components['schemas']['UserPositionDto'];

@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 
@@ -10,6 +10,6 @@ namespace ODC.Modules.Documents.Appeals.Queries.ExportAppealReport;
 /// <param name="From">The first Kyiv day of the registration.</param>
 /// <param name="To">The last one.</param>
 public sealed record AppealReportExportRequestDto(
-    [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     [Display(Name = "Початок періоду")][Required] DateOnly? From,
     [Display(Name = "Кінець періоду")][Required] DateOnly? To);

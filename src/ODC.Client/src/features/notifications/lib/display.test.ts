@@ -42,6 +42,18 @@ describe("the title of a reminder about a contract", () => {
     });
 });
 
+describe("the title of a notification about a file or an import", () => {
+    it.each([
+        ["ExportReady", "Файл експорту готовий"],
+        ["ExportFailed", "Не вдалося підготувати файл експорту"],
+        ["ImportReady", "Файл перевірено: перегляньте звіт імпорту"],
+        ["ImportFinished", "Імпорт завершено"],
+        ["ImportFailed", "Імпорт не вдався"],
+    ] as const)("says what happened: %s", (kind, title) => {
+        expect(notificationTitle(reminder(kind, null), i18n)).toBe(title);
+    });
+});
+
 describe("the title of a reminder about a citizen's appeal", () => {
     it.each(["AppealToReturn", "AppealFirstReview", "AppealExtensionNotice"] as const)("names the day when it has one: %s", (kind) => {
         expect(notificationTitle(reminder(kind, "2026-12-30"), i18n)).toContain("30.12.2026");

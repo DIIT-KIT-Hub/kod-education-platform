@@ -256,8 +256,8 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   (`RateLimitOptions`, platform), the policies `people-search` (the pickers) and `expensive-reads` (exports, the audit
   log) per person in `AddRateLimiting()`; an endpoint that streams a file says `WithLongAnswer()` (not counted among the
   requests under way at once), one that takes more than 1 MB `LimitRequestSize(…)`; a module adds the named policies of its own endpoints in `AddServices`
-  (`activation` — Identity, `eusign-proxy` — Documents, `user-imports` — People: imports and trial imports per person,
-  `RateLimits:UserImports`; the comments and views of a document — Documents; the settings and the unsubscribe link of
+  (`activation` — Identity, `eusign-proxy` — Documents, `exchange` — Integrations: ordering, confirming and fetching jobs
+  per person, `RateLimits:Exchange`; the comments and views of a document — Documents; the settings and the unsubscribe link of
   notifications — Notifications; `integration-changes` — Integrations) and applies them with `RequireRateLimiting`. Its numbers are an options class of the feature
   (`Options/<Feature>RateLimitOptions`, bound to the same section `RateLimits`), its policy names stand beside its services
   (`Services/<Feature>RateLimitPolicies`).

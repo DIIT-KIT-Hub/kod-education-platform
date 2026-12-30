@@ -74,12 +74,12 @@ public sealed partial class ProcessingClient(IHttpClientFactory clients, IOption
             }
 
             var refusal = RefusalOf(response);
-            if (refusal == ProcessingResult.Unavailable)
+            if (refusal.Result == ProcessingResult.Unavailable)
             {
                 LogUnexpected(route, (int)response.StatusCode);
             }
 
-            return new ProcessingAnswer(refusal);
+            return refusal;
         }
         catch (Exception exception) when (IsFailure(exception))
         {
@@ -90,7 +90,7 @@ public sealed partial class ProcessingClient(IHttpClientFactory clients, IOption
             }
 
             LogUnavailable(route, exception);
-            return new ProcessingAnswer(ProcessingResult.Unavailable);
+            return new ProcessingAnswer(ProcessingResult.Unavailable) { IsBroken = upload.IsWhole };
         }
     }
 
@@ -129,18 +129,29 @@ public sealed partial class ProcessingClient(IHttpClientFactory clients, IOption
     /// </summary>
     /// <param name="response">The answer.</param>
     /// <returns>The reason.</returns>
-    private static ProcessingResult RefusalOf(HttpResponseMessage response)
+    private static ProcessingAnswer RefusalOf(HttpResponseMessage response)
     {
-        var outcome = response.Headers.TryGetValues(ProcessingHeaders.Outcome, out var values) ? string.Join(',', values) : null;
+        var outcome = HeaderOf(response, ProcessingHeaders.Outcome);
         return (response.StatusCode, outcome) switch
         {
-            (HttpStatusCode.UnprocessableEntity, ProcessingOutcomes.NotAnImage) => ProcessingResult.NotAnImage,
-            (HttpStatusCode.UnprocessableEntity, ProcessingOutcomes.TooComplex) => ProcessingResult.TooComplex,
-            (HttpStatusCode.UnprocessableEntity, ProcessingOutcomes.Failed) => ProcessingResult.Failed,
-            (HttpStatusCode.ServiceUnavailable, ProcessingOutcomes.Busy) => ProcessingResult.Busy,
-            _ => ProcessingResult.Unavailable,
+            (HttpStatusCode.UnprocessableEntity, ProcessingOutcomes.NotAnImage) => new(ProcessingResult.NotAnImage),
+            (HttpStatusCode.UnprocessableEntity, ProcessingOutcomes.TooComplex) => new(ProcessingResult.TooComplex),
+            (HttpStatusCode.UnprocessableEntity, ProcessingOutcomes.Failed) => new(ProcessingResult.Failed),
+            (HttpStatusCode.UnprocessableEntity, _) when TableRequest.RefusalOf(outcome) is not null
+                => new(ProcessingResult.Refused) { Outcome = outcome, Cell = HeaderOf(response, ProcessingHeaders.Cell) },
+            (HttpStatusCode.ServiceUnavailable, ProcessingOutcomes.Busy) => new(ProcessingResult.Busy),
+            _ => new(ProcessingResult.Unavailable) { IsBroken = response.StatusCode == HttpStatusCode.InternalServerError },
         };
     }
+
+    /// <summary>
+    /// Reads a header of an answer.
+    /// </summary>
+    /// <param name="response">The answer.</param>
+    /// <param name="name">The name of the header.</param>
+    /// <returns>Its value, or <see langword="null"/>.</returns>
+    private static string? HeaderOf(HttpResponseMessage response, string name)
+        => response.Headers.TryGetValues(name, out var values) ? string.Join(',', values) : null;
 
     /// <summary>
     /// Reads an answer whose length is declared and within the limit; no more is taken than declared.

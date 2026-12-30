@@ -19,6 +19,10 @@ export function Content() {
                 them you can't save even a draft.
             </p>
             <p>
+                When you create a document <Ref to="documents-templates">from a template</Ref>, the fields it contains stand right under the
+                template.
+            </p>
+            <p>
                 Some types have a default route. The cabinet adds it to a new document if you haven't made a route yourself yet. You can
                 change its stages and participants.
             </p>

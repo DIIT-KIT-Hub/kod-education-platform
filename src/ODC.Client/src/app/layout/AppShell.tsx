@@ -54,8 +54,8 @@ function tipBeside(row: HTMLElement, text: string): RailTip {
 export function AppShell() {
     const { t } = useLingui();
     const user = useCurrentUser();
-    const { duties } = useAuthContext();
-    const navigation = navigationFor(user, duties);
+    const { duties, organization } = useAuthContext();
+    const navigation = navigationFor(user, duties, organization?.access === "Guest");
     const canChat = hasPermission(user, Permissions.chatsUse);
     const counts = { "/chats": useUnreadChats(canChat) };
     const collapsed = useSidebarCollapsed();
@@ -239,7 +239,7 @@ export function AppShell() {
             <NotificationSync />
 
             {tip && (
-                <div className={styles.railTip} style={{ left: tip.left, top: tip.top }} aria-hidden="true">
+                <div className={styles.railTip} data-screen-only="" style={{ left: tip.left, top: tip.top }} aria-hidden="true">
                     {tip.text}
                 </div>
             )}

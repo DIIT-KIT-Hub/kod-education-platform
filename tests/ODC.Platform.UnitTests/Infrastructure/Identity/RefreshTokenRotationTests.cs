@@ -687,7 +687,7 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
     /// Signs the test user in under the first stamp.
     /// </summary>
     /// <returns>The first refresh token, or <see langword="null"/> when the store refused.</returns>
-    private Task<RefreshResult?> TrySignInAsync() => _store.CreateAsync(_userId, Stamp, "mfa", isPersistent: false, "127.0.0.1", "tests", CancellationToken.None);
+    private Task<RefreshResult?> TrySignInAsync() => _store.CreateAsync(_userId, Stamp, "mfa", isPersistent: false, "127.0.0.1", "tests", null, CancellationToken.None);
 
     /// <summary>
     /// Signs the test user in.

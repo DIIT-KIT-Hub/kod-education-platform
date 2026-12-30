@@ -36,7 +36,10 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   connections closed only after the commit (review R1-C05), one it unblocks
   while it awaits activation called to it (review R1-A01) and counted apart from the invitations, without configured
   e-mail too (R1-B03), the accounts it created taken back when their positions
-  cannot be written; `SheetError` makes the fake spreadsheet fail like a damaged file);
+  cannot be written, an import cut off before the positions or the invitations finishes them when run again, an empty cell
+  keeps what is stored and a dash erases it, people already as the file has them left alone; `SheetError` makes the fake
+  spreadsheet fail like a damaged file) and the import as a job (`UserImportJobTests`: its kind, limits and what it asks,
+  the command's counts, mistakes and refusals passed on);
 - a platform-wide permission lost by a position, an individual permission, the import or a departure ending the person's
   sign-ins, one's own current one kept (`LostPowersTests`, JWT-01);
 - roles (taking a platform-wide permission away ends the holders' sessions) and the audit log (a page merged from the
@@ -50,9 +53,6 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Lead --no-build
   unit types, spreadsheets (`UserSpreadsheetTests`: the РНОКПП column under its usual names too);
 - what an identity system may do with accounts (`AccountProvisioningTests`): the marks, one answer to every taken address and
   its daily limit, nobody else's people seen, an account that holds more or works elsewhere out of reach, a removal and a return;
-- an import file refused for malware (`ImportMalwareTests`);
-- workbooks checked before they are opened (`UserSpreadsheetTests`: an archive that unpacks to far more than it weighs,
-  a sheet with a cell far away) and read without evaluating anything (`WorkbookReaderTests`, audit WEB-01: a formula
-  refused by its cell within seconds, ranges over the whole sheet not walked, numbers and dates shown as ClosedXML shows
-  them, one long shared text not multiplied, the lane of the imports); a CSV export in which no field begins a formula
-  whatever the separator (audit WEB-05).
+- the columns and rows of an import table (`UserSpreadsheetTests`; how a file is opened and read is tested by the
+  platform's `Infrastructure/Spreadsheets` tests); an export that reads back as the same rows and in which no
+  field of a CSV file begins a formula whatever the separator (`UserTableTests`, audit WEB-05).

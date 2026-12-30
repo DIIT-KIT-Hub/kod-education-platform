@@ -5,6 +5,7 @@ using ODC.Modules.Integrations.ApiKeys.Domain;
 using ODC.Modules.Integrations.ApiKeys.Endpoints;
 using ODC.Modules.Integrations.ApiKeys.Options;
 using ODC.Modules.Integrations.ApiKeys.Services;
+using ODC.Modules.Integrations.Exchange.Endpoints;
 using ODC.Modules.Integrations.Mcp.Endpoints;
 using ODC.Modules.Integrations.Mcp.Services;
 using ODC.Modules.Integrations.Scim.Connections.Domain;
@@ -56,6 +57,9 @@ public sealed class IntegrationsModule : IModule
             var limit = settings.Value.IntegrationChanges;
             options.AddPolicy(IntegrationRateLimitPolicies.Changes, context => PersonRateLimits.Within(context, IntegrationRateLimitPolicies.Changes, limit, TimeSpan.FromHours(1)));
 
+            var files = settings.Value.Exchange;
+            options.AddPolicy(IntegrationRateLimitPolicies.Exchange, context => PersonRateLimits.Within(context, IntegrationRateLimitPolicies.Exchange, files, TimeSpan.FromMinutes(1)));
+
             // Per key, not per person: one assistant that runs wild leaves the owner's other programs their share.
             options.AddPolicy(IntegrationRateLimitPolicies.Mcp, static context => context.RequestServices.GetRequiredService<McpLimits>()
                 .PartitionOf(context.User.ApiKeyId?.ToString() ?? ClientAddress.Key(context.Connection.RemoteIpAddress)));
@@ -77,6 +81,7 @@ public sealed class IntegrationsModule : IModule
         endpoints.MapMcp();
         endpoints.MapScimConnections();
         endpoints.MapScim();
+        endpoints.MapExchange();
     }
 
     /// <summary>

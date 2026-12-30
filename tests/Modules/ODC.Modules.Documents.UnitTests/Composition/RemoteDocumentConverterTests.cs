@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Composition.Writing.Services;
+using ODC.Platform.Infrastructure.Pdf;
 using ODC.Platform.Infrastructure.Processing;
 using ODC.Platform.Shared.Files;
 using ODC.Processing.Core.Protocol;

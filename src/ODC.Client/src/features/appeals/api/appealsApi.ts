@@ -14,9 +14,9 @@ import type {
     AppealSettingAsideRequestDto,
     AppealShorteningRequestDto,
     AppealState,
-    RegisterFormat,
+    ReportFormat,
 } from "@/shared/api/schema";
-import { downloadAnswer } from "@/shared/lib/download";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 
 /**
  * What narrows the register of citizens' appeals.
@@ -200,11 +200,11 @@ export function appealReportQuery(from: string, to: string) {
  * @param from The first day of registration (`yyyy-MM-dd`).
  * @param to The last one.
  * @param format The format.
- * @returns The name the file was saved under.
+ * @returns How the export ended.
  */
-export function exportAppealReport(from: string, to: string, format: RegisterFormat): Promise<string> {
-    return downloadAnswer(
-        api.POST("/api/v1/appeals/report-exports", { body: { format, from, to }, parseAs: "blob" }),
+export function exportAppealReport(from: string, to: string, format: ReportFormat): Promise<ExportOutcome> {
+    return receiveExport(
+        api.POST("/api/v1/appeals/report-exports", { body: { format, from, to }, headers: inBackground, parseAs: "blob" }),
         `appeals-report.${format.toLowerCase()}`,
     );
 }

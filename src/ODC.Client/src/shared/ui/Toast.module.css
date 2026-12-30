@@ -102,6 +102,30 @@
     overflow-wrap: anywhere;
 }
 
+/* The way on from the notification: a quiet frame, since the text is read first. */
+.action {
+    flex: none;
+    min-height: 2rem;
+    padding: 0 var(--ds-space-3);
+    border: 1px solid color-mix(in srgb, var(--ds-color-on-inverse) 45%, transparent);
+    border-radius: var(--ds-radius-pill);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--ds-fs-sm);
+    cursor: pointer;
+    transition: background-color var(--ds-duration-fast);
+}
+
+.action:hover {
+    background: color-mix(in srgb, var(--ds-color-on-inverse) 14%, transparent);
+}
+
+.action:focus-visible {
+    outline: 2px solid var(--ds-color-on-inverse);
+    outline-offset: 1px;
+}
+
 .close {
     display: grid;
     flex: none;
@@ -121,6 +145,10 @@
 
 /* Fingers need 44 px; the margin keeps the height of the notification. */
 @media (pointer: coarse) {
+    .action {
+        min-height: 2.75rem;
+    }
+
     .close {
         width: 2.75rem;
         height: 2.75rem;

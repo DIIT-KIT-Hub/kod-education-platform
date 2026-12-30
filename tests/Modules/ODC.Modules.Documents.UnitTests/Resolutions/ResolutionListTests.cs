@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Persistence;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Home.Queries.GetDashboard;
 using ODC.Modules.Documents.Resolutions.Commands.ChangeControl;
 using ODC.Modules.Documents.Resolutions.Commands.CreateResolution;
@@ -13,6 +12,7 @@ using ODC.Modules.Documents.Resolutions.Queries.GetResolutionDueDay;
 using ODC.Modules.Documents.Resolutions.Queries.ListControlRemovals;
 using ODC.Modules.Documents.Resolutions.Queries.ListResolutions;
 using ODC.Modules.Documents.Resolutions.Services;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
@@ -169,7 +169,7 @@ public sealed class ResolutionListTests(PostgresDatabase database) : ResolutionT
     {
         await PrepareAsync();
 
-        var file = (await Member(Head).SendAsync(new ExportResolutionsQuery(RegisterFormat.Csv, ResolutionListScope.Issued, null, "відповідь"))).Ok();
+        var file = (await Member(Head).SendAsync(new ExportResolutionsQuery(ReportFormat.Csv, ResolutionListScope.Issued, null, "відповідь"))).Ok();
 
         using var reader = new StreamReader(file.Content);
         var text = await reader.ReadToEndAsync(Token);
@@ -178,7 +178,7 @@ public sealed class ResolutionListTests(PostgresDatabase database) : ResolutionT
         Assert.Contains("Є звіт", text, StringComparison.Ordinal);
         var details = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.ResolutionsExported).Details;
         Assert.DoesNotContain("відповідь", details, StringComparison.Ordinal);
-        Assert.Equal(ErrorType.Forbidden, (await Guest(World.SignerA).SendAsync(new ExportResolutionsQuery(RegisterFormat.Csv, ResolutionListScope.Assigned, null, null))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Guest(World.SignerA).SendAsync(new ExportResolutionsQuery(ReportFormat.Csv, ResolutionListScope.Assigned, null, null))).Failure());
     }
 
     [Fact]

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Text.RegularExpressions;
 using System.Xml;
-using ODC.Platform.Infrastructure.Spreadsheets;
+using ODC.Processing.Core.Workbooks;
 
 namespace ODC.Modules.Documents.Documents.Search.Services;
 
@@ -69,7 +69,11 @@ internal static partial class OfficeTextReader
         try
         {
             using var stream = new MemoryStream(content, writable: false);
-            WorkbookGuard.CheckPackage(stream);
+            if (WorkbookGuard.Check(stream, WorkbookGuard.MaxUnpackedSize) != PackageVerdict.Sound)
+            {
+                throw new TextExtractionException("The package is damaged or unpacks into too much.");
+            }
+
             using var package = new ZipArchive(stream, ZipArchiveMode.Read);
             var parts = package.Entries
                 .Select(entry => (Entry: entry, Order: order(entry.FullName)))

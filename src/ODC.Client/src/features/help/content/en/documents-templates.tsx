@@ -15,12 +15,17 @@ export function Content() {
             <h2>Create a document from a template</h2>
             <Steps>
                 <li>
-                    Open a new document and choose the <Ui>Document type</Ui>.
+                    Open a new document and in the section <Ui>File</Ui> choose <Ui>Create from a template</Ui>.
                 </li>
                 <li>
-                    In the section <Ui>File</Ui> choose <Ui>Create from a template</Ui>, then the template you need.
+                    In the field <Ui>Document template</Ui> choose the template you need. The cabinet selects the document type itself.
                 </li>
-                <li>Fill in the details, the fields of the document type and the route.</li>
+                <li>
+                    Enter your data right under the template, in the section <Ui>Fill in the fields of the template</Ui>.
+                </li>
+                <li>
+                    In the section <Ui>Details</Ui> enter the title and check the other fields, then make up the route.
+                </li>
                 <li>
                     Press <Ui>Make the document</Ui>. The cabinet saves a draft and shows the file.
                 </li>
@@ -29,7 +34,21 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                If there is no <Ui>Create from a template</Ui>, no templates have been added for this document type yet.
+                The cabinet puts in the number, the date, the author and the signers itself. They are listed under the fields of the
+                template. If you choose another document type, you have to choose a template again.
+            </p>
+
+            <h2>How a template differs from a document type</h2>
+            <ul>
+                <li>
+                    A type is a category: an order, an application or a contract. The numbering, the custom fields and the default route
+                    depend on it.
+                </li>
+                <li>A template is a DOCX file with ready text for one type. A type can have several templates or none.</li>
+            </ul>
+            <p>
+                The main types are in the cabinet from the start, and each organization adds its own templates. If the template you need is
+                missing, ask the administrator or begin with a <Ref to="documents-text">ready-made text</Ref>.
             </p>
 
             <h2>Change a finished document</h2>

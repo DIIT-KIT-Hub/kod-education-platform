@@ -55,8 +55,8 @@ public sealed class StepUpTests(OdcApplication app)
         const string email = "new.phone@odc.local";
         const string password = "New-Phone-Password-2026";
         await CreateAccountAsync(email);
-        using var elsewhere = await app.Accounts.ActivateAsync(email, password);
-        using var owner = await app.Accounts.SignInAsync(email, password);
+        using var owner = await app.Accounts.ActivateAsync(email, password);
+        using var elsewhere = await app.Accounts.SignInAsync(email, password);
 
         var codes = await app.Accounts.ReplaceAuthenticatorAsync(owner, email);
 

@@ -1,5 +1,5 @@
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
 import { mockApi, problem } from "@/test/server";
@@ -83,7 +83,7 @@ function renderProtocol() {
 describe("DocumentProtocolPage", () => {
     it("shows what the server established about a signature and where its time comes from", async () => {
         mockApi("get", "/api/v1/documents/{id}/verification", makeProtocol());
-        renderProtocol();
+        const { user } = renderProtocol();
 
         const protocol = within(await screen.findByRole("article", { name: "Протокол перевірки" }));
         expect(protocol.getByText(/підписи повторно не перевірялися/)).toBeInTheDocument();
@@ -94,7 +94,11 @@ describe("DocumentProtocolPage", () => {
         expect(protocol.getByText("cd".repeat(32))).toBeInTheDocument();
         expect(protocol.queryByRole("heading", { name: "Анульовані підписи" })).not.toBeInTheDocument();
         expect(protocol.queryByRole("heading", { name: "Документ анульовано" })).not.toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Друкувати" })).toBeInTheDocument();
+
+        const open = vi.spyOn(window, "open").mockReturnValue(null);
+        onTestFinished(() => open.mockRestore());
+        await user.click(screen.getByRole("button", { name: "Друкувати" }));
+        expect(open).toHaveBeenCalledWith("/api/v1/documents/doc-1/protocol.pdf?inline=true", "_blank", "noopener,noreferrer");
     });
 
     it("marks the protocol of an annulled document", async () => {

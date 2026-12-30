@@ -6,10 +6,10 @@ import type {
     AcquaintanceEntryDto,
     AcquaintanceEntryState,
     AcquaintanceRecipientDto,
-    RegisterFormat,
+    ReportFormat,
     StartAcquaintanceRequestDto,
 } from "@/shared/api/schema";
-import { downloadAnswer } from "@/shared/lib/download";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 
 /** The shortest text the recipients are looked for by (the server's rule). */
 export const minRecipientTerm = 2;
@@ -192,12 +192,13 @@ export const acquaintanceApi = {
     /** Closes a round. */
     close: (id: string, roundId: string) =>
         unwrap(api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/closure", { params: { path: { id, roundId } } })),
-    /** Saves the whole sheet with its filters to a file and returns the file's name. */
-    exportSheet: (id: string, roundId: string, filters: SheetFilters, format: RegisterFormat): Promise<string> =>
-        downloadAnswer(
+    /** Exports the whole sheet with its filters. */
+    exportSheet: (id: string, roundId: string, filters: SheetFilters, format: ReportFormat): Promise<ExportOutcome> =>
+        receiveExport(
             api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", {
                 params: { path: { id, roundId } },
                 body: { format, ...filters },
+                headers: inBackground,
                 parseAs: "blob",
             }),
             `acquaintance.${format.toLowerCase()}`,

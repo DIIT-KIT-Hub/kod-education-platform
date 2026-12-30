@@ -13,14 +13,12 @@ using ODC.Modules.People.Users.Commands.ResetUserPassword;
 using ODC.Modules.People.Users.Commands.SetUserStatus;
 using ODC.Modules.People.Users.Commands.UpdateUser;
 using ODC.Modules.People.Users.Dtos;
-using ODC.Modules.People.Users.Options;
 using ODC.Modules.People.Users.Queries.GetUser;
 using ODC.Modules.People.Users.Queries.ListUsers;
 using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
-using ODC.Platform.Security;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Tenancy;
@@ -520,21 +518,6 @@ public sealed class ScopedAdministrationTests : IClassFixture<PostgresDatabase>,
         Assert.False(reports[1].Applied);
         Assert.Equal([2, 2, 3, 3], reports[0].Errors.Select(static e => e.Row));
         Assert.Contains(reports[0].Errors, static e => e.Row == 2 && e.Message == UserDirectory.TaxNumberTakenMessage);
-    }
-
-    [Fact]
-    public void Imports_and_their_checks_are_limited_per_person()
-    {
-        // Review R2-Q01: a trial import is no free lookup either.
-        var options = new UserRateLimitOptions();
-        Assert.Equal(20, options.UserImports);
-        var person = new Microsoft.AspNetCore.Http.DefaultHttpContext
-        {
-            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([new System.Security.Claims.Claim("sub", _world.HrA.Id.ToString())], "Jwt")),
-        };
-        var anonymous = new Microsoft.AspNetCore.Http.DefaultHttpContext();
-        Assert.Equal($"user-imports:{_world.HrA.Id}", PersonRateLimits.Within(person, UserRateLimitPolicies.UserImports, options.UserImports, TimeSpan.FromHours(1)).PartitionKey);
-        Assert.StartsWith("user-imports:", PersonRateLimits.Within(anonymous, UserRateLimitPolicies.UserImports, options.UserImports, TimeSpan.FromHours(1)).PartitionKey, StringComparison.Ordinal);
     }
 
     [Fact]

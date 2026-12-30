@@ -16,11 +16,10 @@ using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Persistence;
 using ODC.Modules.Documents.Documents.Persistence;
-using ODC.Modules.Documents.Documents.Register.Dtos;
-using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerification;
 using ODC.Modules.Documents.DocumentTypes.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Text;
@@ -38,11 +37,13 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 /// <param name="db">The organization's database.</param>
 /// <param name="storage">The private files.</param>
 /// <param name="verification">Reads the protocol of a document.</param>
+/// <param name="reports">Writes the inventory as a table.</param>
 /// <param name="time">The clock.</param>
 internal sealed class CaseArchive(
     OrganizationDbContext db,
     IFileStorage storage,
     IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>> verification,
+    IReportWriter reports,
     TimeProvider time)
 {
     /// <summary>
@@ -117,7 +118,7 @@ internal sealed class CaseArchive(
             caseFile.ScheduleReference,
             caseFile.ClosedAt,
             caseFile.RetainUntil);
-        await WriteTextAsync(zip, entries, "inventory.csv", InventoryOf(documents), cancellationToken);
+        await WriteTextAsync(zip, entries, "inventory.csv", await WriteInventoryAsync(documents, cancellationToken), cancellationToken);
         await WriteTextAsync(zip, entries, "inventory.json", JsonSerializer.SerializeToUtf8Bytes(new ArchiveInventoryDto(described, documents), Json), cancellationToken);
 
         var evidence = await db.CaseEvidence.AsNoTracking().FirstOrDefaultAsync(e => e.CaseFileId == caseFileId, cancellationToken);
@@ -171,42 +172,6 @@ internal sealed class CaseArchive(
     }
 
     /// <summary>
-    /// The inventory as a table.
-    /// </summary>
-    /// <param name="documents">The documents.</param>
-    /// <returns>The CSV file.</returns>
-    private static byte[] InventoryOf(List<ArchiveDocumentDto> documents)
-    {
-        string[] headers =
-        [
-            Texts.T("№ з/п"),
-            Texts.T("Номер"),
-            Texts.T("Дата реєстрації"),
-            Texts.T("Назва"),
-            Texts.T("Вид документа"),
-            Texts.T("Додаток до"),
-            Texts.T("Файл"),
-            "SHA-256",
-            Texts.T("Підписали"),
-            Texts.T("Перевірка підписів"),
-        ];
-        var rows = documents.Select(IReadOnlyList<string?> (d) =>
-        [
-            d.Position.ToString(CultureInfo.InvariantCulture),
-            d.RegistrationNumber,
-            d.RegisteredOn.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
-            d.Title,
-            d.TypeName,
-            d.MainDocumentNumber,
-            d.File,
-            d.Sha256,
-            string.Join("; ", d.Signatures.Select(static s => s.SignerName)),
-            string.Join("; ", d.Signatures.Select(static s => s.Check.ToString())),
-        ]);
-        return RegisterSheet.Write(RegisterFormat.Csv, Texts.T("Внутрішній опис"), headers, rows);
-    }
-
-    /// <summary>
     /// Writes an entry made in memory.
     /// </summary>
     /// <param name="zip">The package.</param>
@@ -223,6 +188,53 @@ internal sealed class CaseArchive(
         }
 
         entries.Add(new ArchiveEntryDto(name, content.Length, Convert.ToHexStringLower(SHA256.HashData(content))));
+    }
+
+    /// <summary>
+    /// Writes the inventory as a table.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The CSV file.</returns>
+    /// <exception cref="InvalidOperationException">The table was not written: the package must not become whole without it.</exception>
+    private async Task<byte[]> WriteInventoryAsync(List<ArchiveDocumentDto> documents, CancellationToken cancellationToken)
+    {
+        ReportColumn[] columns =
+        [
+            new(Texts.T("№ з/п"), ReportColumnKind.Number),
+            new(Texts.T("Номер"), ReportColumnKind.Code),
+            new(Texts.T("Дата реєстрації"), ReportColumnKind.Day),
+            new(Texts.T("Назва")),
+            new(Texts.T("Вид документа")),
+            new(Texts.T("Додаток до"), ReportColumnKind.Code),
+            new(Texts.T("Файл"), ReportColumnKind.Code),
+            new("SHA-256", ReportColumnKind.Code),
+            new(Texts.T("Підписали")),
+            new(Texts.T("Перевірка підписів")),
+        ];
+        var rows = documents.ConvertAll(static IReadOnlyList<object?> (d) =>
+        [
+            d.Position,
+            d.RegistrationNumber,
+            d.RegisteredOn,
+            d.Title,
+            d.TypeName,
+            d.MainDocumentNumber,
+            d.File,
+            d.Sha256,
+            string.Join("; ", d.Signatures.Select(static s => s.SignerName)),
+            string.Join("; ", d.Signatures.Select(static s => s.Check.ToString())),
+        ]);
+        var written = await reports.WriteAsync(new ReportTable(Texts.T("Внутрішній опис"), columns, rows, []), ReportFormat.Csv, "inventory", cancellationToken);
+        if (!written.IsSuccess)
+        {
+            throw new InvalidOperationException("The inventory of the case could not be written.");
+        }
+
+        await using var content = written.Value.Content;
+        using var copy = new MemoryStream();
+        await content.CopyToAsync(copy, cancellationToken);
+        return copy.ToArray();
     }
 
     /// <summary>

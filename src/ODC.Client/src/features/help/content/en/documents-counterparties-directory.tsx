@@ -1,4 +1,4 @@
-import { Note, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
+import { Note, Ref, Related, Steps, Table, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-counterparties-directory" (English).
@@ -37,7 +37,7 @@ export function Content() {
                 <li>Fill it in: up to 5,000 rows, an XLSX file of up to 5 MB.</li>
                 <li>
                     Choose the file and click <Ui>Check</Ui>. The cabinet shows how many counterparties will be created and updated and
-                    which rows have errors.
+                    which rows need <Ref to="exchange">correcting</Ref>.
                 </li>
                 <li>
                     If there are no errors, click <Ui>Import</Ui>.
@@ -68,7 +68,7 @@ export function Content() {
                 new documents and stays in the existing ones. The button <Ui>Inactive</Ui> above the list shows the inactive ones.
             </p>
             <Note>
-                The button <Ui>Export CSV</Ui> saves what the list shows now. That file cannot be imported: use the template.
+                The button <Ui>Export</Ui> saves what the list shows now. That file cannot be imported: use the template.
             </Note>
 
             <Related topics={["documents-counterparties", "admin-document-types", "roles-permissions"]} />

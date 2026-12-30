@@ -21,6 +21,22 @@ internal sealed partial class RequestGate(RequestDelegate next, ClientGate gate,
     private const int TraceLength = 32;
 
     /// <summary>
+    /// Where the name of the client is kept for the rest of the pipeline.
+    /// </summary>
+    private const string ClientKey = "client";
+
+    /// <summary>
+    /// The client of a request that passed the gate.
+    /// </summary>
+    /// <param name="context">The request.</param>
+    /// <returns>Its common name.</returns>
+    public static string? ClientOf(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        return context.Items[ClientKey] as string;
+    }
+
+    /// <summary>
     /// Handles a request.
     /// </summary>
     /// <param name="context">The request.</param>
@@ -36,6 +52,7 @@ internal sealed partial class RequestGate(RequestDelegate next, ClientGate gate,
             return;
         }
 
+        context.Items[ClientKey] = client;
         var started = Stopwatch.GetTimestamp();
         var length = context.Request.ContentLength ?? 0;
         try

@@ -181,6 +181,9 @@ public sealed class ObjectStorageTests : IDisposable
         foreach (var store in new IBlobStore[] { _objects, _local })
         {
             await StoreAsync(store, "documents/2026/03/1", [1, 2, 3], key);
+
+            // The files of the exports and imports done in the background live for days and are in no backup.
+            await StoreAsync(store, "jobs/2026/03/2", [4, 5], key);
         }
 
         var name = Prefix + "documents/2026/03/1";

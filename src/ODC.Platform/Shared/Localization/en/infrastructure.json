@@ -2,6 +2,7 @@
   "Бази даних організації немає на сервері: спершу відновіть її з резервної копії.": "The organization's database is not on the server: restore it from a backup first.",
   "Розмір файлу перевищує {0} МБ.": "The file size exceeds {0} MB.",
   "Файл порожній.": "The file is empty.",
+  "Ви нещодавно вперше ввійшли на цьому пристрої, тому завершити звідси давніші сеанси можна буде після {0}. Зробіть це на пристрої, яким користуєтеся давно, або зверніться до адміністратора.": "You signed in on this device for the first time recently, so older sessions can be ended from here only after {0}. End them on a device you have used for longer, or ask your administrator.",
   "Забагато невдалих спроб. Спробуйте пізніше.": "Too many failed attempts. Try again later.",
   "Пароль не може бути довшим за {0} символів.": "The password cannot be longer than {0} characters.",
   "Цей пароль трапляється у відомих витоках даних. Оберіть інший.": "This password appears in known data breaches. Choose a different one.",

@@ -21,6 +21,11 @@ public static class ProcessingRoutes
     public const string Recognitions = "/v1/recognitions";
 
     /// <summary>
+    /// Reads an uploaded table: the body is a workbook or a CSV file with its declared length, the answer its rows (<see cref="TableFrame"/>).
+    /// </summary>
+    public const string Workbooks = "/v1/workbooks";
+
+    /// <summary>
     /// Says that the service answers.
     /// </summary>
     public const string Health = "/health/live";

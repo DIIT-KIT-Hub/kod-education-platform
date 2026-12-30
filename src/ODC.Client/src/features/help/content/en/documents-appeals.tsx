@@ -168,8 +168,8 @@ export function Content() {
 
             <h2>Make a report</h2>
             <p>
-                Press <Ui>Report</Ui>, choose a period and save the table with <Ui>Export XLSX</Ui> or <Ui>Export CSV</Ui>. It doesn't
-                replace the state statistical form.
+                Press <Ui>Report</Ui>, choose a period and save the table with <Ui>Export</Ui>. It doesn't replace the state statistical
+                form.
             </p>
 
             <Related topics={["admin-appeals", "documents-registration", "notifications-kinds"]} />

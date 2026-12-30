@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
 
@@ -11,7 +11,7 @@ namespace ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
 /// <param name="To">The last Kyiv day of the uses (inclusive).</param>
 /// <param name="UserId">Only the uses of this person.</param>
 public sealed record SealUsesExportRequestDto(
-    [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     DateOnly? From = null,
     DateOnly? To = null,
     Guid? UserId = null);

@@ -81,6 +81,25 @@ public sealed class EndpointHelpersTests
         Assert.IsType<ProblemHttpResult>(Result<DownloadableFile>.Failure(Error.NotFound()).ToFile().Result);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_printed_file_is_shown_or_downloaded_under_its_name(bool inline)
+    {
+        var response = new DefaultHttpContext().Response;
+        var file = new DownloadableFile(new MemoryStream([1, 2]), "protocol-1.pdf", "application/pdf");
+
+        var result = Assert.IsType<FileStreamHttpResult>(Result<DownloadableFile>.Success(file).ToPrintedFile(response, inline).Result);
+
+        // The framework makes an attachment of whatever has a name of its own.
+        Assert.Equal(inline ? null : "protocol-1.pdf", inline ? NullIfEmpty(result.FileDownloadName) : result.FileDownloadName);
+        var disposition = response.Headers.ContentDisposition.ToString();
+        Assert.Equal(inline, disposition.StartsWith("inline;", StringComparison.Ordinal) && disposition.Contains("protocol-1.pdf", StringComparison.Ordinal));
+        Assert.IsType<ProblemHttpResult>(Result<DownloadableFile>.Failure(Error.NotFound()).ToPrintedFile(response, inline).Result);
+
+        static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+    }
+
     [Fact]
     public void Null_results_are_programming_errors()
     {

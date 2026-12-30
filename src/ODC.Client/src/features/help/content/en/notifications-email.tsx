@@ -48,6 +48,10 @@ export function Content() {
                     <th scope="row">Support requests</th>
                     <td>Immediately</td>
                 </tr>
+                <tr>
+                    <th scope="row">Files and imports</th>
+                    <td>Immediately</td>
+                </tr>
             </Table>
             <h2>When the e-mails come</h2>
             <ul>

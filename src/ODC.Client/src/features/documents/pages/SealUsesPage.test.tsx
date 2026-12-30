@@ -1,9 +1,11 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { captureDownloads } from "@/test/downloads";
 import type { Schemas } from "@/test/factories";
 import { makePage } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { navigatedTo, renderPage } from "@/test/render";
-import { mockApi } from "@/test/server";
+import { file, mockApi } from "@/test/server";
 import { chooseOption } from "@/test/signing";
 import { SealUsesPage } from "./SealUsesPage";
 
@@ -54,6 +56,19 @@ describe("SealUsesPage", () => {
         expect(link).toBeInTheDocument();
         await user.click(within(link.closest("tr") as HTMLElement).getByText("ЄДРПОУ 00032112"));
         expect(await navigatedTo()).toBe("/documents/doc-1");
+    });
+
+    it("exports the journal", async () => {
+        const saved = captureDownloads();
+        mockApi("get", "/api/v1/documents/seal-uses/people", []);
+        mockApi("get", "/api/v1/documents/seal-uses", makePage([makeUse()]));
+        const exported = mockApi("post", "/api/v1/documents/seal-uses/exports", () => file("seal-uses-2026.pdf"));
+        const { user } = renderPage(<SealUsesPage />, { path: "/documents/seal-uses" });
+
+        await exportAs(user, "PDF");
+
+        await waitFor(() => expect(saved.map((item) => item.name)).toEqual(["seal-uses-2026.pdf"]));
+        expect(exported[0]?.body).toEqual({ format: "Pdf" });
     });
 
     it("asks for ten uses, the newest first, and sorts by every column", async () => {

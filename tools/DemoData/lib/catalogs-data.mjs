@@ -432,6 +432,12 @@ export const letterheads = {
 export const templates = {
     ORG: [
         {
+            type: 'ORDER',
+            name: 'Наказ з основної діяльності',
+            title: 'НАКАЗ № {{number}}',
+            paragraphs: ['{{organization}}', '{{date_long}}', '{{title}}', 'НАКАЗУЮ:', '1. Затвердити зміни, викладені в цьому наказі.', '2. Керівникам підрозділів ознайомити працівників із наказом.', '3. Контроль за виконанням наказу залишаю за собою.', '{{signer1_position}} {{signer1_name}}'],
+        },
+        {
             type: 'MEMO',
             name: 'Службова записка',
             title: 'СЛУЖБОВА ЗАПИСКА',
@@ -507,6 +513,18 @@ export const templates = {
     ],
     FUND: [
         {
+            type: 'ORDER',
+            name: 'Наказ з основної діяльності',
+            title: 'НАКАЗ № {{number}}',
+            paragraphs: ['{{organization}}', '{{date_long}}', '{{title}}', 'НАКАЗУЮ:', '1. Затвердити зміни, викладені в цьому наказі.', '2. Керівникам підрозділів ознайомити працівників із наказом.', '3. Контроль за виконанням наказу залишаю за собою.', '{{signer1_position}} {{signer1_name}}'],
+        },
+        {
+            type: 'APPLICATION',
+            name: 'Заява довільної форми',
+            title: 'ЗАЯВА',
+            paragraphs: ['{{organization}}', '{{author_position}} {{author_name}}', '{{title}}', 'Прошу задовольнити мою заяву.', '{{date}}'],
+        },
+        {
             type: 'GRANT-APPLICATION',
             name: 'Заявка на грант',
             title: 'ПРОЄКТНА ПРОПОЗИЦІЯ «{{project}}»',
@@ -526,6 +544,18 @@ export const templates = {
         },
     ],
     NORD: [
+        {
+            type: 'ORDER',
+            name: 'Наказ з основної діяльності',
+            title: 'НАКАЗ № {{number}}',
+            paragraphs: ['{{organization}}', '{{date_long}}', '{{title}}', 'НАКАЗУЮ:', '1. Затвердити зміни, викладені в цьому наказі.', '2. Керівникам підрозділів ознайомити працівників із наказом.', '3. Контроль за виконанням наказу залишаю за собою.', '{{signer1_position}} {{signer1_name}}'],
+        },
+        {
+            type: 'APPLICATION',
+            name: 'Заява довільної форми',
+            title: 'ЗАЯВА',
+            paragraphs: ['{{organization}}', '{{author_position}} {{author_name}}', '{{title}}', 'Прошу задовольнити мою заяву.', '{{date}}'],
+        },
         {
             type: 'SHIPMENT-REQUEST',
             name: 'Заявка на відвантаження',

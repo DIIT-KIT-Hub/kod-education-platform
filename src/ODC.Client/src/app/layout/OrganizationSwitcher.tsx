@@ -35,7 +35,7 @@ export function OrganizationSwitcher() {
         [shortName ? `${shortName} — ${name}` : name, accessNames[access], code].filter(Boolean).join(" · ");
 
     return (
-        <section className={styles.bar} aria-label={t`Поточна організація`}>
+        <section className={styles.bar} data-screen-only="" aria-label={t`Поточна організація`}>
             <Icon icon={Building2} size="sm" className={styles.icon} />
             {organizations.length > 1 ? (
                 <div className={styles.switch}>

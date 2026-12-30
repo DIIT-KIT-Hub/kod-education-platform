@@ -1,6 +1,3 @@
-using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Options;
 using ODC.Modules.People.Audit.Endpoints;
 using ODC.Modules.People.Audit.Services;
 using ODC.Modules.People.Contracts.Services;
@@ -11,13 +8,13 @@ using ODC.Modules.People.PublicApi;
 using ODC.Modules.People.Roles.Endpoints;
 using ODC.Modules.People.Structure.Units.Endpoints;
 using ODC.Modules.People.Structure.UnitTypes.Endpoints;
+using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Modules.People.Users.Endpoints;
-using ODC.Modules.People.Users.Options;
+using ODC.Modules.People.Users.Queries.ExportUsers;
 using ODC.Modules.People.Users.Services;
-using ODC.Platform.Infrastructure.Spreadsheets;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
-using ODC.Platform.Security;
 
 namespace ODC.Modules.People;
 
@@ -43,15 +40,9 @@ public sealed class PeopleModule : IModule
         services.AddScoped<IAccountProvisioning, AccountProvisioning>();
         services.AddScoped<IAccountTraces, ProvisioningTraces>();
         services.AddSingleton<IUserSpreadsheet, UserSpreadsheet>();
-        services.TryAddSingleton<SpreadsheetLane>();
-
-        // The import and its trial run: per person (else per client), so the accounts are not walked file by file.
-        services.AddOptions<UserRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-        services.AddOptions<RateLimiterOptions>().Configure<IOptions<UserRateLimitOptions>>(static (options, settings) =>
-        {
-            var limit = settings.Value.UserImports;
-            options.AddPolicy(UserRateLimitPolicies.UserImports, context => PersonRateLimits.Within(context, UserRateLimitPolicies.UserImports, limit, TimeSpan.FromHours(1)));
-        });
+        services.AddScoped<UnfinishedAccounts>();
+        services.AddImportJob<UserImportJob>(UserImportJob.Kind);
+        services.AddReportJob<ExportUsersQuery>("people.users");
     }
 
     /// <inheritdoc />

@@ -37,8 +37,25 @@ describe("navigationFor", () => {
             "/news",
             "/requests",
             "/structure",
+            "/exchange",
             "/help",
         ]);
+    });
+
+    it.each([Permissions.usersExport, Permissions.usersImport, Permissions.counterpartiesManage, Permissions.appealsView])(
+        "adds the files and imports with %s",
+        (permission) => {
+            expect(menuOf(Permissions.chatsUse)).not.toContain("/exchange");
+            expect(menuOf(permission)).toContain("/exchange");
+        },
+    );
+
+    it("leaves the files and imports out for a guest of the organization", () => {
+        const guest = makeUser({ permissions: [Permissions.documentsView] });
+
+        const addresses = navigationFor(guest, [], true).items.map((item) => item.to);
+        expect(addresses).toContain("/documents");
+        expect(addresses).not.toContain("/exchange");
     });
 
     it.each([Permissions.usersView, Permissions.rolesManage, Permissions.auditView, Permissions.ticketsManage, Permissions.newsManage])(

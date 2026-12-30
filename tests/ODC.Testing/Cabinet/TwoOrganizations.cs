@@ -26,6 +26,7 @@ using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Databases;
@@ -227,11 +228,8 @@ internal sealed class TwoOrganizations : IDisposable
     /// <summary>Gets or sets the rows the fake spreadsheet returns.</summary>
     public IReadOnlyList<UserSheetRow> SheetRows { get; set; } = [];
 
-    /// <summary>Gets or sets what the fake spreadsheet throws instead of returning the rows (a damaged file).</summary>
+    /// <summary>Gets or sets why the fake spreadsheet refuses the file instead of returning the rows (a damaged file).</summary>
     public Exception? SheetError { get; set; }
-
-    /// <summary>Gets or sets the rows last written by the fake spreadsheet, with the format.</summary>
-    public (IReadOnlyList<UserSheetRow> Rows, SpreadsheetFormat Format)? Written { get; internal set; }
 
     /// <inheritdoc />
     public void Dispose()
@@ -319,12 +317,17 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<AccountAddresses>();
         services.AddSingleton<DirectoryAccounts>();
         services.AddSingleton<SignInStandings>();
+        services.AddHttpContextAccessor();
+        services.AddSingleton<FreshSignIns>();
         services.AddSingleton<AccountSaves>();
         services.AddSingleton<Microsoft.AspNetCore.Identity.ILookupNormalizer, EmailLookupNormalizer>();
         services.AddSingleton<IUserSpreadsheet>(new FakeSpreadsheet(this));
         services.AddSingleton<IAuditLogger, FakeAudit>();
         services.AddSingleton<IMarkdownRenderer, FakeMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
+
+        // The exports write real files: a fake would hide a value the report service does not take.
+        services.AddReporting();
         services.AddSingleton(Options.Create(new EmailOptions { SiteUrl = "https://odc.test/" }));
 
         // The default signing settings (their validation in production needs the host's environment): a departure
@@ -839,14 +842,8 @@ internal sealed class TwoOrganizations : IDisposable
     private sealed class FakeSpreadsheet(TwoOrganizations world) : IUserSpreadsheet
     {
         /// <inheritdoc />
-        public IReadOnlyList<UserSheetRow> Read(Stream content, SpreadsheetFormat format) => world.SheetError is { } error ? throw error : world.SheetRows;
-
-        /// <inheritdoc />
-        public byte[] Write(IEnumerable<UserSheetRow> rows, SpreadsheetFormat format)
-        {
-            world.Written = ([.. rows], format);
-            return [1, 2, 3];
-        }
+        public Task<Result<IReadOnlyList<UserSheetRow>>> ReadAsync(Stream content, long length, SpreadsheetFormat format, CancellationToken cancellationToken)
+            => Task.FromResult(world.SheetError is { } error ? Error.Validation(error.Message) : Result<IReadOnlyList<UserSheetRow>>.Success(world.SheetRows));
     }
 
     /// <summary>

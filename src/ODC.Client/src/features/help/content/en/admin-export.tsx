@@ -18,14 +18,16 @@ export function Content() {
                 </li>
                 <li>Find the people you need with the search or the status, unit, and role filters.</li>
                 <li>
-                    Click <Ui>Export XLSX</Ui> or <Ui>Export CSV</Ui>.
+                    Click <Ui>Export</Ui> and choose a <Ref to="exchange">format</Ref>.
                 </li>
             </Steps>
-            <p>The file downloads by itself as soon as it is ready. Both formats open in Excel.</p>
+            <p>
+                The file downloads by itself as soon as it is ready. To change the data and bring it back to the cabinet, choose Excel or
+                CSV.
+            </p>
             <h2>All users</h2>
             <p>
-                On the import page, click <Ui>XLSX</Ui> or <Ui>CSV</Ui> in the “Export” card. The filters of the list don't affect this
-                file.
+                On the import page, click <Ui>Export</Ui> in the “Export” card. The filters of the list don't affect this file.
             </p>
             <h2>What the file contains</h2>
             <ul>
@@ -44,7 +46,7 @@ export function Content() {
                 Correct the data in the file and <Ref to="admin-import">import</Ref> it. Don't delete rows with positions the person must
                 keep: the import replaces all their positions with those in the file. The empty “РНОКПП” column doesn't erase saved numbers.
             </p>
-            <Related topics={["admin-import", "admin-users-list", "admin-scope"]} />
+            <Related topics={["admin-import", "exchange", "admin-users-list"]} />
         </>
     );
 }

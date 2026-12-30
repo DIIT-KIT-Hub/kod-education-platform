@@ -36,6 +36,27 @@ export function AcquaintanceSheetPage() {
 }
 
 /**
+ * The address of the sheet as a PDF: with the filters the page shows, so the paper holds the same people.
+ * @param documentId The document.
+ * @param roundId The round.
+ * @param filters The unit and the state shown.
+ * @returns The path under the API.
+ */
+function sheetPdf(documentId: string, roundId: string, filters: SheetFilters): string {
+    const query = new URLSearchParams();
+    if (filters.unitId) {
+        query.set("unitId", filters.unitId);
+    }
+
+    if (filters.state) {
+        query.set("state", filters.state);
+    }
+
+    const path = `/api/v1/documents/${documentId}/acquaintance/rounds/${roundId}/sheet.pdf`;
+    return query.size > 0 ? `${path}?${query}` : path;
+}
+
+/**
  * Props of {@link Sheet}.
  */
 interface SheetProps {
@@ -91,6 +112,7 @@ function Sheet({ documentId, sheet }: SheetProps) {
                 documentId={documentId}
                 number={sheet.registrationNumber}
                 title={t`Лист ознайомлення`}
+                pdf={sheetPdf(documentId, round.id, filters)}
                 organization={organization?.name}
                 lead={t`Ознайомлення працівників з електронним документом`}
                 tools={<AcquaintanceTools documentId={documentId} sheet={sheet} filters={filters} onFilter={filter} />}
@@ -123,7 +145,7 @@ function Sheet({ documentId, sheet }: SheetProps) {
             </PaperPage>
             {people && people.length > pageSizeOf(params) && (
                 <p className={[styles.screenOnly, layout.textSm, layout.muted].join(" ")}>
-                    {t`Друкується сторінка, яку Ви бачите. Увесь перелік одним файлом дає експорт.`}
+                    {t`Тут видно лише частину переліку. У PDF він є весь.`}
                 </p>
             )}
         </div>

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { authContextQuery, Permissions } from "@/shared/session/session";
-import { makeAuthContext, makeUser, type Schemas } from "@/test/factories";
+import { makeAuthContext, makeOrganization, makeUser, type Schemas } from "@/test/factories";
 import {
     requireActivation,
     requireAnonymous,
+    requireMember,
     requirePermission,
     requireReadyUser,
     requireUser,
@@ -45,6 +46,20 @@ async function redirectOf(run: () => Promise<null>): Promise<string | null> {
         const response = thrown as Response;
         expect(response.status).toBe(302);
         return response.headers.get("Location");
+    }
+}
+
+/**
+ * Runs a guard and returns the status it refused with.
+ * @param run The guard call.
+ * @returns The status, or null when the guard let the route through.
+ */
+async function refusalOf(run: () => Promise<null>): Promise<number | null> {
+    try {
+        await run();
+        return null;
+    } catch (thrown) {
+        return (thrown as { init: { status: number } }).init.status;
     }
 }
 
@@ -114,21 +129,29 @@ describe("requireAnonymous and requireActivation", () => {
     });
 });
 
-describe("requirePermission", () => {
-    /**
-     * Runs a permission guard and returns the status it refused with.
-     * @param run The guard call.
-     * @returns The status, or null when the guard let the route through.
-     */
-    async function refusalOf(run: () => Promise<null>): Promise<number | null> {
-        try {
-            await run();
-            return null;
-        } catch (thrown) {
-            return (thrown as { init: { status: number } }).init.status;
-        }
-    }
+describe("requireMember", () => {
+    it("lets the people of the organization through, whatever they may do", async () => {
+        signedIn(makeUser({ permissions: [] }));
 
+        expect(await refusalOf(requireMember)).toBeNull();
+    });
+
+    it("answers 403 to a guest, to somebody without an organization and to a visitor", async () => {
+        queryClient.setQueryData(authContextQuery.queryKey, {
+            ...makeAuthContext(makeUser()),
+            organization: makeOrganization({ access: "Guest" }),
+        });
+        expect(await refusalOf(requireMember)).toBe(403);
+
+        queryClient.setQueryData(authContextQuery.queryKey, { ...makeAuthContext(makeUser()), organization: null });
+        expect(await refusalOf(requireMember)).toBe(403);
+
+        signedIn(null);
+        expect(await refusalOf(requireMember)).toBe(403);
+    });
+});
+
+describe("requirePermission", () => {
     it("lets a user with any of the permissions through", async () => {
         signedIn(makeUser({ permissions: [Permissions.rolesManage] }));
 

@@ -133,4 +133,4 @@ A published build also contains this file and `LICENSE` at its root (`ODC.Web.cs
 
 | Component | Where | License |
 | --- | --- | --- |
-| Manrope | `src/ODC.Client/src/shared/styles/fonts` (the interface, WOFF2) and `src/ODC.Client/src/shared/signing/fonts` (the signature protocol PDF: Regular and Bold TTF, embedded as subsets; the module `ODC.Modules.Documents` embeds the same two files with their `OFL.txt` for the PDF of a document written in the cabinet) | SIL Open Font License 1.1 (`OFL.txt` next to each copy) |
+| Manrope | `src/ODC.Client/src/shared/styles/fonts` (the interface, WOFF2) and `src/ODC.Client/src/shared/signing/fonts` (the signature protocol PDF: Regular and Bold TTF, embedded as subsets; `ODC.Platform` embeds the same two files with their `OFL.txt` for the PDFs the server writes — the reports of the cabinet and the documents written in it —, and the letter of the mark on the reports is an outline taken from the bold one) | SIL Open Font License 1.1 (`OFL.txt` next to each copy) |

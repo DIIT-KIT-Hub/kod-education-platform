@@ -1,5 +1,5 @@
-using System.IO.Compression;
-using System.Text;
+using System.Globalization;
+using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
@@ -7,12 +7,11 @@ using ODC.Modules.Documents.Documents.Commands.UpdateDocument;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Dtos;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.Documents.Register.Queries.ListRegisterPeople;
 using ODC.Modules.Documents.Documents.Register.Queries.ListRegisterUnits;
-using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Files;
@@ -220,7 +219,7 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
         Assert.Empty(await guest.SendAsync(new ListRegisterPeopleQuery("Автор")));
         Assert.Empty(await guest.SendAsync(new ListRegisterPeopleQuery(null, World.AuthorA.Id)));
         Assert.Empty(await guest.SendAsync(new ListRegisterUnitsQuery()));
-        Assert.Equal(ErrorType.Forbidden, (await guest.SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), RegisterFormat.Csv))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await guest.SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), ReportFormat.Csv))).Failure());
     }
 
     [Fact]
@@ -246,7 +245,7 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
         (await Member(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, title: "=HYPERLINK(\"https://example.com\")"))).Ok();
         (await Member(World.AuthorA).SendAsync(Create([World.SignerA], submit: false, title: "Чернетка наказу"))).Ok();
 
-        var text = await TextOfAsync((await ExportAsync(new ListDocumentsQuery { Status = DocumentStatus.InSigning }, RegisterFormat.Csv)).Ok());
+        var text = await SavedFiles.TextAsync((await ExportAsync(new ListDocumentsQuery { Status = DocumentStatus.InSigning }, ReportFormat.Csv)).Ok());
 
         Assert.Contains("'=HYPERLINK", text, StringComparison.Ordinal);
         Assert.DoesNotContain("\"=HYPERLINK", text, StringComparison.Ordinal);
@@ -260,22 +259,69 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     {
         (await Member(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, title: "Наказ <1> & додаток"))).Ok();
 
-        var file = (await ExportAsync(new ListDocumentsQuery(), RegisterFormat.Xlsx)).Ok();
-        Assert.EndsWith(".xlsx", file.FileName, StringComparison.Ordinal);
-        using var buffer = new MemoryStream();
-        await using (var content = file.Content)
-        {
-            await content.CopyToAsync(buffer, Token);
-        }
+        var file = (await ExportAsync(new ListDocumentsQuery(), ReportFormat.Xlsx)).Ok();
+        Assert.Equal("documents-20261021-1300.xlsx", file.FileName);
+        using var workbook = await SavedFiles.WorkbookAsync(file);
 
-        buffer.Position = 0;
-        await using var package = new ZipArchive(buffer, ZipArchiveMode.Read);
-        var sheet = Assert.Single(package.Entries, static e => e.FullName.StartsWith("xl/worksheets/", StringComparison.Ordinal));
-        await using var stream = await sheet.OpenAsync(Token);
-        using var reader = new StreamReader(stream, Encoding.UTF8);
-        var xml = await reader.ReadToEndAsync(Token);
-        Assert.Contains("Наказ &lt;1&gt; &amp; додаток", xml, StringComparison.Ordinal);
-        Assert.DoesNotContain("<f>", xml, StringComparison.Ordinal);
+        Assert.Equal("Наказ <1> & додаток", SavedFiles.CellOf(workbook, "Назва").GetString());
+        Assert.DoesNotContain(workbook.Worksheets.SelectMany(static s => s.CellsUsed()), static c => c.HasFormula);
+    }
+
+    [Fact]
+    public async Task The_workbook_keeps_moments_and_numbers_as_what_they_are()
+    {
+        var id = await RegisterAsync();
+        var document = await GetAsync(World.AuthorA, id);
+
+        using var workbook = await SavedFiles.WorkbookAsync((await ExportAsync(new ListDocumentsQuery(), ReportFormat.Xlsx)).Ok());
+
+        // The moment is Kyiv time: the clock stands at 10:00 UTC.
+        var created = SavedFiles.CellOf(workbook, "Створено");
+        Assert.Equal((XLDataType.DateTime, new DateTime(2026, 10, 21, 13, 0, 0, DateTimeKind.Unspecified)), (created.DataType, created.GetDateTime()));
+        var annexes = SavedFiles.CellOf(workbook, "Додатків");
+        Assert.Equal((XLDataType.Number, 0d), (annexes.DataType, annexes.GetDouble()));
+        Assert.True(SavedFiles.CellOf(workbook, "Завершено").IsEmpty());
+        Assert.Equal(document.RegistrationNumber, SavedFiles.CellOf(workbook, "Номер").GetString());
+    }
+
+    [Fact]
+    public async Task The_file_names_its_filters_in_words_and_never_the_searched_text()
+    {
+        await RegisterAsync();
+        var filter = new ListDocumentsQuery
+        {
+            Search = "відпустки",
+            Status = DocumentStatus.InSigning,
+            AuthorId = World.AuthorA.Id,
+            UnitId = World.World.AHr.Id,
+            CreatedFrom = new DateOnly(2026, 10, 1),
+            CreatedTo = new DateOnly(2026, 10, 31),
+        };
+
+        using var workbook = await SavedFiles.WorkbookAsync((await ExportAsync(filter, ReportFormat.Xlsx)).Ok());
+
+        var facts = SavedFiles.FactsOf(workbook);
+        Assert.Equal(("На розгляді", "Автор Анна", World.World.AHr.Name), (facts["Статус"], facts["Автор"], facts["Підрозділ"]));
+        Assert.Equal(("з 01.10.2026 до 31.10.2026", "Так"), (facts["Створено"], facts["Пошук"]));
+        Assert.DoesNotContain(facts, static f => f.Value.Contains("відпустки", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_pdf_shows_the_register_its_filters_and_no_searched_text()
+    {
+        (await Member(World.AuthorA).SendAsync(Create([World.SignerA], submit: true, title: "Наказ про відпустки"))).Ok();
+
+        var file = (await ExportAsync(new ListDocumentsQuery { Status = DocumentStatus.InSigning, Search = "про відпу" }, ReportFormat.Pdf)).Ok();
+
+        Assert.Equal(("documents-20261021-1300.pdf", "application/pdf"), (file.FileName, file.ContentType));
+        var text = await SavedFiles.PdfTextAsync(file);
+        Assert.True(SavedFiles.Holds(text, "Документи"));
+        Assert.True(SavedFiles.Holds(text, "Наказ про відпустки"));
+        Assert.True(SavedFiles.Holds(text, "Пошук Так"));
+        Assert.True(SavedFiles.Holds(text, "Статус На розгляді"));
+
+        // The searched text stands only inside the title of the document it found.
+        Assert.Single(text.Split("провідпу").Skip(1));
     }
 
     [Fact]
@@ -283,7 +329,7 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     {
         await RegisterAsync();
 
-        (await ExportAsync(new ListDocumentsQuery { Search = "відпустки", AuthorId = World.AuthorA.Id }, RegisterFormat.Csv)).Ok();
+        (await ExportAsync(new ListDocumentsQuery { Search = "відпустки", AuthorId = World.AuthorA.Id }, ReportFormat.Csv)).Ok();
 
         var details = Assert.Single(World.Audit.Entries, static e => e.Action == AuditActions.DocumentsExported).Details;
         Assert.Contains(World.AuthorA.Id.ToString(), details, StringComparison.Ordinal);
@@ -293,35 +339,33 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     [Fact]
     public async Task An_export_of_more_documents_than_a_file_takes_is_refused()
     {
-        var id = await RegisterAsync();
+        await CopyAsync(await RegisterAsync(), ReportLimits.InstantRows);
 
-        // Copies of the document's row, made by the database (a request for each would take minutes); the names of the
-        // columns come from the model.
-        var columns = Dated.Model.FindEntityType(typeof(Document))!.GetTableMappings().First().Table.Columns.Select(static c => c.Name).Where(static c => c != "xmin").ToList();
-        var values = columns.Select(static c => c switch
-        {
-            "id" => "gen_random_uuid()",
-            "registration_number" => "'X/' || n",
-            _ => $"d.{c}",
-        });
-        var statement = $"INSERT INTO documents ({string.Join(", ", columns)}) SELECT {string.Join(", ", values)} FROM documents d CROSS JOIN generate_series(1, {ExportDocumentsHandler.MaxRows}) n WHERE d.id = {{0}}";
-        await Dated.Database.ExecuteSqlRawAsync(statement, [id], Token);
-
-        var refused = await ExportAsync(new ListDocumentsQuery(), RegisterFormat.Csv);
-        Assert.Equal(ExportDocumentsHandler.TooLargeErrorCode, refused.Error?.Code);
+        var refused = await ExportAsync(new ListDocumentsQuery(), ReportFormat.Csv);
+        Assert.Equal(ReportLimits.TooLargeCode, refused.Error?.Code);
+        Assert.Contains(ReportLimits.InstantRows.ToString(CultureInfo.CurrentCulture), refused.Error?.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(AuditActions.DocumentsExported, World.Audit.Actions());
-        Assert.True((await ExportAsync(new ListDocumentsQuery { Search = "2026/" }, RegisterFormat.Csv)).IsSuccess);
+        Assert.True((await ExportAsync(new ListDocumentsQuery { Search = "2026/" }, ReportFormat.Csv)).IsSuccess);
+
+        // A job takes more.
+        var job = Member(World.AuditorB);
+        job.Get<ReportLimits>().UseBackground();
+        var lines = (await SavedFiles.TextAsync((await job.SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), ReportFormat.Csv))).Ok())).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(ReportLimits.InstantRows + 2, lines.Length);
     }
 
-    [Theory]
-    [InlineData("Наказ", "Наказ")]
-    [InlineData("=1+1", "'=1+1")]
-    [InlineData("  @cmd", "  '@cmd")]
-    [InlineData("Іваненко; -2", "Іваненко; '-2")]
-    [InlineData("\uFF1D1", "'\uFF1D1")]
-    [InlineData(null, "")]
-    public void A_value_that_would_begin_a_formula_is_written_as_text(string? value, string expected)
-        => Assert.Equal(expected, RegisterSheet.Neutralize(value));
+    [Fact]
+    public async Task A_person_waits_only_for_a_short_pdf()
+    {
+        await CopyAsync(await RegisterAsync(), ReportRowLimits.InstantPdfRows);
+
+        Assert.Equal(ReportLimits.TooLargeCode, (await ExportAsync(new ListDocumentsQuery(), ReportFormat.Pdf)).Error?.Code);
+        Assert.True((await ExportAsync(new ListDocumentsQuery(), ReportFormat.Csv)).IsSuccess);
+
+        var job = Member(World.AuditorB);
+        job.Get<ReportLimits>().UseBackground();
+        Assert.True((await job.SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery(), ReportFormat.Pdf))).IsSuccess);
+    }
 
     /// <summary>
     /// The identifiers in order, to compare them whatever the order of the rows.
@@ -331,15 +375,23 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     private static IReadOnlyList<Guid> Sorted(params Guid[] ids) => [.. ids.Order()];
 
     /// <summary>
-    /// Reads an exported file as text.
+    /// Copies a document's row by the database: a request for each would take minutes. The names of the columns come from the
+    /// model.
     /// </summary>
-    /// <param name="file">The file.</param>
-    /// <returns>The text.</returns>
-    private static async Task<string> TextOfAsync(DownloadableFile file)
+    /// <param name="id">The document.</param>
+    /// <param name="count">How many copies are made.</param>
+    /// <returns>The task.</returns>
+    private async Task CopyAsync(Guid id, int count)
     {
-        await using var content = file.Content;
-        using var reader = new StreamReader(content, Encoding.UTF8);
-        return await reader.ReadToEndAsync(Token);
+        var columns = Dated.Model.FindEntityType(typeof(Document))!.GetTableMappings().First().Table.Columns.Select(static c => c.Name).Where(static c => c != "xmin").ToList();
+        var values = columns.Select(static c => c switch
+        {
+            "id" => "gen_random_uuid()",
+            "registration_number" => "'X/' || n",
+            _ => $"d.{c}",
+        });
+        var statement = $"INSERT INTO documents ({string.Join(", ", columns)}) SELECT {string.Join(", ", values)} FROM documents d CROSS JOIN generate_series(1, {count}) n WHERE d.id = {{0}}";
+        await Dated.Database.ExecuteSqlRawAsync(statement, [id], Token);
     }
 
     /// <summary>
@@ -368,6 +420,6 @@ public sealed class DocumentRegisterTests(PostgresDatabase database) : DocumentC
     /// <param name="filter">The filters.</param>
     /// <param name="format">The format.</param>
     /// <returns>The file.</returns>
-    private Task<Result<DownloadableFile>> ExportAsync(ListDocumentsQuery filter, RegisterFormat format)
+    private Task<Result<DownloadableFile>> ExportAsync(ListDocumentsQuery filter, ReportFormat format)
         => Member(World.AuditorB).SendAsync(new ExportDocumentsQuery(filter, format));
 }

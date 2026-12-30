@@ -14,6 +14,10 @@ namespace ODC.Modules.Identity.Profile.Queries.ListSessions;
 /// <param name="AbsoluteExpiresAt">When it ends whatever the activity.</param>
 /// <param name="IsDeviceBound">Whether only the key of its device renews it, so its copied cookies are soon good for
 /// nothing.</param>
+/// <param name="CanEnd">Whether the sign-in of the request may end it: never itself, nor one of an earlier device while its own
+/// is new to the account.</param>
+/// <param name="FreshUntil">Until when the sign-in of the request, the current one alone, ends none of an earlier device; empty
+/// once its device is no longer new.</param>
 public sealed record ActiveSessionDto(
     Guid Id,
     bool IsCurrent,
@@ -24,4 +28,6 @@ public sealed record ActiveSessionDto(
     DateTimeOffset LastActivityAt,
     DateTimeOffset ExpiresAt,
     DateTimeOffset AbsoluteExpiresAt,
-    bool IsDeviceBound);
+    bool IsDeviceBound,
+    bool CanEnd,
+    DateTimeOffset? FreshUntil);

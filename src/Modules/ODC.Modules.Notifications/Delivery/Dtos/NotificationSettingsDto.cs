@@ -12,6 +12,7 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Chats">New messages.</param>
 /// <param name="News">Answers under the news.</param>
 /// <param name="Requests">Requests to the support.</param>
+/// <param name="Exchange">The person's exports and imports made in the background.</param>
 /// <param name="EmailConfirmed">Whether the owner proved the address: until then nothing is sent to it.</param>
 /// <param name="EmailAvailable">Whether the server sends e-mails.</param>
 /// <param name="Push">The notifications of the person's browsers.</param>
@@ -25,6 +26,7 @@ public sealed record NotificationSettingsDto(
     DeliveryMode Chats,
     DeliveryMode News,
     DeliveryMode Requests,
+    DeliveryMode Exchange,
     bool EmailConfirmed,
     bool EmailAvailable,
     ChannelSettingsDto Push,

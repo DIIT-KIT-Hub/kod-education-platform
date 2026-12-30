@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using ODC.Modules.Documents.Composition.Services;
+using ODC.Platform.Infrastructure.Pdf;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
 

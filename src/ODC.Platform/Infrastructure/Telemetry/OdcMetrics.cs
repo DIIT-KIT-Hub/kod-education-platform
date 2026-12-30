@@ -98,6 +98,16 @@ public sealed class OdcMetrics
     private readonly Counter<long> _maintenanceRefusals;
 
     /// <summary>
+    /// The exports and imports done in the background, by direction and outcome.
+    /// </summary>
+    private readonly Counter<long> _jobs;
+
+    /// <summary>
+    /// The files the cabinet made by their format and what became of them.
+    /// </summary>
+    private readonly Counter<long> _reports;
+
+    /// <summary>
     /// The meter, for the instrument created only once somebody can answer it.
     /// </summary>
     private readonly Meter _meter;
@@ -140,6 +150,8 @@ public sealed class OdcMetrics
         _brokerConsumed = meter.CreateCounter<long>("odc.broker.consumed", unit: "{message}", description: "The pointers to the outbox taken from the broker by what became of them.");
         _brokerSignals = meter.CreateCounter<long>("odc.broker.signals", unit: "{signal}", description: "The signals received from other processes by their name.");
         _maintenanceRefusals = meter.CreateCounter<long>("odc.maintenance.refusals", unit: "{request}", description: "The requests refused because of a maintenance of the cabinet, by its mode.");
+        _reports = meter.CreateCounter<long>("odc.reports.written", unit: "{file}", description: "The files the cabinet made of its lists and sheets, by their format and outcome.");
+        _jobs = meter.CreateCounter<long>("odc.jobs.finished", unit: "{job}", description: "The exports and imports done in the background, by direction and what became of them.");
         _meter = meter;
     }
 
@@ -281,6 +293,22 @@ public sealed class OdcMetrics
     /// </summary>
     /// <param name="mode"><c>read_only</c> or <c>full</c>.</param>
     public void RecordMaintenanceRefusal(string mode) => _maintenanceRefusals.Add(1, new KeyValuePair<string, object?>("odc.maintenance.mode", mode));
+
+    /// <summary>
+    /// Counts the end of an attempt of a job.
+    /// </summary>
+    /// <param name="direction">Whether a file was made or read.</param>
+    /// <param name="outcome">What became of it: <c>succeeded</c>, <c>checked</c>, <c>failed</c>, <c>cancelled</c>, <c>retried</c>, <c>released</c> or <c>lost</c>.</param>
+    public void RecordJob(string direction, string outcome)
+        => _jobs.Add(1, new KeyValuePair<string, object?>("odc.job.direction", direction), new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
+
+    /// <summary>
+    /// Records a file of a list or a sheet; never what it holds or who asked for it.
+    /// </summary>
+    /// <param name="format"><c>xlsx</c>, <c>csv</c> or <c>pdf</c>.</param>
+    /// <param name="outcome"><c>written</c>, <c>busy</c> or <c>too_large</c>.</param>
+    public void RecordReport(string format, string outcome)
+        => _reports.Add(1, new KeyValuePair<string, object?>("odc.report.format", format), new KeyValuePair<string, object?>(OdcTelemetry.Outcome, outcome));
 
     /// <summary>
     /// Has the gauge <c>odc.maintenance.phase</c> tell where the cabinet stands. It is created by the first call; another one

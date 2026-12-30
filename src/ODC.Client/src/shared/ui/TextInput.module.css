@@ -26,8 +26,12 @@
 .input:focus,
 .input:focus-visible {
     outline: 2px solid transparent;
-    border-color: var(--ds-color-text);
     box-shadow: none;
+}
+
+/* A field that took the focus by itself shows the caret alone (shared/lib/quietFocus.ts). */
+.input:focus:not([data-quiet-focus]) {
+    border-color: var(--ds-color-text);
 }
 
 /* A value that is shown and cannot be changed (the code of a built-in type): no frame of a field, the text as readable
@@ -94,7 +98,7 @@
 }
 
 /* As a plain field: the border alone shows the focus, after the invalid state. */
-.shell:has(.bare:focus) {
+.shell:has(.bare:focus:not([data-quiet-focus])) {
     border-color: var(--ds-color-text);
 }
 

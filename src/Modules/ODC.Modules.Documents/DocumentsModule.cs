@@ -41,6 +41,7 @@ using ODC.Modules.Documents.Documents.Import.Services;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Packages.Endpoints;
+using ODC.Modules.Documents.Documents.PrintedForms.Endpoints;
 using ODC.Modules.Documents.Documents.Reassignment.Endpoints;
 using ODC.Modules.Documents.Documents.Register.Endpoints;
 using ODC.Modules.Documents.Documents.Seals.Endpoints;
@@ -344,6 +345,7 @@ public sealed class DocumentsModule : IModule
         endpoints.MapDocumentCard();
         endpoints.MapAnnexes();
         endpoints.MapDocumentVerification();
+        endpoints.MapPrintedForms();
         endpoints.MapDeadlines();
         endpoints.MapCounterparties();
         endpoints.MapDocumentReassignment();

@@ -45,7 +45,9 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 - routes with stages and roles (`DocumentRouteTests`, `RouteDecisionTests`: a route of approvals alone ends approved, a
   refusal returns the document, nobody decides out of turn, in another role, on another sending or on what they do not see);
 - what stands around a document (`DocumentRegisterTests`: the filters, the people and units offered, the export and its
-  audit entry; `DocumentHistoryTests`, `DocumentCommentTests`, `DocumentViewTests`: a participant reads only what happened
+  audit entry — typed cells, the filters as facts without the searched text, the limits of a person and of a job; the files
+  are read back with `Support/SavedFiles` —; `PrintedSheetsTests`: the sheet of signatures and the protocol say what their
+  pages say, to the same people; `DocumentHistoryTests`, `DocumentCommentTests`, `DocumentViewTests`: a participant reads only what happened
   since they were put on the route, the views are the author's and the managers'; `DocumentCardTestBase`);
 - saved routes (`SavedRouteTests`: a route kept and replaced whole, a personal one its owner's alone, shared ones kept by
   `documents.routes` and taken back to whoever takes them, names and limits per list — a name lost to a race too —,

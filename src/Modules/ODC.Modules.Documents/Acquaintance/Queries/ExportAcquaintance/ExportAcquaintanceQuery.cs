@@ -1,5 +1,5 @@
 using ODC.Modules.Documents.Acquaintance.Domain;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -17,4 +17,4 @@ namespace ODC.Modules.Documents.Acquaintance.Queries.ExportAcquaintance;
 /// <param name="UnitId">Only people of this unit.</param>
 /// <param name="State">Only people in this state.</param>
 [RequirePermission(Permissions.Documents.Create, Permissions.Documents.Manage, Permissions.Documents.Acquaint)]
-public sealed record ExportAcquaintanceQuery(Guid DocumentId, Guid RoundId, RegisterFormat Format, Guid? UnitId, AcquaintanceEntryState? State) : IQuery<Result<DownloadableFile>>;
+public sealed record ExportAcquaintanceQuery(Guid DocumentId, Guid RoundId, ReportFormat Format, Guid? UnitId, AcquaintanceEntryState? State) : IQuery<Result<DownloadableFile>>;

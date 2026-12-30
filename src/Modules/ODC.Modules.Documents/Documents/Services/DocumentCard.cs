@@ -4,8 +4,10 @@ using ODC.Modules.Documents.Documents.Comments.Services;
 using ODC.Modules.Documents.Documents.Links.Services;
 using ODC.Modules.Documents.Documents.Options;
 using ODC.Modules.Documents.Documents.Packages.Services;
+using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Views.Services;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Documents.Services;
@@ -28,6 +30,7 @@ internal static class DocumentCard
         services.AddScoped<DocumentLinkDesk>();
         services.AddScoped<DocumentPackages>();
         services.AddScoped<DocumentAnnexes>();
+        services.AddReportJob<ExportDocumentsQuery>("documents.register");
 
         services.AddOptions<DocumentCardRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<DocumentCardRateLimitOptions>>(static (options, settings) =>

@@ -1,9 +1,9 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
-import { toFormData } from "@/shared/api/formData";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { CounterpartyImportReportDto, CounterpartyKind, CounterpartyRequestDto } from "@/shared/api/schema";
+import type { CounterpartyKind, CounterpartyRequestDto, ReportFormat } from "@/shared/api/schema";
+import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 
 /**
@@ -127,21 +127,20 @@ export async function refreshCounterparties(queryClient: QueryClient): Promise<v
 }
 
 /**
- * The address of the export of what the directory shows.
+ * Exports what the directory shows (every page of it).
  * @param filters The filters.
- * @returns The address.
+ * @param format The format.
+ * @returns How the export ended.
  */
-export function counterpartiesExportUrl({ search, kind, isActive }: CounterpartyFilters): string {
-    const query = new URLSearchParams({ isActive: String(isActive) });
-    if (search) {
-        query.set("search", search);
-    }
-
-    if (kind) {
-        query.set("kind", kind);
-    }
-
-    return apiUrl(`/api/v1/counterparties/export?${query}`);
+export function exportCounterparties({ search, kind, isActive }: CounterpartyFilters, format: ReportFormat): Promise<ExportOutcome> {
+    return receiveExport(
+        api.GET("/api/v1/counterparties/export", {
+            params: { query: { search, kind, isActive, format } },
+            headers: inBackground,
+            parseAs: "blob",
+        }),
+        `counterparties.${format.toLowerCase()}`,
+    );
 }
 
 /**
@@ -162,12 +161,4 @@ export const counterpartiesApi = {
     setActive: (id: string, isActive: boolean) =>
         unwrap(api.PUT("/api/v1/counterparties/{id}/status", { params: { path: { id } }, body: { isActive } })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/counterparties/{id}", { params: { path: { id } } })),
-    importFile: (file: File, dryRun: boolean): Promise<CounterpartyImportReportDto> =>
-        unwrap(
-            api.POST("/api/v1/counterparties/import", {
-                params: { query: { dryRun } },
-                body: { file },
-                bodySerializer: toFormData,
-            }),
-        ),
 };

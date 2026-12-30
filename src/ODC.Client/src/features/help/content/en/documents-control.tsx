@@ -58,7 +58,8 @@ export function Content() {
 
             <h2>Save the list to a file</h2>
             <p>
-                Press <Ui>Export XLSX</Ui> or <Ui>Export CSV</Ui>. To save only a part, such as the overdue ones, open their list first.
+                Press <Ui>Export</Ui> and choose a <Ref to="exchange">format</Ref>. To save only a part, such as the overdue ones, open
+                their list first.
             </p>
             <Note>Every export is recorded in the audit log.</Note>
 

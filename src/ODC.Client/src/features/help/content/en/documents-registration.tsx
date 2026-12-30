@@ -59,7 +59,7 @@ export function Content() {
             <h2>Find a document in a journal</h2>
             <p>
                 Open the journal. Search by the index, title, summary or the correspondent's number, or choose the dates of registration.
-                The buttons <Ui>Export CSV</Ui> and <Ui>Export XLSX</Ui> save the entries found to a file.
+                The <Ui>Export</Ui> button saves the entries found to a file.
             </p>
             <p>
                 A journal shows every index. If you have no access to a document, it says “No access to the document” instead of the

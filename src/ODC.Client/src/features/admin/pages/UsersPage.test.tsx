@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { makePage, type Schemas } from "@/test/factories";
+import { exportAs } from "@/test/jobs";
 import { navigatedTo, renderPage, type RenderOptions } from "@/test/render";
 import { captureDownloads } from "@/test/downloads";
 import { file, mockApi, problem, type RecordedRequest } from "@/test/server";
@@ -137,7 +138,7 @@ describe("UsersPage", () => {
         await openFilters(user);
         await user.type(screen.getByRole("searchbox", { name: "РНОКПП" }), "1234567899{Enter}");
         await screen.findByRole("link", { name: "Власник Номера" });
-        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
         expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
         expect(exports.map(({ body }) => body)).toEqual([
@@ -487,9 +488,9 @@ describe("UsersPage", () => {
         const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.xlsx"));
         const { user } = renderUsers({ state: { view: `search=ivan&status=Blocked&unit=${ids.department}&role=${ids.role}&page=2` } });
 
-        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
 
-        expect(await screen.findByText("Експорт користувачів розпочато. Файл завантажиться, щойно буде готовий.")).toBeInTheDocument();
+        expect(await screen.findByText("Експорт розпочато. Файл завантажиться, щойно буде готовий.")).toBeInTheDocument();
         expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.xlsx завантажено.")).toBeInTheDocument();
         expect(Object.fromEntries(exports[0]?.query ?? [])).toEqual({
             format: "Xlsx",
@@ -499,7 +500,7 @@ describe("UsersPage", () => {
             RoleId: ids.role,
         });
         expect(saved).toEqual([{ name: "users-20261109-1000.xlsx", href: expect.stringMatching(/^blob:/) as unknown }]);
-        expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Експорт" })).toBeEnabled();
     });
 
     it("exports every user as CSV without filters", async () => {
@@ -508,7 +509,7 @@ describe("UsersPage", () => {
         const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.csv"));
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
         expect(await screen.findByText("Експорт завершено: файл users-20261109-1000.csv завантажено.")).toBeInTheDocument();
         expect(Object.fromEntries(exports[0]?.query ?? [])).toEqual({ format: "Csv", Status: "All" });
@@ -522,7 +523,7 @@ describe("UsersPage", () => {
         const { user } = renderUsers();
 
         await choose(user, await screen.findByRole("combobox", { name: "Статус" }), "Очікують активації");
-        await user.click(screen.getByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
         await waitFor(() => expect(exports[0]?.query.get("Status")).toBe("AwaitingActivation"));
     });
@@ -540,14 +541,14 @@ describe("UsersPage", () => {
         });
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
         // A busy button keeps the focus: it is unavailable by aria-disabled, not by the attribute that would drop it.
-        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт XLSX" })).toHaveAttribute("aria-disabled", "true"));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Експорт" })).toHaveAttribute("aria-disabled", "true"));
         expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
 
         finish();
         expect(await screen.findByText("Експорт завершено: файл users.xlsx завантажено.")).toBeInTheDocument();
-        expect(screen.getByRole("button", { name: "Експорт XLSX" })).not.toHaveAttribute("aria-disabled");
+        expect(screen.getByRole("button", { name: "Експорт" })).not.toHaveAttribute("aria-disabled");
     });
 
     it("says why the export failed and saves nothing", async () => {
@@ -556,7 +557,7 @@ describe("UsersPage", () => {
         mockApi("get", "/api/v1/user-exports", () => problem(403, "forbidden", "Недостатньо прав для експорту."));
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "Експорт XLSX" }));
+        await exportAs(user, "Excel");
 
         expect(await screen.findByRole("alert")).toHaveTextContent("Недостатньо прав для експорту.");
         expect(screen.queryByText(/Експорт завершено/)).not.toBeInTheDocument();
@@ -569,9 +570,9 @@ describe("UsersPage", () => {
         mockApi("get", "/api/v1/user-exports", () => Response.error());
         const { user } = renderUsers();
 
-        await user.click(await screen.findByRole("button", { name: "Експорт CSV" }));
+        await exportAs(user, "CSV");
 
-        expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося експортувати користувачів. Спробуйте ще раз.");
+        expect(await screen.findByRole("alert")).toHaveTextContent("Не вдалося експортувати дані. Спробуйте ще раз.");
     });
 
     it("offers export, import and creation to a user with every permission", async () => {
@@ -580,16 +581,13 @@ describe("UsersPage", () => {
 
         expect(await screen.findByRole("link", { name: "Імпорт" })).toHaveAttribute("href", "/admin/users/import");
         expect(screen.getByRole("link", { name: "Новий користувач" })).toHaveAttribute("href", "/admin/users/new");
-        expect(screen.getByRole("button", { name: "Експорт XLSX" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Експорт" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Адміністрування" })).toHaveAttribute("href", "/admin");
     });
 
     it.each([
         [["users.view"], []],
-        [
-            ["users.view", "users.export"],
-            ["Експорт XLSX", "Експорт CSV"],
-        ],
+        [["users.view", "users.export"], ["Експорт"]],
         [["users.view", "users.import"], ["Імпорт"]],
         [["users.view", "users.manage"], ["Новий користувач"]],
         [["users.view", "users.security", "roles.manage"], []],
@@ -599,8 +597,7 @@ describe("UsersPage", () => {
 
         await screen.findByRole("link", { name: "Коваленко Марія Андріївна" });
         for (const [name, role] of [
-            ["Експорт XLSX", "button"],
-            ["Експорт CSV", "button"],
+            ["Експорт", "button"],
             ["Імпорт", "link"],
             ["Новий користувач", "link"],
         ] as const) {

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
 import type { ProfileDto } from "@/shared/api/schema";
+import { formatDateTime } from "@/shared/i18n/format";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
@@ -22,6 +23,7 @@ import { PasskeysCard } from "@/features/profile/components/PasskeysCard";
 import { PasswordCard } from "@/features/profile/components/PasswordCard";
 import { ProfileTabs } from "@/features/profile/components/ProfileTabs";
 import { SignInLinksCard } from "@/features/profile/components/SignInLinksCard";
+import { protectedUntil } from "@/features/profile/lib/freshSession";
 import { keepNewRecoveryCodes, newRecoveryCodesPath } from "@/features/profile/lib/newRecoveryCodes";
 import styles from "./profile.module.css";
 
@@ -201,6 +203,9 @@ function OtherDevices() {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);
+    const sessions = useQuery({ ...sessionsQuery, meta: { loadErrors: "quiet" } });
+    const until = protectedUntil(sessions.data);
+    const moment = until ? formatDateTime(until) : "";
 
     /**
      * Signs out elsewhere after a confirmation.
@@ -227,9 +232,13 @@ function OtherDevices() {
             title={t`Інші пристрої`}
             subtitle={t`Не вийшли з кабінету на чужому комп'ютері або загубили телефон? Вийдіть усюди, крім цього браузера.`}
         >
-            <p className={[layout.textSm, layout.muted].join(" ")}>{t`Інші пристрої втратять доступ за кілька секунд.`}</p>
+            <p className={[layout.textSm, layout.muted].join(" ")}>
+                {until
+                    ? t`Це новий для Вас браузер, тому вийти звідси на давніших пристроях можна буде після ${moment}.`
+                    : t`Інші пристрої втратять доступ за кілька секунд.`}
+            </p>
             <div>
-                <Button variant="secondary" icon={LogOut} busy={busy} onClick={() => void signOutEverywhere()}>
+                <Button variant="secondary" icon={LogOut} busy={busy} disabled={until !== null} onClick={() => void signOutEverywhere()}>
                     {t`Вийти на інших пристроях`}
                 </Button>
             </div>

@@ -40,6 +40,19 @@ describe("toast", () => {
         expect(screen.getByText("Помилка збереження")).toBeInTheDocument();
     });
 
+    it("leads on with its button and leaves", async () => {
+        const { user } = renderPage(<p>page</p>);
+        const run = vi.fn();
+        act(() => {
+            toast("Файл готується", { tone: "info", action: { label: "Показати", run } });
+        });
+
+        await user.click(await screen.findByRole("button", { name: "Показати" }));
+
+        expect(run).toHaveBeenCalledOnce();
+        await waitFor(() => expect(screen.queryByText("Файл готується")).not.toBeInTheDocument());
+    });
+
     it("goes away on its own, errors staying longer", async () => {
         vi.useFakeTimers();
         renderPage(<p>page</p>);

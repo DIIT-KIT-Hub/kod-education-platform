@@ -1,6 +1,5 @@
 using ODC.Modules.Documents.Counterparties.Commands.CreateCounterparty;
 using ODC.Modules.Documents.Counterparties.Commands.DeleteCounterparty;
-using ODC.Modules.Documents.Counterparties.Commands.ImportCounterparties;
 using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Commands.UpdateCounterparty;
 using ODC.Modules.Documents.Counterparties.Queries.ExportCounterparties;
@@ -16,7 +15,8 @@ using ODC.SharedKernel.Access;
 namespace ODC.Modules.Documents.Counterparties.Endpoints;
 
 /// <summary>
-/// The directory of counterparties of the organization.
+/// The directory of counterparties of the organization. A file of an import goes to the loading service
+/// (<c>POST /api/v1/imports/documents.counterparties</c>).
 /// </summary>
 internal static class CounterpartiesEndpoints
 {
@@ -39,7 +39,6 @@ internal static class CounterpartiesEndpoints
             .MapEndpoint<ListCounterpartyContactsEndpoint>()
             .MapEndpoint<ExportCounterpartiesEndpoint>()
             .MapEndpoint<GetCounterpartyImportTemplateEndpoint>()
-            .MapEndpoint<ImportCounterpartiesEndpoint>()
             .MapEndpoint<GetCounterpartyEndpoint>()
             .MapEndpoint<ListCounterpartyDocumentsEndpoint>()
             .MapEndpoint<CreateCounterpartyEndpoint>()

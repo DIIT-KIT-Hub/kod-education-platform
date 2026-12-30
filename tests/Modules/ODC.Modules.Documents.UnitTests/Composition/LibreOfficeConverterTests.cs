@@ -1,5 +1,6 @@
 using ODC.Modules.Documents.Composition.Services;
 using ODC.Modules.Documents.Composition.Writing.Services;
+using ODC.Platform.Infrastructure.Pdf;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Composition;

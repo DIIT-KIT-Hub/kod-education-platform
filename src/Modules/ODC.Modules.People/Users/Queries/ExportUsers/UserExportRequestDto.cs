@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using ODC.Modules.People.Users.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.People.Users.Queries.ExportUsers;
 
@@ -14,7 +15,7 @@ namespace ODC.Modules.People.Users.Queries.ExportUsers;
 /// <param name="RoleId">The role filter.</param>
 public sealed record UserExportRequestDto(
     [Display(Name = "РНОКПП")][Required][MaxLength(32)] string TaxNumber,
-    [Display(Name = "Формат файлу")][Required] SpreadsheetFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     string? Search = null,
     UserStatusFilter? Status = null,
     Guid? UnitId = null,

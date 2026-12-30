@@ -22,9 +22,11 @@ export interface NavGroupsProps {
 }
 
 /**
- * The sections of the main menu as an accordion: one section is open at a time — the one of the current page (on the home
- * page the first one), until the user opens another (or closes it). A section with a single entry is that entry itself. The icon rail of the collapsed
- * sidebar is the same accordion without its labels, so collapsing the sidebar moves no row.
+ * The sections of the main menu as an accordion: one section is open at a time — the one of the current page, until the user
+ * opens another (or closes it). A page that belongs to no section (the home page, the notifications, the profile) leaves the
+ * menu as it was; when it is the first page of the visit, the first section is open. A section with a single entry is that
+ * entry itself. The icon rail of the collapsed sidebar is the same accordion without its labels, so collapsing the sidebar
+ * moves no row.
  * @param props The props.
  * @returns The sections.
  */
@@ -32,20 +34,23 @@ export function NavGroups({ groups, counts, onNavigate, onHint }: NavGroupsProps
     const { t } = useLingui();
     const { pathname } = useLocation();
     const baseId = useId();
-    const current = groups.find((group) => group.items.some((item) => isCurrent(item.to, pathname)))?.id ?? null;
-    // The home page belongs to no section: it opens the first one, so the main work is one click away.
-    const initial = current ?? (pathname === "/" ? (groups.find((group) => group.items.length > 1)?.id ?? null) : null);
+    const folding = groups.filter((group) => group.items.length > 1);
+    const current = folding.find((group) => group.items.some((item) => isCurrent(item.to, pathname)))?.id ?? null;
 
-    // The user's choice holds on the page where it was made; another page opens its own section again.
-    const [choice, setChoice] = useState<{ readonly pathname: string; readonly id: string | null } | null>(null);
-    const open = choice?.pathname === pathname ? choice.id : initial;
+    // What is open holds until a page of another section is opened: every page of a section opens it again, a page outside
+    // the sections changes nothing. The state follows the address during the render, so nothing folds and unfolds in between.
+    const [menu, setMenu] = useState({ pathname, open: current ?? folding[0]?.id ?? null });
+    const open = menu.pathname === pathname ? menu.open : (current ?? menu.open);
+    if (menu.pathname !== pathname) {
+        setMenu({ pathname, open });
+    }
 
     /**
      * Opens a section (closing the open one) or closes it.
      * @param id The section.
      */
     function toggle(id: string): void {
-        setChoice({ pathname, id: open === id ? null : id });
+        setMenu({ pathname, open: open === id ? null : id });
     }
 
     return groups.map((group) => {

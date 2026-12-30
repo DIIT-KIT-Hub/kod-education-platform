@@ -20,5 +20,8 @@ dotnet test tests/Modules/ODC.Modules.Integrations.UnitTests -c Lead --no-build
   opens, none of them open to an API key (`ScimSurfaceTests`), the rules of a connection (`ScimConnectionSliceTests`);
 - MCP: the messages of the protocol and their errors, the schemas and the arguments of the tools, the pages and the limit of
   an answer, what the audit trail and the log name, the guards of the address.
+- the jobs' addresses (`Exchange/ExchangeTests`): a person's own jobs alone (nobody else's, an administrator's neither), an
+  order and its request key, one confirmation of a checked import, the workbook of its problems, removal, and a file
+  refused when it is not ready, is over, lacks the export's permission or its seal does not match its row.
 
 The authentication itself is tested over HTTP: `ODC.IntegrationTests/Modules/Integrations`.

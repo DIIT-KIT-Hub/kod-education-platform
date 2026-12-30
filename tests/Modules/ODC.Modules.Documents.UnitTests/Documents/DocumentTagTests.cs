@@ -2,9 +2,9 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Queries.ListDocumentTags;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Domain;
 
@@ -97,7 +97,7 @@ public sealed class DocumentTagTests(PostgresDatabase database) : DocumentCardTe
     {
         await TaggedAsync(submit: true, World.SignerA, "оренда", "склад");
 
-        var file = (await Member(World.AuditorB).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery { Tags = ["оренда"] }, RegisterFormat.Csv))).Ok();
+        var file = (await Member(World.AuditorB).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery { Tags = ["оренда"] }, ReportFormat.Csv))).Ok();
         await using var content = file.Content;
         using var reader = new StreamReader(content);
         Assert.Contains("оренда, склад", await reader.ReadToEndAsync(Token), StringComparison.Ordinal);

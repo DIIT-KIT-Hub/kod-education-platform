@@ -4,8 +4,6 @@ using ODC.Modules.People.Users.Services;
 using ODC.Platform.Infrastructure.Identity.Guards;
 using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Scanning;
-using ODC.Platform.Infrastructure.Spreadsheets;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
@@ -13,7 +11,6 @@ using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
-using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
 using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Access;
@@ -33,50 +30,45 @@ namespace ODC.Modules.People.Users.Commands.ImportUsers;
 /// R2-D05); the operator's <c>grant-administrator</c> gives the account a new concurrency stamp besides, so the save of
 /// an account read before it fails.
 /// </summary>
+/// <remarks>
+/// The loading service runs it in the background (<see cref="UserImportJob"/>), for the file was looked at for malware as it was
+/// taken, and twice when a process died: accounts that are already as the file has them are left alone, and those an
+/// earlier run created without finishing are finished (<see cref="UnfinishedAccounts"/>). A trial run goes the way of the real one up to
+/// the first save; what it cannot foresee is what only a save decides — an address or a right somebody takes meanwhile and
+/// the validators of the identity store.
+/// </remarks>
 /// <param name="db">The master database (accounts, roles).</param>
 /// <param name="organization">The organization's database (units).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="identity">The identity store.</param>
 /// <param name="accessScope">The administration scopes.</param>
-/// <param name="scan">Looks for malware in the file.</param>
 /// <param name="spreadsheet">Reads the file.</param>
-/// <param name="lane">Bounds how many files the server reads at once (audit WEB-01).</param>
 /// <param name="directory">The user administration rules.</param>
 /// <param name="addresses">What a typed address tells of the accounts elsewhere (audit finding TEN-05).</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="administrators">The rule that somebody can always administer the platform.</param>
 /// <param name="context">The organization of the request.</param>
 /// <param name="standings">Closes the live connections of the blocked accounts once the import is committed.</param>
+/// <param name="unfinished">The accounts whose positions or invitations are still to come.</param>
 internal sealed class ImportUsersHandler(
     MasterDbContext db,
     OrganizationDbContext organization,
     ICurrentUser currentUser,
     IIdentityService identity,
     IAccessScope accessScope,
-    UploadScan scan,
     IUserSpreadsheet spreadsheet,
-    SpreadsheetLane lane,
     UserDirectory directory,
     AccountAddresses addresses,
     IAuditLogger audit,
     PlatformAdministrators administrators,
     OrganizationContext context,
-    SignInStandings standings) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
+    SignInStandings standings,
+    UnfinishedAccounts unfinished) : IRequestHandler<ImportUsersCommand, Result<UserImportReportDto>>
 {
     /// <summary>
     /// Maximum size of the spreadsheet (5 MB).
     /// </summary>
     public const long MaxImportSize = 5L * 1024 * 1024;
-
-    /// <summary>
-    /// The largest request with the spreadsheet.
-    /// </summary>
-    public const long MaxRequestSize = MaxImportSize + UploadRequestLimits.FormOfFile;
-
-    /// <summary>
-    /// Accepted values of the «Статус» column meaning a blocked account.
-    /// </summary>
-    private static readonly string[] BlockedStatuses = ["заблокований", "заблоковано", "blocked", "inactive", "0", "ні", "no"];
 
     /// <inheritdoc />
     public async Task<Result<UserImportReportDto>> HandleAsync(ImportUsersCommand request, CancellationToken cancellationToken)
@@ -94,27 +86,13 @@ internal sealed class ImportUsersHandler(
             return Error.Validation(Texts.T("Підтримуються файли .xlsx та .csv."));
         }
 
-        if (await scan.RefuseAsync(file, "import", AuditTrail.Organization, cancellationToken) is { } infected)
+        var read = await spreadsheet.ReadAsync(file.Content, file.Length, format.Value, cancellationToken);
+        if (!read.IsSuccess)
         {
-            return infected;
+            return read.Error;
         }
 
-        IReadOnlyList<UserSheetRow> rows;
-        try
-        {
-            var (entered, read) = await lane.RunAsync(() => spreadsheet.Read(file.Content, format.Value), cancellationToken);
-            if (!entered)
-            {
-                return new Error("import_busy", Texts.T("Сервер зараз читає інші файли імпорту. Спробуйте ще раз за хвилину."), ErrorType.Unavailable);
-            }
-
-            rows = read ?? [];
-        }
-        catch (InvalidDataException exception)
-        {
-            return Error.Validation(exception.Message);
-        }
-
+        var rows = read.Value;
         if (rows.Count == 0)
         {
             return Error.Validation(Texts.T("Файл не містить жодного рядка з даними."));
@@ -155,10 +133,28 @@ internal sealed class ImportUsersHandler(
                 continue;
             }
 
-            string? taxNumber;
+            if (!TryReadStatus(group, email, errors, out var isActive))
+            {
+                continue;
+            }
+
+            var plan = new UserImportPlan(
+                first.RowNumber,
+                email,
+                first.LastName,
+                first.FirstName,
+                OptionalCell.Of(first.MiddleName),
+                OptionalCell.Of(first.PhoneNumber),
+                [],
+                group.Any(static r => !string.IsNullOrWhiteSpace(r.UnitCode) || !string.IsNullOrWhiteSpace(r.RoleCode)),
+                isActive,
+                typed.FirstOrDefault());
+
+            // The rules of the domain — the lengths, the number — are asked before anything is saved, of a trial run too, and
+            // each broken one is a mistake of its row, not of the whole file.
             try
             {
-                taxNumber = TaxNumber.Normalize(typed.FirstOrDefault());
+                plan = plan with { TaxNumber = plan.Create().TaxNumber };
             }
             catch (DomainException exception)
             {
@@ -166,9 +162,7 @@ internal sealed class ImportUsersHandler(
                 continue;
             }
 
-            var positions = new List<PositionInputDto>();
-            var positionRows = group.Where(static r => !string.IsNullOrWhiteSpace(r.UnitCode) || !string.IsNullOrWhiteSpace(r.RoleCode)).ToList();
-            foreach (var row in positionRows)
+            foreach (var row in group.Where(static r => !string.IsNullOrWhiteSpace(r.UnitCode) || !string.IsNullOrWhiteSpace(r.RoleCode)))
             {
                 if (!units.TryGetValue(row.UnitCode?.Trim() ?? string.Empty, out var unitId))
                 {
@@ -194,11 +188,20 @@ internal sealed class ImportUsersHandler(
                     continue;
                 }
 
-                positions.Add(new PositionInputDto(unitId, role.Id, row.PositionTitle, positions.Count == 0));
+                try
+                {
+                    _ = new StaffPosition(Guid.Empty, unitId, role.Id, row.PositionTitle, isPrimary: false);
+                }
+                catch (DomainException exception)
+                {
+                    errors.Add(new ImportRowErrorDto(row.RowNumber, email, exception.Message));
+                    continue;
+                }
+
+                plan.Positions.Add(new PositionInputDto(unitId, role.Id, row.PositionTitle, plan.Positions.Count == 0));
             }
 
-            var isActive = !BlockedStatuses.Contains(first.Status?.Trim().ToLowerInvariant());
-            plans.Add(new UserImportPlan(first.RowNumber, email, first, positions, positionRows.Count > 0, isActive, taxNumber));
+            plans.Add(plan);
         }
 
         var emails = plans.Select(static p => p.Email.ToUpperInvariant()).ToList();
@@ -259,32 +262,39 @@ internal sealed class ImportUsersHandler(
         }
 
         // The accounts of the file the importer sees nowhere among their people (audit finding TEN-05): the report treats
-        // their addresses like new ones and says only that they cannot be used.
+        // their addresses like new ones and says only that they cannot be used. Those an earlier run of this very person
+        // created here and did not finish are no strangers: they are this import's own.
+        var begun = await unfinished.FindAsync(existing.Values, cancellationToken);
         var hidden = existing.Values
-            .Where(u => !scope.IsCabinetWide && !scope.Overlaps(existingUnits.GetValueOrDefault(u.Id) ?? []))
+            .Where(u => !begun.Contains(u.Id) && !scope.IsCabinetWide && !scope.Overlaps(existingUnits.GetValueOrDefault(u.Id) ?? []))
             .Select(static u => u.Id)
             .ToHashSet();
         var unavailable = 0;
         foreach (var plan in plans)
         {
-            if (!existing.TryGetValue(plan.Email, out var user) || hidden.Contains(user.Id))
+            var user = existing.GetValueOrDefault(plan.Email);
+            var isWithoutPosition = user is not null && begun.Contains(user.Id) && !existingUnits.ContainsKey(user.Id);
+            if ((user is null || isWithoutPosition || hidden.Contains(user.Id)) && !scope.IsCabinetWide && !plan.HasPositionRows)
             {
-                if (!scope.IsCabinetWide && !plan.HasPositionRows)
-                {
-                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Вкажіть код підрозділу й код ролі: обліковий запис без посад бачить лише адміністратор усіх організацій.")));
-                }
-                else if (user is not null)
-                {
-                    unavailable++;
-                    errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(AccountAddresses.UnavailableMessage)));
-                }
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Вкажіть код підрозділу й код ролі: обліковий запис без посад бачить лише адміністратор усіх організацій.")));
+                continue;
+            }
 
+            if (user is null)
+            {
+                continue;
+            }
+
+            if (hidden.Contains(user.Id))
+            {
+                unavailable++;
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T(AccountAddresses.UnavailableMessage)));
                 continue;
             }
 
             // Import replaces the personal data and positions, so it may change only accounts that belong entirely to
             // the importer's organizations.
-            if (!scope.Covers(existingUnits.GetValueOrDefault(user.Id) ?? []) || elsewhere.Contains(user.Id))
+            if ((!isWithoutPosition && !scope.Covers(existingUnits.GetValueOrDefault(user.Id) ?? [])) || elsewhere.Contains(user.Id))
             {
                 errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Обліковий запис із цією поштою вже існує й має посади в організаціях, якими Ви не керуєте, тому імпорт не може його змінювати.")));
                 continue;
@@ -296,7 +306,7 @@ internal sealed class ImportUsersHandler(
                 errors.Add(new ImportRowErrorDto(
                     plan.Row,
                     plan.Email,
-                    plan.IsActive
+                    plan.IsActive ?? true
                         ? Texts.T("Імпорт не змінює Ваш власний обліковий запис: змініть його посади в редакторі користувача.")
                         : Texts.T("Ви не можете заблокувати власний обліковий запис.")));
                 continue;
@@ -306,6 +316,12 @@ internal sealed class ImportUsersHandler(
             if (beyond.Contains(user.Id) || permissionsOf[user.Id].Any(p => !currentUser.Has(p)))
             {
                 errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Цей обліковий запис має більше прав, ніж Ви, тому імпорт не може його змінювати.")));
+                continue;
+            }
+
+            if (user.IsAnonymized)
+            {
+                errors.Add(new ImportRowErrorDto(plan.Row, plan.Email, Texts.T("Цей обліковий запис знеособлено: його дані стерто, і ним більше не користуються. Якщо людина повернулася, створіть для неї новий обліковий запис.")));
             }
         }
 
@@ -315,11 +331,27 @@ internal sealed class ImportUsersHandler(
             return passed;
         }
 
-        var toCreate = plans.Count(p => !existing.TryGetValue(p.Email, out var known) || hidden.Contains(known.Id));
-        var toUpdate = plans.Count - toCreate;
-        if (errors.Count > 0 || request.DryRun)
+        // What the accounts are already is left alone. Only an account whose every value the importer may see is ever called
+        // the same: a refused row, and a number typed for an account whose number they may not see, count as a change
+        // whatever is stored, or a trial run would tell whether a guess was right (review R2-W01).
+        var titled = await WithHeldTitlesAsync(plans, existing, cancellationToken);
+        var refusedRows = errors.Select(static e => e.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var typedNumbers = changing.Select(static p => p.Email).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var toCreate = plans.Count(p => IsNew(existing.GetValueOrDefault(p.Email)));
+        var unchanged = titled
+            .Where(p => p.IsSame && !IsNew(existing.GetValueOrDefault(p.Plan.Email)) && !refusedRows.Contains(p.Plan.Email) && !typedNumbers.Contains(p.Plan.Email))
+            .Select(static p => p.Plan.Email)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var toUpdate = plans.Count - toCreate - unchanged.Count;
+        if (errors.Count > 0)
         {
-            return new UserImportReportDto(rows.Count, toCreate, toUpdate, Applied: false, [.. errors.OrderBy(static e => e.Row)], 0, 0, directory.CanSendEmail);
+            return Report(applied: false);
+        }
+
+        plans = [.. titled.Where(p => !unchanged.Contains(p.Plan.Email)).Select(static p => p.Plan)];
+        if (plans.Count == 0)
+        {
+            return Report(applied: !request.DryRun);
         }
 
         // The import replaces positions and blocks accounts, a platform administrator's too: such a change is decided and
@@ -332,12 +364,30 @@ internal sealed class ImportUsersHandler(
         await using var hold = takes ? await administrators.HoldAsync(cancellationToken) : null;
         if (takes && hold is null)
         {
+            // A trial changes nobody: while another change of rights is under way, only this one check is left to the import.
+            if (request.DryRun)
+            {
+                return Report(applied: false);
+            }
+
             return PlatformAdministrators.Busy();
         }
 
         if (hold is not null && await hold.CheckAsync(change, cancellationToken) is { IsSuccess: false } last)
         {
             return last.Error;
+        }
+
+        if (request.DryRun)
+        {
+            return Report(applied: false);
+        }
+
+        // An unchanged account is neither saved nor read again.
+        emails = [.. plans.Select(static p => p.Email.ToUpperInvariant())];
+        foreach (var email in unchanged)
+        {
+            existing.Remove(email);
         }
 
         try
@@ -380,23 +430,19 @@ internal sealed class ImportUsersHandler(
                     var issued = new List<User>();
                     foreach (var plan in plans)
                     {
-                        var data = plan.Data;
                         if (existing.TryGetValue(plan.Email, out var user))
                         {
-                            user.UpdatePersonalData(data.LastName, data.FirstName, data.MiddleName, data.PhoneNumber ?? user.PhoneNumber);
-                            if (plan.TaxNumber is not null)
-                            {
-                                user.SetTaxNumber(plan.TaxNumber);
-                            }
-
+                            plan.WriteTo(user);
                             if (plan.Positions.Count > 0)
                             {
                                 assigned.Add((user, plan.Positions));
                             }
 
-                            var blocked = user.IsActive && !plan.IsActive;
-                            var unblocked = !user.IsActive && plan.IsActive;
-                            user.SetActive(plan.IsActive);
+                            // A file that says nothing of the status keeps it: a blocked account stays blocked.
+                            var isActive = plan.IsActive ?? user.IsActive;
+                            var blocked = user.IsActive && !isActive;
+                            var unblocked = !user.IsActive && isActive;
+                            user.SetActive(isActive);
 
                             // A blocked account loses its sessions by the save that blocks it, as with manual blocking: a
                             // new security stamp. This server's standings are told only after the commit (review R1-C05).
@@ -409,7 +455,8 @@ internal sealed class ImportUsersHandler(
                             // Unblocked while it awaits activation: told by the save that unblocks it, as in the card
                             // (review R1-A01). Counted whether or not the cabinet sends e-mail (review R1-B03): without
                             // it the report tells the administrator to call these people themselves.
-                            if (unblocked && user.AwaitsActivation)
+                            // One an earlier run created gets its first invitation below.
+                            if (unblocked && user.AwaitsActivation && !begun.Contains(user.Id))
                             {
                                 called++;
                                 _ = directory.QueueActivationCall(user);
@@ -420,20 +467,23 @@ internal sealed class ImportUsersHandler(
                             {
                                 throw new DomainException($"{plan.Email}: {updated.Error.Message}");
                             }
+
+                            if (begun.Contains(user.Id))
+                            {
+                                issued.Add(user);
+                            }
                         }
                         else
                         {
-                            var created = new User(plan.Email, data.LastName, data.FirstName, data.MiddleName);
-                            created.UpdatePersonalData(data.LastName, data.FirstName, data.MiddleName, data.PhoneNumber);
-                            created.SetTaxNumber(plan.TaxNumber);
+                            var created = plan.Create();
                             assigned.Add((created, plan.Positions));
-                            created.SetActive(plan.IsActive);
                             var result = await identity.CreateAsync(created);
                             if (!result.IsSuccess)
                             {
                                 throw new DomainException($"{plan.Email}: {result.Error.Message}");
                             }
 
+                            unfinished.Add(created);
                             issued.Add(created);
                         }
                     }
@@ -464,7 +514,7 @@ internal sealed class ImportUsersHandler(
             // audit entry. Should this fail, the accounts this import created are taken back (an administrator of this
             // organization could not reach them again: an account without a position here is outside their scope); the
             // accounts that existed keep their new data, and importing the same file again completes them.
-            audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}", AuditTrail.Organization);
+            audit.Add(AuditActions.UsersImported, null, null, $"Імпорт «{file.FileName}»: створено {toCreate}, оновлено {toUpdate}, без змін {unchanged.Count}", AuditTrail.Organization);
             try
             {
                 // The members are read before the last look at the rights (review R2-D05): a position given before it
@@ -500,20 +550,13 @@ internal sealed class ImportUsersHandler(
                 await hold.ReleaseAsync();
             }
 
-            // The invitations go only after the transaction is committed, stored in one save before the answer.
-            await directory.InviteAsync([.. invited.Where(static u => u.IsActive)], cancellationToken);
+            // The invitations go only once everything they speak of is saved, in the save that forgets what was unfinished: a
+            // process that dies before it leaves the marks, and the import run again sends them.
+            await unfinished.FinishAsync(invited, cancellationToken);
 
             // The invitations of the new accounts and the calls to the accounts unblocked are told apart (review R1-B03):
             // an import that only unblocked people created nobody, and without e-mail it wrote to nobody.
-            return new UserImportReportDto(
-                rows.Count,
-                toCreate,
-                toUpdate,
-                Applied: true,
-                [],
-                directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0,
-                called,
-                directory.CanSendEmail);
+            return Report(applied: true, directory.CanSendEmail ? invited.Count(static u => u.IsActive) : 0, called);
         }
         catch (DomainException exception)
         {
@@ -521,6 +564,68 @@ internal sealed class ImportUsersHandler(
             audit.Discard();
             return Error.Validation(exception.Message);
         }
+
+        // Whether the report counts an account as new: one that does not exist, one of which the importer may only learn that its
+        // address cannot be used, and one this import began earlier.
+        bool IsNew(User? user) => user is null || hidden.Contains(user.Id) || begun.Contains(user.Id);
+
+        UserImportReportDto Report(bool applied, int invitations = 0, int calls = 0)
+            => new(rows.Count, toCreate, toUpdate, unchanged.Count, applied, [.. errors.OrderBy(static e => e.Row)], invitations, calls, directory.CanSendEmail);
+    }
+
+    /// <summary>
+    /// Reads the status of a person from their rows: every filled cell is one of the known words, and all say the same.
+    /// </summary>
+    /// <param name="rows">The rows of the person.</param>
+    /// <param name="email">Their address.</param>
+    /// <param name="errors">Takes the mistake, if there is one.</param>
+    /// <param name="isActive">Whether the account works; <see langword="null"/> when no row says.</param>
+    /// <returns>Whether the status is readable.</returns>
+    private static bool TryReadStatus(IEnumerable<UserSheetRow> rows, string email, List<ImportRowErrorDto> errors, out bool? isActive)
+    {
+        isActive = null;
+        foreach (var row in rows)
+        {
+            if (!UserStatusWords.TryRead(row.Status, out var status))
+            {
+                errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("Невідомий статус «{0}». Впишіть «активний» або «заблокований» чи залиште клітинку порожньою.", row.Status)));
+                return false;
+            }
+
+            if (isActive is not null && status is not null && status != isActive)
+            {
+                errors.Add(new ImportRowErrorDto(row.RowNumber, email, Texts.T("У рядках з однаковою електронною поштою вказано різні статуси.")));
+                return false;
+            }
+
+            isActive ??= status;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Puts the positions of the file over those the people hold, and compares the people of the file with their accounts.
+    /// </summary>
+    /// <param name="plans">The rows of the file.</param>
+    /// <param name="existing">The accounts that exist by their addresses.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Every row with whether its account is the same already, its number aside.</returns>
+    private async Task<List<(UserImportPlan Plan, bool IsSame)>> WithHeldTitlesAsync(List<UserImportPlan> plans, Dictionary<string, User> existing, CancellationToken cancellationToken)
+    {
+        var ids = existing.Values.Select(static u => u.Id).ToList();
+        var held = (await organization.StaffPositions.AsNoTracking().Where(p => ids.Contains(p.UserId)).ToListAsync(cancellationToken)).ToLookup(static p => p.UserId);
+        return plans.ConvertAll(plan =>
+        {
+            if (!existing.TryGetValue(plan.Email, out var user))
+            {
+                return (plan.Over([]), false);
+            }
+
+            List<StaffPosition> positions = [.. held[user.Id]];
+            var titled = plan.Over(positions);
+            return (titled, titled.MatchesPerson(user) && titled.MatchesPositions(positions));
+        });
     }
 
     /// <summary>
@@ -573,7 +678,7 @@ internal sealed class ImportUsersHandler(
                 people[user.Id] = new StaffAfterChange([.. plan.Positions.Select(static p => p.RoleId)]);
             }
 
-            if (!plan.IsActive)
+            if (plan.IsActive is false)
             {
                 barred.Add(user.Id);
             }

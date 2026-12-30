@@ -1,4 +1,4 @@
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
@@ -15,4 +15,4 @@ namespace ODC.Modules.Documents.Documents.Seals.Queries.ExportSealUses;
 /// <param name="To">The last Kyiv day (inclusive).</param>
 /// <param name="UserId">Only the uses of this person.</param>
 [RequirePermission(Permissions.Documents.Seal, Permissions.Audit.View)]
-public sealed record ExportSealUsesQuery(RegisterFormat Format, DateOnly? From, DateOnly? To, Guid? UserId) : IQuery<Result<DownloadableFile>>;
+public sealed record ExportSealUsesQuery(ReportFormat Format, DateOnly? From, DateOnly? To, Guid? UserId) : IQuery<Result<DownloadableFile>>;

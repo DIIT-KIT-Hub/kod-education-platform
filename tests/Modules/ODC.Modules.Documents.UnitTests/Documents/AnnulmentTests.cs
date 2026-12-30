@@ -19,6 +19,8 @@ using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Queries.ListDocumentLinks;
 using ODC.Modules.Documents.Documents.Persistence;
+using ODC.Modules.Documents.Documents.PrintedForms.Queries.PrintSignatureSheet;
+using ODC.Modules.Documents.Documents.PrintedForms.Queries.PrintVerificationProtocol;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Verification.Commands.CreateVerificationCode;
@@ -276,6 +278,25 @@ public sealed class AnnulmentTests(PostgresDatabase database) : DocumentCardTest
         Assert.Contains(DocumentHistoryEventType.AnnulmentStarted, history);
         Assert.Contains(DocumentHistoryEventType.Annulled, history);
         Assert.Equal(DocumentSigningStage.Annulled, (await Member(World.AuthorA).Get<IDocumentFacts>().GetSigningAsync(id, Token))?.Stage);
+    }
+
+    [Fact]
+    public async Task Both_printed_sheets_say_that_the_document_is_annulled_and_not_why()
+    {
+        var id = await AnnulledAsync();
+        var number = (await CardAsync(World.AuthorA, id)).Annulment!.ActNumber;
+
+        var sheet = (await Member(World.SignerA).SendAsync(new PrintSignatureSheetQuery(id))).Ok();
+        var protocol = (await Member(World.SignerA).SendAsync(new PrintVerificationProtocolQuery(id))).Ok();
+
+        foreach (var file in new[] { sheet, protocol })
+        {
+            var text = await SavedFiles.PdfTextAsync(file);
+            Assert.True(SavedFiles.Holds(text, "АНУЛЬОВАНО"));
+            Assert.True(SavedFiles.Holds(text, "За згодою сторін він не чинний з"));
+            Assert.True(SavedFiles.Holds(text, $"Акт про анулювання № {number}"));
+            Assert.False(SavedFiles.Holds(text, Reason));
+        }
     }
 
     [Fact]

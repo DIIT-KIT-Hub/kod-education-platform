@@ -1,8 +1,9 @@
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
+using ODC.Modules.Documents.Counterparties.Commands.ImportCounterparties;
 using ODC.Modules.Documents.Counterparties.Options;
-using ODC.Platform.Infrastructure.Spreadsheets;
+using ODC.Modules.Documents.Counterparties.Queries.ExportCounterparties;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Counterparties.Services;
@@ -20,9 +21,8 @@ internal static class CounterpartyServices
     {
         services.AddScoped<CounterpartyDesk>();
         services.AddScoped<CounterpartyDirectory>();
-
-        // The lane of the uploaded workbooks is one for the whole server, whichever module reads them.
-        services.TryAddSingleton<SpreadsheetLane>();
+        services.AddReportJob<ExportCounterpartiesQuery>("documents.counterparties");
+        services.AddImportJob<CounterpartyImportJob>(CounterpartyImportJob.Kind);
 
         services.AddOptions<CounterpartyRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<CounterpartyRateLimitOptions>>(static (options, settings) =>
@@ -32,11 +32,6 @@ internal static class CounterpartyServices
                 context,
                 CounterpartyRateLimitPolicies.Counterparties,
                 limits.Counterparties,
-                TimeSpan.FromHours(1)));
-            options.AddPolicy(CounterpartyRateLimitPolicies.CounterpartyImports, context => PersonRateLimits.Within(
-                context,
-                CounterpartyRateLimitPolicies.CounterpartyImports,
-                limits.CounterpartyImports,
                 TimeSpan.FromHours(1)));
         });
     }

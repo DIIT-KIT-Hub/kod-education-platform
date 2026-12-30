@@ -35,7 +35,9 @@
 .otp:hover .cell {
     border-color: var(--ds-color-text-muted);
 }
-.otp:focus-within .cell[data-active] {
+
+/* The cell being filled. A field that took the focus by itself shows the caret alone (shared/lib/quietFocus.ts). */
+.otp:has(.input:focus:not([data-quiet-focus])) .cell[data-active] {
     border-color: var(--ds-color-text);
     transform: translateY(-2px);
 }

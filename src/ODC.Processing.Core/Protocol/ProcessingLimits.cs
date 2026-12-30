@@ -1,4 +1,5 @@
 using ODC.Processing.Core.Images;
+using ODC.Processing.Core.Workbooks;
 
 namespace ODC.Processing.Core.Protocol;
 
@@ -31,6 +32,11 @@ public static class ProcessingLimits
     /// The most bytes of text (UTF-8) read of one scan: as much as the search keeps of a file.
     /// </summary>
     public const int MaxRecognizedBytes = 1024 * 1024;
+
+    /// <summary>
+    /// The largest uploaded table.
+    /// </summary>
+    public const long MaxTableBytes = TableReader.MaxFileSize;
 
     /// <summary>
     /// The largest answer with renditions of a kind.

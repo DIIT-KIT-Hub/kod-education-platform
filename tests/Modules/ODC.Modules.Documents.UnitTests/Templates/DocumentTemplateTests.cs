@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.DocumentTypes.Commands.CreateDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Commands.DeleteDocumentType;
+using ODC.Modules.Documents.DocumentTypes.Commands.UpdateDocumentType;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.DocumentTypes.Dtos;
 using ODC.Modules.Documents.Templates.Commands.CreateDocumentTemplate;
@@ -84,6 +85,50 @@ public sealed class DocumentTemplateTests(PostgresDatabase database) : DocumentC
         Assert.Equal(["sum"], (await ManagedAsync()).Single(static t => t.Name == "З помилкою").UnknownPlaceholders);
         Assert.Equal([good], (await Member(World.AuthorA).SendAsync(new ListDocumentTemplatesQuery(BuiltInDocumentTypes.Order))).Select(static t => t.Id));
         Assert.Empty(await Member(World.AuthorA).SendAsync(new ListDocumentTemplatesQuery(BuiltInDocumentTypes.Memo)));
+    }
+
+    [Fact]
+    public async Task Without_a_type_authors_are_offered_the_templates_of_every_active_type()
+    {
+        var invoice = (await Keeper().SendAsync(new CreateDocumentTypeCommand("invoice", "Рахунок", Settings(5)))).Ok();
+        var retired = (await Keeper().SendAsync(new CreateDocumentTypeCommand("retired", "Довіреність", Settings(1)))).Ok();
+        var memo = (await Keeper().SendAsync(new CreateDocumentTemplateCommand(BuiltInDocumentTypes.Memo, "Записка", Docx("{{title}}")))).Ok();
+        var second = (await AddAsync("Про відпустку", "{{title}}")).Ok();
+        var first = (await AddAsync("Про відрядження", "{{title}}")).Ok();
+        var bill = (await Keeper().SendAsync(new CreateDocumentTemplateCommand(invoice, "Рахунок на оплату", Docx("{{title}}")))).Ok();
+        var old = (await Keeper().SendAsync(new CreateDocumentTemplateCommand(retired, "Довіреність на майно", Docx("{{title}}")))).Ok();
+        (await AddAsync("З помилкою", "{{sum}}")).Ok();
+        Assert.True((await Keeper().SendAsync(new UpdateDocumentTypeCommand(retired, "Довіреність", Settings(1) with { IsActive = false }))).IsSuccess);
+
+        var offered = await Member(World.AuthorA).SendAsync(new ListDocumentTemplatesQuery(null));
+
+        // By the order of the types (the invoices stand before the orders, those before the memos), then by name.
+        Assert.Equal([bill, second, first, memo], offered.Select(static t => t.Id));
+        Assert.Equal(["Рахунок", "Наказ", "Наказ", "Службова записка"], offered.Select(static t => t.TypeName));
+
+        // A document that has a retired type may still be made anew from its templates.
+        Assert.Equal([old], (await Member(World.AuthorA).SendAsync(new ListDocumentTemplatesQuery(retired))).Select(static t => t.Id));
+    }
+
+    [Fact]
+    public async Task A_template_tells_what_its_file_holds_and_who_fills_it_in()
+    {
+        DocumentFieldDefinition[] fields =
+        [
+            new("days", "Кількість днів", DocumentFieldKind.Number, true, null, []),
+            new("unit", "Структурний підрозділ", DocumentFieldKind.Text, false, null, []),
+            new("reason", "Підстава", DocumentFieldKind.Text, false, null, []),
+        ];
+        var type = (await Keeper().SendAsync(new CreateDocumentTypeCommand("leave", "Відпустка", Settings(5) with { Fields = fields }))).Ok();
+        (await Keeper().SendAsync(new CreateDocumentTemplateCommand(type, "Наказ про відпустку", Docx("{{number}} {{title}} {{unit}} {{days}} {{number}}")))).Ok();
+
+        var template = Assert.Single(await Member(World.AuthorA).SendAsync(new ListDocumentTemplatesQuery(null)));
+
+        // The own field "unit" wins over the unit of the document; "reason", which the file does not hold, is left out.
+        Assert.Equal(
+            [("number", TemplateFieldSource.Automatic), ("title", TemplateFieldSource.Title), ("unit", TemplateFieldSource.TypeField), ("days", TemplateFieldSource.TypeField)],
+            template.Fields.Select(static f => (f.Key, f.Source)));
+        Assert.Equal(["Реєстраційний номер", "Назва документа", "Структурний підрозділ", "Кількість днів"], template.Fields.Select(static f => f.Label));
     }
 
     [Fact]
@@ -229,6 +274,13 @@ public sealed class DocumentTemplateTests(PostgresDatabase database) : DocumentC
         byte[] content = [0x50, 0x4B, 0x03, 0x04, .. "not an archive at all"u8];
         return new FileUpload(new MemoryStream(content), "template.docx", "application/octet-stream", content.Length);
     }
+
+    /// <summary>
+    /// The settings of an active type without fields.
+    /// </summary>
+    /// <param name="sortOrder">The place in lists.</param>
+    /// <returns>The settings.</returns>
+    private static DocumentTypeSettings Settings(int sortOrder) => new(null, sortOrder, true, null, false, null, []);
 
     /// <summary>
     /// Whoever keeps the types.

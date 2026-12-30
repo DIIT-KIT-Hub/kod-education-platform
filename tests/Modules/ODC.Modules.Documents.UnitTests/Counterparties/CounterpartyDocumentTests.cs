@@ -6,9 +6,9 @@ using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Documents.Queries.GetDocumentForEdit;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
-using ODC.Modules.Documents.Documents.Register.Dtos;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
@@ -111,7 +111,7 @@ public sealed class CounterpartyDocumentTests(PostgresDatabase database) : Count
         var counterparty = (await AddAsync(Entity())).Ok();
         await NamingAsync(submit: true, counterparty);
 
-        var file = (await Member(World.AuditorB).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery { CounterpartyId = counterparty }, RegisterFormat.Csv))).Ok();
+        var file = (await Member(World.AuditorB).SendAsync(new ExportDocumentsQuery(new ListDocumentsQuery { CounterpartyId = counterparty }, ReportFormat.Csv))).Ok();
         await using var content = file.Content;
         using var reader = new StreamReader(content);
         var text = await reader.ReadToEndAsync(Token);

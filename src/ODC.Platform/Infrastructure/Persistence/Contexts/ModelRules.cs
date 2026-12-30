@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Identity.DeviceBinding;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Media;
 using ODC.SharedKernel.Domain;
@@ -64,6 +65,8 @@ public static class ModelRules
         configurationBuilder.Properties<MediaPurpose>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<StorageArea>().HaveConversion<string>().HaveMaxLength(16);
         configurationBuilder.Properties<AuditCheckpointKind>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<JobDirection>().HaveConversion<string>().HaveMaxLength(16);
+        configurationBuilder.Properties<JobState>().HaveConversion<string>().HaveMaxLength(24);
         configurationBuilder.Properties<DeviceKeyAlgorithm>().HaveConversion<string>().HaveMaxLength(16);
         foreach (var module in ModuleCatalog.All)
         {

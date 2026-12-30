@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
-using ODC.Modules.Documents.Documents.Register.Dtos;
+using ODC.Platform.Infrastructure.Reporting;
 
 namespace ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 
@@ -22,7 +22,7 @@ namespace ODC.Modules.Documents.Documents.Contracts.Queries.ExportContracts;
 /// <param name="Descending">Whether the sorting is descending.</param>
 /// <param name="Disagreements">The filter by the disagreements of the parties.</param>
 public sealed record ContractExportRequestDto(
-    [Display(Name = "Формат файлу")][Required] RegisterFormat? Format,
+    [Display(Name = "Формат файлу")][Required] ReportFormat? Format,
     ContractState? State = null,
     Guid? CounterpartyId = null,
     Guid? ResponsibleId = null,
