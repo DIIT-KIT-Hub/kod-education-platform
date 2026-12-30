@@ -375,7 +375,7 @@ internal sealed class AccountProvisioning(
     }
 
     /// <summary>
-    /// Creates the account, its position and its invitation.
+    /// Creates the account with its invitation, then its position.
     /// </summary>
     /// <param name="source">The connection.</param>
     /// <param name="profile">The person.</param>
@@ -391,9 +391,15 @@ internal sealed class AccountProvisioning(
         mark.Keep(source.ConnectionId, source.ConnectionName, source.UnitId, source.RoleId, now);
         mark.Identify(profile.ExternalId, now);
 
-        // The mark goes with the account in one save: no account of a connection is ever without it.
+        // The mark and the invitation go with the account in one save: no account of a connection is ever without the one,
+        // and a creation cut off before the position leaves nobody without the other (review R10-E01).
         db.ProvisionedAccounts.Add(mark);
         audit.Add(AuditActions.ScimUserCreated, nameof(User), user.Id.ToString(), $"З'єднання «{source.ConnectionName}»: створено {user.Email} ({user.FullName})", AuditTrail.Organization);
+        if (user.IsActive)
+        {
+            directory.QueueActivationCall(user);
+        }
+
         var created = await identity.CreateAsync(user);
         if (!created.IsSuccess)
         {
@@ -402,16 +408,12 @@ internal sealed class AccountProvisioning(
         }
 
         await PlaceAsync(user, null, (source.UnitId, source.RoleId), cancellationToken);
-        if (user.IsActive)
-        {
-            await directory.InviteAsync([user], cancellationToken);
-        }
-
         return Describe(user, mark);
     }
 
     /// <summary>
-    /// Puts an account another connection of the organization created under this one.
+    /// Puts an account another connection of the organization created under this one, or finishes a creation of this one that
+    /// was cut off before the position: the system got no answer then, so the person is invited again (review R10-E01).
     /// </summary>
     /// <param name="source">The connection.</param>
     /// <param name="user">The account.</param>
@@ -423,6 +425,7 @@ internal sealed class AccountProvisioning(
     {
         var before = Describe(user, mark);
         var former = (mark.OrganizationUnitId, mark.RoleId);
+        var isFinishing = mark.RemovedAt is null && mark.ConnectionId == source.ConnectionId;
         var saved = await SaveAccountAsync(
             user,
             before,
@@ -432,6 +435,13 @@ internal sealed class AccountProvisioning(
                 var now = time.GetUtcNow();
                 mark.Keep(source.ConnectionId, source.ConnectionName, source.UnitId, source.RoleId, now);
                 mark.Identify(profile.ExternalId, now);
+
+                // Whoever is unblocked by this very change is called already.
+                if (isFinishing && before.Profile.IsActive && user.IsActive)
+                {
+                    directory.QueueActivationCall(user);
+                }
+
                 audit.Add(AuditActions.ScimUserCreated, nameof(User), user.Id.ToString(), $"З'єднання «{source.ConnectionName}»: повернуто {user.Email} ({user.FullName})", AuditTrail.Organization);
             },
             cancellationToken);

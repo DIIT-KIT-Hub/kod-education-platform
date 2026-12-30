@@ -70,6 +70,24 @@ public sealed class AccountProvisioningTests : IClassFixture<PostgresDatabase>, 
     }
 
     [Fact]
+    public async Task A_creation_cut_off_before_the_position_still_invites_the_person_when_it_is_sent_again()
+    {
+        // Review R10-E01: the repeated request answered 201, and nobody told the person of the account.
+        var (provisioning, source) = (Provisioning(), Source());
+        var created = (await provisioning.CreateAsync(source, Olena, Token)).Ok();
+
+        // What a creation cut off after the account was saved leaves: no position and no invitation.
+        var member = await _world.Db.Members.Include(static m => m.Positions).SingleAsync(m => m.Id == created.Id, Token);
+        member.SetPositions([]);
+        await _world.Db.SaveChangesAsync(Token);
+        _world.Emails.Sent.Clear();
+
+        Assert.Equal(created.Id, (await provisioning.CreateAsync(source, Olena, Token)).Ok().Id);
+
+        Assert.Single(_world.Emails.Sent);
+    }
+
+    [Fact]
     public async Task A_taken_address_answers_alike_whoever_has_it()
     {
         var provisioning = Provisioning();
