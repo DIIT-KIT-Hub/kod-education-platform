@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using ODC.Modules.Integrations.ApiKeys.Services;
-using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -23,11 +22,11 @@ internal sealed class UpdateWebhookEndpoint : IEndpoint
     /// <param name="body">The webhook as it becomes.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>204, or 404.</returns>
+    /// <returns>204, 404, or 409 <c>concurrency</c> for another revision.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        WebhookRequestDto body,
+        UpdateWebhookRequestDto body,
         IRequestHandler<UpdateWebhookCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateWebhookCommand(id, body.Name, body.Url, body.Events, body.IsActive ?? true), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateWebhookCommand(id, body.Name, body.Url, body.Events, body.IsActive ?? true, body.Revision), cancellationToken)).ToNoContent();
 }

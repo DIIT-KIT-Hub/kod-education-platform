@@ -15,6 +15,7 @@ namespace ODC.Modules.Integrations.Webhooks.Dtos;
 /// <param name="DisabledReason">Why the cabinet switched it off.</param>
 /// <param name="CreatedAt">When it was set up.</param>
 /// <param name="CreatedByName">Who set it up, if the organization still knows the person.</param>
+/// <param name="Revision">The revision a change of the webhook names.</param>
 public sealed record WebhookDto(
     Guid Id,
     string Name,
@@ -25,4 +26,5 @@ public sealed record WebhookDto(
     DateTimeOffset? DisabledAt,
     WebhookDisabling? DisabledReason,
     DateTimeOffset CreatedAt,
-    string? CreatedByName);
+    string? CreatedByName,
+    string Revision);

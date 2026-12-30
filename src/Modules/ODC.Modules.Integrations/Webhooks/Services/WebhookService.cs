@@ -40,6 +40,18 @@ internal sealed class WebhookService(OrganizationDbContext db, IAuditLogger audi
     public static string HostOf(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.IdnHost : "?";
 
     /// <summary>
+    /// The revision of what a person sets on a webhook. Its row changes with every failed delivery, so the row's version would
+    /// refuse a form nothing was changed under.
+    /// </summary>
+    /// <param name="subscription">The webhook.</param>
+    /// <returns>The revision.</returns>
+    public static string RevisionOf(WebhookSubscription subscription)
+    {
+        ArgumentNullException.ThrowIfNull(subscription);
+        return Revisions.OfContent(new { subscription.Name, subscription.Url, subscription.Events, subscription.IsActive });
+    }
+
+    /// <summary>
     /// The refusal to send through a webhook that is switched off.
     /// </summary>
     /// <returns>The error.</returns>

@@ -13,6 +13,7 @@ namespace ODC.Modules.Integrations.Webhooks.Commands.UpdateWebhook;
 /// <param name="Url">The address.</param>
 /// <param name="Events">The names of the events.</param>
 /// <param name="IsActive">Whether events are delivered.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Integrations.Manage)]
 [RequiresStepUp]
-public sealed record UpdateWebhookCommand(Guid Id, string Name, string Url, IReadOnlyList<string> Events, bool IsActive) : ICommand<Result>;
+public sealed record UpdateWebhookCommand(Guid Id, string Name, string Url, IReadOnlyList<string> Events, bool IsActive, string? Revision = null) : ICommand<Result>;

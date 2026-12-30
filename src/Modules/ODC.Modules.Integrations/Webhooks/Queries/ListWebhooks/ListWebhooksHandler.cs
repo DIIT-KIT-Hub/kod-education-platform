@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Integrations.Webhooks.Dtos;
 using ODC.Modules.Integrations.Webhooks.Persistence;
+using ODC.Modules.Integrations.Webhooks.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 
@@ -28,6 +29,7 @@ internal sealed class ListWebhooksHandler(OrganizationDbContext db) : IRequestHa
             s.DisabledAt,
             s.DisabledReason,
             s.CreatedAt,
-            people.GetValueOrDefault(s.CreatedById)));
+            people.GetValueOrDefault(s.CreatedById),
+            WebhookService.RevisionOf(s)));
     }
 }
