@@ -12,5 +12,6 @@ namespace ODC.Modules.Documents.Registration.Commands.UpdateRegistrationJournal;
 /// <param name="Id">The journal.</param>
 /// <param name="Name">The name.</param>
 /// <param name="Settings">The rest.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Documents.ManageJournals)]
-public sealed record UpdateRegistrationJournalCommand(Guid Id, string Name, RegistrationJournalSettingsDto Settings) : ICommand<Result>;
+public sealed record UpdateRegistrationJournalCommand(Guid Id, string Name, RegistrationJournalSettingsDto Settings, string? Revision = null) : ICommand<Result>;

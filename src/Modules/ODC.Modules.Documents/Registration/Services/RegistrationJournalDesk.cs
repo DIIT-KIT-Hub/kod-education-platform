@@ -116,6 +116,7 @@ internal sealed class RegistrationJournalDesk(OrganizationDbContext db, Catalog 
     public async Task<Result> SaveAsync(RegistrationJournal journal, string auditAction, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(journal);
+        Revisions.CountParts<RegistrationJournal, RegistrationJournalUnit>(db, journal, static j => j.Name);
         audit.Add(auditAction, nameof(RegistrationJournal), journal.Id.ToString(), $"«{journal.Name}» ({journal.Code})");
         try
         {

@@ -19,7 +19,7 @@ internal sealed class UpdateRegistrationJournalEndpoint : IEndpoint
             .RequireRateLimiting(RegistrationRateLimitPolicies.RegistrationJournals);
 
     /// <summary>
-    /// Changes a journal; the documents registered in it keep their indexes.
+    /// Changes a journal; the documents registered in it keep their indexes (409 <c>concurrency</c> for another revision).
     /// </summary>
     /// <param name="id">The journal.</param>
     /// <param name="body">The name and the settings.</param>
@@ -31,5 +31,5 @@ internal sealed class UpdateRegistrationJournalEndpoint : IEndpoint
         UpdateRegistrationJournalRequestDto body,
         IRequestHandler<UpdateRegistrationJournalCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateRegistrationJournalCommand(id, body.Name, body.ToSettings()), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateRegistrationJournalCommand(id, body.Name, body.ToSettings(), body.Revision), cancellationToken)).ToNoContent();
 }

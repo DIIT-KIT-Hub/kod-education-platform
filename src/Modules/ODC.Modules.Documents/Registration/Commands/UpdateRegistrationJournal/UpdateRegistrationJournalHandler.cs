@@ -26,6 +26,11 @@ internal sealed class UpdateRegistrationJournalHandler(OrganizationDbContext db,
             return RegistrationJournalDesk.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, journal)))
+        {
+            return Error.Concurrency();
+        }
+
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             journal.Rename(request.Name);

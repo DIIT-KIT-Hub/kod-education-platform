@@ -25,13 +25,16 @@ internal sealed class ListRegistrationJournalsHandler(OrganizationDbContext db, 
         ArgumentNullException.ThrowIfNull(request);
         var readable = await desk.GetReadableAsync(cancellationToken);
         var keepsJournals = currentUser.Has(Permissions.Documents.ManageJournals);
-        var journals = keepsJournals || currentUser.Has(Permissions.Documents.ManageTypes)
+        var kept = keepsJournals || currentUser.Has(Permissions.Documents.ManageTypes)
             ? await db.RegistrationJournals.AsNoTracking()
                 .Include(static j => j.Units)
                 .OrderBy(static j => j.SortOrder)
                 .ThenBy(static j => j.Name)
+                .Select(static j => new { Journal = j, Version = EF.Property<uint>(j, Revisions.Version) })
                 .ToListAsync(cancellationToken)
-            : readable;
+            : null;
+        var journals = kept?.ConvertAll(static row => row.Journal) ?? readable;
+        var versions = keepsJournals && kept is not null ? kept.ToDictionary(static row => row.Journal.Id, static row => Revisions.Of(row.Version)) : [];
         var books = readable.Select(static j => j.Id).ToHashSet();
         var counts = await db.DocumentRegistrations.AsNoTracking()
             .GroupBy(static r => r.JournalId)
@@ -52,6 +55,7 @@ internal sealed class ListRegistrationJournalsHandler(OrganizationDbContext db, 
             [.. j.Units.Select(static u => u.UnitId)],
             books.Contains(j.Id),
             keepsJournals && !j.IsBuiltIn && !counts.ContainsKey(j.Id) && !named.Contains(j.Id),
-            counts.GetValueOrDefault(j.Id)));
+            counts.GetValueOrDefault(j.Id),
+            versions.GetValueOrDefault(j.Id)));
     }
 }

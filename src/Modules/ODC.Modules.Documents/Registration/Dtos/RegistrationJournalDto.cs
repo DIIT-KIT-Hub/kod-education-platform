@@ -17,6 +17,7 @@ namespace ODC.Modules.Documents.Registration.Dtos;
 /// <param name="CanRead">Whether the user reads its book.</param>
 /// <param name="CanDelete">Whether it may be deleted.</param>
 /// <param name="EntryCount">How many documents it holds.</param>
+/// <param name="Revision">The revision a change of the journal names, for whoever keeps the journals.</param>
 public sealed record RegistrationJournalDto(
     Guid Id,
     string Code,
@@ -29,4 +30,5 @@ public sealed record RegistrationJournalDto(
     IReadOnlyList<Guid> UnitIds,
     bool CanRead,
     bool CanDelete,
-    int EntryCount);
+    int EntryCount,
+    string? Revision);
