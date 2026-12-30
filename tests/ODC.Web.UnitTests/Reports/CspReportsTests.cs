@@ -45,6 +45,17 @@ public sealed class CspReportsTests
             CspReports.Read(Encoding.UTF8.GetBytes(Reports)));
     }
 
+    [Theory]
+    [InlineData("https://odc.example.com/verify/ORG-0123-4567", "/verify/***")]
+    [InlineData("https://odc.example.com/o/ORG/verify/ORG-0123-4567?x=1", "/o/ORG/verify/***")]
+    public void The_code_of_a_printed_copy_stays_out_of_a_report(string address, string page)
+    {
+        // Review R4-E03: the log keeps every other address without the code, but a report wrote the page as it came.
+        var report = $$$"""{"csp-report":{"effective-directive":"require-trusted-types-for","blocked-uri":"trusted-types-sink","document-uri":"{{{address}}}"}}""";
+
+        Assert.Equal(page, Assert.Single(CspReports.Read(Encoding.UTF8.GetBytes(report))).Page);
+    }
+
     [Fact]
     public void A_long_value_is_cut()
     {

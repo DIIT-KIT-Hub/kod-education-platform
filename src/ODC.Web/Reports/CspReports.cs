@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Security;
+using ODC.Web.Logging;
 
 namespace ODC.Web.Reports;
 
@@ -182,11 +183,12 @@ internal static partial class CspReports
         => Cut(Uri.TryCreate(blocked, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" or "ws" or "wss" ? uri.GetLeftPart(UriPartial.Authority) : blocked.Split(':', 2)[0]);
 
     /// <summary>
-    /// The page of a report, without its host and query.
+    /// The page of a report, without its host and query, nor the code of a printed copy in it (<see cref="SecretPaths"/>;
+    /// review R4-E03).
     /// </summary>
     /// <param name="page">The address of the page.</param>
     /// <returns>The path.</returns>
-    private static string PathOf(string page) => Uri.TryCreate(page, UriKind.Absolute, out var uri) ? Cut(uri.AbsolutePath) : string.Empty;
+    private static string PathOf(string page) => Uri.TryCreate(page, UriKind.Absolute, out var uri) ? Cut(SecretPaths.Hide(uri.AbsolutePath)) : string.Empty;
 
     /// <summary>
     /// Cuts a value to a length a line of the log can carry.
