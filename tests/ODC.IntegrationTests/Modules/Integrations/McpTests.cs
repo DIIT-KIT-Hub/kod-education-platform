@@ -160,6 +160,30 @@ public sealed class McpTests(OdcApplication app)
         Assert.Equal(["list_awaiting_me", "list_documents", "list_documents"], await RecordedAsync(key.Id));
     }
 
+    [Fact]
+    public async Task A_program_that_reads_a_document_with_a_key_leaves_the_owners_notifications_unread()
+    {
+        // Review R10-E02: the REST address marked them read, the tool of the assistant did not.
+        using var owner = await PersonAsync("key.quiet@odc.local");
+        using var program = Program((await KeyAsync(owner, Permissions.Documents.View)).Token);
+        using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
+        var before = await UnreadAsync(owner);
+        var id = await DocumentRegistry.SubmitAsync(engineer, $"Записка {Guid.NewGuid():N}", "Текст файлу", owner.Context!.User!.Id);
+        for (var i = 0; i < 50 && await UnreadAsync(owner) == before; i++)
+        {
+            await Task.Delay(100, Token);
+        }
+
+        var unread = await UnreadAsync(owner);
+        Assert.True(unread > before, "The owner was told of the document.");
+
+        using var card = await program.GetAsync($"/api/v1/documents/{id}");
+        await ApiClient.ExpectAsync(card, HttpStatusCode.OK);
+        await Task.Delay(500, Token);
+
+        Assert.Equal(unread, await UnreadAsync(owner));
+    }
+
     /// <summary>
     /// Creates a key.
     /// </summary>

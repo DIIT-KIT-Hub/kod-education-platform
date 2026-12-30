@@ -4,8 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { z } from "zod";
+import { mayHaveBeenMade } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { AppealKind, AppealOptionsDto, UserLookupItemDto } from "@/shared/api/schema";
 import { appealKindNames, appealWayNames } from "@/shared/i18n/display";
@@ -90,6 +91,8 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
     const [returns, setReturns] = useState(false);
     const daysOff = useQuery(nonWorkingDaysQuery);
     const [compared, setCompared] = useState({ applicantName: "", subject: "" });
+    /** Whether the answer to a registration was lost: the appeal may be in the journal already. */
+    const [unsure, setUnsure] = useState(false);
     const onlyUnit = options.registrationUnits.length === 1 ? options.registrationUnits[0]?.id : undefined;
 
     const schema = z
@@ -230,6 +233,15 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
             toast(t`Звернення зареєстровано`);
             await navigate(`/appeals/${id}`, { replace: true });
         } catch (failure) {
+            if (mayHaveBeenMade(failure)) {
+                // Registering again would make a second record: the similar appeals and the register are read anew first.
+                setUnsure(true);
+                compare();
+                void refreshAppeals(queryClient);
+                toast(t`Відповіді не надійшло. Звернення могло зареєструватися.`, { tone: "error" });
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зареєструвати звернення. Спробуйте ще раз.`), { tone: "error" });
         }
     }
@@ -524,6 +536,14 @@ function RegistrationForm({ options }: { readonly options: AppealOptionsDto }) {
                     )}
                 </div>
             </Card>
+            {unsure && (
+                <Alert title={t`Звернення могло вже зареєструватися`}>
+                    <p>{t`Зв'язок перервався до відповіді сервера. Знайдіть звернення в переліку й реєструйте ще раз, лише якщо його там немає.`}</p>
+                    <Link className={layout.link} to="/appeals" target="_blank" rel="noreferrer">
+                        {t`Відкрити перелік звернень`}
+                    </Link>
+                </Alert>
+            )}
             <div className={layout.cluster}>
                 <Button type="submit" icon={Save} busy={isSubmitting}>
                     {t`Зареєструвати звернення`}

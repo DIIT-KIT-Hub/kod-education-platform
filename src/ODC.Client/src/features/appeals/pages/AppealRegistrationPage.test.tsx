@@ -1,4 +1,5 @@
 import { screen, waitFor } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
@@ -136,6 +137,26 @@ describe("AppealRegistrationPage", () => {
         await waitFor(() => expect(registered[0]?.body).toMatchObject({ previousAppealId: "appeal-2", returnPlanned: null }));
     });
 
+    it("says that the appeal may be registered when the answer was lost, and looks for it again (R11-E07)", async () => {
+        const { user, duplicates } = renderForm();
+        const registered = mockApi("post", "/api/v1/appeals", () => HttpResponse.error());
+        await user.type(await screen.findByRole("textbox", { name: "Короткий зміст" }), "Ремонт тротуару");
+        await user.type(screen.getByLabelText(/ПІБ заявника/), "Заявник Перший");
+        await user.tab();
+        await waitFor(() => expect(duplicates).toHaveLength(1));
+        mockApi("post", "/api/v1/appeals/duplicate-searches", [
+            { id: "appeal-9", index: "ЗА-2026/9", registeredOn: "2026-12-10", state: "Registered" },
+        ]);
+
+        await user.click(screen.getByRole("button", { name: "Зареєструвати звернення" }));
+
+        expect(await screen.findByText("Звернення могло вже зареєструватися")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Відкрити перелік звернень" })).toHaveAttribute("href", "/appeals");
+        expect(await screen.findByRole("link", { name: "ЗА-2026/9" })).toHaveAttribute("href", "/appeals/appeal-9");
+        expect(screen.getByRole("textbox", { name: "Короткий зміст" })).toHaveValue("Ремонт тротуару");
+        expect(registered).toHaveLength(1);
+    });
+
     it("says why the server refused and keeps the form", async () => {
         const { user } = renderForm();
         mockApi("post", "/api/v1/appeals", () => problem(400, "appeal_executor", "Ця людина не може бути виконавцем."));
@@ -144,6 +165,7 @@ describe("AppealRegistrationPage", () => {
         await user.click(screen.getByRole("button", { name: "Зареєструвати звернення" }));
 
         expect(await screen.findByText("Ця людина не може бути виконавцем.")).toBeInTheDocument();
+        expect(screen.queryByText("Звернення могло вже зареєструватися")).not.toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: "Короткий зміст" })).toHaveValue("Ремонт тротуару");
     });
 });

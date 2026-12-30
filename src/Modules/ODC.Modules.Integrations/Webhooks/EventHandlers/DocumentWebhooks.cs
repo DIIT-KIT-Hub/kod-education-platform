@@ -35,7 +35,9 @@ internal sealed class DocumentWebhooks(
     public Task HandleAsync(DocumentSigningProgressed domainEvent, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(domainEvent);
-        return QueueAsync(domainEvent.DocumentId, domainEvent.ActorId, (document, occurredAt) => DocumentEvents.Of(document, domainEvent.ActorId, occurredAt, domainEvent.Step), cancellationToken);
+
+        // Review R10-E10: a person without an account is told as nobody, never by an identifier no account has.
+        return QueueAsync(domainEvent.DocumentId, domainEvent.UserId, (document, occurredAt) => DocumentEvents.Of(document, domainEvent.ActorId, occurredAt, domainEvent.Step), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -56,7 +58,7 @@ internal sealed class DocumentWebhooks(
     /// Queues the events for the webhooks that asked for them.
     /// </summary>
     /// <param name="documentId">The document.</param>
-    /// <param name="actorId">Who acted, or <see langword="null"/> for the cabinet itself.</param>
+    /// <param name="actorId">Who acted, or <see langword="null"/> for the cabinet itself or a person without an account.</param>
     /// <param name="eventsOf">The public events by where the document stands and when it happened.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>

@@ -1910,7 +1910,7 @@ when it was never activated, else the notice of the reset with its button; its w
   scope of what it reads. **The tools go through `IDocumentReader`** (contracts of Documents: queries of that module run as the
   key's owner): a new tool is a method there, never a query in Integrations. Descriptions, comments, reasons, taxpayer numbers,
   files and public codes are left out; adding one is a decision. `IsQuiet` keeps a program's reading from marking notifications
-  read. Limits: `RateLimits:Mcp` (120 messages a minute per key: a batch counts every message it holds, `McpLimits`, and one
+  read, over MCP and by the REST address with a key alike (review R10-E02). Limits: `RateLimits:Mcp` (120 messages a minute per key: a batch counts every message it holds, `McpLimits`, and one
   with no room left is refused whole with 429 — security test S5-02), 256 KB in, 200 KB out, 50 rows, 10 messages a batch. Errors `mcp_origin`,
   `mcp_protocol_version`, `mcp_too_large`; audited as `integrations.mcp-called` once a minute per key and tool.
 - **SCIM 2.0** (`ODC.Modules.Integrations/Scim`, `docs/INTEGRATIONS.md`): an organization's identity system creates, changes and blocks
@@ -1928,7 +1928,8 @@ when it was never activated, else the notice of the reset with its button; its w
   carries (`DocumentProgressStep`: a signature, a seal, an approval and an acknowledgement are four events, and the last one of a
   route also tells `document.completed`, for an approved route too: `DocumentEvents`; a step handed over tells only that);
   `document.registered` `document.annulled` and `document.acquaintance-completed` (`AcquaintanceWebhooks`) come from events of their own; `WebhookDeliveryService` and `WebhookSender`
-  send them: at least once, 10 attempts with pauses from a minute to 6 hours, a 10 s deadline, 410 or
+  send them (a round starts the visits and waits for none, so one organization's slow receivers hold its own queue alone; an
+  answer counts by its status, whatever became of its body): at least once, 10 attempts with pauses from a minute to 6 hours, a 10 s deadline, 410 or
   `Integrations:Webhooks:DisableAfterFailures` (50) failures in a row switch the webhook off
   (`integrations.webhook-disabled`). A webhook belongs to the organization and outlives whoever made it. The body holds
   identifiers, the number and the state, never a title or a name; `ODC-Signature` is the HMAC-SHA256 of the time and the

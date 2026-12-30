@@ -1,7 +1,7 @@
 import { CancelledError, QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import * as toasts from "@/shared/ui/Toast";
-import { createQueryCache, isNetworkFailure, isRefusal, loadErrorMessage, reportLoadError } from "./loadErrors";
+import { createQueryCache, isNetworkFailure, isRefusal, loadErrorMessage, mayHaveBeenMade, reportLoadError } from "./loadErrors";
 import { ApiError } from "./problem";
 
 /**
@@ -64,6 +64,20 @@ describe("isRefusal", () => {
 
     it("does not treat a network failure as a refusal", () => {
         expect(isRefusal(new TypeError("Failed to fetch"))).toBe(false);
+    });
+});
+
+describe("mayHaveBeenMade (R11-E07)", () => {
+    it.each<[string, unknown, boolean]>([
+        ["a connection that broke", new TypeError("Failed to fetch"), true],
+        ["a proxy without an answer", new ApiError(502, "502", ""), true],
+        ["a proxy that waited too long", new ApiError(504, "504", ""), true],
+        ["the proxy's own refusal", new ApiError(503, "unavailable", "Кабінет не відповідає."), true],
+        ["a refusal of the application", new ApiError(400, "validation", "Перевірте дані."), false],
+        ["a busy server", new ApiError(503, "database_busy", "Спробуйте ще раз."), false],
+        ["a mistake in the page", new TypeError("x is undefined"), false],
+    ])("judges %s", (_, error, expected) => {
+        expect(mayHaveBeenMade(error)).toBe(expected);
     });
 });
 

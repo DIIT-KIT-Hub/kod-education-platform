@@ -1,10 +1,13 @@
+using System.Data.Common;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
@@ -23,6 +26,8 @@ using ODC.Modules.Integrations.Webhooks.Services;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
@@ -43,6 +48,11 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
     /// The address of the other system.
     /// </summary>
     private const string Address = "https://hooks.example.com/odc?token=t0p";
+
+    /// <summary>
+    /// How long a test waits for what happens at once.
+    /// </summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// The clock.
@@ -183,6 +193,53 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         var delivery = await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token);
         Assert.Equal((created.Id, WebhookEvents.Registered), (delivery.SubscriptionId, delivery.EventType));
         Assert.Equal("ВИХ-2026/000001", JsonElement.Parse(delivery.Payload).GetProperty("data").GetProperty("number").GetString());
+    }
+
+    [Fact]
+    public async Task A_person_without_an_account_is_no_actor_of_the_event()
+    {
+        // Review R10-E10: the place of an invited person on the route was told as the identifier of an account.
+        await CreateAsync("Облік");
+        var document = new DocumentSigningFactsDto(Guid.NewGuid(), "19-2026", "Таємна назва", null, DocumentSigningStage.InSigning, _cabinet.HrA.Id, [], [], [], [], _time.GetUtcNow().AddHours(-1), null, null, true);
+        var reaction = new DocumentWebhooks(_cabinet.Db, new Facts(document), new DeliveredMessage { Id = Guid.CreateVersion7() }, _keeper.Get<OrganizationContext>(), new WebhookSchedule(), _time);
+
+        await reaction.HandleAsync(new DocumentSigningProgressed(document.Id, Guid.NewGuid(), DocumentProgressStep.Signed, External: true), Token);
+
+        var delivery = await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token);
+        Assert.Equal(JsonValueKind.Null, JsonElement.Parse(delivery.Payload).GetProperty("data").GetProperty("actorId").ValueKind);
+    }
+
+    [Fact]
+    public async Task An_organization_whose_visit_goes_on_keeps_no_other_waiting()
+    {
+        // Review R10-E04: a round waited for its slowest organization, and every other one with it.
+        var created = await CreateAsync("Облік");
+        Assert.True((await _keeper.SendAsync(new TestWebhookCommand(created.Id))).IsSuccess);
+        var held = new HeldConnection();
+        var slow = new DbContextOptionsBuilder<OrganizationDbContext>(_database.OrganizationOptions).AddInterceptors(held).Options;
+        var services = new ServiceCollection()
+            .AddScoped<OrganizationContext>()
+            .AddScoped(provider => new OrganizationDbContext(provider.GetRequiredService<OrganizationContext>().Require().Id == _cabinet.A.Id ? slow : _database.OrganizationOptions));
+        _audit.Register(services);
+        await using var provider = services.BuildServiceProvider();
+        var schema = _keeper.Get<OrganizationSchema>();
+        var schedule = _keeper.Get<WebhookSchedule>();
+        var scopes = new OrganizationScopes(provider.GetRequiredService<IServiceScopeFactory>(), schema, NullLogger<OrganizationScopes>.Instance);
+        using var service = new WebhookDeliveryService(_keeper.Get<OrganizationRegistry>(), schema, scopes, _keeper.Get<WebhookSender>(), schedule, _time, NullLogger<WebhookDeliveryService>.Instance);
+
+        // The tests keep both organizations in one database: B's visit sends what A's never came to.
+        await service.RunOnceAsync(Token).WaitAsync(Patience, Token);
+        await _receiver.Asked.WaitAsync(Patience, Token);
+
+        // While A's visit goes on, no round begins another, and what is expected of A stays expected.
+        schedule.Expect(_cabinet.A.Id, _time.GetUtcNow());
+        await service.RunOnceAsync(Token).WaitAsync(Patience, Token);
+        Assert.Equal(1, held.Attempts);
+
+        held.Release();
+        Assert.Equal(1, await service.FinishVisitsAsync().WaitAsync(Patience, Token));
+        Assert.True(schedule.TakeDue(_cabinet.A.Id, _time.GetUtcNow()));
+        Assert.Equal(WebhookDeliveryStatus.Delivered, (await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token)).Status);
     }
 
     [Fact]
@@ -471,9 +528,19 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
     private sealed class Receiver : HttpMessageHandler, IHttpClientFactory
     {
         /// <summary>
+        /// Ends with the first request.
+        /// </summary>
+        private readonly TaskCompletionSource _asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>
         /// Gets what came.
         /// </summary>
         public List<(string Address, Dictionary<string, string> Headers, string Body)> Requests { get; } = [];
+
+        /// <summary>
+        /// Gets a task that ends with the first request.
+        /// </summary>
+        public Task Asked => _asked.Task;
 
         /// <summary>
         /// Gets or sets the answer.
@@ -488,7 +555,46 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         {
             var headers = request.Headers.ToDictionary(static h => h.Key, static h => string.Join(' ', h.Value), StringComparer.OrdinalIgnoreCase);
             Requests.Add((request.RequestUri!.AbsoluteUri, headers, await request.Content!.ReadAsStringAsync(cancellationToken)));
+            _asked.TrySetResult();
             return new HttpResponseMessage(Answer) { Content = new StringContent("ok") };
+        }
+    }
+
+    /// <summary>
+    /// A database that does not answer until it is released.
+    /// </summary>
+    private sealed class HeldConnection : DbConnectionInterceptor
+    {
+        /// <summary>
+        /// Ends when the database answers.
+        /// </summary>
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>
+        /// The connections asked for before the release.
+        /// </summary>
+        private int _attempts;
+
+        /// <summary>
+        /// Gets the number of connections asked for before the release.
+        /// </summary>
+        public int Attempts => Volatile.Read(ref _attempts);
+
+        /// <summary>
+        /// Lets the database answer.
+        /// </summary>
+        public void Release() => _released.TrySetResult();
+
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult> ConnectionOpeningAsync(DbConnection connection, ConnectionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        {
+            if (!_released.Task.IsCompleted)
+            {
+                Interlocked.Increment(ref _attempts);
+                await _released.Task.WaitAsync(cancellationToken);
+            }
+
+            return result;
         }
     }
 }

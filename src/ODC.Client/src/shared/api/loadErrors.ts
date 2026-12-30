@@ -91,6 +91,21 @@ export function isNetworkFailure(error: unknown): boolean {
 }
 
 /**
+ * Tells whether nobody knows what became of a change: the connection broke, or the proxy gave no answer of the application
+ * (502, 504, its own 503 `unavailable`). The server may have made the change all the same, so making it again may make it
+ * twice (review R11-E07).
+ * @param error What the change threw.
+ * @returns True when the change may have been made.
+ */
+export function mayHaveBeenMade(error: unknown): boolean {
+    if (!(error instanceof ApiError)) {
+        return isNetworkFailure(error);
+    }
+
+    return error.status === 502 || error.status === 504 || (error.status === 503 && error.code === "unavailable");
+}
+
+/**
  * Reports a failed load as a toast. A 401 that ended the sign-in is skipped: the API client already leads to the
  * sign-in page (a 401 of a sign-in step carries its own message and is shown). So is a load refused because the cabinet is
  * closed for maintenance: the page says so once, and loads again when it is over.
