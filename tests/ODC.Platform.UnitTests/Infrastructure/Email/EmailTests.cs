@@ -1113,6 +1113,33 @@ public sealed partial class EmailTests(PostgresDatabase database) : IClassFixtur
     }
 
     [Fact]
+    public async Task A_batch_cut_short_does_not_drop_a_message_on_one_refusal_nobody_else_met_yet()
+    {
+        // Review R4-E04: the cut ended the session after its first refusal, which then looked like the recipient's.
+        database.Reset();
+        await using var server = new FakeSmtpServer();
+        var options = Smtp(server.Port);
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 29, 9, 0, 0, TimeSpan.Zero));
+        await using var services = Services();
+        await QueueAsync(services, options, clock, Message("relay-a@mail.example"), Message("relay-b@post.example"));
+        using var sender = Sender(services, options, clock);
+        server.WhenRecipientAsync = async recipient =>
+        {
+            if (recipient == "relay-a@mail.example")
+            {
+                // Queued while the first message is refused (the clock moves a second with it).
+                await QueueAsync(services, options, clock, Message("relay-code@code.example") with { Priority = EmailPriority.Security });
+            }
+        };
+
+        Assert.Equal(2, await sender.SendDueAsync(Token));
+
+        var kept = await StoredAsync(services);
+        Assert.Equal(3, kept.Count);
+        Assert.All(kept, static r => Assert.Null(r.FailedAt));
+    }
+
+    [Fact]
     public async Task Of_two_batches_cut_short_in_a_row_the_second_first_sends_the_oldest_of_its_rest()
     {
         // Review R4-C06 with audit RATE-10: while codes keep coming, every batch would be cut after its codes and the

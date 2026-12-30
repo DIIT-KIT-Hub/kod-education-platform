@@ -830,7 +830,11 @@ internal sealed partial class SmtpEmailSender(
             }
 
             var (row, message) = messages[index];
-            if (owed is null && index > 0 && at - looked >= UrgentCheck)
+
+            // Review R4-E04: with refusals for good and nothing delivered yet, the session has not shown whose they are. Cut
+            // here, it would judge by one refusal and drop the first message of a server that refuses the cabinet.
+            var undecided = sent == 0 && refused.Count > 0;
+            if (owed is null && index > 0 && !undecided && at - looked >= UrgentCheck)
             {
                 // Review R4-C06: a message more urgent than this one became due since the batch was claimed (a code
                 // somebody waits for). The rest is given back at once (SendDueAsync) and follows it in the next batch,
