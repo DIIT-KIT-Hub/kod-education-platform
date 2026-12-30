@@ -3,6 +3,7 @@ using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Modules.Integrations.Webhooks.Domain;
@@ -83,6 +84,35 @@ public sealed class WebhookClientTests
         _time.Advance(WebhookClient.Timeout);
 
         Assert.Equal(new WebhookOutcome(null, WebhookFailure.Timeout), await attempt);
+    }
+
+    [Fact]
+    public async Task An_answer_whose_body_is_cut_off_still_counts_by_its_status()
+    {
+        // Review R10-E03: the system took the event, and the cabinet sent it nine times more and switched the webhook off.
+        using var certificate = CreateCertificate();
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var server = (IPEndPoint)listener.LocalEndpoint;
+        using var handler = WebhookConnection.CreateHandler(async (_, cancellationToken) =>
+        {
+            var socket = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            await socket.ConnectAsync(server, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        });
+        handler.SslOptions.CertificateChainPolicy = new X509ChainPolicy { TrustMode = X509ChainTrustMode.CustomRootTrust, RevocationMode = X509RevocationMode.NoCheck };
+        handler.SslOptions.CertificateChainPolicy.CustomTrustStore.Add(certificate);
+
+        var attempt = AttemptAsync(handler);
+        using var accepted = await listener.AcceptTcpClientAsync(Token);
+        await using var stream = new SslStream(accepted.GetStream());
+        await stream.AuthenticateAsServerAsync(new SslServerAuthenticationOptions { ServerCertificate = certificate }, Token);
+        Assert.True(await stream.ReadAsync(new byte[4096], Token) > 0);
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nok"), Token);
+        await stream.FlushAsync(Token);
+        await stream.ShutdownAsync();
+
+        Assert.Equal(new WebhookOutcome(200, null), await attempt);
     }
 
     /// <summary>

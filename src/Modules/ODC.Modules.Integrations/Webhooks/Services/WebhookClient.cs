@@ -56,8 +56,8 @@ internal sealed class WebhookClient(IHttpClientFactory clients, IOptions<Webhook
             using var request = Compose(uri, secret, delivery);
             connection.Follow(request);
             using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, either.Token);
-            await SkipBodyAsync(response, either.Token);
             var status = (int)response.StatusCode;
+            await SkipBodyAsync(response, either.Token);
             return new WebhookOutcome(status, response.IsSuccessStatusCode ? null : WebhookFailure.Status);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -89,15 +89,23 @@ internal sealed class WebhookClient(IHttpClientFactory clients, IOptions<Webhook
     }
 
     /// <summary>
-    /// Reads the beginning of an answer and forgets it.
+    /// Reads the beginning of an answer and forgets it. The status has decided the attempt by then, so a body that breaks off or
+    /// never ends changes nothing (review R10-E03: a server that took the event got it ten times and lost the webhook).
     /// </summary>
     /// <param name="response">The answer.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     private static async Task SkipBodyAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
-        _ = await body.ReadAtLeastAsync(new byte[ReadBytes], ReadBytes, throwOnEndOfStream: false, cancellationToken);
+        try
+        {
+            await using var body = await response.Content.ReadAsStreamAsync(cancellationToken);
+            _ = await body.ReadAtLeastAsync(new byte[ReadBytes], ReadBytes, throwOnEndOfStream: false, cancellationToken);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or IOException or System.Net.Sockets.SocketException)
+        {
+            // The connection is dropped with the answer.
+        }
     }
 
     /// <summary>
