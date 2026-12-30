@@ -157,6 +157,36 @@ const testBroker = {
     variables: { RABBITMQ_DEFAULT_USER: "odc-ci", RABBITMQ_DEFAULT_PASS: "odc-ci-only", RABBITMQ_DEFAULT_VHOST: "odc-tests" },
 };
 
+/** The list of vulnerable packages of the cabinet's solution and of the processing service's, and the search in it. */
+const packageLists = {
+    cabinet: "dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt",
+    processing: "dotnet list services/processing/ODC.Processing.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt",
+    search: "! grep -q \"has the following vulnerable packages\" vulnerable.txt",
+};
+
+/**
+ * The step that chooses the base of a change, whole: another base — the change itself, for one — has nothing to compare
+ * with, and the gate behind it passes (review round 14, R7-E03).
+ */
+const migrationBase = [
+    "set -euo pipefail",
+    "if [ \"$EVENT\" = \"pull_request\" ]; then",
+    "base=$(git rev-parse \"HEAD^1\")",
+    "elif [ \"$EVENT\" = \"push\" ] && [ -n \"$BEFORE\" ] && [ \"$BEFORE\" != \"0000000000000000000000000000000000000000\" ]; then",
+    "git cat-file -e \"$BEFORE^{commit}\" 2>/dev/null || git fetch --no-tags --quiet origin \"$BEFORE\" || {",
+    "echo \"::error title=Migration list::The previous head $BEFORE of this branch cannot be fetched: the transition cannot be judged.\"",
+    "exit 1",
+    "}",
+    "base=\"$BEFORE\"",
+    "else",
+    "base=$(git merge-base HEAD \"origin/$DEFAULT_BRANCH\")",
+    "fi",
+    "node .github/migrations/migration-list-gate.mjs \"$base\" HEAD",
+];
+
+/** The one command that may write variables for the later steps: it names the kinds of the samples it unpacked. */
+const writesVariables = "node tools/SigningSamples/archive.mjs unpack --require --github-env \"$GITHUB_ENV\"";
+
 /** Variables that change what a program of a later command runs. */
 const refusedVariables = ["BASH_ENV", "ENV", "PATH", "LD_PRELOAD", "NODE_OPTIONS", "DOTNET_STARTUP_HOOKS", "GIT_SSH_COMMAND"];
 
@@ -168,7 +198,8 @@ const coverage = "--coverage --coverage-settings \"$GITHUB_WORKSPACE/.github/cov
 /**
  * The gates: the job, a whole line of the step's script (continued lines joined; a pattern where a part of it changes with
  * every update), the step's condition, if it has one, and the variables the line reads from the workflow (`variables`: the
- * step's, the job's or the workflow's `env`, in their very words; the script only reads them).
+ * step's, the job's or the workflow's `env`, in their very words; the script only reads them). Where the lines around it
+ * decide what the gate sees, `script` holds every line of the step (review R7-E03).
  * A gate taken away, changed, made to run on another condition or given another value fails the self-test; a deliberate
  * change is made here too.
  */
@@ -184,8 +215,8 @@ export const gates = [
     { job: "ci.yml/server", line: "dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx", condition: "${{ !cancelled() && steps.build_processing.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude \"$GENERATED\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}", variables: { GENERATED: "/obj/|/Migrations/|.g.cs$|/tests/" } },
     { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include \"/Modules/**/Domain/\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
-    { job: "ci.yml/server", line: "! grep -q \"has the following vulnerable packages\" vulnerable.txt", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}" },
-    { job: "ci.yml/samples", line: "node tools/SigningSamples/archive.mjs unpack --require --github-env \"$GITHUB_ENV\"" },
+    { job: "ci.yml/server", line: packageLists.search, condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}", script: ["set -euo pipefail", packageLists.cabinet, packageLists.processing, packageLists.search] },
+    { job: "ci.yml/samples", line: writesVariables },
     { job: "ci.yml/samples", line: "sudo sysctl -q -w kernel.yama.ptrace_scope=2", condition: trusted },
     { job: "ci.yml/samples", line: "dotnet \"$TESTS/ODC.Modules.Documents.UnitTests.dll\" --results-directory TestResults/samples --report-trx --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests", condition: trusted, variables: { TESTS: "tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0" } },
     { job: "ci.yml/samples", line: "pnpm vitest run src/shared/signing/pdfRealSamples.test.ts", condition: "${{ !cancelled() && env.ODC_TRUSTED_RUN == 'true' && env.ODC_SIGNING_SAMPLES != '' }}" },
@@ -195,7 +226,7 @@ export const gates = [
     // Every file begins with its own space, so a line is read in one way only (review R7-D01: with the space optional at
     // the end of a file the pattern tried every split of a long line, in exponential time).
     { job: "ci.yml/migrations", line: /^node --test(?: \.github\/[\w/.-]+\.test\.mjs)+$/ },
-    { job: "ci.yml/migrations", line: "node .github/migrations/migration-list-gate.mjs \"$base\" HEAD" },
+    { job: "ci.yml/migrations", line: migrationBase.at(-1), script: migrationBase, variables: { EVENT: "${{ github.event_name }}", BEFORE: "${{ github.event.before }}", DEFAULT_BRANCH: "${{ github.event.repository.default_branch }}" } },
     { job: "ci.yml/client", line: namedSteps["ci.yml/client"].install },
     { job: "ci.yml/client", line: "pnpm typecheck" },
     { job: "ci.yml/client", line: "pnpm lint", condition: installed },
@@ -214,7 +245,18 @@ export const gates = [
     { job: "release.yml/publish", line: tagCheck.asks, variables: { GH_REPO: publishVariables.GH_REPO, TAG: publishVariables.TAG } },
     { job: "release.yml/publish", line: tagCheck.compares, variables: { COMMIT: publishVariables.COMMIT } },
     { job: "release.yml/publish", line: "gh attestation verify \"downloaded/odc-$TAG.tar.gz\" --repo \"$GH_REPO\" --signer-workflow \"$WORKFLOW\" --source-ref \"refs/tags/$TAG\" --deny-self-hosted-runners --predicate-type \"$predicate\"", variables: { GH_REPO: publishVariables.GH_REPO, TAG: publishVariables.TAG, WORKFLOW: publishVariables.WORKFLOW } },
-    { job: "vulnerabilities.yml/nuget", line: "! grep -q \"has the following vulnerable packages\" vulnerable.txt" },
+    {
+        job: "vulnerabilities.yml/nuget",
+        line: packageLists.search,
+        script: [
+            "set -euo pipefail",
+            "dotnet restore OrganizationalDocumentsCabinet.slnx -p:NuGetAudit=false",
+            packageLists.cabinet,
+            "dotnet restore services/processing/ODC.Processing.slnx -p:NuGetAudit=false",
+            packageLists.processing,
+            packageLists.search,
+        ],
+    },
     { job: "vulnerabilities.yml/npm", line: "pnpm audit --prod" },
     { job: "vulnerabilities.yml/npm", line: "pnpm audit --dev --audit-level high", condition: "${{ !cancelled() }}" },
 ];
@@ -444,6 +486,16 @@ function scriptProblems(script) {
     // `set -e` does not stop at a negated command, so only as the last one does it decide.
     if (commands.some((command, index) => command.startsWith("! ") && index < commands.length - 1)) {
         problems.push("goes on after a negated command, whose failure stops nothing");
+    }
+
+    // Without pipefail a pipe ends as its last command does, and what failed before it is not seen.
+    if (/(?<!\|)\|(?!\|)/.test(text) && !commands.includes("set -euo pipefail")) {
+        problems.push("pipes without set -euo pipefail");
+    }
+
+    // What a step writes there every later step runs with: a program before the real one, an option of the tools.
+    if (commands.some(command => /\bGITHUB_(?:ENV|PATH)\b|_runner_file_commands/.test(command) && command !== writesVariables)) {
+        problems.push("changes the variables or the programs of the later steps (GITHUB_ENV, GITHUB_PATH)");
     }
 
     const containers = text.match(/\bdocker (?:container )?(?:run|pull|create)\b/g)?.length ?? 0;
@@ -758,6 +810,11 @@ export function workflowProblems(name, source) {
 
     // A secret by any way of naming it (secrets.X, secrets['X'], toJSON(secrets)), and the token of the run.
     for (const { path, text } of textsOf(workflow)) {
+        // The files behind GITHUB_ENV and GITHUB_PATH under another name.
+        if (/\$\{\{[^]*?\bgithub\s*\.\s*(?:env|path)\b[^]*?\}\}/i.test(text)) {
+            problems.push(`${name}${path}: names the files that change the later steps`);
+        }
+
         for (const [expression] of text.matchAll(/\$\{\{[^]*?\}\}/g).filter(match => /\bsecrets\b/i.test(match[0]))) {
             const [, variable] = /^\/jobs\/samples\/steps\/\d+\/env\/(\w+)$/.exec(name === "ci.yml" ? path : "") ?? [];
             if (!variable || samplesSecrets[variable] !== expression || text !== expression) {
@@ -785,6 +842,8 @@ export function workflowProblems(name, source) {
             problems.push(`${gate.job}: the gate is gone: ${gate.line}`);
         } else if (!step) {
             problems.push(`${gate.job}: the gate runs on another condition (${holding[0].if ?? "none"}): ${gate.line}`);
+        } else if (gate.script && commandsOf(step.run).join("\n") !== gate.script.join("\n")) {
+            problems.push(`${gate.job}: the script around the gate is not the one the rules name: ${gate.line}`);
         } else {
             problems.push(...givenProblems(gate.variables, { ...workflow.env, ...job.env, ...step.env }, step.run).map(problem => `${gate.job}: the gate ${problem}: ${gate.line}`));
         }

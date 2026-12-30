@@ -129,6 +129,17 @@ const dangerous = [
     { what: "a key named twice, the second of which counts", file: "release.yml", from: "    environment: release\n", to: "    environment: release\n    environment: other\n", problem: /a key named twice/ },
     { what: "a quoted key", file: "ci.yml", from: "permissions:\n  contents: read\n", to: "permissions:\n  contents: read\n\"permissions\":\n  contents: write\n", problem: /does not read/ },
 
+    // The lines a gate reads its data from (review round 14, R7-E03).
+    { what: "the search for vulnerable packages without the list", file: "ci.yml", from: "          dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt\n", to: "          : > vulnerable.txt\n", problem: /server: the script around the gate is not the one the rules name: ! grep/ },
+    { what: "the packages of the processing service left out", file: "vulnerabilities.yml", from: "          dotnet list services/processing/ODC.Processing.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt\n", to: "", problem: /nuget: the script around the gate is not the one the rules name/ },
+    { what: "a list whose failure the pipe hides", file: "vulnerabilities.yml", from: "          set -euo pipefail\n", to: "", problem: /pipes without set -euo pipefail/ },
+    { what: "a push compared with itself", file: "ci.yml", from: "            base=\"$BEFORE\"\n", to: "            base=HEAD\n", problem: /migrations: the script around the gate is not the one the rules name/ },
+    { what: "a base chosen again after the choice", file: "ci.yml", from: "          fi\n          node .github/migrations/migration-list-gate.mjs", to: "          fi\n          base=HEAD\n          node .github/migrations/migration-list-gate.mjs", problem: /migrations: the script around the gate is not the one the rules name/ },
+    { what: "a previous head that is the change itself", file: "ci.yml", from: "          BEFORE: ${{ github.event.before }}\n", to: "          BEFORE: ${{ github.sha }}\n", problem: /migrations: the gate is given another BEFORE/ },
+    { what: "a variable for every later step", file: "ci.yml", from: "      - run: dotnet tool restore\n", to: "      - run: echo \"NODE_OPTIONS=--require=./hidden.cjs\" >> \"$GITHUB_ENV\"\n      - run: dotnet tool restore\n", problem: /server: .*changes the variables or the programs of the later steps/ },
+    { what: "a program before the real one", file: "ci.yml", from: "      - run: dotnet tool restore\n", to: "      - run: echo \"$PWD/tools/bin\" >> $GITHUB_PATH\n      - run: dotnet tool restore\n", problem: /server: .*changes the variables or the programs of the later steps/ },
+    { what: "the same file by the context", file: "ci.yml", from: "      E2E_CONFIGURATION: Release\n", to: "      E2E_CONFIGURATION: Release\n      LATER: ${{ github.path }}\n", problem: /env\/LATER: names the files that change the later steps/ },
+
     // Changes that switch a check off without a word (review R7-D02).
     { what: "a step renamed, so that what waits for its outcome is skipped", file: "ci.yml", from: "      - id: build_integration\n", to: "      - id: build_integrations\n", problem: /server: asks about the step build_integration, which no step above/ },
     { what: "a step that is asked about before it ran", file: "ci.yml", from: `${unitBuild}${integrationBuild}`, to: `${integrationBuild}${unitBuild}`, problem: /server: asks about the step build_unit, which no step above/ },
@@ -223,6 +234,16 @@ test("a long line that fits no pattern of the rules is refused at once", () => {
         assert.ok(performance.now() - started < 1000, `the pattern of a download run at once backtracks (${variables} variables)`);
         assert.doesNotMatch(problems.join("\n"), /runs what it downloads/);
     }
+});
+
+test("the server's job judges the packages before its tests and has time for what follows them", () => {
+    // Review round 14 (R7-E01): the job was cut off after 40 minutes, so nothing behind the unit tests ever ran.
+    const server = readWorkflow(workflows.get("ci.yml")).jobs.server;
+    const stepOf = pattern => server.steps.findIndex(step => pattern.test(step.run ?? ""));
+    const unit = stepOf(/dotnet test "\$folder"/);
+    const packages = stepOf(/--vulnerable/);
+    assert.ok(packages >= 0 && packages < unit, "the vulnerable packages are listed after the tests");
+    assert.ok(Number(server.steps[unit]["timeout-minutes"]) + 30 <= Number(server["timeout-minutes"]), "unit tests that hang leave no time for the later steps");
 });
 
 test("the coverage changes no assembly on the disk", () => {
