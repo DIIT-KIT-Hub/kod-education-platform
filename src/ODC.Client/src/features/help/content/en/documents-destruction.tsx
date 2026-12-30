@@ -40,6 +40,11 @@ export function Content() {
                 </li>
             </Steps>
 
+            <p>
+                A file with a contract still in force cannot be destroyed. Wait until the term of the contract ends, or mark in its card
+                that it was carried out or terminated.
+            </p>
+
             <h2>Approve or decline an act</h2>
             <p>
                 The acts that wait for you are on the “Acts of destruction” page under the <Ui>Waiting for me</Ui> button. The cabinet sends

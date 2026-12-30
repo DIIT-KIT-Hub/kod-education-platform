@@ -25,13 +25,19 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
     private static readonly List<SignatureFormat> Cumulative = [.. Enum.GetValues<SignatureFormat>().Where(SignatureChain.IsCumulative)];
 
     /// <summary>
-    /// The cases whose files are extended: closed or transferred, and not in an act of destruction unless a hold stops it.
+    /// The cases whose files are extended: closed or transferred, but for those an approved act may be carried out on any day
+    /// (<see cref="DestructionAct.ExecutionDays"/>), unless a hold stops it. An act that waits for its approvals, or whose time to
+    /// be carried out is over, may stay so for years and stops nothing; a case being destroyed is closed no more.
     /// </summary>
+    /// <param name="now">The current moment.</param>
     /// <returns>The cases.</returns>
-    public IQueryable<CaseFile> Cases()
+    public IQueryable<CaseFile> Cases(DateTimeOffset now)
     {
         var held = holds.HeldCases();
-        return db.CaseFiles.Where(c => (c.State == CaseFileState.Closed || c.State == CaseFileState.Transferred) && (c.DestructionActId == null || held.Contains(c.Id)));
+        var acts = db.DestructionActs;
+        var since = now.AddDays(-DestructionAct.ExecutionDays);
+        return db.CaseFiles.Where(c => (c.State == CaseFileState.Closed || c.State == CaseFileState.Transferred)
+            && (held.Contains(c.Id) || !acts.Any(a => a.Id == c.DestructionActId && a.State == DestructionActState.Approved && a.ApprovedAt >= since)));
     }
 
     /// <summary>
@@ -44,7 +50,7 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
     /// <returns>Their signatures.</returns>
     public Task<List<Guid>> FindDueAsync(List<SignatureFormat> formats, DateTimeOffset now, int count, CancellationToken cancellationToken)
     {
-        var cases = Cases();
+        var cases = Cases(now);
         var documents = db.Documents;
         return db.LongTermCopies.AsNoTracking()
             .Where(c => formats.Contains(c.Format) && c.StorageKey != null && (c.RenewAt <= now || c.DamagedAt != null) && (c.NextAttemptAt == null || c.NextAttemptAt <= now))
@@ -70,7 +76,7 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
         var copies = db.LongTermCopies;
         var found = from signature in Candidates(formats)
             join document in db.Documents.IgnoreAutoIncludes() on signature.DocumentId equals document.Id
-            join caseFile in Cases() on document.CaseFileId equals caseFile.Id
+            join caseFile in Cases(now) on document.CaseFileId equals caseFile.Id
             where document.Origin != DocumentOrigin.Imported && (caseFile.RetentionKind == CaseRetentionKind.Permanent || caseFile.RetainUntil != null)
             where !copies.Any(c => c.SignatureId == signature.Id && (c.StorageKey != null || c.NextAttemptAt > now))
             orderby caseFile.ClosedAt, signature.Id
@@ -83,13 +89,14 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
     /// </summary>
     /// <param name="formats">The formats in the settings.</param>
     /// <param name="signatureId">The signature.</param>
+    /// <param name="now">The current moment.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The task, or <see langword="null"/> when it is no longer to be extended.</returns>
-    public async Task<LongTermCopyTask?> FindAsync(List<SignatureFormat> formats, Guid signatureId, CancellationToken cancellationToken)
+    public async Task<LongTermCopyTask?> FindAsync(List<SignatureFormat> formats, Guid signatureId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var tasks = from signature in Candidates(formats)
             join document in db.Documents.IgnoreAutoIncludes() on signature.DocumentId equals document.Id
-            join caseFile in Cases() on document.CaseFileId equals caseFile.Id
+            join caseFile in Cases(now) on document.CaseFileId equals caseFile.Id
             where signature.Id == signatureId && document.Origin != DocumentOrigin.Imported
             select new LongTermCopyTask(
                 signature.Id,
@@ -138,7 +145,7 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
     {
         ArgumentNullException.ThrowIfNull(options);
         var before = now.AddDays(-options.OverdueAfterDays);
-        var cases = Cases();
+        var cases = Cases(now);
         var documents = db.Documents;
         return db.LongTermCopies.CountAsync(
             c => (c.DamagedAt != null || (c.RenewAt < before && (c.Failure == null || c.Failure != LongTermCopyFailure.Lapsed)))

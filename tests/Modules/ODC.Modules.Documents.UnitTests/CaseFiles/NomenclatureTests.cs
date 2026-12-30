@@ -9,6 +9,8 @@ using ODC.Modules.Documents.CaseFiles.Queries.GetCaseInventory;
 using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFiles;
 using ODC.Modules.Documents.CaseFiles.Queries.ListCaseFileUnits;
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Modules.Documents.Documents.Domain;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Paging;
@@ -167,6 +169,25 @@ public sealed class NomenclatureTests(PostgresDatabase database) : CaseFileTestB
 
         Assert.Equal(CreateCaseFileHandler.LimitCode, Assert.Single(errors, static e => e is not null)!.Code);
         Assert.Equal(CaseFile.MaxPerYear, await World.Db.Set<CaseFile>().CountAsync(static c => c.Year == Year + 1, Token));
+    }
+
+    [Fact]
+    public async Task An_unfinished_document_without_a_number_is_named_only_to_whoever_sees_it()
+    {
+        // Review R2-E05: whoever keeps a case need not see every document in it.
+        var id = await OpenCaseAsync();
+        var document = await SignedAsync();
+        await FileAsync(document, id);
+        _ = await Dated.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
+            static s => s.SetProperty(static d => d.RegistrationNumber, (string?)null).SetProperty(static d => d.Title, "Таємна назва").SetProperty(static d => d.Status, DocumentStatus.InSigning),
+            Token);
+        var archivist = World.Person("archivist.a@example.com", "Архипенко", "Анна", World.World.A, AddRole("case-archivist", Permissions.Documents.View, Permissions.Documents.KeepCaseFiles));
+
+        var blind = (await Member(archivist).SendAsync(new CloseCaseFileCommand(id))).Error;
+        Assert.Equal(CaseFileDesk.UnfinishedCode, blind?.Code);
+        Assert.DoesNotContain("Таємна назва", blind!.Message, StringComparison.Ordinal);
+        Assert.Contains("без номера", blind.Message, StringComparison.Ordinal);
+        Assert.Contains("Таємна назва", (await Member(Keeper).SendAsync(new CloseCaseFileCommand(id))).Error!.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

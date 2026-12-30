@@ -88,7 +88,7 @@ internal sealed class DestructionActDesk(OrganizationDbContext db, CaseFileDesk 
 
     /// <summary>
     /// Checks that nothing forbids to destroy cases: no legal hold on them or on their documents, no document whose work is
-    /// not over, no package lying in two cases, and as many documents as the case counts.
+    /// not over, no contract still in force, no package lying in two cases, and as many documents as the case counts.
     /// </summary>
     /// <param name="caseIds">The cases.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -103,6 +103,11 @@ internal sealed class DestructionActDesk(OrganizationDbContext db, CaseFileDesk 
         if (await desk.FindUnfinishedAsync(caseIds, cancellationToken) is { } unfinished)
         {
             return CaseFileDesk.Unfinished(unfinished);
+        }
+
+        if (await desk.FindContractInForceAsync(caseIds, cancellationToken) is { } contract)
+        {
+            return CaseFileDesk.ContractInForce(contract);
         }
 
         var documents = db.Documents.AsNoTracking();

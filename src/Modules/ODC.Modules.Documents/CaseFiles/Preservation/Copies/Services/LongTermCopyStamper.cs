@@ -218,7 +218,7 @@ internal sealed partial class LongTermCopyStamper(
     private async Task<bool> ExtendAsync(List<SignatureFormat> formats, Guid signatureId, CancellationToken cancellationToken)
     {
         db.DiscardChanges();
-        if (await schedule.FindAsync(formats, signatureId, cancellationToken) is not { } task)
+        if (await schedule.FindAsync(formats, signatureId, time.GetUtcNow(), cancellationToken) is not { } task)
         {
             return true;
         }
@@ -490,7 +490,7 @@ internal sealed partial class LongTermCopyStamper(
                 audit.Discard();
                 db.DiscardChanges();
                 _ = await db.Database.ExecuteSqlAsync($"SELECT 1 FROM case_files WHERE id = {task.CaseFileId} FOR UPDATE", ct);
-                if (!await schedule.Cases().AnyAsync(c => c.Id == task.CaseFileId, ct)
+                if (!await schedule.Cases(time.GetUtcNow()).AnyAsync(c => c.Id == task.CaseFileId, ct)
                     || !await db.Documents.AnyAsync(d => d.Id == task.DocumentId && d.CaseFileId == task.CaseFileId, ct)
                     || !await db.DocumentSignatures.AnyAsync(s => s.Id == task.SignatureId && s.File.Sha256 == task.File.Sha256, ct))
                 {

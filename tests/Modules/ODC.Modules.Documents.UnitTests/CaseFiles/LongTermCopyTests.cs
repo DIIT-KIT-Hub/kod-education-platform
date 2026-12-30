@@ -297,19 +297,42 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
     }
 
     [Fact]
-    public async Task A_case_in_an_act_is_left_alone_until_a_hold_stops_the_act()
+    public async Task A_case_of_an_approved_act_is_left_alone_until_a_hold_stops_the_act()
     {
         var (caseFile, document) = await ClosedAsync(Details());
         PassRetention();
         _server.Service = TimeStamps.Service(_authority, World.Clock.Now);
-        _ = await PrepareAsync(caseFile);
+        await ApproveAsync(await PrepareAsync(caseFile));
 
         _ = await RunAsync();
         Assert.False(await Dated.LongTermCopies.AnyAsync(Token));
+        Assert.Equal(LongTermCopyAbsence.CaseInDestruction, (await StateAsync(document)).Absence);
 
         Assert.True((await Member(Head).SendAsync(new PlaceCaseFileHoldCommand(caseFile, "Перевірка"))).IsSuccess);
         _ = await RunAsync();
         Assert.Equal(1, (await RowAsync(document)).StampCount);
+    }
+
+    [Fact]
+    public async Task An_act_nobody_approves_or_carries_out_stops_no_copy()
+    {
+        // Review R5-E06: an act has no time to be approved in, so a forgotten one let the copies of its cases lapse.
+        var (waiting, first) = await ClosedAsync(Details());
+        var (approved, second) = await ClosedAsync(Details("01-06"));
+        PassRetention();
+        _server.Service = TimeStamps.Service(_authority, World.Clock.Now);
+        _ = await PrepareAsync(waiting);
+        await ApproveAsync(await PrepareAsync(approved));
+
+        _ = await RunAsync();
+        Assert.Equal(1, (await RowAsync(first)).StampCount);
+        Assert.False(await Dated.LongTermCopies.AnyAsync(c => c.DocumentId == second, Token));
+
+        // The time to carry the approved one out is over.
+        Pass(TimeSpan.FromDays(DestructionAct.ExecutionDays) + TimeSpan.FromMinutes(1));
+        _server.Service = TimeStamps.Service(_authority, World.Clock.Now);
+        _ = await RunAsync();
+        Assert.Equal(1, (await RowAsync(second)).StampCount);
     }
 
     [Fact]

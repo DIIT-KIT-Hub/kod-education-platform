@@ -45,6 +45,8 @@
   "Внутрішній опис": "Inventory",
   "Справу не знайдено.": "The file was not found in the file plan.",
   "Роботу з документом {0} ще не завершено. Спершу завершіть її.": "The work on the document {0} is not over yet. Finish it first.",
+  "без номера": "without a number",
+  "Договір {0} ще чинний, тому справу не можна знищити. Дочекайтеся кінця його строку або закрийте договір.": "The contract {0} is still in force, so the file cannot be destroyed. Wait until its term ends or close the contract.",
   "Оберіть підрозділ своєї організації.": "Choose a unit of your organization.",
   "Справа з таким індексом у цьому році вже є. Вкажіть інший індекс.": "This year already has a file with this index. Enter another one.",
   "Акт про знищення не знайдено.": "The act of destruction was not found.",

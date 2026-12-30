@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.CaseFiles.Domain;
@@ -57,7 +58,8 @@ internal sealed partial class DocumentDestruction(
     private const int FileBatchSize = 500;
 
     /// <summary>
-    /// Goes on with every act being carried out.
+    /// Goes on with every act being carried out. One that cannot go on keeps no other waiting: it is logged, the readiness tells of
+    /// it after a day (<see cref="DestructionHealthCheck"/>), and the next round tries it again.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many documents were destroyed; none while another server works on this organization.</returns>
@@ -76,12 +78,22 @@ internal sealed partial class DocumentDestruction(
                 var acts = await db.DestructionActs.AsNoTracking()
                     .Where(static a => a.State == DestructionActState.Executing)
                     .OrderBy(static a => a.ExecutionStartedAt)
-                    .Select(static a => a.Id)
+                    .Select(static a => new { a.Id, a.Year, a.Number })
                     .ToListAsync(cancellationToken);
                 var destroyed = 0;
                 foreach (var act in acts)
                 {
-                    destroyed += await CarryOutAsync(act, cancellationToken);
+                    // A broken connection took the lock with it, so nothing more is done in this round.
+                    try
+                    {
+                        destroyed += await CarryOutAsync(act.Id, cancellationToken);
+                    }
+                    catch (Exception exception) when (exception is not OperationCanceledException && db.Database.GetDbConnection().State == ConnectionState.Open)
+                    {
+                        db.DiscardChanges();
+                        audit.Discard();
+                        LogStopped(logger, exception, DestructionAct.NameOf(act.Year, act.Number), act.Id);
+                    }
                 }
 
                 return destroyed;
@@ -96,6 +108,16 @@ internal sealed partial class DocumentDestruction(
             await db.Database.CloseConnectionAsync();
         }
     }
+
+    /// <summary>
+    /// Logs an act that cannot go on.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">The failure.</param>
+    /// <param name="number">The number of the act.</param>
+    /// <param name="actId">The act.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The act of destruction {Number} ({ActId}) could not be carried out to its end; the next round tries again")]
+    private static partial void LogStopped(ILogger logger, Exception exception, string number, Guid actId);
 
     /// <summary>
     /// Logs a file the storage did not delete.
@@ -223,7 +245,6 @@ internal sealed partial class DocumentDestruction(
                 foreach (var document in package.Documents)
                 {
                     db.DestroyedDocuments.Add(new DestroyedDocument(document, caseFileId, actId, now));
-                    domainEvents.Raise(new ItemDeleted(document.Id));
                 }
 
                 db.DestroyedDocumentLinks.AddRange(await ReadLinksAsync(ids, ct));
@@ -235,6 +256,9 @@ internal sealed partial class DocumentDestruction(
                 var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Concat(containers).Concat(copied).Distinct(StringComparer.Ordinal).ToList();
                 var known = await db.DestroyedFiles.Where(f => keys.Contains(f.StorageKey)).Select(static f => f.StorageKey).ToListAsync(ct);
                 db.DestroyedFiles.AddRange(keys.Except(known, StringComparer.Ordinal).Select(key => new DestroyedFile(actId, caseFileId, key)));
+
+                // Raised right before the save that writes them: what failed earlier tells nobody of a document that stays.
+                ids.ForEach(id => domainEvents.Raise(new ItemDeleted(id)));
                 await db.SaveChangesAsync(ct);
 
                 // A hold in force is not deleted, so the database itself refuses to delete the document it names.

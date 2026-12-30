@@ -1,4 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Logging.Abstractions;
 using ODC.Modules.Documents.CaseFiles.Commands.ApproveDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.CancelDestructionAct;
 using ODC.Modules.Documents.CaseFiles.Commands.ExecuteDestructionAct;
@@ -18,6 +21,8 @@ using ODC.Modules.Documents.Documents.Annulment.Commands.StartAnnulment;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
 using ODC.Modules.Documents.Documents.Commands.RestoreDocument;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
@@ -26,6 +31,9 @@ using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Persistence;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Infrastructure.Tenancy.Registry;
+using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.Platform.Shared.Identity;
@@ -274,7 +282,7 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
         Dated.LegalHolds.Add(new LegalHold(null, documents[0], "Судова справа", Head.Id, World.Clock.Now));
         await Dated.SaveChangesAsync(Token);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(DestroyAsync);
+        Assert.Equal(0, await DestroyAsync());
         Assert.True(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == documents[0], Token));
         Assert.Empty(World.Files.Deleted);
     }
@@ -364,6 +372,80 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
         }
 
         Assert.True(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == id, Token));
+    }
+
+    [Fact]
+    public async Task A_contract_still_in_force_is_not_put_into_an_act()
+    {
+        // Review R5-E03: the period of the case is over, the contract in it ends in 2036.
+        var (id, documents) = await ExpiredAsync();
+        var values = new ContractTermValues(
+            "12-К", new DateOnly(2026, 1, 1), "Постачання паперу", 1000m, "UAH", true, new DateOnly(2026, 1, 1), new DateOnly(2036, 12, 31), ContractProlongation.None, null, null, null, null, null);
+        Dated.ContractTerms.Add(new ContractTerms(documents[0], values, World.Clock.Now));
+        await Dated.SaveChangesAsync(Token);
+
+        var prepared = await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null));
+
+        Assert.Equal((ErrorType.Conflict, CaseFileDesk.ContractInForceCode), (prepared.Error?.Type, prepared.Error?.Code));
+
+        // Once the term is over nothing keeps the case.
+        _ = await Dated.ContractTerms.ExecuteUpdateAsync(static s => s.SetProperty(static t => t.EndsOn, (DateOnly?)new DateOnly(2027, 12, 31)), Token);
+        Assert.True((await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task An_act_that_stopped_keeps_no_other_act_waiting()
+    {
+        // Review R5-E07: the first act met a hold, and every act after it waited.
+        var first = await OpenCaseAsync();
+        var held = await SignedAsync();
+        await FileAsync(held, first);
+        await CloseAsync(first);
+        var second = await OpenCaseAsync(Details("01-06"));
+        var free = await SignedAsync();
+        await FileAsync(free, second);
+        await CloseAsync(second);
+        PassRetention();
+        _ = await BeginAsync(first);
+        Pass(TimeSpan.FromMinutes(1));
+        var act = await PrepareAsync(second);
+        await ApproveAsync(act);
+        Assert.True((await Member(Keeper).SendAsync(new ExecuteDestructionActCommand(act, "2028/2"))).IsSuccess);
+        Dated.LegalHolds.Add(new LegalHold(null, held, "Судова справа", Head.Id, World.Clock.Now));
+        await Dated.SaveChangesAsync(Token);
+
+        Assert.Equal(1, await DestroyAsync());
+
+        Assert.True(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == held, Token));
+        Assert.False(await Dated.Documents.AsNoTracking().AnyAsync(d => d.Id == free, Token), "The second act waits for the first one.");
+    }
+
+    [Fact]
+    public async Task An_act_under_way_for_more_than_a_day_degrades_the_readiness_of_every_process()
+    {
+        var (id, documents) = await ExpiredAsync();
+        _ = await BeginAsync(id);
+        Dated.LegalHolds.Add(new LegalHold(null, documents[0], "Судова справа", Head.Id, World.Clock.Now));
+        await Dated.SaveChangesAsync(Token);
+        Assert.Equal(0, await DestroyAsync());
+        await using var services = new ServiceCollection().AddScoped<OrganizationContext>().AddScoped(_ => World.OpenContext()).BuildServiceProvider();
+        var check = new DestructionHealthCheck(
+            new DestructionAlerts(),
+            Member(Keeper).Get<OrganizationRegistry>(),
+            new OrganizationScopes(services.GetRequiredService<IServiceScopeFactory>(), new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance),
+            World.Clock,
+            NullLogger<DestructionHealthCheck>.Instance);
+
+        Pass(DestructionHealthCheck.Longest);
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status);
+        Pass(TimeSpan.FromMinutes(1));
+        Assert.Equal(HealthStatus.Degraded, (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status);
+
+        // The hold is lifted, and the next round ends the act.
+        await LiftAsync();
+        Assert.Equal(1, await DestroyAsync());
+        Pass(TimeSpan.FromMinutes(1));
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Token)).Status);
     }
 
     /// <summary>

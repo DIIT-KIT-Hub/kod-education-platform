@@ -2592,9 +2592,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `DocumentTexts` (`DocumentTextBoundaryTests`). The addresses are closed to API keys and guests.
 - **Cases and destruction** (`CaseFiles`; `documents.casefiles`, `documents.destroy`): completed documents are filed into cases with a
   retention period. A closed case whose period is over is destroyed only by an act of **three different people** (who draws it up,
-  the expert, the head), with the step-up at the approvals and the execution. **A legal hold wins** at every step (409 `legal_hold`). `DocumentDestruction`
+  the expert, the head), with the step-up at the approvals and the execution. **A legal hold wins** at every step (409 `legal_hold`), and
+  no case is destroyed with a contract nobody closed whose term is not over (409 `casefile_contract_in_force`). `DocumentDestruction`
   deletes a package and records it in one transaction, the files after it; `DestructionService` finishes what was begun and begins
-  nothing. The act and the record of every document stay for ever. A new state of unfinished work belongs into `Document.CanBeFiled` and
+  nothing. An act that cannot go on stops no other: an error of the log, and after a day the health check `documents-destruction`. The act and the record of every document stay for ever. A new state of unfinished work belongs into `Document.CanBeFiled` and
   `CaseFileDesk.FindUnfinishedAsync`, a new holder of a document's file into `DestroyedFiles.KeysOf` and
   `DocumentFiles.FindUsedAsync` (`DestructionBoundaryTests`). `CaseFileIntegrityService` (`Documents:LongTerm:Enabled`, off) reads the
   kept files again and degrades the readiness over a damaged one until it is noted.

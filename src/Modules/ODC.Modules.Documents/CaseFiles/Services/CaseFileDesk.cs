@@ -4,6 +4,8 @@ using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Persistence;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
+using ODC.Modules.Documents.Documents.Contracts.Domain;
+using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
@@ -26,7 +28,7 @@ namespace ODC.Modules.Documents.CaseFiles.Services;
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="access">Where a permission of the user applies.</param>
-/// <param name="visibility">Whether the user is a guest.</param>
+/// <param name="visibility">Which documents the user sees, and whether they are a guest.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="time">The clock.</param>
 internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access, DocumentVisibility visibility, IAuditLogger audit, TimeProvider time)
@@ -42,6 +44,11 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     public const string UnfinishedCode = "casefile_unfinished";
 
     /// <summary>
+    /// The error code of a case with a contract still in force, which is not destroyed.
+    /// </summary>
+    public const string ContractInForceCode = "casefile_contract_in_force";
+
+    /// <summary>
     /// Gets the Kyiv day.
     /// </summary>
     public DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), KyivTime.Zone).DateTime);
@@ -55,10 +62,18 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     /// <summary>
     /// The refusal of a case with a document whose work is not over.
     /// </summary>
-    /// <param name="number">The registration number of the document, or its title while it has none.</param>
+    /// <param name="name">What the document is called (<see cref="FindUnfinishedAsync"/>).</param>
     /// <returns>The error.</returns>
-    public static Error Unfinished(string number)
-        => Error.Conflict(Texts.T("Роботу з документом {0} ще не завершено. Спершу завершіть її.", number), UnfinishedCode);
+    public static Error Unfinished(string name)
+        => Error.Conflict(Texts.T("Роботу з документом {0} ще не завершено. Спершу завершіть її.", name), UnfinishedCode);
+
+    /// <summary>
+    /// The refusal to destroy a case with a contract still in force.
+    /// </summary>
+    /// <param name="name">What the document of the contract is called (<see cref="FindContractInForceAsync"/>).</param>
+    /// <returns>The error.</returns>
+    public static Error ContractInForce(string name)
+        => Error.Conflict(Texts.T("Договір {0} ще чинний, тому справу не можна знищити. Дочекайтеся кінця його строку або закрийте договір.", name), ContractInForceCode);
 
     /// <summary>
     /// Restricts cases to those of a scope.
@@ -136,12 +151,12 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     /// </summary>
     /// <param name="caseIds">The cases.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Its registration number, or <see langword="null"/>.</returns>
-    public Task<string?> FindUnfinishedAsync(IReadOnlyCollection<Guid> caseIds, CancellationToken cancellationToken)
+    /// <returns>What to call it, or <see langword="null"/> when there is none.</returns>
+    public async Task<string?> FindUnfinishedAsync(IReadOnlyCollection<Guid> caseIds, CancellationToken cancellationToken)
     {
         var rounds = db.AcquaintanceRounds;
         var resolutions = db.Resolutions;
-        return db.Documents.AsNoTracking()
+        var found = await db.Documents.AsNoTracking()
             .Where(d => d.CaseFileId != null && caseIds.Contains(d.CaseFileId.Value))
             .Where(d => (d.AnnulmentActId != null && d.AnnulledAt == null)
                 || (d.Status != DocumentStatus.Signed
@@ -151,8 +166,30 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
                         && (d.ArchivedFrom == DocumentStatus.Signed || d.ArchivedFrom == DocumentStatus.Approved || d.ArchivedFrom == DocumentStatus.Annulled)))
                 || rounds.Any(r => r.DocumentId == d.Id && r.State == AcquaintanceRoundState.Open)
                 || resolutions.Any(r => r.DocumentId == d.Id && (r.State == ResolutionState.Active || r.State == ResolutionState.Draft)))
-            .Select(static d => d.RegistrationNumber ?? d.Title)
+            .OrderBy(static d => d.Id)
+            .Select(static d => new { d.Id, d.RegistrationNumber })
             .FirstOrDefaultAsync(cancellationToken);
+        return found is null ? null : found.RegistrationNumber ?? await NameUnnumberedAsync(found.Id, cancellationToken);
+    }
+
+    /// <summary>
+    /// Finds a document of the cases whose contract nobody closed and whose term is not over: the retention is counted from the
+    /// closing of the case, and a contract may outlast it. One that is prolonged by itself, or has no end, ends only by its
+    /// closing.
+    /// </summary>
+    /// <param name="caseIds">The cases.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What to call it, or <see langword="null"/> when there is none.</returns>
+    public async Task<string?> FindContractInForceAsync(IReadOnlyCollection<Guid> caseIds, CancellationToken cancellationToken)
+    {
+        var today = Today;
+        var found = await ContractStates.InForce(db.ContractTerms.AsNoTracking())
+            .Where(t => t.Document!.CaseFileId != null && caseIds.Contains(t.Document.CaseFileId.Value))
+            .Where(t => t.Prolongation == ContractProlongation.Automatic || t.EndsOn == null || t.EndsOn >= today)
+            .OrderBy(static t => t.DocumentId)
+            .Select(static t => new { t.DocumentId, t.Document!.RegistrationNumber })
+            .FirstOrDefaultAsync(cancellationToken);
+        return found is null ? null : found.RegistrationNumber ?? await NameUnnumberedAsync(found.DocumentId, cancellationToken);
     }
 
     /// <summary>
@@ -193,6 +230,19 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
         {
             return Error.Conflict(Texts.T("Справа з таким індексом у цьому році вже є. Вкажіть інший індекс."), IndexTakenCode);
         }
+    }
+
+    /// <summary>
+    /// What a refusal calls a document without a number: by its title only to whoever sees the document, since a case may be
+    /// kept by somebody who does not.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The name.</returns>
+    private async Task<string> NameUnnumberedAsync(Guid documentId, CancellationToken cancellationToken)
+    {
+        var seen = await visibility.FindAmongAsync([documentId], cancellationToken);
+        return await seen.Select(static d => d.Title).FirstOrDefaultAsync(cancellationToken) is { } title ? $"«{title}»" : Texts.T("без номера");
     }
 
     /// <summary>

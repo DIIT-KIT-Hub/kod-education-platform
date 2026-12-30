@@ -28,6 +28,10 @@ internal static class CaseFileServices
         services.AddScoped<DocumentDestruction>();
         services.AddBackgroundWork<DestructionService>(WorkPlace.Worker, DuringMaintenance.Pauses);
 
+        // Every process tells of an act that stopped, so a worker that does not run is not what hides it.
+        services.AddSingleton<DestructionAlerts>();
+        services.AddHealthChecks().AddCheck<DestructionHealthCheck>("documents-destruction", tags: [HealthCheckTags.Ready]);
+
         services.AddOptions<LongTermOptions>().BindConfiguration(LongTermOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddScoped<DocumentIntegrity>();
         services.AddSingleton<IntegrityAlerts>();

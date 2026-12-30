@@ -4,6 +4,7 @@ using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
+using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Services;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -21,13 +22,17 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Copies.Queries.GetLongTer
 /// <param name="documents">Which documents the user sees.</param>
 /// <param name="visibility">Whether the user is a guest.</param>
 /// <param name="desk">Which cases the user sees.</param>
+/// <param name="schedule">Which cases get copies.</param>
 /// <param name="options">The settings.</param>
+/// <param name="time">The clock.</param>
 internal sealed class GetLongTermCopiesHandler(
     OrganizationDbContext db,
     DocumentService documents,
     DocumentVisibility visibility,
     CaseFileDesk desk,
-    IOptions<LongTermCopyOptions> options) : IRequestHandler<GetLongTermCopiesQuery, Result<DocumentLongTermCopiesDto>>
+    LongTermCopySchedule schedule,
+    IOptions<LongTermCopyOptions> options,
+    TimeProvider time) : IRequestHandler<GetLongTermCopiesQuery, Result<DocumentLongTermCopiesDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DocumentLongTermCopiesDto>> HandleAsync(GetLongTermCopiesQuery request, CancellationToken cancellationToken)
@@ -66,11 +71,12 @@ internal sealed class GetLongTermCopiesHandler(
     /// Tells what of a case keeps its documents without copies.
     /// </summary>
     /// <param name="caseFile">The case.</param>
+    /// <param name="isExtended">Whether its files get copies (<see cref="LongTermCopySchedule.Cases"/>).</param>
     /// <returns>The reason.</returns>
-    private static LongTermCopyAbsence OfCase(CaseFile caseFile) => caseFile switch
+    private static LongTermCopyAbsence OfCase(CaseFile caseFile, bool isExtended) => caseFile switch
     {
         { State: CaseFileState.Open } => LongTermCopyAbsence.CaseNotClosed,
-        { State: not (CaseFileState.Closed or CaseFileState.Transferred) } or { DestructionActId: not null } => LongTermCopyAbsence.CaseInDestruction,
+        _ when !isExtended => LongTermCopyAbsence.CaseInDestruction,
         { RetentionKind: not CaseRetentionKind.Permanent, RetainUntil: null } => LongTermCopyAbsence.RetentionUndecided,
         _ => LongTermCopyAbsence.Pending,
     };
@@ -115,6 +121,8 @@ internal sealed class GetLongTermCopiesHandler(
             return LongTermCopyAbsence.CaseNotClosed;
         }
 
-        return (await desk.GetViewScopeAsync(cancellationToken)).Contains(caseFile.OrganizationUnitId) ? OfCase(caseFile) : null;
+        return (await desk.GetViewScopeAsync(cancellationToken)).Contains(caseFile.OrganizationUnitId)
+            ? OfCase(caseFile, await schedule.Cases(time.GetUtcNow()).AnyAsync(c => c.Id == caseFile.Id, cancellationToken))
+            : null;
     }
 }
