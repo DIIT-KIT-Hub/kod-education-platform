@@ -31,6 +31,7 @@ namespace ODC.Modules.Documents.CaseFiles.Queries.GetCaseFile;
 /// <param name="Holds">The holds with their reasons, for whoever keeps the case or decides on its destruction.</param>
 /// <param name="CanKeep">Whether the user keeps it: changes, closes, hands over and downloads it.</param>
 /// <param name="CanHold">Whether the user may place and lift legal holds on it.</param>
+/// <param name="Revision">The revision a change of the case names.</param>
 public sealed record CaseFileDetailsDto(
     Guid Id,
     int Year,
@@ -56,4 +57,5 @@ public sealed record CaseFileDetailsDto(
     bool IsHeld,
     IReadOnlyList<LegalHoldDto> Holds,
     bool CanKeep,
-    bool CanHold);
+    bool CanHold,
+    string Revision);

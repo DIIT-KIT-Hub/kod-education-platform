@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Errors;
@@ -23,6 +24,11 @@ internal sealed class UpdateCaseFileHandler(CaseFileDesk desk) : IRequestHandler
         }
 
         var caseFile = found.Value;
+        if (Revisions.IsStale(request.Revision, CaseFileDesk.RevisionOf(caseFile)))
+        {
+            return Error.Concurrency();
+        }
+
         if (request.Details.OrganizationUnitId != caseFile.OrganizationUnitId
             && await desk.CheckUnitAsync(request.Details.OrganizationUnitId, cancellationToken) is { } refusal)
         {

@@ -11,5 +11,6 @@ namespace ODC.Modules.Documents.CaseFiles.Commands.UpdateCaseFile;
 /// </summary>
 /// <param name="Id">The case.</param>
 /// <param name="Details">The line of the nomenclature.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Documents.KeepCaseFiles)]
-public sealed record UpdateCaseFileCommand(Guid Id, CaseFileDetails Details) : ICommand<Result>;
+public sealed record UpdateCaseFileCommand(Guid Id, CaseFileDetails Details, string? Revision = null) : ICommand<Result>;

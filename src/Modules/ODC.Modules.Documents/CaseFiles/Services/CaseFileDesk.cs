@@ -60,6 +60,27 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
     public static Error NotFound() => Error.NotFound(Texts.T("Справу не знайдено."));
 
     /// <summary>
+    /// The revision of the line of the nomenclature a case is made by. The row of the case changes with every document filed
+    /// into it, so its version would refuse a form nothing was changed under.
+    /// </summary>
+    /// <param name="caseFile">The case.</param>
+    /// <returns>The revision.</returns>
+    public static string RevisionOf(CaseFile caseFile)
+    {
+        ArgumentNullException.ThrowIfNull(caseFile);
+        return Revisions.OfContent(new
+        {
+            caseFile.Index,
+            caseFile.Title,
+            caseFile.OrganizationUnitId,
+            caseFile.RetentionKind,
+            caseFile.RetentionYears,
+            caseFile.ScheduleReference,
+            caseFile.Notes,
+        });
+    }
+
+    /// <summary>
     /// The refusal of a case with a document whose work is not over.
     /// </summary>
     /// <param name="name">What the document is called (<see cref="FindUnfinishedAsync"/>).</param>

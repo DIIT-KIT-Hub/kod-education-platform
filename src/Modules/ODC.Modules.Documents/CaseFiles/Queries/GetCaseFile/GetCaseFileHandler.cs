@@ -60,6 +60,7 @@ internal sealed class GetCaseFileHandler(OrganizationDbContext db, CaseFileDesk 
             await holds.HeldCases().ContainsAsync(found.Id, cancellationToken),
             works ? await holds.ListAsync(found.Id, [], cancellationToken) : [],
             canKeep,
-            canHold);
+            canHold,
+            CaseFileDesk.RevisionOf(found));
     }
 }

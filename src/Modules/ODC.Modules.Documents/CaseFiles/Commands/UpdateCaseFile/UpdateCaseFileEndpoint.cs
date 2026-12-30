@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Documents.CaseFiles.Dtos;
 using ODC.Modules.Documents.CaseFiles.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -20,7 +19,7 @@ internal sealed class UpdateCaseFileEndpoint : IEndpoint
             .RequireRateLimiting(CaseFileRateLimitPolicies.CaseFiles);
 
     /// <summary>
-    /// Changes an open case (409 <c>casefile_index_taken</c>).
+    /// Changes an open case (409 <c>casefile_index_taken</c>, <c>concurrency</c> for another revision).
     /// </summary>
     /// <param name="id">The case.</param>
     /// <param name="body">What it becomes.</param>
@@ -29,8 +28,8 @@ internal sealed class UpdateCaseFileEndpoint : IEndpoint
     /// <returns>204.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        CaseFileRequestDto body,
+        UpdateCaseFileRequestDto body,
         IRequestHandler<UpdateCaseFileCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateCaseFileCommand(id, body.ToDetails()), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateCaseFileCommand(id, body.ToDetails(), body.Revision), cancellationToken)).ToNoContent();
 }
