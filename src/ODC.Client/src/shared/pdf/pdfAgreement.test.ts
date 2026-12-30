@@ -46,6 +46,8 @@ describe("readsAlike", () => {
         ],
         ["whose root the signing library copied", { otherRoot: "/Kids [3 0 R 6 0 R] /Count 2 /Type /Pages" }],
         ["with other keys on the content", { content: " /FFilter /FlateDecode" }],
+        // Every program shows such a page once more (R6-E06).
+        ["that names a page twice", { root: "/Type /Pages /Kids [3 0 R 3 0 R 6 0 R] /Count 3" }],
     ])("takes a page tree %s (R6-D03)", async (_, tree) => {
         expect(await readsAlike(pageTree(tree))).toBe(true);
     });
@@ -63,7 +65,7 @@ describe("readsAlike", () => {
         ["a node that names another parent", { node: "/Type /Pages /Parent 7 0 R /Kids [7 0 R] /Count 1" }],
         ["a root with a parent", { root: "/Type /Pages /Kids [3 0 R 6 0 R] /Count 2 /Parent 6 0 R" }],
         ["pages whose parent is not quite the root", { otherRoot: "/Type /Pages /Kids [3 0 R 6 0 R] /Count 2 /Rotate 90" }],
-        ["a page that stands in the tree twice", { root: "/Type /Pages /Kids [3 0 R 3 0 R 6 0 R] /Count 3" }],
+        ["a node with kids that stands in the tree twice", { root: "/Type /Pages /Kids [3 0 R 6 0 R 6 0 R] /Count 3" }],
         ["a tree that comes back to its root", { node: "/Type /Pages /Parent 2 0 R /Kids [2 0 R] /Count 1" }],
         ["a page written inside the kids", { root: "/Type /Pages /Kids [<< /Type /Page /Parent 2 0 R >> 6 0 R] /Count 2" }],
         ["a kid that is no object of the file", { root: "/Type /Pages /Kids [3 0 R 6 0 R 9 0 R] /Count 3" }],

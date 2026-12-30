@@ -77,6 +77,8 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
     const [near, setNear] = useState<ReadonlySet<number>>(new Set());
     /** The pages shown so far of which something is missing. */
     const [incomplete, setIncomplete] = useState<ReadonlySet<number>>(new Set());
+    /** Whether a page shown so far has something its layers hide. */
+    const [layersHidden, setLayersHidden] = useState(false);
     const stage = useRef<HTMLDivElement>(null);
     const place = useRef<Place>({ page: 1, part: 0 });
     /** Where a move to a page or a new size left the scrolling, until the person scrolls on. */
@@ -257,7 +259,7 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
             {file?.dynamicForm && (
                 <Alert>{t`Файл містить динамічну форму (XFA). Кабінет може показати не весь її вміст: перевірте файл у своїй програмі.`}</Alert>
             )}
-            {file?.layered && (
+            {(file?.layered || layersHidden) && (
                 <Alert>
                     {t`У файлі є вимкнені шари. Кабінет їх не показує, але інша програма може показати або надрукувати їх. Перед підписанням перевірте шари у своїй програмі.`}
                 </Alert>
@@ -316,6 +318,7 @@ export function PdfViewer({ fileName, load, downloadUrl }: PdfViewerProps) {
                                 onIncomplete={(number) =>
                                     setIncomplete((known) => (known.has(number) ? known : new Set(known).add(number)))
                                 }
+                                onLayersHidden={() => setLayersHidden(true)}
                             />
                         ))}
                     </div>

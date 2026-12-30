@@ -37,7 +37,7 @@ let drawings: [number, number, AbortSignal][] = [];
 function drawn(text: string, complete = true): DrawnPage {
     const layer = document.createElement("div");
     layer.textContent = text;
-    return { canvas: document.createElement("canvas"), text: layer, hasText: text !== "", complete };
+    return { canvas: document.createElement("canvas"), text: layer, hasText: text !== "", complete, hidesLayers: false };
 }
 
 /**
@@ -306,6 +306,18 @@ describe("PdfDialog", () => {
 
         expect(await screen.findByText(text)).toBeInTheDocument();
         expect(screen.queryByText(/сценарії/)).not.toBeInTheDocument();
+    });
+
+    it("warns of layers as soon as a page has something a rule hides, without naming the page as not whole (R6-E06)", async () => {
+        const draw = () => Promise.resolve({ ...drawn("Скан"), hidesLayers: true });
+        show(makeFile(1, { draw }));
+        await screen.findByRole("group", { name: "Сторінка 1 з 1" });
+        expect(screen.queryByText(/вимкнені шари/)).not.toBeInTheDocument();
+
+        await report(true, 1);
+
+        expect(await screen.findByText(/У файлі є вимкнені шари. Кабінет їх не показує/)).toBeInTheDocument();
+        expect(screen.queryByText(/Не вдалося показати весь вміст/)).not.toBeInTheDocument();
     });
 
     it("warns before signing of a file other programs may show differently, and still shows its pages", async () => {

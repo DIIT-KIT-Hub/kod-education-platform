@@ -186,7 +186,8 @@ interface PageNode {
  * its /Kids; some know a page by its /Type, others by the lack of /Kids: a node with `/Count 0`, or a `/Page` with kids,
  * showed one sum here and another in PDFium. So a node with kids is a `/Pages` whose /Count is the number of pages under
  * it, any other a `/Page`; each names the node that holds it as its /Parent, from which it inherits its size and its
- * resources; and none stands in the tree twice. One other parent is taken: an exact copy of the root, from which a page
+ * resources; and no node with kids stands in the tree twice, itself under itself least of all. A page may: every program
+ * shows it once more (review R6-E06). One other parent is taken: an exact copy of the root, from which a page
  * inherits the same. The library that signs PDF files here (IIT) writes the root again under a new number and names that
  * one in the catalog, while the pages keep naming the former.
  * @param file The file.
@@ -231,7 +232,7 @@ function checkPageTree(file: PdfFile, budget: PdfBudget): void {
  * @param file The file.
  * @param value What names it.
  * @param above The node that holds it; null for the root.
- * @param seen The numbers of the nodes read so far; its own is added.
+ * @param seen The numbers of the nodes with kids read so far; its own is added.
  * @param budget The budget of the reading.
  * @returns The node, or null for a page.
  */
@@ -243,10 +244,9 @@ function readPageNode(
     budget: PdfBudget,
 ): PageNode | null {
     if (value?.kind !== "reference" || seen.has(value.number)) {
-        throw malformed("The page tree names a node otherwise than by a reference, or names one twice.");
+        throw malformed("The page tree names a node otherwise than by a reference, or names one with kids twice.");
     }
 
-    seen.add(value.number);
     const node = file.resolve(value);
     if (node?.kind !== "dictionary" || file.get(value.number)?.isStream === true) {
         throw malformed("A node of the page tree is no dictionary.");
@@ -268,6 +268,7 @@ function readPageNode(
         throw malformed("A node of the page tree is neither a page nor a node with kids and their count.");
     }
 
+    seen.add(value.number);
     return { value: node, isRoot: above === null, names: new Set([value.number]), count, kids: kids.items, next: 0, pages: 0 };
 }
 

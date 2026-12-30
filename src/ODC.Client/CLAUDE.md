@@ -333,7 +333,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   commands came to their end (`watchEnd`, review R6-D01: pdf.js draws what stands before an error and says nothing; it wraps
   the private `_renderPageChunk`, so after an update of pdf.js run `e2e/documents.spec.ts`: without the method every page is
   named as not whole), that no image
-  or font failed — one over `maxImagePixels` is not decoded (R6-D04) — and that every field value and annotation has its commands, and a page that lacks something is drawn from a
+  or font failed — one over `maxImagePixels` is not decoded (R6-D04), and a page whose images have more than `maxPagePixels` together is not drawn at all (`pageImages.ts`, R6-E04) — and that every field value and annotation has its commands, and a page that lacks something is drawn from a
   second, tolerant reading and named in the viewer's alert (`DrawnPage.complete`). Scripts, links and fields are never active; a file with scripts or
   a dynamic form (XFA) says so. Scripts are looked for in the document, its form fields and every page (`isScripted`),
   never with pdf.js's `hasJSActions`, which takes every signature field for a script; a widget without an appearance
@@ -342,7 +342,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   of a layer that is off is left out of the text layer (`shownTextOf`), or a screen reader would read it aloud. `readsAlike`
   (`pdfAgreement.ts`) refuses what programs are known to read in two ways: what the strict reader refuses, a page tree whose
   `/Count`, `/Type`, `/Kids` or `/Parent` disagree (an exact copy of the root may be the parent: the IIT library writes one)
-  and a stream with `/F` or `/DP` (R6-D03); it is a list, not a proof. The plugin `pdfViewerFiles` of `vite.config.ts`
+  and a stream with `/F` or `/DP` (R6-D03); it is a list, not a proof: the commands of a page are not compared (`docs/threat-model.md`, R6-E05). The plugin `pdfViewerFiles` of `vite.config.ts`
   copies the worker, character maps, fonts
   and image decoders into `assets/pdf/<version>/` — names without a hash, since pdf.js builds the addresses itself —, which
   the server answers with a CSP without network, so the page fetches those files for the worker (`useWorkerFetch: false`).

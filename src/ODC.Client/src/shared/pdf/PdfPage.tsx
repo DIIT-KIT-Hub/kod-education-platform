@@ -20,6 +20,8 @@ export interface PdfPageProps {
     readonly near: boolean;
     /** Called when a part of the page, or all of it, could not be drawn. */
     readonly onIncomplete: (number: number) => void;
+    /** Called when a layer hides something of the page. */
+    readonly onLayersHidden: () => void;
 }
 
 /**
@@ -47,12 +49,13 @@ function clearSheet(host: HTMLElement): void {
  * @param props The props.
  * @returns The page.
  */
-export function PdfPage({ file, number, size, width, near, onIncomplete }: PdfPageProps) {
+export function PdfPage({ file, number, size, width, near, onIncomplete, onLayersHidden }: PdfPageProps) {
     const { t } = useLingui();
     const sheet = useRef<HTMLDivElement>(null);
     const [state, setState] = useState<"blank" | "text" | "picture" | "failed">("blank");
 
     const report = useEffectEvent(() => onIncomplete(number));
+    const reportLayers = useEffectEvent(() => onLayersHidden());
 
     useEffect(() => {
         const host = sheet.current;
@@ -62,7 +65,7 @@ export function PdfPage({ file, number, size, width, near, onIncomplete }: PdfPa
 
         const drawing = new AbortController();
         file.draw(number, width, drawing.signal).then(
-            ({ canvas, text, hasText, complete }) => {
+            ({ canvas, text, hasText, complete, hidesLayers }) => {
                 if (drawing.signal.aborted) {
                     releaseCanvas(canvas);
                     return;
@@ -77,6 +80,10 @@ export function PdfPage({ file, number, size, width, near, onIncomplete }: PdfPa
                 setState(hasText ? "text" : "picture");
                 if (!complete) {
                     report();
+                }
+
+                if (hidesLayers) {
+                    reportLayers();
                 }
             },
             () => {

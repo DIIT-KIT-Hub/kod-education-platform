@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PdfBuilder } from "@/test/pdf";
 import { twoSums } from "@/test/pdfViewerFiles";
-import { maxPages, openPdf, PdfError } from "./pdfDocument";
+import { maxPagePixels, maxPages, openPdf, PdfError } from "./pdfDocument";
 
 /** A form field, as pdf.js describes it. */
 type Field = Readonly<Record<string, unknown>>;
@@ -708,17 +709,42 @@ describe("drawing a page", () => {
         expect(pdf.sources).toEqual(["every piece"]);
     });
 
-    it("says that a page is not whole when a rule hides a part of it though every layer is on (R3-C06)", async () => {
+    it("tells of a rule that hides a part of a page though every layer is on, and takes the page for whole (R3-C06, R6-E06)", async () => {
         const { drawn } = await draw(
             300,
             { commands: [[11, ["OC", { id: "rule", shown: false }]], show("Пеня 900"), [12, null]], text: ["Пеня 900"] },
             { getOptionalContentConfig: () => Promise.resolve(layersOf({ on: true })) },
         );
         pictures[0]?.finish();
-        await settle();
-        pictures[1]?.finish();
 
-        expect((await drawn).complete).toBe(false);
+        expect(await drawn).toMatchObject({ complete: true, hidesLayers: true });
+        expect(pdf.readings).toHaveLength(1);
+    });
+
+    it("does not draw a page whose images are too large together, in either reading (R6-E04)", async () => {
+        const image = (number: number, side: number) =>
+            `${number} 0 obj\n<< /Subtype /Image /Width ${side} /Height ${side} /Length 1 >>\nstream\nx\nendstream\nendobj\n`;
+        const file = (side: number) =>
+            new PdfBuilder("/A Do /B Do /C Do", "", " /Resources << /XObject << /A 10 0 R /B 11 0 R /C 12 0 R >> >>").update(
+                image(10, side) + image(11, side) + image(12, side),
+            ).bytes;
+        const drawFirst = async (side: number) => {
+            pdf.opened = () => Promise.resolve(makeDocument());
+            const open = await openPdf(file(side).buffer, new AbortController().signal);
+            const drawn = open.draw(1, 300, new AbortController().signal);
+            drawn.catch(() => undefined);
+            await settle();
+            pictures[0]?.finish();
+            return drawn;
+        };
+
+        // Each image alone is under the limit of one.
+        expect(3 * 9000 * 9000).toBeGreaterThan(maxPagePixels);
+        await expect(drawFirst(9000)).rejects.toThrow("too large together");
+        expect(pictures).toHaveLength(0);
+        expect(pdf.readings).toHaveLength(1);
+
+        expect((await drawFirst(8000)).complete).toBe(true);
     });
 
     it("fails when the tolerant reading draws nothing either", async () => {

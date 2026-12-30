@@ -1,6 +1,7 @@
 import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import type { OptionalContentConfig } from "pdfjs-dist/types/src/display/optional_content_config";
 import type { PDFObjects } from "pdfjs-dist/types/src/display/pdf_objects";
+import { readPagePixels } from "./pageImages";
 import { readsAlike } from "./pdfAgreement";
 
 /**
@@ -44,6 +45,11 @@ export interface DrawnPage {
     readonly hasText: boolean;
     /** Whether everything of the page was drawn: false when an image, a font, a form value or another part of it could not be. */
     readonly complete: boolean;
+    /**
+     * Whether a layer hides something of the page: one that is off, or a rule about layers that are all on, of which the file
+     * as a whole says nothing (review R6-E06).
+     */
+    readonly hidesLayers: boolean;
 }
 
 /**
@@ -89,6 +95,12 @@ const maxCanvasPixels = 16_777_216;
  * read: the page is shown without it and named as not whole.
  */
 const maxImagePixels = 100_000_000;
+
+/**
+ * The most pixels of all the images of one page together (review R6-E04): pdf.js decodes every image of a page before it
+ * draws, and three images just under the limit above took 2.2 GB. A page beyond it is not drawn and is named as not whole.
+ */
+export const maxPagePixels = 200_000_000;
 
 /** How many pages are asked for their size, or for their scripts, at once. */
 const pagesAtOnce = 50;
@@ -230,7 +242,7 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
         throw new PdfError("long");
     }
 
-    const [pages, scripted, dynamicForm, layered, unseen, alike] = await Promise.race([
+    const [pages, scripted, dynamicForm, layered, unseen, alike, pagePixels] = await Promise.race([
         Promise.all([
             sizesOf(file),
             isScripted(file),
@@ -238,6 +250,7 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
             file.getOptionalContentConfig().then(hasLayersOff, () => false),
             findUnseen(pdfjs, file),
             readsAlike(new Uint8Array(bytes)),
+            readPagePixels(new Uint8Array(bytes), maxImagePixels),
         ]),
         died,
     ]);
@@ -247,6 +260,12 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
     const damaged = new Set<number>();
     let tolerant: Promise<PDFDocumentProxy> | undefined;
     const draw = async (number: number, width: number, stop: AbortSignal): Promise<DrawnPage> => {
+        // Before either reading is asked for the page: asking for its commands decodes its images.
+        if ((await pagePixels(number)) > maxPagePixels) {
+            throw new Error("The images of the page are too large together.");
+        }
+
+        stop.throwIfAborted();
         if (!damaged.has(number)) {
             const drawn = await drawPage(pdfjs, file, number, width, stop).catch(() => null);
             stop.throwIfAborted();
@@ -483,12 +502,17 @@ async function drawPage(pdfjs: PdfJs, file: PDFDocumentProxy, number: number, wi
         signal.removeEventListener("abort", stop);
     }
 
-    // A rule may hide a part of the page while every layer is on: the file says nothing of it, so the page does.
-    const untold = layeredText?.hides === true && !hasLayersOff(layers);
-    const complete = !untold && (await isComplete(pdfjs, page, annotations));
+    const complete = await isComplete(pdfjs, page, annotations);
     // The decoded images of the page are not needed any more: its canvas stays.
     page.cleanup();
-    return { canvas, text, hasText: layer.textContentItemsStr.some((item) => item.trim() !== ""), complete };
+    return {
+        canvas,
+        text,
+        hasText: layer.textContentItemsStr.some((item) => item.trim() !== ""),
+        complete,
+        // A rule may hide a part of the page while every layer is on: the file says nothing of it, so the page does.
+        hidesLayers: layeredText?.hides === true,
+    };
 }
 
 /**
