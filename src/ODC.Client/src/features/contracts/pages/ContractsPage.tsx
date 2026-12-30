@@ -25,7 +25,7 @@ import { ContractFilters } from "@/features/contracts/components/ContractFilters
 import { ContractTotals } from "@/features/contracts/components/ContractTotals";
 
 /** The states in the order of the filter. */
-const states: readonly ContractState[] = ["Draft", "Active", "Expiring", "Expired", "Terminated", "Completed"];
+const states: readonly ContractState[] = ["Draft", "Active", "Expiring", "Expired", "Terminated", "Completed", "Annulled"];
 
 /** Within how many days a contract ends, as the filter offers it. */
 const periods: readonly number[] = [7, 30, 60, 90, 180, 365];

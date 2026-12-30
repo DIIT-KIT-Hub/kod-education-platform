@@ -22,8 +22,9 @@ namespace ODC.Modules.Documents.Documents.Contracts.Services;
 /// <summary>
 /// The rules of the contracts' cards (scoped): which documents have one, who changes and closes it and when, and whom it may
 /// name. The author fills it in while the document may be edited; nobody changes it while the document is on its route; after
-/// that it is kept by whoever manages the documents of its unit, and a completed supplementary agreement may be carried over
-/// by its author or by the responsible person. A guest has nothing to do with contracts at all.
+/// that it is kept by whoever manages the documents of its unit, and a supplementary agreement the parties of the contract
+/// completed (<see cref="ContractParties"/>) may be carried over by its author or by the responsible person. A guest has nothing
+/// to do with contracts at all.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
@@ -106,9 +107,9 @@ internal sealed class ContractDesk(
     /// The state of a contract today.
     /// </summary>
     /// <param name="terms">The card.</param>
-    /// <param name="isCompleted">Whether its document is signed or approved.</param>
+    /// <param name="status">The status of its document, before the archive when it lies there.</param>
     /// <returns>The state.</returns>
-    public ContractState StateOf(ContractTerms terms, bool isCompleted) => ContractStates.Of(terms, isCompleted, Today, options.Value.SoonDays);
+    public ContractState StateOf(ContractTerms terms, DocumentStatus status) => ContractStates.Of(terms, status, Today, options.Value.SoonDays);
 
     /// <summary>
     /// What the current user may do with the card of a document they see.
@@ -143,9 +144,14 @@ internal sealed class ContractDesk(
         }
 
         var supplements = await FindSupplementsAsync(document.Id, cancellationToken);
-        return manages
-            ? new ContractRights(true, true, supplements)
-            : new ContractRights(false, false, terms.ResponsibleId == me ? supplements : supplements.FindAll(s => mayCreate && s.AuthorId == me));
+        if (manages)
+        {
+            return new ContractRights(true, true, supplements);
+        }
+
+        var own = terms.ResponsibleId == me ? supplements : supplements.FindAll(s => mayCreate && s.AuthorId == me);
+        var agreed = await ContractParties.FindAgreedAsync(db, document.Id, own.ConvertAll(static s => s.Id), cancellationToken);
+        return ContractRights.None with { Supplements = own.FindAll(s => agreed.Contains(s.Id)) };
     }
 
     /// <summary>

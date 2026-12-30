@@ -27,6 +27,7 @@ export const contractStateNames: Record<ContractState, MessageDescriptor> = {
     Expired: msg({ message: "Строк минув", context: "contract-state" }),
     Terminated: msg({ message: "Розірвано", context: "contract-state" }),
     Completed: msg({ message: "Виконано", context: "contract-state" }),
+    Annulled: msg({ message: "Анульовано", context: "contract-state" }),
 };
 
 /**

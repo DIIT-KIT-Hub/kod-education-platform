@@ -1,3 +1,5 @@
+using ODC.Modules.Documents.Documents.Annulment.Commands.StartAnnulment;
+using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeclineApproval;
 using ODC.Modules.Documents.Documents.Contracts.Commands.CompleteContract;
@@ -5,14 +7,17 @@ using ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
 using ODC.Modules.Documents.Documents.Contracts.Commands.TerminateContract;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Queries.GetContract;
+using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Modules.Documents.Documents.History.Queries.GetDocumentHistory;
+using ODC.Modules.Documents.Documents.Links.Commands.AddDocumentLink;
 using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Contracts;
@@ -151,6 +156,52 @@ public sealed class ContractCardTests(PostgresDatabase database) : ContractTestB
     }
 
     [Fact]
+    public async Task A_participant_of_a_contract_changes_it_by_no_memo_of_their_own()
+    {
+        // Review R2-E01: signer A only approved the contract and holds no documents.manage.
+        var contract = await SharedContractAsync();
+        var sham = await AgreementAsync(World.SignerA, contract, World.SignerA);
+
+        var changed = Terms with { ResponsibleId = World.ReaderA.Id, Amount = 1m, EndsOn = new DateOnly(2099, 12, 31), Notes = null };
+        var result = await SetAsync(World.SignerA, contract, changed, sham);
+
+        Assert.False(result.IsSuccess);
+        Assert.Empty((await CardAsync(World.SignerA, contract)).Supplements);
+        Assert.Equal(1000m, (await CardAsync(World.AuthorA, contract)).Terms!.Amount);
+
+        // Whoever manages the documents of the unit still decides by themselves what it changes.
+        Assert.Equal(sham, Assert.Single((await CardAsync(World.RegistrarA, contract)).Supplements).Id);
+    }
+
+    [Fact]
+    public async Task An_agreement_all_the_parties_completed_is_carried_over_by_its_author()
+    {
+        var contract = await SharedContractAsync();
+        var agreement = await AgreementAsync(World.SignerA, contract, World.SignerA, World.SignerA2);
+
+        Assert.Equal(agreement, Assert.Single((await CardAsync(World.SignerA, contract)).Supplements).Id);
+        var changed = Terms with { ResponsibleId = World.ReaderA.Id, Amount = 1m, Notes = null };
+        Assert.True((await SetAsync(World.SignerA, contract, changed, agreement)).IsSuccess);
+        Assert.Equal(1m, (await CardAsync(World.AuthorA, contract)).Terms!.Amount);
+    }
+
+    [Fact]
+    public async Task An_annulled_contract_is_no_draft()
+    {
+        // Review R9-E06: its amount was counted among the contracts nobody had concluded yet.
+        var id = await ContractAsync();
+        var act = (await Member(World.AuthorA).SendAsync(new StartAnnulmentCommand(id, "Сторони домовилися інакше."))).Ok();
+        var sent = (await GetAsync(World.SignerA, act)).SubmittedAt!.Value;
+        Assert.True((await Member(World.SignerA).SendAsync(new ApproveDocumentCommand(act, sent, null))).IsSuccess);
+        Assert.Equal(DocumentStatus.Annulled, (await GetAsync(World.AuthorA, id)).Status);
+
+        Assert.Equal(ContractState.Annulled, (await CardAsync(World.AuthorA, id)).State);
+        Assert.Empty((await Member(World.AuthorA).SendAsync(new ListContractsQuery { State = ContractState.Draft })).Ok().Items);
+        var listed = Assert.Single((await Member(World.AuthorA).SendAsync(new ListContractsQuery { State = ContractState.Annulled, SortBy = "state" })).Ok().Items);
+        Assert.Equal((id, ContractState.Annulled), (listed.DocumentId, listed.State));
+    }
+
+    [Fact]
     public async Task A_contract_is_closed_by_whoever_manages_documents_and_for_good()
     {
         var id = await ContractAsync();
@@ -187,5 +238,63 @@ public sealed class ContractCardTests(PostgresDatabase database) : ContractTestB
         Assert.Equal(ErrorType.NotFound, (await Member(World.SignerA).SendAsync(new GetContractQuery(id))).Error!.Type);
         Assert.False((await GetAsync(World.SignerA, id)).IsContract);
         Assert.NotNull((await CardAsync(World.AuthorA, id)).Terms);
+    }
+
+    /// <summary>
+    /// Makes a contract of author A that signers A and A2 approved; reader A is responsible for it.
+    /// </summary>
+    /// <returns>The document.</returns>
+    private async Task<Guid> SharedContractAsync()
+    {
+        var contract = await RouteAsync(World.AuthorA, "Договір оренди", BuiltInDocumentTypes.Contract, World.SignerA, World.SignerA2);
+        Assert.True((await SetAsync(World.AuthorA, contract, Terms with { ResponsibleId = World.ReaderA.Id })).IsSuccess);
+        await PassAsync(World.AuthorA, contract, World.SignerA, World.SignerA2);
+        return contract;
+    }
+
+    /// <summary>
+    /// Makes a completed document linked to a contract as its supplementary agreement.
+    /// </summary>
+    /// <param name="author">Its author.</param>
+    /// <param name="contract">The contract.</param>
+    /// <param name="approvers">Who approves it.</param>
+    /// <returns>The document.</returns>
+    private async Task<Guid> AgreementAsync(User author, Guid contract, params User[] approvers)
+    {
+        var id = await RouteAsync(author, "Записка", BuiltInDocumentTypes.Memo, approvers);
+        (await Member(author).SendAsync(new AddDocumentLinkCommand(id, contract, DocumentLinkKind.SupplementTo))).Ok();
+        await PassAsync(author, id, approvers);
+        return id;
+    }
+
+    /// <summary>
+    /// Registers a draft whose one stage approves it.
+    /// </summary>
+    /// <param name="author">Its author.</param>
+    /// <param name="title">Its title.</param>
+    /// <param name="type">Its type.</param>
+    /// <param name="approvers">Who approves it.</param>
+    /// <returns>The document.</returns>
+    private async Task<Guid> RouteAsync(User author, string title, Guid type, params User[] approvers)
+    {
+        var stage = RouteOf.Stage([.. approvers.Select(static a => (a.Id, ParticipantRole.Approve))]);
+        return (await Member(author).SendAsync(new CreateDocumentCommand(title, null, type, World.World.AHr.Id, [stage], Cades, false, Upload()))).Ok();
+    }
+
+    /// <summary>
+    /// Sends a draft and has everybody approve it.
+    /// </summary>
+    /// <param name="author">Its author.</param>
+    /// <param name="id">The document.</param>
+    /// <param name="approvers">Who approves it.</param>
+    /// <returns>A task.</returns>
+    private async Task PassAsync(User author, Guid id, params User[] approvers)
+    {
+        Assert.True((await Member(author).SendAsync(await SendingAsync(id))).IsSuccess);
+        foreach (var approver in approvers)
+        {
+            var sent = (await GetAsync(approver, id)).SubmittedAt!.Value;
+            Assert.True((await Member(approver).SendAsync(new ApproveDocumentCommand(id, sent, null))).IsSuccess);
+        }
     }
 }

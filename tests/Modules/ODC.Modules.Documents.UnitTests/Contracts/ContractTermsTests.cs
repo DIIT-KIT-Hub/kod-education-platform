@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Options;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.SharedKernel.Domain;
 
 namespace ODC.Modules.Documents.UnitTests.Contracts;
@@ -39,8 +40,11 @@ public sealed class ContractTermsTests
     {
         var terms = Terms(Year with { EndsOn = DayOf(end) });
 
-        Assert.Equal(expected, ContractStates.Of(terms, isCompleted: true, Today, 60));
-        Assert.Equal(ContractState.Draft, ContractStates.Of(terms, isCompleted: false, Today, 60));
+        Assert.Equal(expected, ContractStates.Of(terms, DocumentStatus.Signed, Today, 60));
+        Assert.Equal(expected, ContractStates.Of(terms, DocumentStatus.Approved, Today, 60));
+        Assert.Equal(ContractState.Draft, ContractStates.Of(terms, DocumentStatus.InSigning, Today, 60));
+        Assert.Equal(ContractState.Draft, ContractStates.Of(terms, DocumentStatus.Rejected, Today, 60));
+        Assert.Equal(ContractState.Annulled, ContractStates.Of(terms, DocumentStatus.Annulled, Today, 60));
     }
 
     [Theory]
@@ -53,7 +57,7 @@ public sealed class ContractTermsTests
         var terms = Terms(Prolonged(end, 12, 30));
 
         Assert.Equal(DayOf(end)!.Value.AddDays(-30), terms.NoticeOn);
-        Assert.Equal(expected, ContractStates.Of(terms, isCompleted: true, Today, 60));
+        Assert.Equal(expected, ContractStates.Of(terms, DocumentStatus.Signed, Today, 60));
     }
 
     [Theory]
@@ -83,7 +87,7 @@ public sealed class ContractTermsTests
         var terms = Terms(Prolonged("2026-10-20", 12, 30));
         terms.Close(ContractClosure.Terminated, Today, "Порушення строків", Guid.NewGuid(), Today, Now);
 
-        Assert.Equal(ContractState.Terminated, ContractStates.Of(terms, isCompleted: true, Today, 60));
+        Assert.Equal(ContractState.Terminated, ContractStates.Of(terms, DocumentStatus.Signed, Today, 60));
         Assert.Empty(terms.RollOver(Today, Now));
         Assert.Throws<DomainException>(() => terms.Change(Year, Now, null, null));
         Assert.Throws<DomainException>(() => terms.Close(ContractClosure.Completed, Today, null, Guid.NewGuid(), Today, Now));
@@ -100,7 +104,7 @@ public sealed class ContractTermsTests
         Assert.Null(terms.Closure);
 
         terms.Close(ContractClosure.Completed, Today, null, Guid.NewGuid(), Today, Now);
-        Assert.Equal(ContractState.Completed, ContractStates.Of(terms, isCompleted: true, Today, 60));
+        Assert.Equal(ContractState.Completed, ContractStates.Of(terms, DocumentStatus.Signed, Today, 60));
     }
 
     [Fact]

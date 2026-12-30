@@ -216,18 +216,9 @@ internal sealed class ContractRegister(
             r.Terms.EndsOn,
             r.Terms.Prolongation,
             r.Terms.NoticeOn,
-            contracts.StateOf(r.Terms, IsCompleted(r.Status, r.ArchivedFrom)),
+            contracts.StateOf(r.Terms, r.ArchivedFrom ?? r.Status),
             ContractDisagreements.Of([.. linked[r.Terms.DocumentId]]).State,
             r.Terms.ResponsibleId is { } responsible ? new UserRefDto(responsible, r.ResponsibleName!, r.PhotoId) : null,
             r.Unit));
     }
-
-    /// <summary>
-    /// Whether a document is signed or approved, the archived one too.
-    /// </summary>
-    /// <param name="status">Its status.</param>
-    /// <param name="archivedFrom">The status it had before the archive.</param>
-    /// <returns>Whether it is.</returns>
-    private static bool IsCompleted(DocumentStatus status, DocumentStatus? archivedFrom)
-        => (archivedFrom ?? status) is DocumentStatus.Signed or DocumentStatus.Approved;
 }

@@ -15,8 +15,9 @@ namespace ODC.Modules.Documents.Documents.Contracts.Services;
 
 /// <summary>
 /// Keeps the terms of the contracts of one organization going (scoped; <c>DeadlineReminderService</c> runs it): prolongs those
-/// that go on by themselves, and reminds of the others — some days before the end (<see cref="ContractOptions.RemindDays"/>)
-/// and once it has passed — and of the last day to refuse a prolongation. Every reminder is sent once: its mark
+/// that go on by themselves, and reminds of the others some days before the end (<see cref="ContractOptions.RemindDays"/>)
+/// and once it has passed. Of the last day to refuse a prolongation it reminds as many days ahead, on that day, and later too
+/// when no round ran on it, as long as the contract has not gone on (review R9-E03). Every reminder is sent once: its mark
 /// (<see cref="ContractNotice"/>) and its event are one save.
 /// </summary>
 /// <param name="db">The organization's database.</param>
@@ -61,10 +62,12 @@ internal sealed class ContractReminders(OrganizationDbContext db, IAuditLogger a
             var last = today.AddDays(days);
             var ending = InForce().Where(t => t.Prolongation == ContractProlongation.None && t.EndsOn >= first && t.EndsOn <= last);
             reminded += await RemindAsync(ending, ContractNoticeKind.Expiring, days, cancellationToken);
+            var ahead = InForce().Where(t => t.Prolongation == ContractProlongation.Automatic && t.NoticeOn > today && t.NoticeOn >= first && t.NoticeOn <= last);
+            reminded += await RemindAsync(ahead, ContractNoticeKind.NoticeDeadline, days, cancellationToken);
             from = last.AddDays(1);
         }
 
-        var refusable = InForce().Where(t => t.Prolongation == ContractProlongation.Automatic && t.NoticeOn == today);
+        var refusable = InForce().Where(t => t.Prolongation == ContractProlongation.Automatic && t.NoticeOn <= today && t.EndsOn >= today);
         reminded += await RemindAsync(refusable, ContractNoticeKind.NoticeDeadline, 0, cancellationToken);
 
         var earliest = today.AddDays(-LateDays);

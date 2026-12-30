@@ -2504,10 +2504,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `AppealReader` decides who reads what: `appeals.view` shows the applicant only of appeals its unit answers, the executor and an absent
   one's substitute read theirs whole, a guest and an API key nothing; `isMine` narrows the register to what one carries out, and
   `AppealDuties` tells the menu of it (`duties` of the auth context) where no permission does; **names travel only in bodies, and no notification names the
-  applicant**. The answer is a document of the organization (`AnswersOfAppeals` settles the appeal once it is signed); scans enter as
+  applicant**. The answer is a document of the organization (`AnswersOfAppeals` settles the appeal once it is signed or approved,
+  never when it is refused; an annulled, imported or older one is no answer); scans enter as
   incoming documents (20 at most). Four journals of their own (`IsForAppeals`, hidden from every other query of the
   journals by a query filter). A change carries `revision` (409 `concurrency`). The applicant is
-  erased by hand (step-up) or by `AppealRetentionService` `Documents:Appeals:RetentionYears` (5) after closing: the subject and the
+  erased by hand (step-up) or by `AppealRetentionService` `Documents:Appeals:RetentionYears` (5) after closing, never while a legal hold covers a document of theirs: the subject and the
   linked documents stay. Codes `appeal_executor`, `appeal_topic_taken`, `appeal_topic_in_use`, `appeal_topic_limit`,
   `non_working_day_taken`; audited as `appeals.*`.
   - **Returned, set aside, extended** (the check against the acts: `docs/reviews/2026-12-26-appeals-legal-check.md`): an appeal,
@@ -2542,8 +2543,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   not confirm.
 - **Contracts and counterparties** (`Documents/Contracts`, `Counterparties`): the terms are a card of a main document whose type
   `IsContract`; whoever sees the document sees them, a guest or a reader of the version sent does not. They are information, the
-  signed file decides; nothing is taken from a supplement by itself. 409 `contract_changed` (`shownChangedAt`), `contract_closed`;
-  reminders by `Documents:Contracts:RemindDays` (60, 30, 7). A counterparty is a record, not an account: at most 10 per
+  signed file decides; nothing is taken from a supplement by itself, and without `documents.manage` one counts only when every
+  party of the contract completed it too (`ContractParties`). 409 `contract_changed` (`shownChangedAt`), `contract_closed`;
+  reminders by `Documents:Contracts:RemindDays` (60, 30, 7) of the end and of the last day to refuse a prolongation, on that day and
+  after a missed one too; whoever manages the documents gets them once the author and the responsible person are gone. A counterparty is a record, not an account: at most 10 per
   document, a part of `SentVersion`, never shown to a guest, its taxpayer number whole only for `counterparties.manage`; one in use is
   made inactive (409 `counterparty_in_use`).
   - **Disagreements** (`ContractDisagreements`): a protocol is an ordinary document linked as `DisagreementsTo` or `SettlementTo`.

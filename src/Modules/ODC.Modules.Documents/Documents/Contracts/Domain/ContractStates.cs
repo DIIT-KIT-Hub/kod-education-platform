@@ -14,11 +14,11 @@ public static class ContractStates
     /// The state of a contract.
     /// </summary>
     /// <param name="terms">The card.</param>
-    /// <param name="isCompleted">Whether its document is signed or approved (<see cref="Document.IsCompleted"/>).</param>
+    /// <param name="status">The status of its document, before the archive when it lies there.</param>
     /// <param name="today">The current Kyiv day.</param>
     /// <param name="soonDays">How many days ahead the end counts as close.</param>
     /// <returns>The state.</returns>
-    public static ContractState Of(ContractTerms terms, bool isCompleted, DateOnly today, int soonDays)
+    public static ContractState Of(ContractTerms terms, DocumentStatus status, DateOnly today, int soonDays)
     {
         ArgumentNullException.ThrowIfNull(terms);
         if (terms.Closure is { } closure)
@@ -26,7 +26,12 @@ public static class ContractStates
             return closure == ContractClosure.Terminated ? ContractState.Terminated : ContractState.Completed;
         }
 
-        if (!isCompleted)
+        if (status == DocumentStatus.Annulled)
+        {
+            return ContractState.Annulled;
+        }
+
+        if (status is not (DocumentStatus.Signed or DocumentStatus.Approved))
         {
             return ContractState.Draft;
         }
@@ -62,8 +67,10 @@ public static class ContractStates
         {
             ContractState.Terminated => contracts.Where(static t => t.Closure == ContractClosure.Terminated),
             ContractState.Completed => contracts.Where(static t => t.Closure == ContractClosure.Completed),
+            ContractState.Annulled => contracts.Where(static t => t.Closure == null && t.Document!.AnnulledAt != null),
             ContractState.Draft => contracts.Where(static t => t.Closure == null
-                && t.Document!.Status != DocumentStatus.Signed
+                && t.Document!.AnnulledAt == null
+                && t.Document.Status != DocumentStatus.Signed
                 && t.Document.Status != DocumentStatus.Approved
                 && (t.Document.ArchivedFrom == null || (t.Document.ArchivedFrom != DocumentStatus.Signed && t.Document.ArchivedFrom != DocumentStatus.Approved))),
             ContractState.Expired => InForce(contracts).Where(t => t.Prolongation == ContractProlongation.None && t.EndsOn < today),
@@ -76,12 +83,12 @@ public static class ContractStates
 
     /// <summary>
     /// Sorts contracts by their state in the order of a contract's life: a draft, in force, ending soon, expired, terminated,
-    /// completed.
+    /// completed, annulled.
     /// </summary>
     /// <param name="contracts">The cards.</param>
     /// <param name="today">The current Kyiv day.</param>
     /// <param name="soonDays">How many days ahead the end counts as close.</param>
-    /// <param name="descending">Whether the completed ones come first.</param>
+    /// <param name="descending">Whether the annulled ones come first.</param>
     /// <returns>The sorted query.</returns>
     public static IOrderedQueryable<ContractTerms> InOrder(IQueryable<ContractTerms> contracts, DateOnly today, int soonDays, bool descending)
     {
@@ -95,11 +102,13 @@ public static class ContractStates
                 ? 5
                 : t.Closure == ContractClosure.Terminated
                     ? 4
-                    : t.Document!.Status != DocumentStatus.Signed && t.Document.Status != DocumentStatus.Approved && (t.Document.ArchivedFrom == null || (t.Document.ArchivedFrom != DocumentStatus.Signed && t.Document.ArchivedFrom != DocumentStatus.Approved))
-                        ? 0
-                        : t.Prolongation == ContractProlongation.Automatic
-                            ? (t.NoticeOn >= today && t.NoticeOn <= horizon ? 2 : 1)
-                            : t.EndsOn < today ? 3 : t.EndsOn <= horizon ? 2 : 1;
+                    : t.Document!.AnnulledAt != null
+                        ? 6
+                        : t.Document.Status != DocumentStatus.Signed && t.Document.Status != DocumentStatus.Approved && (t.Document.ArchivedFrom == null || (t.Document.ArchivedFrom != DocumentStatus.Signed && t.Document.ArchivedFrom != DocumentStatus.Approved))
+                            ? 0
+                            : t.Prolongation == ContractProlongation.Automatic
+                                ? (t.NoticeOn >= today && t.NoticeOn <= horizon ? 2 : 1)
+                                : t.EndsOn < today ? 3 : t.EndsOn <= horizon ? 2 : 1;
         return descending ? contracts.OrderByDescending(place) : contracts.OrderBy(place);
     }
 

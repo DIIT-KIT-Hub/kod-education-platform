@@ -66,16 +66,22 @@ public sealed class ContractReminderTests(PostgresDatabase database) : ContractT
     }
 
     [Fact]
-    public async Task A_contract_that_prolongs_itself_is_reminded_of_on_the_last_day_to_refuse_and_goes_on()
+    public async Task A_contract_that_prolongs_itself_is_reminded_of_until_the_last_day_to_refuse_and_goes_on()
     {
+        // Ten days are left of the thirty: the mark of thirty days is the closest one reached.
         var id = await ContractAsync(Prolonged());
+        Assert.Equal(1, await RunAsync());
+        At(2026, 10, 23);
+        Assert.Equal(0, await RunAsync());
         At(2026, 10, 30);
+        Assert.Equal(1, await RunAsync());
         Assert.Equal(0, await RunAsync());
         At(2026, 10, 31);
         Assert.Equal(1, await RunAsync());
         Assert.Equal(0, await RunAsync());
         At(2026, 11, 30);
         Assert.Equal(0, await RunAsync());
+        Assert.Equal([(ContractNoticeKind.NoticeDeadline, 0), (ContractNoticeKind.NoticeDeadline, 7), (ContractNoticeKind.NoticeDeadline, 30)], await NoticesAsync());
 
         At(2026, 12, 1);
         Assert.Equal(0, await RunAsync());
@@ -87,6 +93,29 @@ public sealed class ContractReminderTests(PostgresDatabase database) : ContractT
         Assert.Null(change.ChangedBy);
         Assert.Equal(ContractField.EndsOn, Assert.Single(change.Fields).Field);
         Assert.Contains(AuditActions.ContractTermsChanged, World.Audit.Actions());
+    }
+
+    [Fact]
+    public async Task The_last_day_to_refuse_a_prolongation_is_reminded_of_ahead()
+    {
+        await ContractAsync(Prolonged());
+
+        // Review R9-E03: the last day to refuse is 31 October, a week before it is one of the marks of the guide.
+        At(2026, 10, 24);
+
+        Assert.Equal(1, await RunAsync());
+    }
+
+    [Fact]
+    public async Task A_missed_last_day_to_refuse_is_still_told_of_before_the_contract_goes_on()
+    {
+        await ContractAsync(Prolonged());
+
+        // Review R9-E03: nothing ran on 31 October, a maintenance or a stopped worker.
+        At(2026, 11, 2);
+
+        Assert.Equal(1, await RunAsync());
+        Assert.Equal(0, await RunAsync());
     }
 
     [Fact]
@@ -127,6 +156,25 @@ public sealed class ContractReminderTests(PostgresDatabase database) : ContractT
         Assert.Equal([NotificationKind.ContractExpired], await ToldAsync(World.ReaderA, id));
         await TerminateAsync(id);
         Assert.Empty(await ToldAsync(World.ReaderA, id));
+    }
+
+    [Fact]
+    public async Task A_contract_whose_keepers_left_is_told_of_to_whoever_manages_documents()
+    {
+        // Review R9-E10: with the author and the responsible person gone the reminder reached nobody.
+        var end = new DateOnly(2026, 11, 10);
+        var id = await ContractAsync(Terms with { EndsOn = end, ResponsibleId = World.ReaderA.Id });
+        List<Guid> gone = [World.AuthorA.Id, World.ReaderA.Id];
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.StaffPositions.Where(p => gone.Contains(p.UserId)).ExecuteDeleteAsync(Token);
+        }
+
+        await DeliverAsync(new ContractReminderDue(id, end, ContractReminder.Expiring));
+
+        Assert.Equal([NotificationKind.ContractExpiring], await ToldAsync(World.RegistrarA, id));
+        Assert.Empty(await ToldAsync(World.AuthorA, id));
+        Assert.Empty(await ToldAsync(World.SignerA, id));
     }
 
     /// <summary>

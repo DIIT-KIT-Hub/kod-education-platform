@@ -110,6 +110,7 @@ internal sealed class ExportContractsHandler(OrganizationDbContext db, ContractR
         ContractState.Expiring => Texts.In("contract-state", "Спливає"),
         ContractState.Expired => Texts.In("contract-state", "Строк минув"),
         ContractState.Terminated => Texts.In("contract-state", "Розірвано"),
+        ContractState.Annulled => Texts.In("contract-state", "Анульовано"),
         _ => Texts.In("contract-state", "Виконано"),
     };
 

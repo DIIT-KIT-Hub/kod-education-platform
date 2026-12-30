@@ -8,7 +8,7 @@ public enum ContractNoticeKind
     /// <summary>The term ends in some days.</summary>
     Expiring = 0,
 
-    /// <summary>It is the last day to refuse the automatic prolongation.</summary>
+    /// <summary>The last day to refuse the automatic prolongation comes in some days, or it is today or was missed.</summary>
     NoticeDeadline = 1,
 
     /// <summary>The term is over.</summary>

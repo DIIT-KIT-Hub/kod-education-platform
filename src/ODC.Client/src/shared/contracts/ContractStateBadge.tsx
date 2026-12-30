@@ -11,6 +11,7 @@ const tones: Record<ContractState, BadgeTone> = {
     Expired: "danger",
     Terminated: "outline",
     Completed: "neutral",
+    Annulled: "outline",
 };
 
 /**

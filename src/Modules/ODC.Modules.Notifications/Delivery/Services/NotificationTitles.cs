@@ -52,7 +52,7 @@ internal static class NotificationTitles
         NotificationKind.ResolutionDueMoved => Texts.T("Строк доручення змінено"),
         NotificationKind.DocumentToSeal => Texts.T("Документ очікує на печатку організації"),
         NotificationKind.ContractExpiring => Texts.T("Договір скоро спливає"),
-        NotificationKind.ContractNoticeDeadline => Texts.T("Останній день, щоб повідомити про непродовження договору"),
+        NotificationKind.ContractNoticeDeadline => Texts.T("Договір продовжиться автоматично, якщо не повідомити про непродовження"),
         NotificationKind.ContractExpired => Texts.T("Строк дії договору минув"),
         NotificationKind.DocumentAnnulled => Texts.T("Документ анульовано"),
         NotificationKind.AppealAssigned => Texts.T("Вам передали звернення громадянина"),

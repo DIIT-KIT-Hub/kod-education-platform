@@ -73,7 +73,7 @@ internal sealed class GetContractHandler(
         var isKeeper = reading.IsWhole || rights.CanEdit || (terms?.ResponsibleId is { } responsible && responsible == currentUser.Id);
         return new ContractDto(
             terms is null ? null : Describe(terms, isKeeper),
-            terms is null ? null : contracts.StateOf(terms, document.IsCompleted),
+            terms is null ? null : contracts.StateOf(terms, document.ArchivedFrom ?? document.Status),
             terms?.ChangedAt,
             terms is { Closure: { } closure, ClosedOn: { } day, ClosedAt: { } moment }
                 ? new ContractClosingDto(closure, day, isKeeper ? terms.CloseReason : null, terms.ClosedBy?.FullName, moment)

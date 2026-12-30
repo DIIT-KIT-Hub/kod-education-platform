@@ -22,4 +22,7 @@ public enum ContractState
 
     /// <summary>It was carried out.</summary>
     Completed = 5,
+
+    /// <summary>The parties annulled its document, and nobody had closed it before.</summary>
+    Annulled = 6,
 }

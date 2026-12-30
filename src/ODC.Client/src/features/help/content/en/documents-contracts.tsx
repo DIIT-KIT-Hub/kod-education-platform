@@ -61,6 +61,10 @@ export function Content() {
                     <th scope="row">Terminated, Completed</th>
                     <td>Whoever manages the document marked the contract so</td>
                 </tr>
+                <tr>
+                    <th scope="row">Annulled</th>
+                    <td>The parties annulled the document of the contract</td>
+                </tr>
             </Table>
             <p>
                 The <Ui>Export</Ui> button saves what the filters leave to a file.
@@ -73,7 +77,8 @@ export function Content() {
                     <Ui>Supplementary agreement to</Ui>. For acts there is the link <Ui>Act of acceptance for</Ui>.
                 </li>
                 <li>
-                    Once the agreement is completed, its author or the person responsible sees the button <Ui>Update contract terms</Ui>.
+                    Once the same parties as those of the contract complete the agreement, its author or the person responsible sees the
+                    button <Ui>Update contract terms</Ui>. Whoever manages the document sees it for every completed agreement.
                 </li>
                 <li>Enter the new amount, end date or other terms and save. The contract card shows which agreement they are based on.</li>
             </Steps>
@@ -109,8 +114,10 @@ export function Content() {
             <h2>Reminders</h2>
             <p>
                 The person responsible and the author are notified in advance: usually 60, 30 and 7 days before the contract ends or before
-                the last day to give notice of non-renewal. A contract that renews itself gets a new end date after its last day, and the
-                changes of terms show it. If disagreements are unsettled, the reminder says so to those who can see the protocol.
+                the last day to give notice of non-renewal, and once more on that day. A contract that renews itself gets a new end date
+                after its last day, and the changes of terms show it. If disagreements are unsettled, the reminder says so to those who can
+                see the protocol. When neither the person responsible nor the author works in the organization any more, whoever manages its
+                documents is notified.
             </p>
 
             <h2>Mark a contract as completed or terminated</h2>

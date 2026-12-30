@@ -5,6 +5,7 @@
   "contract-state|Строк минув": "Expired",
   "contract-state|Розірвано": "Terminated",
   "contract-state|Виконано": "Completed",
+  "contract-state|Анульовано": "Annulled",
   "Автоматично": "Automatically",
   "Без продовження": "Not prolonged",
   "Безстроково": "Indefinite",
@@ -45,6 +46,6 @@
   "Дата розірвання": "Termination date",
   "Час зміни умов": "Time the terms were changed",
   "Договір скоро спливає": "A contract ends soon",
-  "Останній день, щоб повідомити про непродовження договору": "Last day to refuse the prolongation of a contract",
+  "Договір продовжиться автоматично, якщо не повідомити про непродовження": "A contract will be prolonged automatically unless you refuse in time",
   "Строк дії договору минув": "The term of a contract is over"
 }
