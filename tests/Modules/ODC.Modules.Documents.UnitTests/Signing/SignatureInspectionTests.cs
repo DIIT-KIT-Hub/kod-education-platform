@@ -155,6 +155,19 @@ public sealed class SignatureInspectionTests : IDisposable
         Assert.Equal("signature_container", (await InspectAsync(commented, name: "contract.asics")).Error?.Code);
     }
 
+    [Theory]
+    [InlineData("mimetype=application/vnd.etsi.asic-s+zip", null)]
+    [InlineData("mimetype=application/vnd.etsi.asic-e+zip", "signature_container")]
+    [InlineData("mimetype=application/vnd.etsi.asic-s+zip!", "signature_container")]
+    public async Task A_container_may_name_its_own_media_type_in_its_comment_r3_e04(string comment, string? code)
+    {
+        using var signer = Signer(Now.AddYears(-1), Now.AddYears(1));
+        var container = SignedElsewhere.Asic("contract.txt", Content, SignedElsewhere.Cades(Content, detached: true, signer));
+        byte[] commented = [.. container[..^2], (byte)comment.Length, 0, .. Encoding.ASCII.GetBytes(comment)];
+
+        Assert.Equal(code, (await InspectAsync(commented, name: "contract.asics")).Error?.Code);
+    }
+
     [Fact]
     public async Task A_signed_pdf_shows_all_its_signatures()
     {

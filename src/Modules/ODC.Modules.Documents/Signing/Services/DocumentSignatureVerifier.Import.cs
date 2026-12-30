@@ -149,9 +149,11 @@ internal sealed partial class DocumentSignatureVerifier
             return NoSignatures();
         }
 
-        // The file is those entries and nothing else, as for a signature made here (review R3-D03).
+        // The file is those entries and nothing else, as for a signature made here (review R3-D03), but the comment other programs
+        // write: the container's own media type (ETSI EN 319 162-1, 4.4.3.1 and 4.4.4.1).
         var format = FormatOf(entries);
-        if (!SafeZip.HoldsNothingElse(container.Content) || !AsicEntries.AreSound(entries, format) || data.Count == 0 || (format == SignatureFormat.AsicS && data.Count != 1))
+        var comment = Encoding.ASCII.GetBytes($"{AsicMediaType}={AsicEntries.ContainerTypeOf(format)}");
+        if (!SafeZip.HoldsNothingElse(container.Content, comment) || !AsicEntries.AreSound(entries, format) || data.Count == 0 || (format == SignatureFormat.AsicS && data.Count != 1))
         {
             return ForeignContainer();
         }

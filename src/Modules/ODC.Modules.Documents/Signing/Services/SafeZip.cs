@@ -63,6 +63,21 @@ internal static class SafeZip
     private const int SizesLength = 12;
 
     /// <summary>
+    /// The length of the identifier and the size before each block of an entry's extra field.
+    /// </summary>
+    private const int ExtraHeaderLength = 4;
+
+    /// <summary>
+    /// The block of an extra field that gives an entry another name (Info-ZIP Unicode Path).
+    /// </summary>
+    private const int UnicodePath = 0x7075;
+
+    /// <summary>
+    /// The block of an extra field that gives an entry a comment (Info-ZIP Unicode Comment).
+    /// </summary>
+    private const int UnicodeComment = 0x6375;
+
+    /// <summary>
     /// The flag of an entry whose checksum and sizes follow its data (a data descriptor).
     /// </summary>
     private const int DescriptorFlag = 0x0008;
@@ -76,26 +91,29 @@ internal static class SafeZip
     /// after another from its first byte — each a header that repeats the directory's name, method, flags, checksum and
     /// sizes (in a data descriptor where the entry has one), then its data —, then the directory with exactly those
     /// entries, then the end record as the last bytes. An archive in several parts or of the ZIP64 form is none of the
-    /// cabinet's. The extra fields of an entry are not read: no program shows them as a file.
+    /// cabinet's. The extra field of an entry gives it no other name and no comment (review R3-E03): unzip and Python show the
+    /// name found there instead of the one the cabinet shows. Its other blocks (times, owners) are not read.
     /// </summary>
     /// <param name="container">The ZIP bytes.</param>
+    /// <param name="comment">The one comment the archive may have (none by default); it may also have none.</param>
     /// <returns>Whether it is.</returns>
-    public static bool HoldsNothingElse(ReadOnlyMemory<byte> container)
+    public static bool HoldsNothingElse(ReadOnlyMemory<byte> container, ReadOnlySpan<byte> comment = default)
     {
         var zip = container.Span;
-        var end = zip.Length - EndLength;
+        var commented = zip.EndsWith(comment) ? comment.Length : 0;
+        var end = zip.Length - EndLength - commented;
         if (end < 0 || BinaryPrimitives.ReadUInt32LittleEndian(zip[end..]) != EndSignature)
         {
             return false;
         }
 
-        // One part, every entry counted in it, no comment: the end record is the last bytes of the file.
+        // One part, every entry counted in it, no comment but the one allowed: the end record is the last bytes of the file.
         var tail = zip[end..];
         int count = BinaryPrimitives.ReadUInt16LittleEndian(tail[10..]);
         long size = BinaryPrimitives.ReadUInt32LittleEndian(tail[12..]);
         long start = BinaryPrimitives.ReadUInt32LittleEndian(tail[16..]);
         if (BinaryPrimitives.ReadUInt16LittleEndian(tail[4..]) != 0 || BinaryPrimitives.ReadUInt16LittleEndian(tail[6..]) != 0
-            || BinaryPrimitives.ReadUInt16LittleEndian(tail[8..]) != count || BinaryPrimitives.ReadUInt16LittleEndian(tail[20..]) != 0
+            || BinaryPrimitives.ReadUInt16LittleEndian(tail[8..]) != count || BinaryPrimitives.ReadUInt16LittleEndian(tail[20..]) != commented
             || count > MaxEntries || start + size != end)
         {
             return false;
@@ -116,7 +134,8 @@ internal static class SafeZip
             int extraLength = BinaryPrimitives.ReadUInt16LittleEndian(record[30..]);
             if (BinaryPrimitives.ReadUInt16LittleEndian(record[32..]) != 0 || BinaryPrimitives.ReadUInt16LittleEndian(record[34..]) != 0
                 || nameLength == 0 || end - at - CentralLength < nameLength + extraLength
-                || zip[at + CentralLength + nameLength - 1] == (byte)'/')
+                || zip[at + CentralLength + nameLength - 1] == (byte)'/'
+                || Renames(zip.Slice(at + CentralLength + nameLength, extraLength)))
             {
                 return false;
             }
@@ -204,8 +223,30 @@ internal static class SafeZip
     }
 
     /// <summary>
+    /// Tells whether the extra field of an entry gives it another name or a comment.
+    /// </summary>
+    /// <param name="extra">The extra field: blocks of an identifier, a size and the data.</param>
+    /// <returns>Whether it does.</returns>
+    private static bool Renames(ReadOnlySpan<byte> extra)
+    {
+        while (extra.Length >= ExtraHeaderLength)
+        {
+            if (BinaryPrimitives.ReadUInt16LittleEndian(extra) is UnicodePath or UnicodeComment)
+            {
+                return true;
+            }
+
+            // A block that says it is longer than the field ends the reading, as it does in every program.
+            var block = ExtraHeaderLength + BinaryPrimitives.ReadUInt16LittleEndian(extra[2..]);
+            extra = extra[Math.Min(block, extra.Length)..];
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Where an entry ends in the file, when it stands there as its record of the central directory describes it: a
-    /// header with the same name, method and flags, then data of the size the directory gives, then — where the flags
+    /// header with the same name, method and flags and no other name in its extra field, then data of the size the directory gives, then — where the flags
     /// say so — a data descriptor; the checksum and the sizes of the directory stand in the descriptor, else in the
     /// header.
     /// </summary>
@@ -231,7 +272,8 @@ internal static class SafeZip
             || BinaryPrimitives.ReadUInt16LittleEndian(header[8..]) != BinaryPrimitives.ReadUInt16LittleEndian(record[10..])
             || nameLength != BinaryPrimitives.ReadUInt16LittleEndian(record[28..])
             || after > directory
-            || !zip.Slice((int)local + LocalLength, nameLength).SequenceEqual(zip.Slice(central + CentralLength, nameLength)))
+            || !zip.Slice((int)local + LocalLength, nameLength).SequenceEqual(zip.Slice(central + CentralLength, nameLength))
+            || Renames(zip[((int)local + LocalLength + nameLength)..(int)data]))
         {
             return null;
         }

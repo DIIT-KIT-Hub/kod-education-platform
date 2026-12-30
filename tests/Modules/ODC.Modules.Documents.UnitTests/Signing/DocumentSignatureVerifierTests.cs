@@ -987,6 +987,22 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         Assert.False(SafeZip.HoldsNothingElse(BeforeDirectory(plain, Garbage)));
     }
 
+    [Theory]
+    [InlineData(0x7075, true)]
+    [InlineData(0x7075, false)]
+    [InlineData(0x6375, true)]
+    public void A_container_whose_extra_field_names_another_file_is_refused_r3_e03(int kind, bool inDirectory)
+    {
+        var zip = Asic(("mimetype", "application/vnd.etsi.asic-s+zip"u8.ToArray()), ("META-INF/signature.p7s", Cades(Document, _signer)), ("order.txt", Document));
+        Assert.Null(Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, zip))));
+
+        // Info-ZIP Unicode Path (0x7075): unzip shows "cancelled.txt". Other blocks (here the time, 0x5455) change nothing.
+        Assert.Null(Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, WithExtra(zip, "order.txt", [0x55, 0x54, 1, 0, 0], inDirectory)))));
+        byte[] shown = [1, .. BitConverter.GetBytes(Crc32("order.txt"u8)), .. "cancelled.txt"u8];
+        byte[] block = [0x55, 0x54, 1, 0, 0, (byte)kind, (byte)(kind >> 8), (byte)shown.Length, 0, .. shown];
+        Assert.Equal("signature_container", Code(Verifier().Verify(Evidence(SignatureFormat.AsicS, WithExtra(zip, "order.txt", block, inDirectory)))));
+    }
+
     [Fact]
     public void An_asic_s_container_carries_nothing_its_signature_does_not_cover()
     {
@@ -1274,6 +1290,56 @@ public sealed class DocumentSignatureVerifierTests : IDisposable
         byte[] changed = [.. zip[..start], .. bytes, .. zip[start..]];
         BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(changed.Length - 6), start + bytes.Length);
         return changed;
+    }
+
+    /// <summary>
+    /// Gives the last entry of a ZIP file an extra field, in its record of the directory or in the header before its data.
+    /// </summary>
+    /// <param name="zip">The ZIP bytes, without extra fields.</param>
+    /// <param name="name">The name of the last entry.</param>
+    /// <param name="extra">The extra field.</param>
+    /// <param name="inDirectory">Whether the directory's record gets it.</param>
+    /// <returns>The changed ZIP bytes.</returns>
+    private static byte[] WithExtra(byte[] zip, string name, byte[] extra, bool inDirectory)
+    {
+        var text = Encoding.UTF8.GetBytes(name);
+        var start = DirectoryOf(zip);
+        var end = zip.Length - 22;
+        var record = end - 46 - text.Length;
+        var header = BinaryPrimitives.ReadInt32LittleEndian(zip.AsSpan(record + 42));
+        byte[] changed = [.. zip];
+        BinaryPrimitives.WriteUInt16LittleEndian(changed.AsSpan(inDirectory ? record + 30 : header + 28), (ushort)extra.Length);
+        if (inDirectory)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(end + 12), end - start + extra.Length);
+        }
+        else
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(changed.AsSpan(end + 16), start + extra.Length);
+        }
+
+        var place = inDirectory ? end : header + 30 + text.Length;
+        return [.. changed[..place], .. extra, .. changed[place..]];
+    }
+
+    /// <summary>
+    /// The CRC-32 of bytes, as ZIP writes it.
+    /// </summary>
+    /// <param name="bytes">The bytes.</param>
+    /// <returns>The checksum.</returns>
+    private static uint Crc32(ReadOnlySpan<byte> bytes)
+    {
+        var crc = uint.MaxValue;
+        foreach (var value in bytes)
+        {
+            crc ^= value;
+            for (var bit = 0; bit < 8; bit++)
+            {
+                crc = (crc >> 1) ^ ((crc & 1) * 0xEDB88320);
+            }
+        }
+
+        return ~crc;
     }
 
     /// <summary>

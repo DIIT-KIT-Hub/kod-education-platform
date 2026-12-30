@@ -2292,7 +2292,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   file is read, holds signatures only and ends with them, every manifest belongs to a signature and names the data files
   exactly, `META-INF/manifest.xml` gives media types only, else 400 `signature_container` (an unreadable or incomplete
   manifest: `signature_unreadable`; review R3-C02); the ZIP file is nothing but the entries its directory lists
-  (`SafeZip.HoldsNothingElse`: no hidden entry, other local name, comment, folder or spare byte) and a XAdES signature in
+  (`SafeZip.HoldsNothingElse`: no hidden entry, other name in the local header or an extra field, comment — an imported one may name
+  its own media type there —, folder or spare byte) and a XAdES signature in
   it holds no `ds:Object` its references do not cover (`XadesSignature.CoversItsObjects`; review R3-D03), else 400
   `signature_container`; a manifest names an entry as it is or percent-encoded (`AsicReference.Entry`, review R3-D01); keys and
   digests by `SignatureAlgorithms` (SIG-08); one signature per person under way (policy `document-signatures`) and a

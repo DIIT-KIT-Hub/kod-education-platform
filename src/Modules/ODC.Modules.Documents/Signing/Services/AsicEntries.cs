@@ -73,13 +73,21 @@ internal static partial class AsicEntries
     public static bool AreSound(IReadOnlyDictionary<string, byte[]> entries, SignatureFormat format)
     {
         ArgumentNullException.ThrowIfNull(entries);
-        var type = format == SignatureFormat.AsicS ? "application/vnd.etsi.asic-s+zip" : "application/vnd.etsi.asic-e+zip";
+        var type = ContainerTypeOf(format);
         return entries.All(e => IsMeta(e.Key)
             ? e.Key == MediaType
                 ? Encoding.UTF8.GetString(e.Value) == type
                 : IsKnown(e.Key, format)
             : IsDataName(e.Key));
     }
+
+    /// <summary>
+    /// The media type of a container.
+    /// </summary>
+    /// <param name="format">Its format.</param>
+    /// <returns>The type.</returns>
+    public static string ContainerTypeOf(SignatureFormat format)
+        => format == SignatureFormat.AsicS ? "application/vnd.etsi.asic-s+zip" : "application/vnd.etsi.asic-e+zip";
 
     /// <summary>
     /// Whether an entry of the metadata folder is one of the format's.
