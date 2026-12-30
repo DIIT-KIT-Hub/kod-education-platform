@@ -17,15 +17,15 @@ namespace ODC.Processing.Core.Images;
 public sealed class ImageEncoder : IDisposable
 {
     /// <summary>
-    /// The largest JPEG or WebP (pixels): both are decoded with shrink-on-load, so a large photo costs little more than
-    /// the rendition it becomes. 64 million takes the whole frame of a phone's 50-megapixel sensor (8192 × 6144 is
+    /// The largest JPEG or WebP (pixels) that is decoded with shrink-on-load (<see cref="ShrinkOnLoad"/>), so a large photo
+    /// costs little more than the rendition it becomes. 64 million takes the whole frame of a phone's 50-megapixel sensor (8192 × 6144 is
     /// 50 331 648 pixels, which a limit of 50 million refused: review R4-D04) and of a 61-megapixel camera.
     /// </summary>
     private const long MaxShrinkablePixels = 64_000_000;
 
     /// <summary>
-    /// The largest image of the other formats (PNG, GIF, HEIF/AVIF, pixels): they are decoded in full before resizing,
-    /// so their size is what the server pays for (a guard against decompression bombs as well).
+    /// The largest other image (PNG, GIF, HEIF/AVIF, a progressive JPEG, a lossless or animated WebP; pixels): they are
+    /// decoded in full before resizing, so their size is what the server pays for (a guard against decompression bombs as well).
     /// </summary>
     private const long MaxDecodedPixels = 25_000_000;
 
@@ -44,10 +44,6 @@ public sealed class ImageEncoder : IDisposable
     /// </summary>
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(20);
 
-    /// <summary>
-    /// The loaders that decode with shrink-on-load.
-    /// </summary>
-    private static readonly FrozenSet<string> ShrinkableLoaders = FrozenSet.Create(StringComparer.Ordinal, "VipsForeignLoadJpegBuffer", "VipsForeignLoadWebpBuffer");
 
     /// <summary>
     /// The libvips loader classes of the accepted formats (<see cref="Image.FindLoadBuffer(byte[])"/> returns class names);
@@ -164,7 +160,13 @@ public sealed class ImageEncoder : IDisposable
 
         // Too many pixels is not "no image": the person can shrink it, and nobody may keep it as it is (review R3-C05).
         using var header = Image.NewFromBuffer(data, access: Enums.Access.Sequential);
-        return (long)header.Width * header.Height > (ShrinkableLoaders.Contains(loader) ? MaxShrinkablePixels : MaxDecodedPixels) ? ImageVerdict.TooManyPixels : null;
+        var isShrunk = loader switch
+        {
+            "VipsForeignLoadJpegBuffer" => ShrinkOnLoad.AppliesToJpeg(data),
+            "VipsForeignLoadWebpBuffer" => ShrinkOnLoad.AppliesToWebp(data),
+            _ => false,
+        };
+        return (long)header.Width * header.Height > (isShrunk ? MaxShrinkablePixels : MaxDecodedPixels) ? ImageVerdict.TooManyPixels : null;
     }
 
     /// <summary>

@@ -55,7 +55,10 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Photo size in pixels</th>
-                    <td>JPEG and WebP up to 64 million pixels, PNG and AVIF up to 25 million</td>
+                    <td>
+                        JPEG and WebP up to 64 million pixels; PNG, AVIF, progressive JPEG and lossless WebP up to 25
+                        million
+                    </td>
                 </tr>
             </Table>
             <p>

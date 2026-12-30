@@ -1630,7 +1630,7 @@ when it was never activated, else the notice of the reset with its button; its w
 
 - **Images** (`MediaFile`): every upload goes through `MediaLibrary` → `IImageProcessor` (`VipsImageProcessor`: loader
   allow-list, EXIF orientation, sRGB, metadata stripped, AVIF with quality/size lowered until the main rendition fits
-  its budget — news 1600 px / 100 KB, avatars 320 px square; at most 64 MP for JPEG/WebP (shrink-on-load; the whole frame of a 50-megapixel phone camera, review R4-D04) and 25 MP
+  its budget — news 1600 px / 100 KB, avatars 320 px square; at most 64 MP for JPEG/WebP that shrink on load (the whole frame of a 50-megapixel phone camera, review R4-D04; not a progressive JPEG nor a lossless or animated WebP: `ShrinkOnLoad`) and 25 MP
   for the formats decoded in full, at most 8 encodings, a 20 s deadline between the steps, its own queue for profile
   photos; a full queue answers 503 `image_busy`, a missed deadline 400 `image_too_complex`; `FairImageProcessor` in front
   of it gives one person at most half the shared slots (one profile photo) and a short line of their own — `ImageFairness`,

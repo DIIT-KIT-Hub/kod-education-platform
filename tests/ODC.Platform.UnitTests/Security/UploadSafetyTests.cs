@@ -73,6 +73,45 @@ public sealed class UploadSafetyTests
     }
 
     [Fact]
+    public void A_photo_its_decoder_keeps_whole_has_the_lower_limit_r8_e03()
+    {
+        // 6000 × 5000 is 30 million pixels, over the 25 million of what is decoded in full; in colour, since a grey JPEG has one component.
+        using var black = Image.Black(6000, 5000, bands: 3);
+        using var large = black.Copy(interpretation: Enums.Interpretation.Srgb);
+        using var small = large.ExtractArea(0, 0, 4000, 3000);
+
+        Assert.Null(ImageEncoder.RefusalOf(large.JpegsaveBuffer()));
+        Assert.Null(ImageEncoder.RefusalOf(large.WebpsaveBuffer()));
+        Assert.Equal(ImageVerdict.TooManyPixels, ImageEncoder.RefusalOf(large.JpegsaveBuffer(interlace: true)));
+        Assert.Equal(ImageVerdict.TooManyPixels, ImageEncoder.RefusalOf(large.WebpsaveBuffer(lossless: true)));
+
+        // Such photos of an ordinary size are taken as before.
+        Assert.Null(ImageEncoder.RefusalOf(small.JpegsaveBuffer(interlace: true)));
+        Assert.Null(ImageEncoder.RefusalOf(small.WebpsaveBuffer(lossless: true)));
+    }
+
+    [Theory]
+    [InlineData("FFD8 FFC0000B0800010001 01 011100 FFDA0008 01 0100003F00", true)] // one component in one scan
+    [InlineData("FFD8 FFE00004AAAA 00FF00 FFFF C0000B0800010001 01 011100 FFDA0008 01 0100003F00", true)] // garbage and fill bytes the decoder passes over
+    [InlineData("FFD8 FFC200110800010001 03 011100 021100 031100 FFDA000C 03 010002000300 000000", false)] // progressive
+    [InlineData("FFD8 FFC000110800010001 03 011100 021100 031100 FFDA0008 01 0100003F00", false)] // sequential in several scans
+    [InlineData("FFD8 FFC0000B0800010001 01 011100", false)] // no scan
+    [InlineData("FFD8 FFE0FFFF00", false)] // cut off
+    [InlineData("FFD8", false)]
+    public void Only_a_jpeg_of_one_scan_is_shrunk_as_it_is_read_r8_e03(string file, bool expected)
+        => Assert.Equal(expected, ShrinkOnLoad.AppliesToJpeg(Convert.FromHexString(file.Replace(" ", string.Empty, StringComparison.Ordinal))));
+
+    [Theory]
+    [InlineData("RIFF....WEBPVP8 \u0002\0\0\0ab", true)]
+    [InlineData("RIFF....WEBPVP8X\u0002\0\0\0abICCP\u0001\0\0\0a\0ALPH\u0002\0\0\0abVP8 \u0002\0\0\0ab", true)]
+    [InlineData("RIFF....WEBPVP8L\u0002\0\0\0ab", false)]
+    [InlineData("RIFF....WEBPVP8X\u0002\0\0\0abANIM\u0002\0\0\0abANMF\u0002\0\0\0ab", false)]
+    [InlineData("RIFF....WEBPVP8X\u00ff\u00ff\u00ff\u00ffab", false)]
+    [InlineData("RIFF....WEBP", false)]
+    public void Only_one_lossy_webp_picture_is_shrunk_as_it_is_read_r8_e03(string file, bool expected)
+        => Assert.Equal(expected, ShrinkOnLoad.AppliesToWebp(Encoding.Latin1.GetBytes(file)));
+
+    [Fact]
     public void A_refused_image_of_several_is_named()
     {
         // Review R3-D04: a message takes ten files, and the refusal did not say which of them to shrink.

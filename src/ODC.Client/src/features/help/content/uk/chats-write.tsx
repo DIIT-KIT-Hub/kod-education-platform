@@ -56,7 +56,10 @@ export function Content() {
                 </tr>
                 <tr>
                     <th scope="row">Розмір фото в пікселях</th>
-                    <td>JPEG і WebP — до 64 мільйонів пікселів, PNG та AVIF — до 25 мільйонів</td>
+                    <td>
+                        JPEG і WebP — до 64 мільйонів пікселів; PNG, AVIF, прогресивний JPEG і WebP без втрат — до 25
+                        мільйонів
+                    </td>
                 </tr>
             </Table>
             <p>
