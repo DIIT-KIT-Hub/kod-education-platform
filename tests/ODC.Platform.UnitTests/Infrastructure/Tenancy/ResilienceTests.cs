@@ -13,6 +13,7 @@ using ODC.Platform.Infrastructure.Tenancy.Databases;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
+using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -258,6 +259,25 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_token_waits_for_no_organization_that_hangs()
+    {
+        // Review R1-E03: the renewal lasted as long as the read of one frozen database, longer than a web process waits.
+        var (hangs, good) = (Ready("HANGS"), Ready("GOOD"));
+        await using var world = await WorldAsync(hangs, good);
+        await using var scope = world.CreateAsyncScope();
+        var master = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        var account = new User("member@odc.test", "Учасник", "У", null);
+        master.Users.Add(account);
+        master.Memberships.AddRange(new Membership(account.Id, hangs.Id, Now), new Membership(account.Id, good.Id, Now));
+        await master.SaveChangesAsync(Token);
+        IAccountPermissions permissions = new AccountPermissions(world.GetRequiredService<IServiceScopeFactory>(), world.GetRequiredService<OrganizationRegistry>(), world.GetRequiredService<OrganizationScopes>());
+
+        var held = await permissions.GetPromptUnionAsync(account.Id, Token).WaitAsync(TimeSpan.FromSeconds(20), Token);
+
+        Assert.Equal(["documents.view"], held);
+    }
+
+    [Fact]
     public async Task Memberships_follow_the_positions_of_the_organization_at_start()
     {
         var organization = Ready("ORG");
@@ -439,7 +459,8 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
 
     /// <summary>
     /// The services of work across organizations with the given registry: the master on PostgreSQL (emptied first), the
-    /// organizations' databases in memory (one per organization; "FAILS" is down).
+    /// organizations' databases in memory (one per organization; "FAILS" is down, "HANGS" answers no question about
+    /// permissions).
     /// </summary>
     /// <param name="organizations">The registry.</param>
     /// <returns>The services.</returns>
@@ -457,6 +478,7 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
                     .ReplaceService<IModelCustomizer, InMemoryModel>()
                     .Options))
             .AddScoped<OrganizationContext>()
+            .AddScoped<IPermissionResolver, Resolver>()
             .AddSingleton(TimeProvider.System)
             .AddSingleton<OrganizationSchema>()
             .AddSingleton<OrganizationRegistry>()
@@ -480,6 +502,35 @@ public sealed class ResilienceTests(PostgresDatabase database) : IClassFixture<P
         }
 
         return services;
+    }
+
+    /// <summary>
+    /// Everybody's permissions in an organization, by its code: "FAILS" is down and "HANGS" never answers, whatever is
+    /// cancelled.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    private sealed class Resolver(OrganizationContext organization) : IPermissionResolver
+    {
+        /// <inheritdoc />
+        public async Task<IReadOnlySet<string>> GetEffectivePermissionsAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            var code = organization.Require().Code;
+            if (code == "FAILS")
+            {
+                throw new InvalidOperationException("The database of the organization is down.");
+            }
+
+            if (code == "HANGS")
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, CancellationToken.None);
+            }
+
+            return new HashSet<string>(["documents.view"], StringComparer.Ordinal);
+        }
+
+        /// <inheritdoc />
+        public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetEffectivePermissionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+            => throw new NotSupportedException("The tests ask about one person at a time.");
     }
 
     /// <summary>

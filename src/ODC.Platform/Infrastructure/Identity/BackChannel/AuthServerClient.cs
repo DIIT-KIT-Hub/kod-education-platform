@@ -4,6 +4,7 @@ using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Telemetry;
 
 namespace ODC.Platform.Infrastructure.Identity.BackChannel;
@@ -12,7 +13,9 @@ namespace ODC.Platform.Infrastructure.Identity.BackChannel;
 /// Asks the authentication server. A renewal is asked twice at most, and only when no answer came (a refused or broken
 /// connection, a timeout): the first may have rotated the token with its answer lost, and the second, sent within the reuse
 /// interval by the same browser, gets the successor it made. An answer that is no renewal is never asked again. While the
-/// server gives no answer at all, the next requests are told so at once for <see cref="Pause"/> instead of waiting each.
+/// server gives no answer at all, the next requests are told so at once for <see cref="Pause"/> instead of waiting each: at
+/// once after a connection that failed, and after a renewal that only took too long once those of <see cref="SlowSignIns"/>
+/// sign-ins did so in a row — one alone may wait for a database of its person, not for the server (review R1-E03).
 /// </summary>
 /// <remarks>
 /// Neither a log line nor an exception holds a token: the messages are never written out, only their status.
@@ -40,6 +43,11 @@ public sealed partial class AuthServerClient(
     private const int MaxAttempts = 2;
 
     /// <summary>
+    /// How many different sign-ins in a row have to take too long before the server itself is taken for silent.
+    /// </summary>
+    private const int SlowSignIns = 3;
+
+    /// <summary>
     /// The kind of the log lines of a server that gave no answer.
     /// </summary>
     private const string Unanswered = "auth-server-unanswered";
@@ -55,12 +63,17 @@ public sealed partial class AuthServerClient(
     private static readonly TimeSpan Pause = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Guards <see cref="_failedAt"/>.
+    /// Guards <see cref="_failedAt"/> and <see cref="_slow"/>.
     /// </summary>
     private readonly Lock _gate = new();
 
     /// <summary>
-    /// The timestamp of the last call without an answer, or <see langword="null"/> since one was answered.
+    /// The sign-ins whose renewals took too long since the server last answered, <see cref="SlowSignIns"/> at most.
+    /// </summary>
+    private readonly HashSet<Guid> _slow = [];
+
+    /// <summary>
+    /// The timestamp of the last call that showed the server silent, or <see langword="null"/> since one was answered.
     /// </summary>
     private long? _failedAt;
 
@@ -85,7 +98,7 @@ public sealed partial class AuthServerClient(
             try
             {
                 var (status, content) = await SendAsync(HttpMethod.Post, BackChannelRoutes.Renewals, body, cancellationToken);
-                NoteAnswer(answered: true);
+                NoteAnswer();
                 return Read<RenewalResponse>(status, content) ?? throw new SignInUnavailableException("The authentication server gave an answer that is no renewal.");
             }
             catch (Exception exception) when (IsFailure(exception))
@@ -97,7 +110,7 @@ public sealed partial class AuthServerClient(
                     continue;
                 }
 
-                NoteAnswer(answered: false);
+                NoteSilence(request, exception);
                 if (throttle.Count(Unanswered) is { } count)
                 {
                     LogUnanswered(count, exception);
@@ -135,6 +148,14 @@ public sealed partial class AuthServerClient(
     /// <returns>Whether it does.</returns>
     private static bool IsFailure(Exception exception)
         => exception is HttpRequestException or IOException or OperationCanceledException or AuthenticationException or CryptographicException or UnauthorizedAccessException or OptionsValidationException;
+
+    /// <summary>
+    /// Whether a call failed because its answer took too long, though the server was reached. A connection that was not made
+    /// in time ends in a cancellation too, but one caused by a <see cref="TimeoutException"/>.
+    /// </summary>
+    /// <param name="exception">The failure.</param>
+    /// <returns>Whether it did.</returns>
+    private static bool IsSlow(Exception exception) => exception is OperationCanceledException { InnerException: not TimeoutException };
 
     /// <summary>
     /// Sends one request and reads its answer, within the time of one attempt.
@@ -222,15 +243,38 @@ public sealed partial class AuthServerClient(
     }
 
     /// <summary>
-    /// Remembers whether the server answered. Any answer counts, also one that is no renewal: what fails for one sign-in must
+    /// Remembers that the server answered. Any answer counts, also one that is no renewal: what fails for one sign-in must
     /// not keep the others waiting.
     /// </summary>
-    /// <param name="answered">Whether it did.</param>
-    private void NoteAnswer(bool answered)
+    private void NoteAnswer()
     {
         lock (_gate)
         {
-            _failedAt = answered ? null : timeProvider.GetTimestamp();
+            _failedAt = null;
+            _slow.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Remembers that no answer came, and lets nobody ask for a while when that shows the server itself silent.
+    /// </summary>
+    /// <param name="request">The renewal that was asked for.</param>
+    /// <param name="exception">Why there is no answer.</param>
+    private void NoteSilence(RenewalRequest request, Exception exception)
+    {
+        _ = RefreshToken.TryParse(request.RefreshToken, out var signInId, out _);
+        lock (_gate)
+        {
+            if (IsSlow(exception) && _slow.Count < SlowSignIns)
+            {
+                _slow.Add(signInId);
+                if (_slow.Count < SlowSignIns)
+                {
+                    return;
+                }
+            }
+
+            _failedAt = timeProvider.GetTimestamp();
         }
     }
 

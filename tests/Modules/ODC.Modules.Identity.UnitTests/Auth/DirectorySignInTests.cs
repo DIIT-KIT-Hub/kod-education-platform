@@ -414,6 +414,60 @@ public sealed class DirectorySignInTests : IClassFixture<PostgresDatabase>, IAsy
         Assert.Empty(_directory.Binds);
     }
 
+    [Fact]
+    public async Task A_provider_opens_nothing_once_the_address_left_its_domains()
+    {
+        // Review R1-E01: the link of a provider outlived the change of the address to a domain the provider does not vouch for.
+        var id = await CreateAsync();
+        var provider = new IdentityProvider("Провайдер", "https://login.people.example", "cabinet", ["people.example"], isEnabled: true);
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            provider.SetSecret(scope.ServiceProvider.GetRequiredService<SsoSecrets>().Protect(provider, "a-client-secret"));
+            var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            db.Add(provider);
+            await db.SaveChangesAsync(Token);
+        }
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var linked = await scope.ServiceProvider.GetRequiredService<SsoAccounts>().FindAsync(provider, new SsoIdentity("subject-1", Email), Token);
+            Assert.Equal(id, linked.User?.Id);
+        }
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            const string moved = "person@elsewhere.example";
+            var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+            var user = await db.Users.SingleAsync(u => u.Id == id, Token);
+            user.RewriteEmail(moved, scope.ServiceProvider.GetRequiredService<UserManager<User>>().NormalizeEmail(moved)!);
+            await db.SaveChangesAsync(Token);
+        }
+
+        await using (var scope = _services.CreateAsyncScope())
+        {
+            var former = await scope.ServiceProvider.GetRequiredService<SsoAccounts>().FindAsync(provider, new SsoIdentity("subject-1", Email), Token);
+            Assert.Null(former.User);
+        }
+    }
+
+    [Fact]
+    public async Task An_organization_that_does_not_answer_uses_up_nobodys_attempts()
+    {
+        // Review R1-E02: a password that was compared with nothing was counted as a wrong one.
+        await AddDirectoryAsync();
+        await CreateAsync();
+        AddPerson();
+        _permissions.IsUnknown = true;
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(SignInFlow.GenericError, (await SignInAsync(DirectoryPassword)).Error?.Message);
+        }
+
+        Assert.DoesNotContain(_directory.Binds, static b => b.Password == DirectoryPassword);
+        _permissions.IsUnknown = false;
+        Assert.True((await SignInAsync(DirectoryPassword)).IsSuccess);
+    }
+
     /// <summary>
     /// Checks that neither the trail nor the log holds a password.
     /// </summary>

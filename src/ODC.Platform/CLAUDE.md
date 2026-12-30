@@ -82,7 +82,10 @@ Rules of this project:
   `LocalSignInRenewals` where the process issues tokens, `RemoteSignInRenewals` in a web process, which sends the
   refresh token, the browser's address and agent to the authentication server (`AuthServerClient`: mutual TLS, the
   pinned authority, no proxy or redirect) and never throws for a server that is down: `SignInUnavailableException`
-  becomes 503 `sign_in_unavailable`. The messages (`RenewalRequest`, `RenewalResponse`, `BackChannelJson`: strict,
+  becomes 503 `sign_in_unavailable`. After a connection that failed it asks nothing for two seconds; an answer that only
+  took too long counts for that once three different sign-ins in a row waited in vain, since one alone may wait for the
+  database of its person's organization. A token waits a second at most for the permissions in one organization
+  (`IAccountPermissions.GetPromptUnionAsync`) and is issued without them after it. The messages (`RenewalRequest`, `RenewalResponse`, `BackChannelJson`: strict,
   every value required) print no token. `JwtTokenService.CanIssue` tells whether this process has the private key;
   `JwtVerificationKeys` holds the public halves of a process that has none. A new call between the two processes is a
   route of `BackChannelRoutes` with a contract here, never a second way around the proxy.

@@ -1238,7 +1238,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `RefreshTokenReuseInterval` = 10 s, for parallel requests: it gets the current token, no rotation; one from another
   browser or network then, and every reuse but the last token's return to its own browser, is audited —
   `auth.session-anomaly`, `auth.session-revoked` — and told to the owner, `AccountEmails.SignInCopied`, once per sign-in; so is
-  the cookie of a sign-in bound to its device that comes alone from elsewhere: review R1-D06). Families end on
+  the cookie of a sign-in bound to its device that comes alone, or with a wrong proof, from elsewhere: reviews R1-D06, R1-D03). Families end on
   sign-out, idle 1 h / absolute 12 h (NIST SP 800-63B-4 AAL2; outside Development the start refuses longer than 1 h / 24 h),
   or a security stamp mismatch; an end deletes the family by its identifier, whatever generation it has, and is never
   cancelled (JWT-02). **Idle means the person** (JWT-03): a rotation moves no end, only `PUT /api/v1/auth/session/activity`

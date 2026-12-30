@@ -284,6 +284,24 @@ public sealed partial class RefreshTokenStore(
     public void CountRefusedProof(Guid signInId) => _renewals.CountRefusedProof(signInId);
 
     /// <summary>
+    /// Whether a proof the device did not make came from another network or browser than the last renewal and the owner was
+    /// not told yet that the sign-in looks copied: the one report of a sign-in, the same as that of its cookie coming
+    /// alone. Not cancelled with the request: whoever sent the proof must not keep the owner from hearing of it.
+    /// </summary>
+    /// <param name="signInId">The sign-in.</param>
+    /// <param name="ipAddress">The client IP address.</param>
+    /// <param name="userAgent">The client user agent.</param>
+    /// <returns><see langword="true"/> when the caller tells the owner.</returns>
+    public async Task<bool> ClaimCopyReportAsync(Guid signInId, string? ipAddress, string? userAgent)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
+        return await db.RefreshTokenFamilies.AsNoTracking().FirstOrDefaultAsync(f => f.Id == signInId, CancellationToken.None) is { } family
+            && family.IsElsewhere(ipAddress, userAgent)
+            && await ReportAnomalyAsync(db, family, timeProvider.GetUtcNow());
+    }
+
+    /// <summary>
     /// Finds the key the sign-in of a refresh token is bound to, so a proof can be checked before anything is rotated. Any
     /// generation finds it: what an invalidated one means is <see cref="RefreshAsync"/>'s to say.
     /// </summary>
@@ -584,7 +602,7 @@ public sealed partial class RefreshTokenStore(
     /// Whether the cookie of a sign-in that renews only with its device looks copied and nobody was told yet (review R1-D06):
     /// it came without a word of the key, from another network or browser than the last renewal. The browser that keeps the
     /// key renews by itself before it sends anything else. A request to the address that takes proofs is none: the browser
-    /// asks there for its challenge, on a new network too, and a wrong proof is audited by itself.
+    /// asks there for its challenge, on a new network too, and a wrong proof is reported by <see cref="ClaimCopyReportAsync"/>.
     /// </summary>
     /// <param name="db">The database context.</param>
     /// <param name="family">The family.</param>

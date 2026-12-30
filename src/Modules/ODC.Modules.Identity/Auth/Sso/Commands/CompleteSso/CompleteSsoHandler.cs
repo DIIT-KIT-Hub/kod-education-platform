@@ -4,6 +4,7 @@ using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Modules.Identity.Auth.Sso.Services;
+using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Messaging;
@@ -16,7 +17,8 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.CompleteSso;
 /// <summary>
 /// Takes the answer of a provider in the place of a right password: checks that this browser asked for it, exchanges the code,
 /// checks the token and opens the very pending sign-in a password opens. The cabinet's second factor follows; no session
-/// begins here. Whatever fails leads to the sign-in page with one of three codes.
+/// begins here. Whatever fails leads to the sign-in page with one of three codes, a failure of the cabinet's own too: the
+/// browser itself opens this address, and a problem document would leave the person on a page without a way on (review R1-E04).
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="ceremonies">What this browser asked.</param>
@@ -53,11 +55,51 @@ internal sealed partial class CompleteSsoHandler(
     public async Task<string> HandleAsync(CompleteSsoCommand request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (request.State is not { Length: <= MaxLength } state || await ceremonies.TakeAsync(state, cancellationToken) is not { } ceremony)
+        SsoCeremony? ceremony = null;
+        try
         {
-            return Refuse(SsoRefusal.Failed, "state", null);
+            ceremony = request.State is { Length: <= MaxLength } state ? await ceremonies.TakeAsync(state, cancellationToken) : null;
+            return ceremony is null ? Refuse(SsoRefusal.Failed, "state", null) : await AnswerAsync(request, ceremony, cancellationToken);
         }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // The key that signs the pending sign-in made no signature, the database is busy, or something nobody foresaw.
+            if (throttle.Count("sso-unfinished") is { } count)
+            {
+                LogUnfinished(logger, count, exception);
+            }
 
+            return Refuse(SsoRefusal.Unavailable, exception is SigningKeyUnavailableException ? "key" : "failure", ceremony);
+        }
+    }
+
+    /// <summary>
+    /// Logs a refused answer of a provider.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="reason">What was missing or wrong.</param>
+    /// <param name="count">The refusals since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "A sign-in at an identity provider was refused: {Reason} ({Count} refusals since the last line)")]
+    private static partial void LogRefused(ILogger logger, string reason, int count);
+
+    /// <summary>
+    /// Logs an answer of a provider the cabinet failed to finish.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">The failures since the last line.</param>
+    /// <param name="exception">The newest failure.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "A sign-in at an identity provider was not finished, and the person was sent back to the sign-in page ({Count} failures since the last line)")]
+    private static partial void LogUnfinished(ILogger logger, int count, Exception exception);
+
+    /// <summary>
+    /// Checks the answer to the sign-in this browser began.
+    /// </summary>
+    /// <param name="request">The answer.</param>
+    /// <param name="ceremony">The sign-in.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The page to go on with.</returns>
+    private async Task<string> AnswerAsync(CompleteSsoCommand request, SsoCeremony ceremony, CancellationToken cancellationToken)
+    {
         // A person who gave up at the provider, or was refused there.
         if (!string.IsNullOrEmpty(request.Error) || request.Code is not { Length: > 0 and <= MaxLength } code)
         {
@@ -86,15 +128,6 @@ internal sealed partial class CompleteSsoHandler(
 
         return await ExchangeAsync(provider, metadata, code, ceremony, cancellationToken);
     }
-
-    /// <summary>
-    /// Logs a refused answer of a provider.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="reason">What was missing or wrong.</param>
-    /// <param name="count">The refusals since the last line.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A sign-in at an identity provider was refused: {Reason} ({Count} refusals since the last line)")]
-    private static partial void LogRefused(ILogger logger, string reason, int count);
 
     /// <summary>
     /// Exchanges the code and signs the person in to the first step.

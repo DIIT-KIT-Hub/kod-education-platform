@@ -21,7 +21,8 @@ namespace ODC.Modules.Identity.Auth.Sso.Services;
 
 /// <summary>
 /// Decides whose account a person proved by a provider signs in to: the one linked with their identifier there, else the one
-/// that has their proved address, which is linked then. An account is never made, a platform administrator never signs in
+/// that has their proved address, which is linked then; a link counts only while the account's address is in a domain the
+/// provider vouches for. An account is never made, a platform administrator never signs in
 /// this way — whoever runs a provider must not become the administrator of the cabinet —, and whatever is not plainly right
 /// is refused.
 /// </summary>
@@ -55,7 +56,7 @@ internal sealed class SsoAccounts(
     /// <summary>
     /// Finds the account of a person, links it with the provider the first time and activates one that has no password yet.
     /// </summary>
-    /// <param name="provider">The provider.</param>
+    /// <param name="provider">The provider with its domains.</param>
     /// <param name="identity">The proved person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The account, or the refusal.</returns>
@@ -72,6 +73,13 @@ internal sealed class SsoAccounts(
         if (!user.IsActive)
         {
             return await RefuseAsync(user, provider, "обліковий запис заблоковано");
+        }
+
+        // The link of an account whose address moved to a domain the provider does not vouch for opens nothing any more: whoever
+        // runs that provider must not go on opening the first step of a person of another organization (review R1-E01).
+        if (linked is not null && !provider.VouchesFor(user.Email))
+        {
+            return await RefuseAsync(user, provider, "адреса облікового запису вже не належить доменам провайдера");
         }
 
         try

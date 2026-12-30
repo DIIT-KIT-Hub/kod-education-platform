@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Commands.BindSession;
 using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.DeviceBinding;
@@ -8,6 +9,7 @@ using ODC.Platform.Security;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
@@ -18,7 +20,8 @@ namespace ODC.Modules.Identity.Auth.Commands.RenewSession;
 /// reused token means are <see cref="SignInRenewal"/>'s, the same as for any sign-in; what is decided here is only which
 /// generation the proof answers for. Without a proof in force the browser gets a fresh challenge; a proof the key did not make
 /// is refused and audited — only a few a minute, the rest answered 429 unaudited —, and the sign-in goes on: whoever sent it
-/// could not renew it, and the browser with the key renews as before (review R1-D03).
+/// could not renew it, and the browser with the key renews as before (review R1-D03). A wrong proof from another browser or
+/// network means a copied cookie, which its owner is told of once per sign-in.
 /// </summary>
 /// <param name="refreshTokens">The refresh token store.</param>
 /// <param name="challenges">The challenges.</param>
@@ -26,6 +29,8 @@ namespace ODC.Modules.Identity.Auth.Commands.RenewSession;
 /// <param name="renewal">Renews the sign-in.</param>
 /// <param name="userManager">The user manager.</param>
 /// <param name="audit">The audit logger.</param>
+/// <param name="outbox">Queues the notice to the owner.</param>
+/// <param name="emailOptions">The e-mail settings (the address of the cabinet).</param>
 /// <param name="httpContextAccessor">The current request.</param>
 internal sealed class RenewSessionHandler(
     RefreshTokenStore refreshTokens,
@@ -34,6 +39,8 @@ internal sealed class RenewSessionHandler(
     SignInRenewal renewal,
     UserManager<User> userManager,
     IAuditLogger audit,
+    IEmailOutbox outbox,
+    IOptions<EmailOptions> emailOptions,
     IHttpContextAccessor httpContextAccessor) : IRequestHandler<RenewSessionCommand, Result<RenewalAnswer>>
 {
     /// <inheritdoc />
@@ -59,7 +66,7 @@ internal sealed class RenewSessionHandler(
             // long ago too — and sends wrong proofs never keeps the browser with the key from renewing.
             if (DeviceProof.Read(request.Proof) is not { Key: null } proof || !proof.IsMeantFor(context.Request.Host.Host) || !proof.IsSignedBy(key))
             {
-                return await RefuseProofAsync(signInId, device.UserId);
+                return await RefuseProofAsync(context, signInId, device.UserId);
             }
 
             proven = ProvenGeneration(proof, signInId);
@@ -114,10 +121,11 @@ internal sealed class RenewSessionHandler(
     /// 429 and leave no entry, so whoever only holds the cookie fills no audit trail. Nothing is renewed or ended either way,
     /// and a right proof is not stopped by them (review R1-D03).
     /// </summary>
+    /// <param name="context">The request.</param>
     /// <param name="signInId">The sign-in.</param>
     /// <param name="userId">The account of the sign-in.</param>
     /// <returns>The refusal.</returns>
-    private async Task<Error> RefuseProofAsync(Guid signInId, Guid userId)
+    private async Task<Error> RefuseProofAsync(HttpContext context, Guid signInId, Guid userId)
     {
         if (refreshTokens.FindProofPause(signInId) is { } pause)
         {
@@ -127,6 +135,13 @@ internal sealed class RenewSessionHandler(
 
         refreshTokens.CountRefusedProof(signInId);
         var owner = await userManager.FindByIdAsync(userId.ToString());
+        if (owner is { IsActive: true, Email: not null }
+            && await refreshTokens.ClaimCopyReportAsync(signInId, context.Connection.RemoteIpAddress?.ToString(), context.Request.Headers.UserAgent.ToString()))
+        {
+            // Written with the entry below.
+            outbox.Enqueue(AccountEmails.SignInCopied(owner, ended: false, emailOptions.Value.SiteUrl));
+        }
+
         await audit.WriteAsync(
             AuditActions.SessionAnomaly,
             userId,

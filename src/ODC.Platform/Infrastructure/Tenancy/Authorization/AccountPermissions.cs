@@ -2,6 +2,7 @@ using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Shared.Access;
+using ODC.Platform.Shared.Domain.Tenancy;
 
 namespace ODC.Platform.Infrastructure.Tenancy.Authorization;
 
@@ -9,17 +10,26 @@ namespace ODC.Platform.Infrastructure.Tenancy.Authorization;
 /// Reads the permissions of an account in each of its organizations (their databases, one after another). An
 /// organization that is not ready or fails is left out (logged): its permissions are missing from the token until the
 /// next refresh, while sign-in and the other organizations keep working.
+/// For a token one that takes longer than <see cref="PromptLimit"/> is left out as well.
 /// </summary>
 /// <param name="scopes">Creates the scope of the master database.</param>
 /// <param name="registry">The registry of organizations.</param>
 /// <param name="organizations">Runs work in an organization.</param>
 public sealed class AccountPermissions(IServiceScopeFactory scopes, OrganizationRegistry registry, OrganizationScopes organizations) : IAccountPermissions
 {
-    /// <inheritdoc />
-    public Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: false, cancellationToken);
+    /// <summary>
+    /// How long a token that is being issued waits for one organization.
+    /// </summary>
+    private static readonly TimeSpan PromptLimit = TimeSpan.FromSeconds(1);
 
     /// <inheritdoc />
-    public Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: true, cancellationToken);
+    public Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: false, limit: null, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlySet<string>> GetPromptUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: false, PromptLimit, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<IReadOnlySet<string>> GetCompleteUnionAsync(Guid userId, CancellationToken cancellationToken) => ReadAsync(userId, complete: true, limit: null, cancellationToken);
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, IReadOnlySet<string>>> GetUnionsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken) => ReadManyAsync(userIds, complete: false, cancellationToken);
@@ -81,9 +91,10 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
     /// </summary>
     /// <param name="userId">The account.</param>
     /// <param name="complete">Whether an active organization that does not answer fails the read.</param>
+    /// <param name="limit">How long one organization is waited for, or <see langword="null"/> for as long as its database lets.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The permissions.</returns>
-    private async Task<IReadOnlySet<string>> ReadAsync(Guid userId, bool complete, CancellationToken cancellationToken)
+    private async Task<IReadOnlySet<string>> ReadAsync(Guid userId, bool complete, TimeSpan? limit, CancellationToken cancellationToken)
     {
         List<Guid> mine;
         await using (var scope = scopes.CreateAsyncScope())
@@ -99,10 +110,7 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
                 continue;
             }
 
-            if (await organizations.TryRunAsync(
-                organization,
-                services => services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, cancellationToken),
-                cancellationToken) is (true, { } granted))
+            if (await AskAsync(organization, userId, limit, cancellationToken) is { } granted)
             {
                 union.UnionWith(granted);
             }
@@ -113,5 +121,39 @@ public sealed class AccountPermissions(IServiceScopeFactory scopes, Organization
         }
 
         return union;
+    }
+
+    /// <summary>
+    /// Reads the permissions of an account in one organization.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="userId">The account.</param>
+    /// <param name="limit">How long it is waited for, or <see langword="null"/>.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions, or <see langword="null"/> when the organization is not ready, failed or took too long.</returns>
+    private async Task<IReadOnlySet<string>?> AskAsync(Organization organization, Guid userId, TimeSpan? limit, CancellationToken cancellationToken)
+    {
+        using var given = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var token = given.Token;
+        var asked = organizations.TryRunAsync(
+            organization,
+            services => services.GetRequiredService<IPermissionResolver>().GetEffectivePermissionsAsync(userId, token),
+            cancellationToken);
+        if (limit is not { } longest)
+        {
+            return (await asked).Value;
+        }
+
+        try
+        {
+            return (await asked.WaitAsync(longest, cancellationToken)).Value;
+        }
+        catch (TimeoutException)
+        {
+            // The read is given up and says so in the log as it ends; nobody waits for that: a database that hangs
+            // answers a cancellation late too.
+            await given.CancelAsync();
+            return null;
+        }
     }
 }

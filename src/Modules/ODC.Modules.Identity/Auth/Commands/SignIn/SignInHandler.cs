@@ -237,6 +237,7 @@ internal sealed class SignInHandler(
     {
         var (user, address) = (attempt.User, attempt.Address);
         string? refusal = null;
+        var isUndecided = false;
         try
         {
             if (user is not null && await directoryAccounts.KeepsOwnPasswordAsync(provider, user, CancellationToken.None))
@@ -248,6 +249,7 @@ internal sealed class SignInHandler(
         {
             // Whether the person administers the platform is not known, so their password goes nowhere.
             refusal = "організація облікового запису не відповідає";
+            isUndecided = true;
         }
 
         var isLocked = !attempt.Reservation.Allowed || (user is not null && await userManager.IsLockedOutAsync(user));
@@ -259,7 +261,14 @@ internal sealed class SignInHandler(
         var check = await directories.CheckAsync(provider, isLocked || refusal is not null ? null : user, address, attempt.Password, CancellationToken.None);
         if (check.Status == LdapStatus.Unavailable)
         {
-            return await FailAsync(provider, attempt, check);
+            return await FailAsync(provider, attempt, isCounted: check.ReachedBind && !isUndecided);
+        }
+
+        if (isUndecided)
+        {
+            // The typed password was compared with nothing, so it is no wrong one (review R1-E02): else the owner's own tries
+            // locked the address long after the organization was back. The answer stays the same, and so does the pause of the source.
+            await guards.ReleaseAsync(attempt.Reservation, CancellationToken.None);
         }
 
         if (isLocked || user is null)
@@ -270,7 +279,8 @@ internal sealed class SignInHandler(
 
         if (check is not { Status: LdapStatus.Done, Subject: { } subject })
         {
-            await CountWrongPasswordAsync(user, attempt.Reservation, $"Вхід через «{provider.Name}»: {refusal ?? check.Reason}");
+            var reservation = isUndecided ? attempt.Reservation with { Locks = false } : attempt.Reservation;
+            await CountWrongPasswordAsync(user, reservation, $"Вхід через «{provider.Name}»: {refusal ?? check.Reason}");
             return Error.Validation(SignInFlow.GenericError);
         }
 
@@ -309,16 +319,16 @@ internal sealed class SignInHandler(
     }
 
     /// <summary>
-    /// Answers while the directory cannot be asked. An attempt that never came to a password is not the person's failure; the
-    /// pause of the source stays, so nobody hammers a directory that struggles.
+    /// Answers while the directory cannot be asked. An attempt that never came to a password, or whose password had to stay
+    /// here, is not the person's failure; the pause of the source stays, so nobody hammers a directory that struggles.
     /// </summary>
     /// <param name="provider">The directory.</param>
     /// <param name="attempt">The counted attempt.</param>
-    /// <param name="check">What happened.</param>
+    /// <param name="isCounted">Whether the attempt stays counted.</param>
     /// <returns>The answer.</returns>
-    private async Task<Result<LoginResponseDto>> FailAsync(IdentityProvider provider, PasswordAttempt attempt, DirectoryCheck check)
+    private async Task<Result<LoginResponseDto>> FailAsync(IdentityProvider provider, PasswordAttempt attempt, bool isCounted)
     {
-        if (!check.ReachedBind)
+        if (!isCounted)
         {
             await guards.ReleaseAsync(attempt.Reservation, CancellationToken.None);
         }

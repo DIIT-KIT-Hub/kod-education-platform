@@ -468,6 +468,23 @@ public sealed class RefreshTokenRotationTests : IClassFixture<PostgresDatabase>,
         Assert.Equal(RefreshStatus.Refreshed, (await ProveAsync(second.Token!, second.Generation)).Status);
     }
 
+    [Theory]
+    [InlineData("127.0.0.1", "tests", false)]
+    [InlineData("127.0.0.1", "another browser", true)]
+    [InlineData("203.0.113.7", "tests", true)]
+    public async Task A_wrong_proof_from_elsewhere_is_told_to_the_owner_once(string address, string userAgent, bool reported)
+    {
+        // Review R1-D03: wrong proofs with a copied cookie left an audit entry only.
+        using var device = new SoftwareDevice();
+        var first = await SignInAsync();
+        await BindAsync(first.SignIn!.Id, device);
+        await ProveAsync(first.Token!, first.Generation);
+
+        Assert.Equal(reported, await _store.ClaimCopyReportAsync(first.SignIn.Id, address, userAgent));
+        Assert.False(await _store.ClaimCopyReportAsync(first.SignIn.Id, address, userAgent));
+        Assert.False(await _store.ClaimCopyReportAsync(Guid.CreateVersion7(), address, userAgent));
+    }
+
     [Fact]
     public async Task Only_an_authentic_token_finds_the_device_of_its_sign_in()
     {

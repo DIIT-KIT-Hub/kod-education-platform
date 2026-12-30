@@ -84,6 +84,61 @@ public sealed class RemoteSignInRenewalsTests
     }
 
     [Fact]
+    public async Task One_sign_in_that_takes_too_long_keeps_nobody_else_from_asking()
+    {
+        // Review R1-E03: a timeout of one renewal paused those of everybody.
+        var slow = NewToken(1);
+        var renewals = Renewals(async request =>
+        {
+            var asked = JsonSerializer.Deserialize<RenewalRequest>(await request.Content!.ReadAsStringAsync(Token), BackChannelJson.Options);
+            return asked!.RefreshToken == slow ? throw new OperationCanceledException() : Answer(Renewed(NewToken(2)));
+        });
+
+        for (var i = 0; i < 4; i++)
+        {
+            await Assert.ThrowsAsync<SignInUnavailableException>(() => renewals.RenewAsync(slow, null, Browser, Token));
+        }
+
+        Assert.Equal(RefreshStatus.Refreshed, (await renewals.RenewAsync(NewToken(1), null, Browser, Token)).Result.Status);
+    }
+
+    [Fact]
+    public async Task A_server_that_answers_nobody_in_time_is_left_alone_for_a_while()
+    {
+        // Review R1-E03: a server that hangs still keeps nobody waiting, once several people in a row waited in vain.
+        var calls = 0;
+        var renewals = Renewals(_ =>
+        {
+            calls++;
+            throw new OperationCanceledException();
+        });
+
+        for (var i = 0; i < 4; i++)
+        {
+            await Assert.ThrowsAsync<SignInUnavailableException>(() => renewals.RenewAsync(RefreshToken.Format(RefreshToken.NewKey(), Guid.CreateVersion7(), 1), null, Browser, Token));
+        }
+
+        // Three of them asked, twice each; the fourth was told at once.
+        Assert.Equal(6, calls);
+    }
+
+    [Fact]
+    public async Task A_connection_that_is_not_made_in_time_shows_the_server_silent_at_once()
+    {
+        var calls = 0;
+        var renewals = Renewals(_ =>
+        {
+            calls++;
+            throw new TaskCanceledException("The connection was not made in time.", new TimeoutException());
+        });
+
+        await Assert.ThrowsAsync<SignInUnavailableException>(() => renewals.RenewAsync(NewToken(1), null, Browser, Token));
+        await Assert.ThrowsAsync<SignInUnavailableException>(() => renewals.RenewAsync(NewToken(1), null, Browser, Token));
+
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
     public async Task The_second_attempt_brings_the_token_the_first_one_made()
     {
         var calls = 0;

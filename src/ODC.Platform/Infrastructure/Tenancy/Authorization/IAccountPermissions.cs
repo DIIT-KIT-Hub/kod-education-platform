@@ -15,6 +15,16 @@ public interface IAccountPermissions
     Task<IReadOnlySet<string>> GetUnionAsync(Guid userId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// The union (<see cref="GetUnionAsync"/>) for a token that is being issued: somebody waits for it, so an organization
+    /// that has not answered within about a second is left out like one that is down, until the next token
+    /// (review R1-E03: one database that hung kept the renewal longer than a web process waits for it).
+    /// </summary>
+    /// <param name="userId">The account.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The permissions.</returns>
+    Task<IReadOnlySet<string>> GetPromptUnionAsync(Guid userId, CancellationToken cancellationToken) => GetUnionAsync(userId, cancellationToken);
+
+    /// <summary>
     /// The unions (<see cref="GetUnionAsync"/>) of several accounts at once: each organization of any of them is asked once
     /// for all of its accounts, and one that does not answer is left out.
     /// </summary>

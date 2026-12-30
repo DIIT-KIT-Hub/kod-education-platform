@@ -46,7 +46,7 @@ internal sealed class AppUserClaimsPrincipalFactory(
         }
 
         // Not the request's token: a sign-in whose second factor was right is issued and audited though its client is gone.
-        var held = await permissions.GetUnionAsync(user.Id, CancellationToken.None);
+        var held = await permissions.GetPromptUnionAsync(user.Id, CancellationToken.None);
         foreach (var permission in held.Order(StringComparer.Ordinal))
         {
             identity.AddClaim(new Claim(AppClaimTypes.Permission, permission));
