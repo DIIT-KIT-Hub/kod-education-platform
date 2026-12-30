@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Documents.Letterheads.Dtos;
 using ODC.Modules.Documents.Letterheads.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -18,7 +17,7 @@ internal sealed class UpdateLetterheadEndpoint : IEndpoint
             .RequireRateLimiting(LetterheadRateLimitPolicies.Letterheads);
 
     /// <summary>
-    /// Changes a letterhead whole (409 <c>letterhead_taken</c>). The files made before stay as they are.
+    /// Changes a letterhead whole (409 <c>letterhead_taken</c>, <c>concurrency</c> for another revision). The files made before stay as they are.
     /// </summary>
     /// <param name="id">The letterhead.</param>
     /// <param name="body">The letterhead as it becomes.</param>
@@ -27,8 +26,8 @@ internal sealed class UpdateLetterheadEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        LetterheadRequestDto body,
+        UpdateLetterheadRequestDto body,
         IRequestHandler<UpdateLetterheadCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateLetterheadCommand(id, body.Name, body.IsActive!.Value, body.ToContent()), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateLetterheadCommand(id, body.Name, body.IsActive!.Value, body.ToContent(), body.Revision), cancellationToken)).ToNoContent();
 }

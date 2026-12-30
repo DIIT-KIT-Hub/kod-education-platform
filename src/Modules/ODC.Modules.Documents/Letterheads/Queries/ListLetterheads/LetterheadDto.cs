@@ -21,6 +21,7 @@ namespace ODC.Modules.Documents.Letterheads.Queries.ListLetterheads;
 /// <param name="Email">The e-mail address.</param>
 /// <param name="Website">The web site.</param>
 /// <param name="TypeNames">The types that print on it.</param>
+/// <param name="Revision">The revision a change of the letterhead names.</param>
 public sealed record LetterheadDto(
     Guid Id,
     string Name,
@@ -37,4 +38,5 @@ public sealed record LetterheadDto(
     string? Phone,
     string? Email,
     string? Website,
-    IReadOnlyList<string> TypeNames);
+    IReadOnlyList<string> TypeNames,
+    string Revision);

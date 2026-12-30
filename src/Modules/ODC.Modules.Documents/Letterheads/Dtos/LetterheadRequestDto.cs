@@ -4,7 +4,7 @@ using ODC.Modules.Documents.Letterheads.Domain;
 namespace ODC.Modules.Documents.Letterheads.Dtos;
 
 /// <summary>
-/// Body of <c>POST /api/v1/letterheads</c>, <c>PUT /api/v1/letterheads/{id}</c> and <c>POST /api/v1/letterheads/preview</c>.
+/// The data of a letterhead; the body of <c>POST /api/v1/letterheads</c> and <c>POST /api/v1/letterheads/preview</c>.
 /// </summary>
 /// <param name="Name">The name it is chosen by.</param>
 /// <param name="Kind">What it is for.</param>
@@ -20,7 +20,7 @@ namespace ODC.Modules.Documents.Letterheads.Dtos;
 /// <param name="Phone">The phone, for a letter.</param>
 /// <param name="Email">The e-mail address, for a letter.</param>
 /// <param name="Website">The web site, for a letter.</param>
-public sealed record LetterheadRequestDto(
+public record LetterheadRequestDto(
     [Display(Name = "Назва бланка")][Required][MaxLength(Letterhead.NameMaxLength)] string Name,
     [Display(Name = "Призначення бланка")][Required] LetterheadKind? Kind,
     [Display(Name = "Розміщення реквізитів")][Required] LetterheadLayout? Layout,

@@ -13,5 +13,6 @@ namespace ODC.Modules.Documents.Letterheads.Commands.UpdateLetterhead;
 /// <param name="Name">The name it is chosen by.</param>
 /// <param name="IsActive">Whether a type may choose it.</param>
 /// <param name="Content">What it prints.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Documents.ManageTypes)]
-public sealed record UpdateLetterheadCommand(Guid Id, string Name, bool IsActive, LetterheadContent Content) : ICommand<Result>;
+public sealed record UpdateLetterheadCommand(Guid Id, string Name, bool IsActive, LetterheadContent Content, string? Revision = null) : ICommand<Result>;

@@ -26,6 +26,11 @@ internal sealed class UpdateLetterheadHandler(OrganizationDbContext db, Letterhe
             return LetterheadService.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, letterhead)))
+        {
+            return Error.Concurrency();
+        }
+
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             letterhead.Describe(request.Name, request.IsActive);
