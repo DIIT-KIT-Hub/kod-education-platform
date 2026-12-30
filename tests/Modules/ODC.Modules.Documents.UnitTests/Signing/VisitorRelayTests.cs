@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Infrastructure.Telemetry;
@@ -41,6 +43,52 @@ public sealed class VisitorRelayTests
     }
 
     [Fact]
+    public async Task Only_a_request_that_passed_the_checks_counts_among_those_of_all_visitors_r3_e04()
+    {
+        using var folder = new TemporaryFolder();
+        var data = Directory.CreateDirectory(Path.Combine(folder.Path, "wwwroot", "lib", "eusign", "data")).FullName;
+        foreach (var name in new[] { "CAs.json", "CACertificates.p7b" })
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, "TrustList", name), Path.Combine(data, name));
+        }
+
+        using var relay = Create(new RecordingLogger());
+        var options = Microsoft.Extensions.Options.Options.Create(new SigningOptions());
+        var list = new TrustListStore(new WebEnvironment(folder.Path), options, NullLogger<TrustListStore>.Instance);
+        var counted = 0;
+        async Task<int?> SendAsync(bool isGenuine, string host)
+        {
+            var context = Request(servers: 1);
+            context.Request.Method = HttpMethods.Get;
+            context.Request.QueryString = QueryString.Create("address", $"http://{host}/services/ocsp/");
+            var answer = await EuSignRelay.HandleAsync(context, new NoClients(), options, list, new Antiforgery(isGenuine), relay.Lane, relay.Logger, _ =>
+            {
+                counted++;
+                return false;
+            });
+            return Assert.IsType<IStatusCodeHttpResult>(answer, exactMatch: false).StatusCode;
+        }
+
+        // A page of another site has no token, and an address of no provider is refused: neither uses up the common limit.
+        Assert.Equal(StatusCodes.Status400BadRequest, await SendAsync(isGenuine: false, SigningOptions.KnownHosts[0]));
+        Assert.Equal(StatusCodes.Status400BadRequest, await SendAsync(isGenuine: true, "ca.example.org"));
+        Assert.Equal(0, counted);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, await SendAsync(isGenuine: true, SigningOptions.KnownHosts[0]));
+        Assert.Equal(1, counted);
+    }
+
+    [Fact]
+    public void The_lane_of_visitors_names_its_own_setting_in_the_log_r3_e04()
+    {
+        using var relay = Create(new RecordingLogger());
+
+        Assert.Equal(4, relay.Lane.Share);
+        Assert.Contains("Signing:PublicTool:ConcurrentRequests", relay.Lane.ShareSetting, StringComparison.Ordinal);
+        Assert.Equal("Signing:PublicTool:ConcurrentRequests", relay.Lane.SizeSetting);
+    }
+
+    [Fact]
     public void A_visitor_cannot_fill_the_log()
     {
         var log = new RecordingLogger();
@@ -70,6 +118,38 @@ public sealed class VisitorRelayTests
     /// <returns>The request.</returns>
     private static DefaultHttpContext Request(int servers)
         => new() { RequestServices = new ServiceCollection().AddSingleton(Microsoft.Extensions.Options.Options.Create(new OrganizationOptions { Servers = servers })).BuildServiceProvider() };
+
+    /// <summary>
+    /// Clients of a relay that sends nothing.
+    /// </summary>
+    private sealed class NoClients : IHttpClientFactory
+    {
+        /// <inheritdoc />
+        public HttpClient CreateClient(string name) => throw new InvalidOperationException("Nothing is sent in this test.");
+    }
+
+    /// <summary>
+    /// The check of the antiforgery token.
+    /// </summary>
+    /// <param name="isGenuine">Whether the token is right.</param>
+    private sealed class Antiforgery(bool isGenuine) : IAntiforgery
+    {
+        /// <inheritdoc />
+        public AntiforgeryTokenSet GetAndStoreTokens(HttpContext httpContext) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public AntiforgeryTokenSet GetTokens(HttpContext httpContext) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<bool> IsRequestValidAsync(HttpContext httpContext) => Task.FromResult(isGenuine);
+
+        /// <inheritdoc />
+        public void SetCookieTokenAndHeader(HttpContext httpContext) => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task ValidateRequestAsync(HttpContext httpContext)
+            => isGenuine ? Task.CompletedTask : Task.FromException(new AntiforgeryValidationException("No token."));
+    }
 
     /// <summary>
     /// Keeps the lines written.

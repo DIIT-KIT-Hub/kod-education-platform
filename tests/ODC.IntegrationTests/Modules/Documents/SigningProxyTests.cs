@@ -28,7 +28,12 @@ public sealed class SigningProxyTests(OdcApplication app)
     /// </summary>
     private const string Base64 = "X-user/base64-data";
 
-    [Fact]
+    /// <summary>
+    /// The most a test may take, in milliseconds (review R7-Z03): a relay that never answers fails its test, not the whole run.
+    /// </summary>
+    private const int TimeLimit = 120_000;
+
+    [Fact(Timeout = TimeLimit)]
     public async Task An_ocsp_request_goes_to_the_provider_and_its_answer_comes_back()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -45,7 +50,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Equal("ocsp-request"u8.ToArray(), received.Body);
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_certificate_lookup_is_relayed_as_a_get_with_the_token()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -70,7 +75,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Empty(received.Body);
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task Nothing_the_rules_refuse_leaves_the_server()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -106,7 +111,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Equal(before, app.CaServers.All().Count);
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_provider_that_fails_or_cannot_be_reached_is_a_gateway_error()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -130,7 +135,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         }
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_message_of_several_megabytes_is_relayed_both_ways_intact()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -153,7 +158,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         }
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task Base64_with_line_breaks_is_decoded_and_a_broken_message_leaves_nothing()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -177,7 +182,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Empty(app.CaServers.To("/relay-broken/ocsp"));
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_message_over_the_limit_is_refused_before_anything_leaves()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -189,7 +194,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Empty(app.CaServers.To(Path));
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_provider_that_stalls_or_breaks_off_its_answer_is_a_gateway_error_within_the_deadline()
     {
         // Review R6-Q04: the headers came at once and the body was read with no deadline of its own, so a provider that
@@ -222,7 +227,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         }
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task An_answer_over_the_limit_is_a_gateway_error_with_or_without_a_length()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -249,7 +254,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         }
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_long_answer_without_a_length_is_relayed_whole()
     {
         using var client = await app.Accounts.SignInAsync(Demo.Engineer);
@@ -269,7 +274,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         }
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_relay_whose_every_turn_stays_taken_answers_busy_before_anything_leaves()
     {
         // Review R3-X03: each exchange holds its body and the whole answer in memory (up to some 30 MB) and nothing
@@ -307,7 +312,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Single(app.CaServers.To("/relay-free/ocsp"));
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task Anonymous_visitors_cannot_use_the_relay()
     {
         using var client = app.CreateApiClient();
@@ -319,7 +324,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.Empty(app.CaServers.To("/relay-anonymous/ocsp"));
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task A_visitor_signs_a_file_of_their_own_through_a_relay_with_limits_of_its_own()
     {
         const string Visitors = "/api/v1/public-signing/eusign";
@@ -373,7 +378,7 @@ public sealed class SigningProxyTests(OdcApplication app)
         Assert.NotNull(providers.Headers.ETag);
     }
 
-    [Fact]
+    [Fact(Timeout = TimeLimit)]
     public async Task The_trust_list_is_served_to_signed_in_people_and_revalidated_by_its_version()
     {
         using var anonymous = app.CreateApiClient();

@@ -65,10 +65,6 @@ internal sealed class RelayLane
     /// </summary>
     private readonly Lock _gate = new();
 
-    /// <summary>
-    /// How many places one person may hold at once.
-    /// </summary>
-    private readonly int _share;
 
     /// <summary>
     /// How many turns all people together may hold beyond their first ones.
@@ -124,7 +120,7 @@ internal sealed class RelayLane
         ArgumentOutOfRangeException.ThrowIfLessThan(turns, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(share, 1);
         _free = turns;
-        _share = share;
+        Share = share;
         _extra = extra ?? turns / 4;
         ArgumentOutOfRangeException.ThrowIfNegative(_extra, nameof(extra));
         Size = turns;
@@ -154,6 +150,21 @@ internal sealed class RelayLane
     /// without an account are known by their address, which no log holds.
     /// </summary>
     internal string? HolderInLog { get; init; }
+
+    /// <summary>
+    /// Gets what sets the turns and the memory of this lane, for the log.
+    /// </summary>
+    internal string SizeSetting { get; init; } = "Signing:ProxyConcurrentRequests, Signing:ProxyExtraRequests";
+
+    /// <summary>
+    /// Gets what sets the share of a person in this lane, for the log.
+    /// </summary>
+    internal string ShareSetting { get; init; } = "Signing:ProxyConcurrentRequestsPerPerson";
+
+    /// <summary>
+    /// Gets how many places one person may hold at once.
+    /// </summary>
+    internal int Share { get; }
 
     /// <summary>
     /// Gets how many turns are free now (for the tests).
@@ -187,7 +198,7 @@ internal sealed class RelayLane
         lock (_gate)
         {
             var held = _held.GetValueOrDefault(person);
-            if (held >= _share)
+            if (held >= Share)
             {
                 return null;
             }

@@ -94,6 +94,11 @@ internal sealed partial class IitSignatureVerifier(
     private string _problem = "not started";
 
     /// <summary>
+    /// Gets what looks up the addresses of a host (the tests name their own).
+    /// </summary>
+    internal Func<string, CancellationToken, Task<IPAddress[]>> Resolver { get; init; } = Dns.GetHostAddressesAsync;
+
+    /// <summary>
     /// The state for the operator: whether the verification is on, whether it starts and takes the CA certificates
     /// of the current trust list, and why not.
     /// </summary>
@@ -1113,7 +1118,7 @@ internal sealed partial class IitSignatureVerifier(
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(TimeSpan.FromSeconds(Math.Clamp(options.Value.ProxyTimeoutSeconds, 1, 120)));
-        return await Dns.GetHostAddressesAsync(host, limit.Token);
+        return await Resolver(host, limit.Token);
     }
 
     /// <summary>

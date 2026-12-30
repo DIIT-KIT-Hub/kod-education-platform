@@ -192,6 +192,8 @@ internal static partial class EuSignRelay
     /// <param name="antiforgery">Checks the antiforgery token.</param>
     /// <param name="lane">The server's lane of the exchanges held in memory.</param>
     /// <param name="logger">The logger of the relay's own category (<see cref="LogCategory"/>).</param>
+    /// <param name="admit">Counts a request that passed the checks and tells whether it may be sent, or
+    /// <see langword="null"/>: one that another site's page made, or of a wrong address, takes nothing from a common limit.</param>
     /// <returns>The relay result.</returns>
     internal static async Task<IResult> HandleAsync(
         HttpContext context,
@@ -200,7 +202,8 @@ internal static partial class EuSignRelay
         TrustListStore trustList,
         IAntiforgery antiforgery,
         RelayLane lane,
-        ILogger logger)
+        ILogger logger,
+        Func<HttpContext, bool>? admit = null)
     {
         try
         {
@@ -260,7 +263,9 @@ internal static partial class EuSignRelay
             }
         }
 
-        return await RelayAsync(context, uri, contentType, settings, clientFactory, lane, WriteTimeout(settings), logger);
+        return admit?.Invoke(context) == false
+            ? Busy()
+            : await RelayAsync(context, uri, contentType, settings, clientFactory, lane, WriteTimeout(settings), logger);
     }
 
     /// <summary>
@@ -416,24 +421,31 @@ internal static partial class EuSignRelay
             switch (refusal)
             {
                 case RelayRefusal.OverShare:
-                    LogOverShare(logger, count, settings.ProxyConcurrentRequestsPerPerson);
+                    LogOverShare(logger, count, lane.Share, lane.ShareSetting);
                     break;
                 case RelayRefusal.SlowBody:
                     LogSlowBody(logger, count, ReadTimeout(settings));
                     break;
                 case RelayRefusal.Memory:
-                    LogNoMemory(logger, count, person, places);
+                    LogNoMemory(logger, count, lane.SizeSetting, person, places);
                     break;
                 default:
-                    LogBusy(logger, count, person, places);
+                    LogBusy(logger, count, lane.SizeSetting, person, places);
                     break;
             }
         }
 
         return refusal == RelayRefusal.SlowBody
             ? TypedResults.StatusCode(StatusCodes.Status408RequestTimeout)
-            : new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
+            : Busy();
     }
+
+    /// <summary>
+    /// The answer of a relay that cannot take the request now.
+    /// </summary>
+    /// <returns>The answer.</returns>
+    private static IResult Busy()
+        => new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
 
     /// <summary>
     /// The largest answer of a provider the relay passes on for a method (review R4-Y02): an answer to a <c>POST</c>
@@ -609,29 +621,32 @@ internal static partial class EuSignRelay
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">The refusals since the last line of this kind.</param>
+    /// <param name="setting">What sets the turns of the lane.</param>
     /// <param name="person">The account (or client network) holding the most places.</param>
     /// <param name="places">How many it holds.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken (Signing:ProxyConcurrentRequests), or those beyond people's first ones (Signing:ProxyExtraRequests); {Person} holds {Places} places; {Count} request(s) answered 503 relay_busy since the last such line")]
-    private static partial void LogBusy(ILogger logger, int count, string person, int places);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: every turn stayed taken, or those beyond people's first ones ({Setting}); {Person} holds {Places} places; {Count} request(s) answered 503 relay_busy since the last such line")]
+    private static partial void LogBusy(ILogger logger, int count, string setting, string person, int places);
 
     /// <summary>
     /// Logs requests refused because the bodies of the others hold all the memory kept for them (review R4-Z01).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">The refusals since the last line of this kind.</param>
+    /// <param name="setting">What sets the memory of the lane.</param>
     /// <param name="person">The account (or client network) holding the most places.</param>
     /// <param name="places">How many it holds.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: large request bodies hold all the memory kept for them (Signing:ProxyConcurrentRequests), {Person} holds {Places} places; {Count} request(s) answered 503 relay_busy since the last such line")]
-    private static partial void LogNoMemory(ILogger logger, int count, string person, int places);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy is busy: large request bodies hold all the memory kept for them ({Setting}), {Person} holds {Places} places; {Count} request(s) answered 503 relay_busy since the last such line")]
+    private static partial void LogNoMemory(ILogger logger, int count, string setting, string person, int places);
 
     /// <summary>
     /// Logs requests refused at once because their person already holds their share of the lane (review R4-Y02).
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="count">The refusals since the last line of this kind.</param>
-    /// <param name="share">The share (<c>Signing:ProxyConcurrentRequestsPerPerson</c>).</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy refused {Count} request(s) since the last such line: the person already held {Share} places (Signing:ProxyConcurrentRequestsPerPerson); they answered 503 relay_busy")]
-    private static partial void LogOverShare(ILogger logger, int count, int share);
+    /// <param name="share">The share.</param>
+    /// <param name="setting">What sets it.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Signing proxy refused {Count} request(s) since the last such line: the person already held {Share} places ({Setting}); they answered 503 relay_busy")]
+    private static partial void LogOverShare(ILogger logger, int count, int share, string setting);
 
     /// <summary>
     /// Logs requests whose body the browser sent too slowly (review R4-Z01).

@@ -3,8 +3,6 @@ using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Modules.Documents.Signing.Services;
 using ODC.Platform.Endpoints;
-using ODC.SharedKernel.Localization;
-using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.Signing.Commands.RelayVisitorMessage;
 
@@ -32,14 +30,12 @@ internal sealed class RelayVisitorMessageEndpoint : IEndpoint
     /// <param name="antiforgery">Checks the antiforgery token.</param>
     /// <param name="visitors">What the visitors share.</param>
     /// <returns>The provider's answer.</returns>
-    private static async Task<IResult> HandleAsync(
+    private static Task<IResult> HandleAsync(
         HttpContext context,
         IHttpClientFactory clientFactory,
         IOptions<SigningOptions> options,
         TrustListStore trustList,
         IAntiforgery antiforgery,
         VisitorRelay visitors)
-        => visitors.TryCount(context)
-            ? await EuSignRelay.HandleAsync(context, clientFactory, options, trustList, antiforgery, visitors.Lane, visitors.Logger)
-            : new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
+        => EuSignRelay.HandleAsync(context, clientFactory, options, trustList, antiforgery, visitors.Lane, visitors.Logger, visitors.TryCount);
 }

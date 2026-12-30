@@ -117,6 +117,30 @@ public sealed class IitSignatureVerifierTests : IDisposable
     }
 
     [Fact]
+    public async Task A_container_or_an_xml_signature_whose_provider_leads_inside_never_reaches_the_library_r3_e04()
+    {
+        // The library asks the OCSP server about them by itself, offline or not: given to it, these would be told as invalid.
+        using var listed = Imitation(ProviderHost());
+        var asked = new List<string>();
+        var inside = Verifier(new IitOptions(), (host, _) =>
+        {
+            asked.Add(host);
+            return Task.FromResult<IPAddress[]>([IPAddress.Parse("10.0.0.5")]);
+        });
+
+        Assert.Equal(NationalSignatureResult.Unavailable, await inside.VerifyAsicAsync(new NationalContainer([1, 2, 3]), listed, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Contains(ProviderHost(), asked);
+        asked.Clear();
+        Assert.Equal(NationalSignatureResult.Unavailable, await inside.VerifyXmlAsync([1, 2, 3], 0, [], listed, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken));
+        Assert.Contains(ProviderHost(), asked);
+
+        // The same at a public address reaches the library, which finds no signature there.
+        var outside = Verifier(new IitOptions(), static (_, _) => Task.FromResult<IPAddress[]>([IPAddress.Parse("8.8.8.8")]));
+        var read = await outside.VerifyAsicAsync(new NationalContainer([1, 2, 3]), listed, [], NationalSignaturePriority.High, TestContext.Current.CancellationToken);
+        Assert.True(read is NationalSignatureResult.Invalid or NationalSignatureResult.Untrusted, $"{read}");
+    }
+
+    [Fact]
     public async Task A_time_stamp_of_an_authority_the_trust_list_does_not_name_never_reaches_the_library()
     {
         var verifier = Verifier(new IitOptions { Enabled = false });
@@ -493,13 +517,17 @@ public sealed class IitSignatureVerifierTests : IDisposable
     /// A verifier on the test folder with the bundled trust list, no revocation check and no download.
     /// </summary>
     /// <param name="iit">The settings of the library.</param>
+    /// <param name="resolver">Looks up the addresses of a host (the system by default).</param>
     /// <returns>The verifier.</returns>
-    private IitSignatureVerifier Verifier(IitOptions iit)
+    private IitSignatureVerifier Verifier(IitOptions iit, Func<string, CancellationToken, Task<IPAddress[]>>? resolver = null)
     {
         iit.StorePath = "iit";
         var options = Options.Create(new SigningOptions { CheckRevocation = false, Iit = iit, TrustList = { CacheFolder = "cache", RefreshInterval = TimeSpan.Zero } });
         var environment = new WebEnvironment(_folder.Path);
-        return new IitSignatureVerifier(new TrustListStore(environment, options, new RecordingLogger<TrustListStore>()), options, environment, new RecordingLogger<IitSignatureVerifier>());
+        return new IitSignatureVerifier(new TrustListStore(environment, options, new RecordingLogger<TrustListStore>()), options, environment, new RecordingLogger<IitSignatureVerifier>())
+        {
+            Resolver = resolver ?? Dns.GetHostAddressesAsync,
+        };
     }
 
     /// <summary>

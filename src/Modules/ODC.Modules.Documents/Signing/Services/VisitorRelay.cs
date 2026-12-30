@@ -28,6 +28,11 @@ internal sealed class VisitorRelay : IDisposable
     private const int Share = 4;
 
     /// <summary>
+    /// The setting of the lane's size.
+    /// </summary>
+    private const string SizeSetting = "Signing:PublicTool:ConcurrentRequests";
+
+    /// <summary>
     /// Counts the messages of all visitors. One window for the whole process: the first request makes it, since a server's
     /// share of the limit is read from the services of a request.
     /// </summary>
@@ -49,7 +54,9 @@ internal sealed class VisitorRelay : IDisposable
         {
             MaxRequest = MaxBodyLength,
             MaxAnswer = MaxAnswer,
-            HolderInLog = "a visitor of /sign-file (Signing:PublicTool:ConcurrentRequests)",
+            HolderInLog = "a visitor of /sign-file",
+            SizeSetting = SizeSetting,
+            ShareSetting = $"{Share} at most, or {SizeSetting} when that is less",
         };
         Logger = new ThrottledLogger(loggerFactory.CreateLogger(EuSignRelay.LogCategory), throttle);
         _total = PartitionedRateLimiter.Create<HttpContext, string>(context => RateLimitPartition.GetFixedWindowLimiter(
