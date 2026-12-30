@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { OpenNotificationPage } from "./OpenNotificationPage";
 
 /** The notification the message was about. */
@@ -39,5 +39,21 @@ describe("OpenNotificationPage", () => {
 
         expect(await screen.findByRole("heading", { name: "Сповіщення не знайдено" })).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Усі сповіщення" })).toHaveAttribute("href", "/notifications");
+    });
+
+    it("does not say so of a limit of requests, and offers another try (R11-E03)", async () => {
+        let busy = true;
+        mockApi("get", "/api/v1/notifications/{id}", () => (busy ? problem(429, "too_many_requests", "Забагато запитів.") : json(notification)));
+        mockApi("put", "/api/v1/notifications/{id}/read");
+        const { router, user } = renderPage(<OpenNotificationPage />, { path: "/notifications/open/:id", url: "/notifications/open/n-1" });
+
+        expect(await screen.findByRole("heading", { name: "Не вдалося завантажити сторінку" })).toBeInTheDocument();
+        expect(await screen.findByText("Забагато запитів.")).toBeInTheDocument();
+        expect(screen.queryByText("Сповіщення не знайдено")).not.toBeInTheDocument();
+
+        busy = false;
+        await user.click(screen.getByRole("button", { name: "Спробувати ще раз" }));
+
+        await waitFor(() => expect(router.state.location.pathname).toBe("/documents/doc-1"));
     });
 });

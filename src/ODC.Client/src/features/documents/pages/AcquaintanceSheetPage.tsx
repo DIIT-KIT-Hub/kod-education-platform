@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { isGone } from "@/shared/api/loadErrors";
 import type { AcquaintanceSheetDto } from "@/shared/api/schema";
 import { formatDateTime, formatDay, formatNumber } from "@/shared/i18n/format";
 import { pageSizeOf, useViewParams } from "@/shared/lib/viewParams";
@@ -28,7 +29,8 @@ export function AcquaintanceSheetPage() {
         return <SkeletonPage />;
     }
 
-    return sheet.isError ? (
+    // A reload that merely failed keeps the paper.
+    return sheet.data === undefined || isGone(sheet.error) ? (
         <PaperUnavailable title={t`Лист ознайомлення`} error={sheet.error} />
     ) : (
         <Sheet documentId={id} sheet={sheet.data} />

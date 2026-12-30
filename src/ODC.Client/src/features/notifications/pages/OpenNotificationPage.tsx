@@ -1,11 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { BellOff } from "lucide-react";
+import { BellOff, RotateCw, TriangleAlert } from "lucide-react";
 import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router";
+import { isRefusal } from "@/shared/api/loadErrors";
 import { inOrganization, isElsewhere } from "@/shared/api/organization";
 import { useOrganization } from "@/shared/session/session";
-import { ButtonLink } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { EmptyState } from "@/shared/ui/EmptyState";
 import { SkeletonPage } from "@/shared/ui/Skeleton";
 import { notificationApi, notificationQuery } from "@/features/notifications/api/notificationsApi";
@@ -20,7 +21,7 @@ export function OpenNotificationPage() {
     const { id = "" } = useParams();
     const navigate = useNavigate();
     const code = useOrganization()?.code;
-    const { data: notification, isError } = useQuery(notificationQuery(id));
+    const { data: notification, error, isFetching, refetch } = useQuery(notificationQuery(id));
 
     useEffect(() => {
         if (!notification) {
@@ -38,7 +39,7 @@ export function OpenNotificationPage() {
         }
     }, [notification, code, navigate]);
 
-    if (isError) {
+    if (isRefusal(error)) {
         return (
             <EmptyState
                 page
@@ -49,6 +50,17 @@ export function OpenNotificationPage() {
                 <ButtonLink to="/notifications" variant="secondary">
                     {t`Усі сповіщення`}
                 </ButtonLink>
+            </EmptyState>
+        );
+    }
+
+    // Why it could not be read is a toast (the query cache); a limit or a lost connection is no "not found".
+    if (error && !notification) {
+        return (
+            <EmptyState page icon={TriangleAlert} title={t`Не вдалося завантажити сторінку`}>
+                <Button icon={RotateCw} busy={isFetching} onClick={() => void refetch()}>
+                    {t`Спробувати ще раз`}
+                </Button>
             </EmptyState>
         );
     }

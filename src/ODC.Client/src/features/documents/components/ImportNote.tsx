@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileInput, RotateCw } from "lucide-react";
 import { useState } from "react";
+import { isGone } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import { formatDateTime, formatDay, formatFileSize } from "@/shared/i18n/format";
 import layout from "@/shared/styles/layout.module.css";
@@ -75,8 +76,8 @@ export function ImportSignaturesCard({ documentId }: { readonly documentId: stri
     const queryClient = useQueryClient();
     const found = useQuery(documentImportQuery(documentId));
     const [checking, setChecking] = useState(false);
-    if (found.isError) {
-        // The reason of a failure is a toast (the query cache).
+    if ((found.isError && !found.data) || isGone(found.error)) {
+        // The reason of a failure is a toast (the query cache); a reload that merely failed keeps the card.
         return null;
     }
 

@@ -57,7 +57,8 @@ describe("isRefusal", () => {
         expect(isRefusal(new ApiError(status, "x", ""))).toBe(true);
     });
 
-    it.each([401, 500, 503])("does not treat %i as a refusal", (status) => {
+    // A limit of requests and a request that took too long say nothing of the item (R11-E03).
+    it.each([401, 408, 429, 500, 503])("does not treat %i as a refusal", (status) => {
         expect(isRefusal(new ApiError(status, "x", ""))).toBe(false);
     });
 
@@ -93,6 +94,9 @@ describe("reportLoadError", () => {
 
         reportLoadError(new ApiError(500, "server_error", "Збій."), { loadErrors: "refusal-is-content" });
         expect(toast).toHaveBeenCalledWith("Збій.", { tone: "error" });
+
+        reportLoadError(new ApiError(429, "too_many_requests", "Забагато запитів."), { loadErrors: "refusal-is-content" });
+        expect(toast).toHaveBeenCalledWith("Забагато запитів.", { tone: "error" });
         toast.mockRestore();
     });
 

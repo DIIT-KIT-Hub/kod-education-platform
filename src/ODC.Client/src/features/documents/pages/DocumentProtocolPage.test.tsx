@@ -1,8 +1,8 @@
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { Schemas } from "@/test/factories";
 import { renderPage } from "@/test/render";
-import { mockApi, problem } from "@/test/server";
+import { json, mockApi, problem } from "@/test/server";
 import { DocumentProtocolPage } from "./DocumentProtocolPage";
 
 /**
@@ -153,6 +153,21 @@ describe("DocumentProtocolPage", () => {
         expect(await screen.findByRole("heading", { name: "Анульовані підписи" })).toBeInTheDocument();
         expect(screen.getByText("Чинних підписів немає.")).toBeInTheDocument();
         expect(screen.getByText("Анульовано")).toBeInTheDocument();
+    });
+
+    it("keeps the paper when a reload fails, and takes it away only when it is out of reach (R11-E03)", async () => {
+        const answers = [json(makeProtocol()), problem(429, "too_many_requests", "Забагато запитів.")];
+        mockApi("get", "/api/v1/documents/{id}/verification", () => answers.shift() ?? problem(404, "not_found"));
+        const { queryClient } = renderProtocol();
+        expect(await screen.findByText("order.pdf")).toBeInTheDocument();
+
+        await act(() => queryClient.invalidateQueries({ queryKey: ["documents"] }));
+        expect(await screen.findByText("Забагато запитів.")).toBeInTheDocument();
+        expect(screen.getByText("order.pdf")).toBeInTheDocument();
+
+        await act(() => queryClient.invalidateQueries({ queryKey: ["documents"] }));
+        expect(await screen.findByText("Документ не знайдено")).toBeInTheDocument();
+        expect(screen.queryByText("order.pdf")).not.toBeInTheDocument();
     });
 
     it("says that a document cannot be found", async () => {

@@ -99,7 +99,7 @@ function SignedStatement({ resolutionId, signatureId }: SignedStatementProps) {
         return <SkeletonList rows={4} />;
     }
 
-    if (signature.isError) {
+    if (signature.data === undefined) {
         return <Alert tone="danger">{t`Не вдалося завантажити підписану заяву. Закрийте вікно й спробуйте ще раз.`}</Alert>;
     }
 

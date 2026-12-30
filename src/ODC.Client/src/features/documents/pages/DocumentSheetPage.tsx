@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { isGone } from "@/shared/api/loadErrors";
 import type {
     DocumentDetailsDto,
     DocumentParticipantDto,
@@ -50,7 +51,8 @@ export function DocumentSheetPage() {
         return <SkeletonPage />;
     }
 
-    return document.isError ? (
+    // A reload that merely failed keeps the paper.
+    return document.data === undefined || isGone(document.error) ? (
         <PaperUnavailable title={t`Аркуш підписів`} error={document.error} />
     ) : (
         <Sheet

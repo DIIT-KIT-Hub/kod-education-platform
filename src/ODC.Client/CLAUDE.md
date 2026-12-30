@@ -166,7 +166,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   the data". Identical visible toasts are not stacked. A 401 that ended the sign-in is skipped (the client leads to the
   sign-in page); a 401 of a sign-in step is shown. Pages do not render `isError` alerts: they keep their frame (header,
   breadcrumbs, filters) and leave the content empty. Query `meta.loadErrors`: `"refusal-is-content"` when the page
-  shows a 4xx answer as its own state (`isRefusal(error)`: document / article / unit / chat not found, a document that
+  shows a refusal as its own state (`isRefusal(error)`, a 4xx answer but 401, 408 and 429, which say nothing of the item, review R11-E03: document / article / unit / chat not found, a document that
   cannot be edited), `"quiet"` when the page reports it itself (the auth context → route error page). **A reload that
   failed never takes away what the page shows**: a page decides by its data, not by `isError` — `data === undefined ||
   isGone(error)` (403, 404, 410) is the empty or "not found" state, anything else (no connection, a busy server, a limit)

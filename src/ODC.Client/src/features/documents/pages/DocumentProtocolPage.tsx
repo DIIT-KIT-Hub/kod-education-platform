@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router";
+import { isGone } from "@/shared/api/loadErrors";
 import type { DocumentVerificationDto, SignatureEvidenceDto } from "@/shared/api/schema";
 import { annulmentReasonNames, packagingNames, signatureCheckNames } from "@/shared/i18n/display";
 import { formatDate, formatDateTime, formatFileSize } from "@/shared/i18n/format";
@@ -35,7 +36,8 @@ export function DocumentProtocolPage() {
         return <SkeletonPage />;
     }
 
-    return protocol.isError ? (
+    // A reload that merely failed keeps the paper.
+    return protocol.data === undefined || isGone(protocol.error) ? (
         <PaperUnavailable title={t`Протокол перевірки`} error={protocol.error} />
     ) : (
         <Protocol documentId={id} protocol={protocol.data} />

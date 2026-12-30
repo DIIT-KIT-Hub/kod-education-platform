@@ -7,7 +7,7 @@ import { ApiError, endsSignIn, isMaintenanceRefusal, withSupportCode } from "./p
 
 /**
  * How a query reports a failed load: `toast` (the default) shows the reason as a toast; `refusal-is-content` does the
- * same except for an answer the server refused with on purpose (4xx: not found, not yours, cannot be changed), which
+ * same except for an answer the server refused with on purpose (`isRefusal`: not found, not yours, cannot be changed), which
  * the page shows as its own state; `quiet` leaves the failure to the page (the sign-in context, whose failure is the
  * route error page).
  */
@@ -35,12 +35,14 @@ const failed = msg`Не вдалося завантажити дані. Спро
 
 /**
  * Tells whether the server refused on purpose (the item does not exist, is not the user's, cannot be used now) rather
- * than failed. A 401 is not a refusal: it ends the sign-in or asks to sign in again.
+ * than failed. A 401 is not a refusal: it ends the sign-in or asks to sign in again. Neither is a limit of requests (429)
+ * nor a request that took too long (408): they say nothing of the item, and a page that took them for "not found" lost its
+ * open form with what was typed (review R11-E03).
  * @param error The error of a query.
- * @returns True for 4xx answers other than 401.
+ * @returns True for 4xx answers other than 401, 408 and 429.
  */
 export function isRefusal(error: unknown): error is ApiError {
-    return error instanceof ApiError && error.status >= 400 && error.status < 500 && error.status !== 401;
+    return error instanceof ApiError && error.status >= 400 && error.status < 500 && ![401, 408, 429].includes(error.status);
 }
 
 /**
