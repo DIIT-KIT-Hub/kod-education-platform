@@ -59,7 +59,8 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   backups (`BackupScheduleTests`, `BackupServiceTests`);
 - the private files in an object storage (`BlobStoreTests`: what the folder and `S3BlobStore` both promise, on
   `FakeObjectStorage`, a storage in memory under the SDK's real client; `ObjectStorageTests`: encryption, a changed key, a backup
-  of either store restored into the other, a replacement cut off at every step, deletion by prefix, `storage copy`); nothing
+  of either store restored into the other, a replacement cut off at every step, deletion by prefix, `storage copy`;
+  `StorageClaimTests`: the mark of the cabinet at work refuses a restore elsewhere, R5-E01); nothing
   checks a signature or a real MinIO or Ceph;
 - the report service (`Infrastructure/Reporting`: `ReportPdfTests`, `ReportWorkbookTests`, `ReportCsvTests`,
   `ReportWriterTests` — the lane, the page limit, the log that names nobody; `ODC_REPORT_SAMPLES=<folder>` writes sample

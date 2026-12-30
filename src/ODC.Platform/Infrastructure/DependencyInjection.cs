@@ -245,6 +245,8 @@ public static class DependencyInjection
             services.Configure<S3Options>(configuration.GetSection(S3Options.SectionName));
             services.AddSingleton<BlobStores>();
             services.AddSingleton<StorageCopy>();
+            services.AddSingleton<StorageClaim>();
+            services.AddBackgroundWork<StorageClaimService>(WorkPlace.Worker, DuringMaintenance.Continues);
             services.AddScoped<IFileStorage, LocalFileStorage>();
             services.AddSingleton<OrphanSweep>();
             services.AddBackgroundWork<StoredFileOrphanService>(WorkPlace.Worker, DuringMaintenance.Pauses);

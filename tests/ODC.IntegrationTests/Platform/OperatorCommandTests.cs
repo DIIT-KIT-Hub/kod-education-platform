@@ -56,9 +56,9 @@ public sealed class OperatorCommandTests(OdcApplication app)
     [Fact]
     public void The_flag_of_a_restore_belongs_to_the_command_not_to_the_host()
     {
-        var (command, host) = OperatorCommands.Parse(["restore", "FUND", "folder", "--without-trail", "--Logs:DatabaseTable=logs"]);
+        var (command, host) = OperatorCommands.Parse(["restore", "FUND", "folder", "--without-trail", "--take-storage", "--Logs:DatabaseTable=logs"]);
 
-        Assert.Equal(["restore", "FUND", "folder", "--without-trail"], command ?? []);
+        Assert.Equal(["restore", "FUND", "folder", "--without-trail", "--take-storage"], command ?? []);
         Assert.Equal(["--Logs:DatabaseTable=logs"], host);
     }
 

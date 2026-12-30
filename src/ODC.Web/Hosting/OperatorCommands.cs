@@ -25,9 +25,11 @@ namespace ODC.Web.Hosting;
 /// <item><c>backup CODE|--all</c>: an encrypted backup of an organization (its database and files) into
 /// <c>Organizations:BackupRoot</c>; <c>backup platform</c> of the master database and the platform's files, encrypted for
 /// the certificate of Data Protection (audit finding DB-06, <see cref="PlatformBackups"/>).</item>
-/// <item><c>restore CODE FOLDER [--without-trail]</c>: replaces an organization's database and files with its backup; the
+/// <item><c>restore CODE FOLDER [--without-trail] [--take-storage]</c>: replaces an organization's database and files with its backup; the
 /// audit trail that goes is kept in an archive first, and only <c>--without-trail</c> lets the restore go on when it cannot
-/// be (audit finding DB-04). <c>restore platform FOLDER</c> restores the master on a server that lost it.</item>
+/// be (audit finding DB-04). <c>restore platform FOLDER [--take-storage]</c> restores the master on a server that lost
+/// it. Neither touches an object storage a cabinet at work holds, unless <c>--take-storage</c> says that nobody uses it (review
+/// R5-E01, <see cref="StorageClaim"/>).</item>
 /// <item><c>rotate-passwords CODE|--all</c>: new random passwords of an organization's database roles.</item>
 /// <item><c>rotate-file-key CODE|platform|--all</c>: a new key of the files of an organization or of the platform; every
 /// file and audit archive is encrypted again while the cabinet works, and the previous key is removed once all of them read
@@ -85,9 +87,14 @@ internal static partial class OperatorCommands
     private const string WithoutTrail = "--without-trail";
 
     /// <summary>
+    /// Lets a restore go on although a cabinet said a moment ago that it works with the object storage (review R5-E01).
+    /// </summary>
+    private const string TakeStorage = "--take-storage";
+
+    /// <summary>
     /// The usage of the commands.
     /// </summary>
-    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] | restore platform FOLDER | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | email domain | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify] | maintenance status | maintenance on read-only|full [--from \"YYYY-MM-DD HH:mm\"] [--until \"YYYY-MM-DD HH:mm\" | --for MINUTES] [--announce-from \"YYYY-MM-DD HH:mm\"] [--auto-end] [--message-uk \"…\"] [--message-en \"…\"] | maintenance until \"YYYY-MM-DD HH:mm\" | maintenance off (Kyiv time)";
+    private const string Usage = "Usage: migrate | backup CODE|platform|--all | restore CODE FOLDER [--without-trail] [--take-storage] | restore platform FOLDER [--take-storage] | rotate-passwords CODE|--all | rotate-file-key CODE|platform|--all | trust-list [approve TAG] | audit-archive CODE|platform|--all YYYY-MM-DD | audit-archive show CODE|platform FILE | audit-verify CODE|platform|--all | audit-verify accept CODE|platform --yes | outbox dead CODE|platform|--all | outbox retry CODE|platform ID|--all | outbox discard CODE|platform ID --yes | email dead | email retry ID|--all | email resume | email discard ID --yes | email domain | platform-key lost [--yes] | grant-administrator EMAIL [--yes] | anonymize-account EMAIL [--yes] | storage copy --to s3|folder [--verify] | maintenance status | maintenance on read-only|full [--from \"YYYY-MM-DD HH:mm\"] [--until \"YYYY-MM-DD HH:mm\" | --for MINUTES] [--announce-from \"YYYY-MM-DD HH:mm\"] [--auto-end] [--message-uk \"…\"] [--message-en \"…\"] | maintenance until \"YYYY-MM-DD HH:mm\" | maintenance off (Kyiv time)";
 
     /// <summary>
     /// The commands.
@@ -113,7 +120,7 @@ internal static partial class OperatorCommands
             return (args[..own], args[own..]);
         }
 
-        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes" or "--to" or "--verify" or WithoutTrail).ToArray();
+        var command = args.TakeWhile(static a => !a.StartsWith("--", StringComparison.Ordinal) || a is "--all" or "--yes" or "--to" or "--verify" or WithoutTrail or TakeStorage).ToArray();
         return (command, args[command.Length..]);
     }
 
@@ -316,6 +323,26 @@ internal static partial class OperatorCommands
     }
 
     /// <summary>
+    /// Reads the arguments of a restore.
+    /// </summary>
+    /// <param name="command">The command and its arguments.</param>
+    /// <returns>The folder and the flags, or <see langword="null"/> when they are wrong.</returns>
+    private static RestoreOrder? ReadRestore(string[] command)
+    {
+        string[] flags = command.Length > 3 ? command[3..] : [];
+        if (command.Length < 3
+            || command[1].StartsWith("--", StringComparison.Ordinal)
+            || command[2].StartsWith("--", StringComparison.Ordinal)
+            || flags.Distinct(StringComparer.Ordinal).Count() != flags.Length
+            || !flags.All(static f => f is WithoutTrail or TakeStorage))
+        {
+            return null;
+        }
+
+        return new RestoreOrder(command[2], flags.Contains(WithoutTrail, StringComparer.Ordinal), flags.Contains(TakeStorage, StringComparer.Ordinal));
+    }
+
+    /// <summary>
     /// Runs a command; its failures are exceptions <see cref="RunAsync"/> turns into the exit code.
     /// </summary>
     /// <param name="root">The services of the application (built, not started).</param>
@@ -440,9 +467,11 @@ internal static partial class OperatorCommands
                     });
                 }
 
-            case "restore" when command.Length == 3 && platform:
+            case "restore" when platform && ReadRestore(command) is { WithoutTrail: false } order:
                 {
-                    var restored = await services.GetRequiredService<PlatformBackups>().RestoreAsync(command[2], cancellationToken);
+                    // Before anything else: an empty master here says nothing of whose files the bucket holds.
+                    await services.GetRequiredService<StorageClaim>().EnsureFreeAsync(ownIsAllowed: false, order.TakeStorage, cancellationToken);
+                    var restored = await services.GetRequiredService<PlatformBackups>().RestoreAsync(order.Folder, cancellationToken);
                     await ReportPlatformRestoreAsync(restored, services.GetRequiredService<ErasureLedger>().File, output, error, cancellationToken);
 
                     // The copies of the checkpoints outside the database may know a longer trail than the backup's: the
@@ -456,7 +485,7 @@ internal static partial class OperatorCommands
                     return 0;
                 }
 
-            case "restore" when command[1..] is [not "--all", not WithoutTrail] or [not "--all", not WithoutTrail, WithoutTrail] && !platform:
+            case "restore" when !platform && ReadRestore(command) is { } order:
                 {
                     if (await ChooseOrganizationsAsync(services, command[1], cancellationToken) is not [var organization])
                     {
@@ -465,16 +494,17 @@ internal static partial class OperatorCommands
 
                     // With --without-trail an active one whose database is gone may be restored too (a lost server):
                     // OrganizationBackups decides it under the lock.
-                    var withoutTrail = command.Length == 4;
-                    if (organization.State != OrganizationState.Suspended && !withoutTrail)
+                    if (organization.State != OrganizationState.Suspended && !order.WithoutTrail)
                     {
                         await error.WriteLineAsync($"{organization.Code}: suspend the organization first (Administration → Organizations); a backup is restored only into a suspended one, or with --without-trail into one whose database is gone.".AsMemory(), cancellationToken);
                         return 1;
                     }
 
+                    await services.GetRequiredService<StorageClaim>().EnsureFreeAsync(ownIsAllowed: true, order.TakeStorage, cancellationToken);
+
                     // Under the organization's lifecycle lock (review R5-08), where the state is checked again: a
                     // resumption or a deletion that began meanwhile is never raced.
-                    var outcome = await services.GetRequiredService<OrganizationProvisioning>().RestoreAsync(organization.Id, command[2], withoutTrail, cancellationToken);
+                    var outcome = await services.GetRequiredService<OrganizationProvisioning>().RestoreAsync(organization.Id, order.Folder, order.WithoutTrail, cancellationToken);
                     var next = organization.State == OrganizationState.Suspended ? "Resume the organization in the administration; other servers of the cabinet must restart (they keep the old database's type identifiers)." : "Start (or restart) the servers of the cabinet.";
                     await output.WriteLineAsync($"{organization.Code}: restored the backup of {outcome.Backup.CreatedAt:u} (an older one was migrated to the current schema). {next}".AsMemory(), cancellationToken);
                     await ReportRestoreAsync(organization.Code, outcome, output, error, cancellationToken);

@@ -111,7 +111,7 @@ the command refuses with exit 2 unless `ODC_ALLOW_ROOT=true`; on Unix the start 
 2 while an existing data folder — `App_Data`, `Storage:PrivateRoot`, `Organizations:BackupRoot`, the log's — belongs to
 another account than the process's, unless `ODC_ALLOW_OTHER_ACCOUNT=true`: `Hosting/DataFolders`;
 `docs/ORGANIZATION-DATABASES.md`):
-`dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|platform|--all` | `restore CODE FOLDER [--without-trail]` | `restore platform FOLDER` |
+`dotnet run --project src/ODC.Web -c Lead -- migrate` | `backup CODE|platform|--all` | `restore CODE FOLDER [--without-trail] [--take-storage]` | `restore platform FOLDER [--take-storage]` |
 `rotate-passwords CODE|--all` | `rotate-file-key CODE|platform|--all` | `trust-list [approve TAG]` | `audit-archive CODE|platform|--all YYYY-MM-DD` |
 `audit-archive show CODE|platform FILE` | `audit-verify CODE|platform|--all` | `audit-verify accept CODE|platform --yes` | `outbox dead CODE|platform|--all` | `outbox retry CODE|platform ID|--all` |
 `outbox discard CODE|platform ID --yes` | `email dead` | `email retry ID|--all` | `email resume` | `email discard ID --yes` | `email domain` | `storage copy --to s3|folder [--verify]` | `maintenance status` | `maintenance on read-only|full […]` | `maintenance until "YYYY-MM-DD HH:mm"` | `maintenance off` | `platform-key lost [--yes]` | `grant-administrator EMAIL [--yes]` | `anonymize-account EMAIL [--yes]`
@@ -833,7 +833,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `LocalFileStorage` and the media storage (`FolderBlobStore`, `S3BlobStore`); encryption, keys and names are above it, so an object
   is byte for byte the file of the folder. `PrivateRoot` is still needed (`spool`, a restore's unpacking); archives, anchors,
   backups, logs and keys stay in folders. A bucket that does not answer is 503 `storage_unavailable` and degrades the readiness; the
-  start needs it, since the marker of an unfinished restore (`orgs/<id>.restoring`) lies there. `StorageCopy` (command
+  start needs it, since the marker of an unfinished restore (`orgs/<id>.restoring`) lies there. **A restore asks whose bucket it is** (review R5-E01, `StorageClaim`): the worker renews the object `cabinet.json` (a digest of the
+  PostgreSQL server's identifier and the master's name, and the time) every 2 minutes; while it is younger than 10, `restore platform`
+  is refused, and `restore CODE` when the mark is another installation's, unless `--take-storage`. `StorageCopy` (command
   `storage copy`) copies every file to the other store and changes no setting: run it with every server stopped.
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under

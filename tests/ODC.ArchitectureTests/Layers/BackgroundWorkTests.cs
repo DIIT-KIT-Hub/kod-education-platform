@@ -50,6 +50,7 @@ public sealed class BackgroundWorkTests
         ["SignatureAgeService"] = "It only watches the scanner's signatures.",
         ["SigningLibraryCheckService"] = "It only watches the signing library.",
         ["SmtpEmailSender"] = "The codes of a sign-in and the notices of the maintenance leave by it.",
+        ["StorageClaimService"] = "The cabinet still holds its object storage: a restore elsewhere must see it.",
         ["TrustListRefreshService"] = "The trust list stays current, whoever signs next.",
         ["UnscannedUploadsNotice"] = "It says one line at the start.",
         ["WebhookDeliveryService"] = "It delivers what was queued before the maintenance.",
