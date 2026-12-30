@@ -5,7 +5,7 @@ using ODC.Modules.Documents.Letterheads.Dtos;
 namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 
 /// <summary>
-/// Body of <c>POST /api/v1/document-types</c> and <c>PUT /api/v1/document-types/{id}</c>.
+/// The data of a type of documents; the body of <c>POST /api/v1/document-types</c>.
 /// </summary>
 /// <param name="Code">The stable code of a new type (a change ignores it: a code never changes).</param>
 /// <param name="Name">The name (a change of a built-in type ignores it: its name stays).</param>
@@ -22,7 +22,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Dtos;
 /// <param name="JournalId">The journal its documents are registered in, if any.</param>
 /// <param name="Letterhead">The letterhead of its documents written in the cabinet, if any.</param>
 /// <param name="Signs">The signs by which a file is taken for the type (left out: those the cabinet brings).</param>
-public sealed record DocumentTypeRequestDto(
+public record DocumentTypeRequestDto(
     [Display(Name = "Код")][MaxLength(DocumentType.CodeMaxLength)] string? Code,
     [Display(Name = "Назва")][Required][MaxLength(DocumentType.NameMaxLength)] string Name,
     [Display(Name = "Опис")][MaxLength(DocumentType.DescriptionMaxLength)] string? Description,

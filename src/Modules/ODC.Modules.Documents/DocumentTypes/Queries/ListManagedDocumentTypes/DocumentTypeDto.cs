@@ -29,6 +29,7 @@ namespace ODC.Modules.Documents.DocumentTypes.Queries.ListManagedDocumentTypes;
 /// <param name="Signs">The organization's own signs by which a file is taken for the type; <see langword="null"/> while those the
 /// cabinet brings are used.</param>
 /// <param name="DefaultSigns">The signs the cabinet brings (none for an own type).</param>
+/// <param name="Revision">The revision a change of the type names.</param>
 public sealed record DocumentTypeDto(
     Guid Id,
     string Code,
@@ -49,4 +50,5 @@ public sealed record DocumentTypeDto(
     DocumentTypeLetterheadDto? Letterhead,
     bool RequiresSignedResolutions,
     IReadOnlyList<TypeSignDto>? Signs,
-    IReadOnlyList<TypeSignDto> DefaultSigns);
+    IReadOnlyList<TypeSignDto> DefaultSigns,
+    string Revision);

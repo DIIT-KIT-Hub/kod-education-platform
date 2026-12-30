@@ -26,6 +26,11 @@ internal sealed class UpdateDocumentTypeHandler(OrganizationDbContext db, Docume
             return DocumentTypeService.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, type)))
+        {
+            return Error.Concurrency();
+        }
+
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             type.Rename(request.Name);

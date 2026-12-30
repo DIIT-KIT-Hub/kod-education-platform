@@ -49,6 +49,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
                 t.LetterheadRequisites,
                 t.RequiresSignedResolutions,
                 t.Signs,
+                Version = EF.Property<uint>(t, Revisions.Version),
                 Count = documents.Count(d => d.DocumentTypeId == t.Id),
                 WasSent = sent.Any(v => v.DocumentTypeId == t.Id),
                 HasTemplates = templates.Any(x => x.DocumentTypeId == t.Id),
@@ -74,6 +75,7 @@ internal sealed class ListManagedDocumentTypesHandler(OrganizationDbContext db) 
             DocumentTypeLetterheadDto.Of(t.LetterheadId, t.LetterheadRequisites),
             t.RequiresSignedResolutions,
             t.Signs is null ? null : TypeSignDto.Of(t.Signs),
-            TypeSignDto.Of(BuiltInTypeSigns.Of(t.Id))));
+            TypeSignDto.Of(BuiltInTypeSigns.Of(t.Id)),
+            Revisions.Of(t.Version)));
     }
 }

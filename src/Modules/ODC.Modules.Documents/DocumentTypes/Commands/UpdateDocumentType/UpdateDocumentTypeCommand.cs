@@ -12,5 +12,6 @@ namespace ODC.Modules.Documents.DocumentTypes.Commands.UpdateDocumentType;
 /// <param name="Id">The type.</param>
 /// <param name="Name">The name (a built-in type keeps its own).</param>
 /// <param name="Settings">Everything else of the type.</param>
+/// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
 [RequirePermission(Permissions.Documents.ManageTypes)]
-public sealed record UpdateDocumentTypeCommand(Guid Id, string Name, DocumentTypeSettings Settings) : ICommand<Result>;
+public sealed record UpdateDocumentTypeCommand(Guid Id, string Name, DocumentTypeSettings Settings, string? Revision = null) : ICommand<Result>;
