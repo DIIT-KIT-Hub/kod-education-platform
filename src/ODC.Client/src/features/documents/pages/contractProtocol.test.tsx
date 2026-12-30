@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { makeProfile, makeUserRef, type Schemas } from "@/test/factories";
 import { navigatedTo, renderPage } from "@/test/render";
@@ -102,16 +102,22 @@ describe("a protocol of disagreements in the editor", () => {
         expect(linked[0]?.body).toEqual({ documentId: "doc-1", kind: "DisagreementsTo" });
     });
 
-    it("stays a draft when it cannot be linked", async () => {
+    it("stays a draft with its annexes when it cannot be linked (R11-E04)", async () => {
         mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const added = mockApi("post", "/api/v1/documents/{id}/annexes", { id: "a-1" });
         mockApi("post", "/api/v1/documents/{id}/links", problem(404, "not_found", "Документ не знайдено."));
         const sent = mockApi("put", "/api/v1/documents/{id}/status", 204);
         const { user } = await openEditor();
+        const annexes = screen.getByText("Додати додатки").closest("label")?.querySelector('input[type="file"]');
+        fireEvent.change(annexes as HTMLInputElement, { target: { files: [new File(["%PDF"], "Кошторис.pdf")] } });
 
         await user.click(screen.getByRole("button", { name: "Створити й надіслати на підпис" }));
 
         expect(await screen.findByText(/Чернетку збережено, але не пов'язано з договором/)).toBeInTheDocument();
         await waitFor(async () => expect(await navigatedTo()).toBe("/documents/doc-9"));
+        expect(added.map(({ body }) => (body as FormData).get("title"))).toEqual(["Кошторис"]);
         expect(sent).toHaveLength(0);
+        // The document was not sent, and nothing says that it was.
+        expect(screen.queryByText(/надіслано на підпис/)).not.toBeInTheDocument();
     });
 });

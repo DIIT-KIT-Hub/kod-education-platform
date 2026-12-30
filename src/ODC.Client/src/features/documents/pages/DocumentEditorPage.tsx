@@ -954,7 +954,9 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
 
     /**
      * Creates a document with the terms of its contract and its annexes: a draft first, then the terms, the annexes in their
-     * order, and only then it is sent. A failure in between leaves the draft with what was added so far, open in its editor.
+     * order, and only then it is sent. A failure in between leaves the draft with what was added so far, open in its editor. A
+     * protocol that could not be linked to its contract gets its terms and annexes all the same, and is not sent (review
+     * R11-E04: they were lost without a word).
      * @param form The document.
      * @param terms The terms of the contract, or null.
      */
@@ -962,12 +964,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         const documentId = await documentsApi.create({ ...form, submit: false });
         // From here on the document is on the server: the form has nothing left to lose.
         saved.current = true;
-        if (!(await linkToContract(documentId))) {
-            await refreshDocuments(queryClient);
-            await navigate(`/documents/${documentId}`, { replace: true });
-            return;
-        }
-
+        const linked = await linkToContract(documentId);
         let added = 0;
         let termsSaved = terms === null;
         try {
@@ -980,12 +977,15 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                 added += 1;
             });
 
-            if (form.submit) {
+            if (form.submit && linked) {
                 await documentsApi.submit(documentId, firstRevision, annexes);
             }
 
             await refreshDocuments(queryClient);
-            toast(savedText(form.submit));
+            if (linked) {
+                toast(savedText(form.submit));
+            }
+
             await navigate(`/documents/${documentId}`, { replace: true });
         } catch (failure) {
             const total = staged.length;
