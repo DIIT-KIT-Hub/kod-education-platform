@@ -26,6 +26,11 @@ internal sealed class UpdateCounterpartyHandler(OrganizationDbContext db, Counte
             return CounterpartyDesk.NotFound();
         }
 
+        if (Revisions.IsStale(request.Revision, Revisions.Of(db, counterparty)))
+        {
+            return Error.Concurrency();
+        }
+
         return await DomainErrors.RunGuardedAsync(async () =>
         {
             desk.Apply(counterparty, request.Data);

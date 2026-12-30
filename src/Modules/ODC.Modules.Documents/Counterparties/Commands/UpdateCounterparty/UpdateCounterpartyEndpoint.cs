@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using ODC.Modules.Documents.Counterparties.Dtos;
 using ODC.Modules.Documents.Counterparties.Services;
 using ODC.Platform.Endpoints;
 using ODC.Platform.Messaging;
@@ -20,7 +19,7 @@ internal sealed class UpdateCounterpartyEndpoint : IEndpoint
             .RequireRateLimiting(CounterpartyRateLimitPolicies.Counterparties);
 
     /// <summary>
-    /// Changes a counterparty; its contacts are replaced as a whole (409 <c>counterparty_code_taken</c>).
+    /// Changes a counterparty; its contacts are replaced as a whole (409 <c>counterparty_code_taken</c>, <c>concurrency</c> for another revision).
     /// </summary>
     /// <param name="id">The counterparty.</param>
     /// <param name="body">What it becomes.</param>
@@ -29,8 +28,8 @@ internal sealed class UpdateCounterpartyEndpoint : IEndpoint
     /// <returns>204 on success.</returns>
     private static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
         Guid id,
-        CounterpartyRequestDto body,
+        UpdateCounterpartyRequestDto body,
         IRequestHandler<UpdateCounterpartyCommand, Result> handler,
         CancellationToken cancellationToken)
-        => (await handler.HandleAsync(new UpdateCounterpartyCommand(id, body.ToData()), cancellationToken)).ToNoContent();
+        => (await handler.HandleAsync(new UpdateCounterpartyCommand(id, body.ToData(), body.Revision), cancellationToken)).ToNoContent();
 }

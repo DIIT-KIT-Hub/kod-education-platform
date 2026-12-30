@@ -4,7 +4,7 @@ using ODC.Modules.Documents.Counterparties.Domain;
 namespace ODC.Modules.Documents.Counterparties.Dtos;
 
 /// <summary>
-/// Body of <c>POST /api/v1/counterparties</c> and <c>PUT /api/v1/counterparties/{id}</c>.
+/// The data of a counterparty; the body of <c>POST /api/v1/counterparties</c>.
 /// </summary>
 /// <param name="Kind">Who the counterparty is.</param>
 /// <param name="Name">The full name.</param>
@@ -13,7 +13,7 @@ namespace ODC.Modules.Documents.Counterparties.Dtos;
 /// <param name="Address">The address.</param>
 /// <param name="Note">The note.</param>
 /// <param name="Contacts">The contacts in their order; they replace the former ones as a whole.</param>
-public sealed record CounterpartyRequestDto(
+public record CounterpartyRequestDto(
     [Display(Name = "Вид контрагента")][Required] CounterpartyKind? Kind,
     [Display(Name = "Назва контрагента")][Required][MaxLength(Counterparty.NameMaxLength)] string Name,
     [Display(Name = "Коротка назва")][MaxLength(Counterparty.ShortNameMaxLength)] string? ShortName,

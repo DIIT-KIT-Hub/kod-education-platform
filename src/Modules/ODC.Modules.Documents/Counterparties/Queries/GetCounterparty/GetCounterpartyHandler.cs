@@ -18,11 +18,17 @@ internal sealed class GetCounterpartyHandler(OrganizationDbContext db, Counterpa
     public async Task<Result<CounterpartyDetailsDto>> HandleAsync(GetCounterpartyQuery request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var counterparty = await db.Counterparties.AsNoTracking().Include(static c => c.Contacts).FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
-        if (counterparty is null)
+        var found = await db.Counterparties.AsNoTracking()
+            .Include(static c => c.Contacts)
+            .Where(c => c.Id == request.Id)
+            .Select(static c => new { Counterparty = c, Version = EF.Property<uint>(c, Revisions.Version) })
+            .FirstOrDefaultAsync(cancellationToken);
+        if (found is null)
         {
             return CounterpartyDesk.NotFound();
         }
+
+        var counterparty = found.Counterparty;
 
         var keeps = desk.KeepsDirectory;
         var isUsed = !keeps
@@ -41,6 +47,7 @@ internal sealed class GetCounterpartyHandler(OrganizationDbContext db, Counterpa
             counterparty.UpdatedAt,
             [.. counterparty.Contacts.OrderBy(static c => c.Order).Select(static c => new CounterpartyContactDto(c.Id, c.FullName, c.JobTitle, c.Email, c.Phone, c.Note))],
             CanManage: keeps,
-            CanDelete: !isUsed);
+            CanDelete: !isUsed,
+            Revision: Revisions.Of(found.Version));
     }
 }

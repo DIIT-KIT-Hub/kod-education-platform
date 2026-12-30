@@ -18,6 +18,7 @@ namespace ODC.Modules.Documents.Counterparties.Queries.GetCounterparty;
 /// <param name="Contacts">The contacts in their order.</param>
 /// <param name="CanManage">Whether the current user keeps the directory.</param>
 /// <param name="CanDelete">Whether they may delete this one: no document names it.</param>
+/// <param name="Revision">The revision a change of the counterparty names.</param>
 public sealed record CounterpartyDetailsDto(
     Guid Id,
     CounterpartyKind Kind,
@@ -31,4 +32,5 @@ public sealed record CounterpartyDetailsDto(
     DateTimeOffset? UpdatedAt,
     IReadOnlyList<CounterpartyContactDto> Contacts,
     bool CanManage,
-    bool CanDelete);
+    bool CanDelete,
+    string Revision);
