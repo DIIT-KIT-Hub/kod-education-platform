@@ -92,7 +92,14 @@ export function Content() {
                     Press <Ui>Close the appeal</Ui> and enter the outcome.
                 </li>
             </Steps>
-            <p>If you answered in person, close the appeal without a document. Enter the day and how you answered.</p>
+            <p>
+                An answer is a document signed or approved in the cabinet after the appeal came in. If the document was declined, correct
+                it and send it again, or choose another one.
+            </p>
+            <p>
+                If you answered in person, close the appeal without a document. Enter the day and how you answered. An urgent request also
+                needs the time, because its term is counted in hours.
+            </p>
 
             <h2>Return or forward it</h2>
             <p>The cabinet only records these steps. Send the letter to the applicant or the other body separately.</p>
@@ -165,6 +172,7 @@ export function Content() {
                 Once an appeal is closed, you can press <Ui>Erase personal data</Ui> and confirm it with a code. The cabinet also does it by
                 itself when the retention period ends. The documents of the appeal don't change, so take care of them separately.
             </p>
+            <p>While a legal hold covers a document of the appeal or its case, the applicant's data isn't erased.</p>
 
             <h2>Make a report</h2>
             <p>
