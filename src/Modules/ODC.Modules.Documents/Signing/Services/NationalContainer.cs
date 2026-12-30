@@ -40,7 +40,7 @@ internal sealed class NationalContainer(byte[] content)
     /// </summary>
     /// <param name="signer">The certificate.</param>
     /// <param name="outcome">The outcome.</param>
-    /// <returns>The outcome.</returns>
+    /// <returns>The same outcome.</returns>
     public NationalSignatureResult Keep(X509Certificate2 signer, NationalSignatureResult outcome)
     {
         if (outcome != NationalSignatureResult.Unavailable)

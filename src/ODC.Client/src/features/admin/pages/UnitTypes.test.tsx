@@ -144,6 +144,7 @@ describe("UnitTypeEditorPage", () => {
             icon: "graduation-cap",
             isOrganization: false,
             sortOrder: 20,
+            revision: "1",
         });
     });
 

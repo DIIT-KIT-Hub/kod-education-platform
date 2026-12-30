@@ -133,6 +133,7 @@ export async function grant(world, person, permissions) {
                         positions: card.positions.map(p => ({ unitId: p.unitId, roleId: p.roleId, title: p.title, isPrimary: p.isPrimary })),
                         grantedPermissions: [...new Set([...card.grantedPermissions, ...permissions])],
                         deniedPermissions: card.deniedPermissions.filter(code => !permissions.includes(code)),
+                        revision: card.revision,
                     });
                     return true;
                 });

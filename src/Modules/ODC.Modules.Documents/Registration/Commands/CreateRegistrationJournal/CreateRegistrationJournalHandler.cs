@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Registration.Domain;
 using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Modules.Documents.Registration.Services;

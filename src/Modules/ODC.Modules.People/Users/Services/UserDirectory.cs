@@ -31,6 +31,7 @@ namespace ODC.Modules.People.Users.Services;
 /// <param name="memberships">The memberships of accounts (who works in which organization).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="permissions">Resolves effective permissions.</param>
+/// <param name="powers">Compares what people hold with what the administrator holds.</param>
 /// <param name="accountPermissions">The permissions of an account in every organization it works in.</param>
 /// <param name="accessScope">The administration scopes.</param>
 /// <param name="outbox">The e-mail outbox.</param>
@@ -46,6 +47,7 @@ internal sealed class UserDirectory(
     Memberships memberships,
     ICurrentUser currentUser,
     IPermissionResolver permissions,
+    AccountPowers powers,
     IAccountPermissions accountPermissions,
     IAccessScope accessScope,
     IEmailOutbox outbox,
@@ -483,63 +485,15 @@ internal sealed class UserDirectory(
     }
 
     /// <summary>
-    /// The accounts among the given ones that hold more in this database than the administrator: a permission the
-    /// administrator lacks altogether, or one a position in the scope grants and the administrator does not hold in the
-    /// organization of that position. Nested organizations share a database, and what a person holds in one of them says
-    /// nothing about another (audit finding TEN-07): an HR specialist of an organization who also heads its subsidiary
-    /// is no equal of the organization's head (review R2-C01). A platform-wide permission follows the person, so it is
-    /// compared without a place, and so are the positions outside the scope, which the administrator does not change (an
-    /// account is changed as a whole only when the scope covers all of them). One's own account is never beyond oneself.
-    /// The same reads run whichever accounts are given.
+    /// The accounts among the given ones the administrator may not manage, since they hold more
+    /// (<see cref="AccountPowers.FindHoldingMoreAsync"/>, review R2-C01).
     /// </summary>
     /// <param name="ids">The accounts.</param>
     /// <param name="scope">The administration scope of the operation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The accounts the administrator may not manage.</returns>
-    public async Task<IReadOnlySet<Guid>> GetAccountsHoldingMoreAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
-    {
-        ArgumentNullException.ThrowIfNull(ids);
-        ArgumentNullException.ThrowIfNull(scope);
-        var wanted = ids.Distinct().ToList();
-        var effective = await GetPermissionsHereAsync(wanted, cancellationToken);
-        var positions = await organization.StaffPositions.AsNoTracking()
-            .Where(p => wanted.Contains(p.UserId))
-            .Select(static p => new { p.UserId, p.OrganizationUnitId, p.RoleId })
-            .ToListAsync(cancellationToken);
-        var grants = await organization.UserPermissionOverrides.AsNoTracking()
-            .Where(o => wanted.Contains(o.UserId) && o.ClaimType == PermissionClaimTypes.Permission)
-            .Select(static o => new { o.UserId, o.ClaimValue })
-            .ToListAsync(cancellationToken);
-        var granted = grants.ToLookup(static o => o.UserId, static o => o.ClaimValue);
-        var roles = await catalog.GetRolesAsync(cancellationToken);
-
-        var beyond = wanted.Where(id => effective.TryGetValue(id, out var theirs) && !theirs.All(currentUser.Has)).ToHashSet();
-        foreach (var position in positions.Where(p => scope.Contains(p.OrganizationUnitId)))
-        {
-            if (beyond.Contains(position.UserId) || !effective.TryGetValue(position.UserId, out var theirs))
-            {
-                continue;
-            }
-
-            // An individual grant is tied to no position: it applies to each of them, as in the administrator's own scopes.
-            var role = roles.GetValueOrDefault(position.RoleId);
-            foreach (var permission in theirs.Where(p => !OrganizationPermissions.PlatformWide.Contains(p) && (role?.Grants(p) == true || granted[position.UserId].Contains(p))))
-            {
-                if (!(await accessScope.GetAdministrationScopeAsync(permission, cancellationToken)).Contains(position.OrganizationUnitId))
-                {
-                    beyond.Add(position.UserId);
-                    break;
-                }
-            }
-        }
-
-        if (currentUser.Id is { } own)
-        {
-            beyond.Remove(own);
-        }
-
-        return beyond;
-    }
+    /// <returns>Those of them that hold more.</returns>
+    public Task<IReadOnlySet<Guid>> GetAccountsHoldingMoreAsync(IReadOnlyCollection<Guid> ids, AdministrationScope scope, CancellationToken cancellationToken)
+        => powers.FindHoldingMoreAsync(ids, scope, cancellationToken);
 
     /// <summary>
     /// Determines whether the command keeps everything of the account except its positions: e-mail, personal data and,

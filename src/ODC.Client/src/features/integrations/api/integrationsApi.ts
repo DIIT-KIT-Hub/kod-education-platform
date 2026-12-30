@@ -122,8 +122,8 @@ export const integrationsApi = {
     revokeMemberKey: (id: string) => unwrap(api.DELETE("/api/v1/integrations/api-keys/all/{id}", { params: { path: { id } } })),
     createWebhook: async (form: WebhookForm): Promise<string> =>
         (await unwrap(api.POST("/api/v1/integrations/webhooks", { body: webhookBody(form) }))).secret,
-    updateWebhook: (id: string, form: WebhookForm) =>
-        unwrap(api.PUT("/api/v1/integrations/webhooks/{id}", { params: { path: { id } }, body: webhookBody(form) })),
+    updateWebhook: (id: string, form: WebhookForm, revision: string | null) =>
+        unwrap(api.PUT("/api/v1/integrations/webhooks/{id}", { params: { path: { id } }, body: { ...webhookBody(form), revision } })),
     removeWebhook: (id: string) => unwrap(api.DELETE("/api/v1/integrations/webhooks/{id}", { params: { path: { id } } })),
     replaceSecret: async (id: string): Promise<string> =>
         (await unwrap(api.POST("/api/v1/integrations/webhooks/{id}/secret", { params: { path: { id } } }))).secret,

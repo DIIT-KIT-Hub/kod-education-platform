@@ -56,6 +56,7 @@ export function makeCase(changes: Partial<Schemas["CaseFileDetailsDto"]> = {}): 
         holds: [],
         canKeep: true,
         canHold: true,
+        revision: "1",
         ...changes,
     };
 }

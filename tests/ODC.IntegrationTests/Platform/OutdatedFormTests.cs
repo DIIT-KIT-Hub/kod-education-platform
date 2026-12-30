@@ -91,7 +91,7 @@ public sealed class OutdatedFormTests(OdcApplication app)
     /// <param name="client">The administrator.</param>
     /// <param name="source">The address.</param>
     /// <param name="id">The record.</param>
-    /// <returns>The record.</returns>
+    /// <returns>Its values as the form gets them.</returns>
     private static async Task<JsonElement> ReadAsync(ApiClient client, string source, Guid id)
     {
         var answer = await client.GetAsync<JsonElement>($"/api/v1/{source.Replace("{id}", id.ToString(), StringComparison.Ordinal)}");

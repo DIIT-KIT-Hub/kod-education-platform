@@ -157,7 +157,7 @@ AWS CloudTrail чи ledger SQL Server):
 `odc.outbox.lost` (події збереженої зміни, які не вдалося записати, за назвою події),
 `odc.email.sent`, `odc.email.dead`, `odc.webhook.deliveries` (спроби доставити вебхук за результатом: delivered, retried,
 dead), `odc.audit.entries` (за журналом: organization, platform), `odc.files.scanned` (перевірені на шкідливий код файли за
-результатом: clean, infected, unavailable), `odc.capture.readings` (файли, прочитані для картки документа, за джерелом тексту й станом читання), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
+результатом: clean, infected, too-complex — clamd кинув на своїй межі, unavailable), `odc.capture.readings` (файли, прочитані для картки документа, за джерелом тексту й станом читання), `odc.files.recognized` (скани за результатом: recognized, empty, refused, busy,
 unavailable), `odc.files.orphans` (прибрані файли, яких не називає жоден рядок, за `odc.file.kind`: тека сховища або `media`), `odc.reports.written` (файли, які сформував кабінет, за
 `odc.report.format`: xlsx, csv, pdf, і результатом: written, busy, too_large), `odc.jobs.finished` (фонові завдання за `odc.job.direction`: export, import, і
 результатом: succeeded, failed, retried, checked, cancelled, released, lost), `odc.log.failures`,
@@ -188,6 +188,7 @@ nothing, unavailable, put_off, failed, unreadable) і `odc.broker.signals` (от
 | `processing` | задано `Processing:Url` | служба не відповідає: зображення й PDF із .docx отримують 503, скани чекають розпізнавання |
 | `antivirus` | роль із запитами | налаштований clamd не відповідає: завантаження відхиляються (`WhenUnavailable=Refuse`); або його сигнатури старші за `MaxSignatureAgeDays` чи їхній вік невідомий: завантаження тривають |
 | `signing`, `jwt-key` | роль із запитами | підпис і ключ токенів |
+| `jobs` | роль із фоновою роботою | вивантаження чи імпорт чекає на свою чергу понад 15 хв: фоновий процес зайнятий довгими завданнями або стоїть |
 | `documents-integrity` | роль із фоновою роботою | пошкоджені файли документів (стан береться й із бази, тож переживає перезапуск) |
 | `documents-destruction` | кожен процес | акт про знищення виконується понад добу: його щось зупинило (заборона на знищення, файл, який сховище не видаляє) або воркер не працює. Номер акта й причина — у рядках Error фонової роботи |
 | `documents-evidence` | кожен процес | прострочене поновлення доказів: процес, який справ не позначає, раз на хвилину питає бази організацій |

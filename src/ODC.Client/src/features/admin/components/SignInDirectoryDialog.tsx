@@ -1,16 +1,18 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PlugZap, Save } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
 import type { SignInProviderDto } from "@/shared/api/schema";
+import { useEditedRecord, useTouched } from "@/shared/lib/editedRecord";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
 import { Field } from "@/shared/ui/Field";
 import { PasswordInput } from "@/shared/ui/PasswordInput";
 import { Select } from "@/shared/ui/Select";
@@ -52,6 +54,8 @@ export interface SignInDirectoryDialogProps {
  */
 export function SignInDirectoryDialog({ directory, hosts, onClose }: SignInDirectoryDialogProps) {
     const { t } = useLingui();
+    const { refetch } = useQuery(signInProvidersQuery);
+    const existing = directory === "new" ? null : directory;
     return (
         <Dialog
             open={directory !== null}
@@ -60,12 +64,13 @@ export function SignInDirectoryDialog({ directory, hosts, onClose }: SignInDirec
             description={t`Люди вводять на сторінці входу пароль свого каталогу. Код автентифікатора потрібен, як і раніше.`}
         >
             {directory !== null && (
-                <DirectoryForm
-                    key={directory === "new" ? "new" : directory.id}
-                    existing={directory === "new" ? null : directory}
-                    hosts={hosts}
-                    onClose={onClose}
-                />
+                <EditedRecord
+                    key={existing?.id ?? "new"}
+                    latest={existing}
+                    reload={() => readAgain(refetch, ({ items }) => items.find(({ id }) => id === existing?.id))}
+                >
+                    {(record) => <DirectoryForm existing={record} hosts={hosts} onClose={onClose} />}
+                </EditedRecord>
             )}
         </Dialog>
     );
@@ -92,6 +97,7 @@ interface DirectoryFormProps {
 function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
+    const edited = useEditedRecord();
     const [checking, setChecking] = useState(false);
     const saved = existing ? readDirectoryAddress(existing.issuer) : null;
     const schema = z
@@ -127,9 +133,7 @@ function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
         .refine(
             (values) =>
                 values.password !== "" ||
-                (existing !== null &&
-                    directoryAddress(values.host, values.tls) === existing.issuer &&
-                    values.bindDn === existing.clientId),
+                (existing !== null && directoryAddress(values.host, values.tls) === existing.issuer && values.bindDn === existing.clientId),
             {
                 path: ["password"],
                 error: existing
@@ -152,7 +156,8 @@ function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
             isEnabled: existing?.isEnabled ?? true,
         },
     });
-    const { errors, isSubmitting } = formState;
+    const { errors, isDirty, isSubmitting } = formState;
+    useTouched(() => isDirty);
 
     /**
      * Asks the server to connect with what is typed; nothing is saved.
@@ -199,7 +204,7 @@ function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
         };
         try {
             if (existing) {
-                await signInProvidersApi.update(existing.id, body);
+                await signInProvidersApi.update(existing.id, { ...body, revision: existing.revision });
             } else {
                 await signInProvidersApi.create(body);
             }
@@ -208,12 +213,17 @@ function DirectoryForm({ existing, hosts, onClose }: DirectoryFormProps) {
             onClose();
             await queryClient.invalidateQueries({ queryKey: signInProvidersQuery.queryKey });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти каталог. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
     return (
         <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
+            <StaleRecord title={t`Каталог змінено в іншому місці`} />
             <Field label={t`Назва`} hint={t`Її бачать люди в профілі та адміністратори.`} error={errors.name?.message} required>
                 {(ids) => <TextInput {...ids} {...register("name")} maxLength={maxNameLength} autoComplete="off" data-initial-focus />}
             </Field>

@@ -32,8 +32,10 @@ public sealed class RequestSizeTests
         Assert.All(uploads, static pair => Assert.True(LimitOf(pair.Endpoint) > WebServiceCollectionExtensions.MaxRequestSize, pair.Endpoint.DisplayName));
         foreach (var type in new[] { typeof(RelayMessageEndpoint), typeof(ConfirmTaxNumberEndpoint), typeof(SaveSignedFileEndpoint) })
         {
-            var mapped = Assert.Single(endpoints, pair => pair.Handler!.DeclaringType == type);
-            Assert.True(LimitOf(mapped.Endpoint) > WebServiceCollectionExtensions.MaxRequestSize, type.Name);
+            // The relay stands at two addresses: of the signers and of the visitors of the public tool.
+            var mapped = endpoints.Where(pair => pair.Handler!.DeclaringType == type).ToList();
+            Assert.NotEmpty(mapped);
+            Assert.All(mapped, static pair => Assert.True(LimitOf(pair.Endpoint) > WebServiceCollectionExtensions.MaxRequestSize, pair.Endpoint.DisplayName));
         }
     }
 

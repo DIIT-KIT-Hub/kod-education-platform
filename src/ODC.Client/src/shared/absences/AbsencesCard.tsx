@@ -72,7 +72,7 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
                     : t`Поки людини немає, заступник погоджує, підписує й ознайомлюється з документами замість неї — від свого імені.`
             }
             actions={
-                absences.data && (
+                absences.data?.canRecord && (
                     <Button
                         variant="secondary"
                         icon={CalendarPlus}
@@ -91,7 +91,11 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
                 <EmptyState
                     icon={UserCheck}
                     title={t`Відсутностей не записано`}
-                    text={t`Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися.`}
+                    text={
+                        absences.data.canRecord
+                            ? t`Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися.`
+                            : t`Ця людина має більше прав, ніж Ви, тож відсутність записує вона сама у своєму профілі.`
+                    }
                 />
             )}
             {planned.totalCount > 0 && (

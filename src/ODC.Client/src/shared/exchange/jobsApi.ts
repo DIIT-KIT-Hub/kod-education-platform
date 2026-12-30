@@ -73,7 +73,13 @@ export function pauseAfter(looks: number): number {
 export function jobsQuery(request: JobPageRequest) {
     return queryOptions({
         queryKey: jobKeys.list(request),
-        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/jobs", { signal, params: { query: request } })),
+        queryFn: ({ signal }) =>
+            unwrap(
+                api.GET("/api/v1/jobs", {
+                    signal,
+                    params: { query: { Direction: request.direction, Page: request.page, PageSize: request.pageSize } },
+                }),
+            ),
         // The former page stands while the next one loads, never the exports in the place of the imports.
         placeholderData: (previous, query) => (query?.queryKey[2].direction === request.direction ? previous : undefined),
         refetchInterval: (query) => (query.state.data?.items.some(isUnderWay) ? pauseAfter(query.state.dataUpdateCount) : false),

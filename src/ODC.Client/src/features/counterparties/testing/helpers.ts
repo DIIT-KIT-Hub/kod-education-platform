@@ -47,6 +47,7 @@ export function makeCounterparty(changes: Partial<Schemas["CounterpartyDetailsDt
         ],
         canManage: true,
         canDelete: true,
+        revision: "1",
         ...changes,
     };
 }

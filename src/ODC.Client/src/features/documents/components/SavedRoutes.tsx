@@ -374,7 +374,9 @@ function SaveRouteForm({
         onBusy(true);
         try {
             const route = { ...draft, forTypeId: draft.forTypeId ?? taken?.forTypeId, name: name.trim(), isShared: shared };
-            const id = taken ? (await savedRoutesApi.update(taken.id, route), taken.id) : await savedRoutesApi.create(route);
+            const id = taken
+                ? (await savedRoutesApi.update(taken.id, route, taken.revision), taken.id)
+                : await savedRoutesApi.create(route);
             await refreshSavedRoutes(queryClient);
             toast(taken ? t`Маршрут оновлено` : t`Маршрут збережено`);
             onSaved(id);

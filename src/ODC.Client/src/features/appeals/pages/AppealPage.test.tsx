@@ -9,6 +9,16 @@ import { makeAppeal, makeAppealDocument, makeAppealOptions, makeAppealRow, noApp
 import { AppealPage } from "./AppealPage";
 
 /**
+ * Types a date and leaves its field, which takes it then.
+ * @param field The field.
+ * @param day The day, day first.
+ */
+function typeDate(field: HTMLElement, day: string): void {
+    fireEvent.change(field, { target: { value: day } });
+    fireEvent.blur(field);
+}
+
+/**
  * Opens an appeal.
  * @param appeal The appeal the server answers.
  * @returns The rendered page and the requests for the appeal.
@@ -153,6 +163,78 @@ describe("AppealPage", () => {
         await user.click(dialog.getByRole("button", { name: "Записати повернення" }));
 
         await waitFor(() => expect(returned[0]?.body).toMatchObject({ reason: "Improper", explanation: "Додайте адресу", revision: 3 }));
+    });
+
+    it("marks an appeal to return with the term of its reason", async () => {
+        const planned = mockApi("put", "/api/v1/appeals/{id}/return-plan");
+        const { user } = renderAppeal(makeAppeal());
+        await user.click(await screen.findByRole("button", { name: "Позначити для повернення" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.click(dialog.getByRole("button", { name: "Поставити позначку" }));
+        expect(await dialog.findByText("Оберіть, чому повертаєте.")).toBeInTheDocument();
+        expect(planned).toHaveLength(0);
+
+        await chooseOption(user, "Чому повертаєте", "Бракує даних для рішення");
+        expect(dialog.getByText("Повернути до 14.12.2026")).toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Поставити позначку" }));
+
+        await waitFor(() => expect(planned[0]?.body).toEqual({ reason: "MissingData", revision: 3 }));
+        expect(await screen.findByText("Позначку поставлено")).toBeInTheDocument();
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("brings the deadline closer only within its bounds and with a reason", async () => {
+        const shortened = mockApi("post", "/api/v1/appeals/{id}/shortening");
+        const rights = { ...makeAppeal().rights, shortenUntil: "2099-01-09" };
+        const { user } = renderAppeal(makeAppeal({ dueOn: "2099-01-10", rights }));
+        await user.click(await screen.findByRole("button", { name: "Скоротити строк" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        await user.click(dialog.getByRole("button", { name: "Скоротити строк" }));
+        expect(await dialog.findByText("Оберіть новий строк.")).toBeInTheDocument();
+        expect(dialog.getByText("Вкажіть причину.")).toBeInTheDocument();
+
+        await user.type(dialog.getByLabelText(/Причина/), "Просить заявник");
+        typeDate(dialog.getByLabelText(/Новий строк/), "01.02.2099");
+        await user.click(dialog.getByRole("button", { name: "Скоротити строк" }));
+        expect(shortened).toHaveLength(0);
+
+        typeDate(dialog.getByLabelText(/Новий строк/), "05.01.2099");
+        await user.click(dialog.getByRole("button", { name: "Скоротити строк" }));
+
+        await waitFor(() => expect(shortened[0]?.body).toEqual({ dueOn: "2099-01-05", reason: "Просить заявник", revision: 3 }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    });
+
+    it("records a late redirection of a complaint and says that it is late", async () => {
+        const redirected = mockApi("post", "/api/v1/appeals/{id}/redirection");
+        const rights = { ...makeAppeal().rights, redirectBy: "2020-01-06" };
+        const { user } = renderAppeal(makeAppeal({ kind: "Complaint", receivedOn: "2020-01-01", rights }));
+        await user.click(await screen.findByRole("button", { name: "Переслати за належністю" }));
+        const dialog = within(await screen.findByRole("dialog"));
+        expect(dialog.getByText(/Скаргу не можна пересилати/)).toBeInTheDocument();
+        expect(dialog.getByText(/Переслати звернення можна було до 06\.01\.2020/)).toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Записати пересилання" }));
+        expect(await dialog.findByText("Вкажіть, кому переслано звернення.")).toBeInTheDocument();
+        expect(dialog.getByText("Поясніть, чому це питання не Ваше.")).toBeInTheDocument();
+        expect(redirected).toHaveLength(0);
+
+        await user.type(dialog.getByLabelText(/Кому переслано/), "Міська рада");
+        await user.type(dialog.getByLabelText(/Чому це питання не Ваше/), "Дорога належить місту");
+        typeDate(dialog.getByLabelText(/День пересилання/), "03.01.2020");
+        typeDate(dialog.getByLabelText(/Коли повідомили заявника/), "04.01.2020");
+        expect(dialog.queryByText(/Переслати звернення можна було/)).not.toBeInTheDocument();
+        await user.click(dialog.getByRole("button", { name: "Записати пересилання" }));
+
+        await waitFor(() =>
+            expect(redirected[0]?.body).toEqual({
+                addressee: "Міська рада",
+                day: "2020-01-03",
+                time: null,
+                informedOn: "2020-01-04",
+                note: "Дорога належить місту",
+                revision: 3,
+            }),
+        );
     });
 
     it("takes the mark of a return off", async () => {

@@ -17,9 +17,9 @@ import { toast } from "@/shared/ui/Toast";
 import { annexesApi, maxAnnexTitle } from "@/features/documents/api/annexesApi";
 import { fittingFiles } from "@/features/documents/lib/annexes";
 import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
-import { isStaleChange } from "@/features/documents/lib/staleChange";
+import { isStaleChange } from "@/shared/lib/staleChange";
 import { DocumentTypeFields } from "./DocumentTypeFields";
-import { StaleChange } from "./StaleChange";
+import { StaleChange } from "@/shared/ui/StaleChange";
 
 /**
  * Props of {@link AnnexDialog}.

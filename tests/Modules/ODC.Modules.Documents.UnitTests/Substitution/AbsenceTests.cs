@@ -13,8 +13,10 @@ using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
+using ODC.SharedKernel.Security;
 
 namespace ODC.Modules.Documents.UnitTests.Substitution;
 
@@ -96,6 +98,35 @@ public sealed class AbsenceTests(PostgresDatabase database) : DocumentTestBase(d
         Assert.Equal(ErrorType.NotFound, (await RecordAsync(administrator, Guid.NewGuid(), World.SignerA2.Id, 0, 1)).Failure());
         Assert.Equal(ErrorType.Validation, (await RecordAsync(administrator, World.SignerA, administrator, 0, 1)).Failure());
         Assert.True((await RecordAsync(administrator, World.SignerA, World.SignerA2, 0, 1)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Nobody_records_an_absence_of_a_person_holding_more_than_they_do()
+    {
+        // Review R2-E02: the registrar manages documents, the administrator of the people does not.
+        var administrator = Administrator();
+
+        Assert.Equal(ErrorType.Forbidden, (await RecordAsync(administrator, World.RegistrarA, World.SignerA2, 0, 1)).Failure());
+
+        Assert.False((await World.As(administrator).SendAsync(new ListAbsencesQuery(World.RegistrarA.Id))).Ok().CanRecord);
+        Assert.True((await World.As(administrator).SendAsync(new ListAbsencesQuery(World.SignerA.Id))).Ok().CanRecord);
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new ListAbsencesQuery(World.RegistrarA.Id))).Ok().CanRecord);
+    }
+
+    [Fact]
+    public async Task Naming_a_substitute_for_somebody_else_asks_for_the_second_factor_again()
+    {
+        var administrator = Administrator();
+        var command = new RecordAbsenceCommand(World.SignerA.Id, World.SignerA2.Id, Today, Today.AddDays(1), null);
+        var services = World.As(administrator);
+        ((ScriptedStepUp)services.Get<IStepUp>()).Confirmed = false;
+
+        Assert.Equal(RequiresStepUpAttribute.ErrorCode, (await services.SendAsync(command)).Error!.Code);
+
+        // One's own absence is one's own.
+        var own = World.As(World.SignerA);
+        ((ScriptedStepUp)own.Get<IStepUp>()).Confirmed = false;
+        Assert.True((await own.SendAsync(command)).IsSuccess);
     }
 
     [Fact]

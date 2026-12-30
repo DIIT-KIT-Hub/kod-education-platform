@@ -47,6 +47,11 @@ internal sealed class ClamAvScanner(IOptions<AntivirusOptions> options, TimeProv
     private const string FoundEnd = " FOUND";
 
     /// <summary>
+    /// What clamd names a file it gave up at one of its limits instead of a name of malware (<c>AlertExceedsMax</c>).
+    /// </summary>
+    private const string LimitsExceeded = "Heuristics.Limits.Exceeded";
+
+    /// <summary>
     /// The longest a connection may take to open.
     /// </summary>
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(5);
@@ -240,7 +245,8 @@ internal sealed class ClamAvScanner(IOptions<AntivirusOptions> options, TimeProv
 
         if (reply.Length > ReplyStart.Length + FoundEnd.Length && reply.StartsWith(ReplyStart, StringComparison.Ordinal) && reply.EndsWith(FoundEnd, StringComparison.Ordinal))
         {
-            return ScanResult.Infected(Printable(reply[ReplyStart.Length..^FoundEnd.Length]));
+            var found = Printable(reply[ReplyStart.Length..^FoundEnd.Length]);
+            return found.StartsWith(LimitsExceeded, StringComparison.Ordinal) ? ScanResult.TooComplex(found) : ScanResult.Infected(found);
         }
 
         if (complete && string.Equals(reply, ReplyStart + "OK", StringComparison.Ordinal))

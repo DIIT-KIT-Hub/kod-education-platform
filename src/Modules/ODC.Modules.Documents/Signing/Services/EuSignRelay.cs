@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Options;
 using ODC.Platform.Endpoints;
@@ -444,7 +445,7 @@ internal static partial class EuSignRelay
     /// The answer of a relay that cannot take the request now.
     /// </summary>
     /// <returns>The answer.</returns>
-    private static IResult Busy()
+    private static ProblemHttpResult Busy()
         => new Error("relay_busy", Texts.T("Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."), ErrorType.Unavailable).ToProblem();
 
     /// <summary>

@@ -22,7 +22,7 @@ function renderJobs(
     { exports = [], imports = [] }: { exports?: Schemas["JobDto"][]; imports?: Schemas["JobDto"][] },
     permissions?: string[],
 ) {
-    const calls = mockApi("get", "/api/v1/jobs", ({ query }) => json(makePage(query.get("direction") === "Import" ? imports : exports)));
+    const calls = mockApi("get", "/api/v1/jobs", ({ query }) => json(makePage(query.get("Direction") === "Import" ? imports : exports)));
     const page = renderPage(<ExchangePage />, {
         path: "/exchange",
         user: permissions ? makeUser({ permissions }) : makeUser(),
@@ -51,7 +51,7 @@ describe("ExchangePage", () => {
         const gone = table.getByRole("link", { name: "old.csv" }).closest("tr") as HTMLElement;
         expect(gone).toHaveTextContent("Файл видалено");
         expect(gone).toHaveTextContent("—");
-        expect(Object.fromEntries(calls[0]?.query ?? [])).toEqual({ direction: "Export", page: "1", pageSize: "10" });
+        expect(Object.fromEntries(calls[0]?.query ?? [])).toEqual({ Direction: "Export", Page: "1", PageSize: "10" });
 
         await user.click(within(ready).getByText("Готово"));
         expect(await navigatedTo()).toBe("/exchange/job-1");
@@ -77,7 +77,7 @@ describe("ExchangePage", () => {
         const table = within(await screen.findByRole("table", { name: "Імпорт" }));
         expect(table.getByRole("link", { name: "users.csv" }).closest("tr")).toHaveTextContent("Чекає на підтвердження");
         expect(table.getByRole("link", { name: "partners.xlsx" }).closest("tr")).toHaveTextContent("Є помилки");
-        expect(calls.at(-1)?.query.get("direction")).toBe("Import");
+        expect(calls.at(-1)?.query.get("Direction")).toBe("Import");
         expect(screen.queryByRole("link", { name: "documents-20261109-1200.xlsx" })).not.toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Імпорт користувачів" })).toHaveAttribute("href", "/admin/users/import");
     });

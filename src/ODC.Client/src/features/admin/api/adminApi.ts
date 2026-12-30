@@ -3,7 +3,18 @@ import { api } from "@/shared/api/client";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { unwrap } from "@/shared/api/problem";
 import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
-import type { ReportFormat, RoleFormDto, UnitFormDto, UnitTypeFormDto, UserFormDto, UserStatusFilter } from "@/shared/api/schema";
+import type {
+    ReportFormat,
+    RoleFormDto,
+    UnitFormDto,
+    UnitTypeFormDto,
+    UpdateRoleRequestDto,
+    UpdateUnitRequestDto,
+    UpdateUnitTypeRequestDto,
+    UpdateUserRequestDto,
+    UserFormDto,
+    UserStatusFilter,
+} from "@/shared/api/schema";
 import type { ListParams } from "@/shared/lib/listParams";
 
 /**
@@ -481,17 +492,19 @@ export function organizationQuery(code: string) {
  */
 export const adminApi = {
     createUnit: async (command: UnitFormDto) => createdId(await unwrap(api.POST("/api/v1/organization-units", { body: command }))),
-    updateUnit: (id: string, command: UnitFormDto) =>
+    updateUnit: (id: string, command: UpdateUnitRequestDto) =>
         unwrap(api.PUT("/api/v1/organization-units/{id}", { params: { path: { id } }, body: command })),
     createUnitType: async (command: UnitTypeFormDto) => createdId(await unwrap(api.POST("/api/v1/unit-types", { body: command }))),
-    updateUnitType: (id: string, command: UnitTypeFormDto) =>
+    updateUnitType: (id: string, command: UpdateUnitTypeRequestDto) =>
         unwrap(api.PUT("/api/v1/unit-types/{id}", { params: { path: { id } }, body: command })),
     deleteUnitType: (id: string) => unwrap(api.DELETE("/api/v1/unit-types/{id}", { params: { path: { id } } })),
     createRole: async (command: RoleFormDto) => createdId(await unwrap(api.POST("/api/v1/roles", { body: command }))),
-    updateRole: (id: string, command: RoleFormDto) => unwrap(api.PUT("/api/v1/roles/{id}", { params: { path: { id } }, body: command })),
+    updateRole: (id: string, command: UpdateRoleRequestDto) =>
+        unwrap(api.PUT("/api/v1/roles/{id}", { params: { path: { id } }, body: command })),
     deleteRole: (id: string) => unwrap(api.DELETE("/api/v1/roles/{id}", { params: { path: { id } } })),
     createUser: async (command: UserFormDto) => createdId(await unwrap(api.POST("/api/v1/users", { body: command }))),
-    updateUser: (id: string, command: UserFormDto) => unwrap(api.PUT("/api/v1/users/{id}", { params: { path: { id } }, body: command })),
+    updateUser: (id: string, command: UpdateUserRequestDto) =>
+        unwrap(api.PUT("/api/v1/users/{id}", { params: { path: { id } }, body: command })),
     setUserActive: (id: string, isActive: boolean) =>
         unwrap(api.PUT("/api/v1/users/{id}/status", { params: { path: { id } }, body: { isActive } })),
     resetPassword: (id: string) => unwrap(api.POST("/api/v1/users/{id}/password-resets", { params: { path: { id } } })),

@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { CaseFileRequestDto, CaseFileState, RollOverResultDto } from "@/shared/api/schema";
+import type { CaseFileRequestDto, CaseFileState, RollOverResultDto, UpdateCaseFileRequestDto } from "@/shared/api/schema";
 import type { GridView } from "@/shared/lib/gridView";
 
 /**
@@ -161,7 +161,7 @@ export function caseArchiveUrl(id: string): string {
  */
 export const caseFilesApi = {
     create: async (body: CaseFileRequestDto): Promise<string> => (await unwrap(api.POST("/api/v1/case-files", { body }))).id,
-    update: (id: string, body: CaseFileRequestDto) => unwrap(api.PUT("/api/v1/case-files/{id}", { params: { path: { id } }, body })),
+    update: (id: string, body: UpdateCaseFileRequestDto) => unwrap(api.PUT("/api/v1/case-files/{id}", { params: { path: { id } }, body })),
     rollOver: (fromYear: number): Promise<RollOverResultDto> => unwrap(api.POST("/api/v1/case-files/roll-over", { body: { fromYear } })),
     close: (id: string) => unwrap(api.POST("/api/v1/case-files/{id}/closure", { params: { path: { id } } })),
     transfer: (id: string) => unwrap(api.POST("/api/v1/case-files/{id}/transfer", { params: { path: { id } } })),

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text;
 using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Templates.Domain;
@@ -108,6 +109,44 @@ public sealed class TemplateFillerTests
         const string Field = "<w:p><w:r><w:instrText>INCLUDE</w:instrText></w:r><w:r><w:instrText>TEXT \"C:\\\\a.txt\"</w:instrText></w:r></w:p>";
 
         Assert.Contains("INCLUDETEXT", Refusal(DocxFixture.Build(Field)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_filled_control_is_no_longer_bound_to_a_property_of_the_file()
+    {
+        // Review R10-E05: the converter to PDF put the key back over the value.
+        var bound = "<w:sdt><w:sdtPr><w:dataBinding w:xpath=\"/ns1:coreProperties[1]/ns0:title[1]\" w:storeItemID=\"{6C3C8BC8-F283-45AE-878A-BAB7291924A1}\"/><w:text/></w:sdtPr>"
+            + $"<w:sdtContent>{DocxFixture.Paragraph("{{title}}")}</w:sdtContent></w:sdt>";
+
+        var filled = Fill(DocxFixture.Build(bound));
+
+        Assert.Equal("Наказ", DocxFixture.TextOf(filled));
+        using var archive = new ZipArchive(new MemoryStream(filled), ZipArchiveMode.Read);
+        using var reader = new StreamReader(archive.GetEntry(DocxFixture.Main)!.Open());
+        Assert.DoesNotContain("dataBinding", reader.ReadToEnd(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_file_in_the_strict_format_is_refused()
+    {
+        // Review R10-E06: its elements have other names, so nothing was filled in and no field refused.
+        const string Types = "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/></Types>";
+        var text = $"<w:document xmlns:w=\"http://purl.oclc.org/ooxml/wordprocessingml/main\"><w:body>{DocxFixture.Paragraph("{{title}}")}</w:body></w:document>";
+        var strict = DocxFixture.Zip(("[Content_Types].xml", Encoding.UTF8.GetBytes(Types)), (DocxFixture.Main, Encoding.UTF8.GetBytes(text)));
+
+        Assert.Contains(".docx", Refusal(strict), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_link_after_another_field_is_refused_and_a_hyperlink_is_not()
+    {
+        // Review R10-E07: the instructions of neighbouring fields stand with nothing between them.
+        const string Page = "<w:p><w:r><w:instrText>PAGE</w:instrText></w:r></w:p>";
+        const string Link = "<w:p><w:r><w:instrText>LINK Word.Document.12 \"C:\\\\a.docx\"</w:instrText></w:r></w:p>";
+        const string Hyperlink = "<w:p><w:r><w:instrText>HYPERLINK \"https://example.com\"</w:instrText></w:r></w:p>";
+
+        Assert.Contains("LINK", Refusal(DocxFixture.Build(Page + Link)), StringComparison.Ordinal);
+        Assert.Equal("Наказ", DocxFixture.TextOf(Fill(DocxFixture.Build(Page + Hyperlink + DocxFixture.Paragraph("{{title}}")))).Trim());
     }
 
     [Fact]

@@ -10,6 +10,8 @@ import { ApiError, describeError } from "@/shared/api/problem";
 import type { CaseFileDetailsDto } from "@/shared/api/schema";
 import { caseRetentionKindNames } from "@/shared/i18n/display";
 import { kyivDay } from "@/shared/i18n/format";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -46,7 +48,11 @@ export function CaseFileEditorPage() {
         return <CaseMissing error={caseFile.error} />;
     }
 
-    return <CaseFileForm key={id} existing={caseFile.data} />;
+    return (
+        <EditedRecord key={id} latest={caseFile.data} reload={() => readAgain(caseFile.refetch, (found) => found)}>
+            {(found) => <CaseFileForm existing={found} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -56,6 +62,7 @@ export function CaseFileEditorPage() {
  */
 function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | null }) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const leaving = useRef(false);
@@ -127,7 +134,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
         try {
             let id = existing?.id;
             if (id) {
-                await caseFilesApi.update(id, body);
+                await caseFilesApi.update(id, { ...body, revision: existing?.revision ?? null });
             } else {
                 id = await caseFilesApi.create(body);
             }
@@ -137,6 +144,10 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
             toast(t`Справу збережено`);
             await navigate(`/case-files/${id}`, { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             const message = describeError(failure, t`Не вдалося зберегти справу. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "casefile_index_taken") {
                 setError("index", { message }, { shouldFocus: true });
@@ -156,6 +167,7 @@ function CaseFileForm({ existing }: { readonly existing: CaseFileDetailsDto | nu
                 subtitle={existing?.title}
                 breadcrumbs={[{ text: t`Справи`, to: "/case-files" }, { text: page }]}
             />
+            <StaleRecord title={t`Справу змінено в іншому місці`} />
             <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <Card title={t`Справа`}>
                     <div className={styles.formGrid}>

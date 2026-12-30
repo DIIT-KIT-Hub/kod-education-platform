@@ -1,7 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { LetterheadRequestDto } from "@/shared/api/schema";
+import type { LetterheadRequestDto, UpdateLetterheadRequestDto } from "@/shared/api/schema";
 
 /**
  * The letterheads of the organization in the order of their names, the inactive ones too: a type of documents keeps its own.
@@ -26,7 +26,8 @@ export function refreshLetterheads(queryClient: QueryClient): Promise<void> {
  */
 export const letterheadsApi = {
     create: (body: LetterheadRequestDto) => unwrap(api.POST("/api/v1/letterheads", { body })),
-    update: (id: string, body: LetterheadRequestDto) => unwrap(api.PUT("/api/v1/letterheads/{id}", { params: { path: { id } }, body })),
+    update: (id: string, body: UpdateLetterheadRequestDto) =>
+        unwrap(api.PUT("/api/v1/letterheads/{id}", { params: { path: { id } }, body })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/letterheads/{id}", { params: { path: { id } } })),
     preview: (body: LetterheadRequestDto) => unwrap(api.POST("/api/v1/letterheads/preview", { body, parseAs: "blob" })),
 };

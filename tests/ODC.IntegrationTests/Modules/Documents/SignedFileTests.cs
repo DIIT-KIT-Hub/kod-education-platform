@@ -68,7 +68,8 @@ public sealed class SignedFileTests(OdcApplication app)
         // cabinet's statement the tool keeps no file of theirs, whatever the signature, and reads none of it.
         using var admin = await app.Accounts.AdminAsync();
         var email = $"unconfirmed.{Guid.NewGuid():N}"[..24] + "@odc.local";
-        await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee, "ORG", NewTaxNumber());
+        var number = NewTaxNumber();
+        await UserAdministration.CreateUserAsync(admin, email, "ORG", SystemRoles.Employee, "ORG", number);
         await app.Mailbox.WaitForAsync(email);
         using var person = await app.Accounts.ActivateAsync(email, "Unconfirmed-Signer-Pass-42");
         var text = Encoding.UTF8.GetBytes($"Акт {Guid.NewGuid():N}");
@@ -76,7 +77,8 @@ public sealed class SignedFileTests(OdcApplication app)
 
         using var refused = await SaveAsync(person, SignatureFormat.CAdES, Encoding.UTF8.GetBytes("no signature at all"), text);
 
-        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        // The number is random: a failure that depends on it must name it (review R7-X04).
+        Assert.True(refused.StatusCode == HttpStatusCode.Conflict, $"{(int)refused.StatusCode} for the random number {number}");
         Assert.Equal("tax_number_unconfirmed", await ApiClient.ProblemCodeAsync(refused));
         Assert.Empty((await person.GetAsync<SignedFilesDto>("/api/v1/signing/files")).Files.Items);
         Assert.Equal(before, (await person.GetAsync<SignedFileLimitsDto>("/api/v1/signing/files/limits")).UsedBytes);

@@ -11,6 +11,8 @@ import type { RegistrationJournalDto } from "@/shared/api/schema";
 import { documentFlowNames } from "@/shared/i18n/display";
 import { kyivDay } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
 import layout from "@/shared/styles/layout.module.css";
@@ -79,7 +81,15 @@ export function JournalEditorPage() {
         );
     }
 
-    return <JournalForm key={id ?? "new"} existing={existing} />;
+    return (
+        <EditedRecord
+            key={id ?? "new"}
+            latest={existing}
+            reload={() => readAgain(journals.refetch, (all) => all.find((journal) => journal.id === id))}
+        >
+            {(journal) => <JournalForm existing={journal} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -89,6 +99,7 @@ export function JournalEditorPage() {
  */
 function JournalForm({ existing }: { readonly existing: RegistrationJournalDto | null }) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const hub = useAdminCrumbs();
@@ -164,12 +175,18 @@ function JournalForm({ existing }: { readonly existing: RegistrationJournalDto |
     async function save(values: z.infer<typeof schema>): Promise<void> {
         const { code: chosenCode, flow, ...changes } = values;
         try {
-            await (existing ? journalsApi.update(existing.id, changes) : journalsApi.create({ code: chosenCode, flow, ...changes }));
+            await (existing
+                ? journalsApi.update(existing.id, { ...changes, revision: existing.revision })
+                : journalsApi.create({ code: chosenCode, flow, ...changes }));
             leaving.current = true;
             await refreshJournals(queryClient);
             toast(t`Журнал збережено`);
             await navigate(listAddress, { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             if (failure instanceof ApiError && failure.code === "registration_journal_template_taken") {
                 setError("indexTemplate", { message: failure.detail }, { shouldFocus: true });
                 return;
@@ -235,6 +252,7 @@ function JournalForm({ existing }: { readonly existing: RegistrationJournalDto |
                 )}
             </PageHeader>
 
+            <StaleRecord title={t`Журнал змінено в іншому місці`} />
             <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <div className={layout.stackLg}>
                     <Card title={t`Основне`}>

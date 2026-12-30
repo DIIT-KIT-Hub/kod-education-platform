@@ -277,6 +277,7 @@ describe("UnitEditorPage", () => {
             sortOrder: 5,
             isActive: false,
             edrpou: null,
+            revision: "1",
         });
     });
 

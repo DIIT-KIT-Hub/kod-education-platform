@@ -218,6 +218,10 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   queries settled), so no page throws "The route needs a signed-in user".
 - **Forms**: react-hook-form + `zodResolver`; build the zod schema inside the component with `t` so its messages are
   translated; `<Field>` gives the control its id / `aria-describedby` / `aria-invalid` through a render prop.
+- **A form that changes a saved record** stands inside `EditedRecord` (`shared/ui`; review R11-E01) and sends the `revision` of the version it
+  was given: an untouched form takes a newer version by itself, a touched one keeps what was typed. A page tells it by
+  `useUnsavedChanges`, a form in a dialog by `useTouched`. A failed save asks `useEditedRecord()?.refused(error)` first; `StaleRecord`
+  then says that the record was changed elsewhere and offers what is saved now. Its tests expect `revision` in the body.
 - **Pages** set the document title with `<DocumentTitle>` or `<PageHeader>` (React hoists `<title>`). A new page (another
   pathname) takes the focus to `#main` unless the page focused a field itself (`AppShell`); a dialog names itself by
   its title and description (`aria-labelledby`/`aria-describedby` in `Dialog`) and closes on a backdrop click only when

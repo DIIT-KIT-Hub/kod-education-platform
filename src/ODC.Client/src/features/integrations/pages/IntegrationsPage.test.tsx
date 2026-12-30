@@ -59,6 +59,7 @@ function makeWebhook(overrides: Partial<Schemas["WebhookDto"]> = {}): Schemas["W
         disabledReason: null,
         createdAt: "2026-12-01T08:00:00Z",
         createdByName: "Коваль Ірина",
+        revision: "1",
         ...overrides,
     };
 }

@@ -1199,6 +1199,11 @@ msgstr "Annulled signatures"
 msgid "Анульовано"
 msgstr "Annulled"
 
+#: src/shared/contracts/contractTerms.ts
+msgctxt "contract-state"
+msgid "Анульовано"
+msgstr "Annulled"
+
 #: src/shared/i18n/display.ts
 msgctxt "document-status"
 msgid "Анульовано"
@@ -1643,6 +1648,10 @@ msgid "Бланк змінено"
 msgstr "Letterhead changed"
 
 #: src/features/documents/pages/LetterheadEditorPage.tsx
+msgid "Бланк змінено в іншому місці"
+msgstr "The letterhead was changed elsewhere"
+
+#: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Бланк не знайдено"
 msgstr "Letterhead not found"
 
@@ -1817,6 +1826,10 @@ msgid "Вам дали доручення"
 msgstr "You were given an assignment"
 
 #: src/features/notifications/lib/display.ts
+msgid "Вам записали відсутність і призначили заступника"
+msgstr "An absence was recorded for you, with a substitute"
+
+#: src/features/notifications/lib/display.ts
 msgid "Вам призначено звернення громадянина"
 msgstr "A citizen's appeal was assigned to you"
 
@@ -1843,6 +1856,10 @@ msgstr "There can be at most {maxOptions} options."
 #: src/features/external/pages/SignFilePage.tsx
 msgid "Вас запросили підписати документ листом?"
 msgstr "Did an email invite you to sign a document?"
+
+#: src/features/notifications/lib/display.ts
+msgid "Вас призначено заступником"
+msgstr "You were appointed a substitute"
 
 #: src/features/documents/components/DocumentAcquaintance.tsx
 #: src/features/notifications/lib/display.ts
@@ -1911,7 +1928,7 @@ msgstr "Your acknowledgement"
 msgid "Ваше погодження"
 msgstr "Your approval"
 
-#: src/features/documents/components/StaleChange.tsx
+#: src/shared/ui/StaleChange.tsx
 msgid "Ваші зміни не збережено, але вони лишаються у формі. Скопіюйте потрібне, завантажте актуальну версію і внесіть зміни до неї."
 msgstr "Your changes were not saved, but they are still in the form. Copy what you need, load the current version and make the changes there."
 
@@ -2056,6 +2073,10 @@ msgstr "Webhook saved"
 msgctxt "audit"
 msgid "Вебхук змінено"
 msgstr "Webhook changed"
+
+#: src/features/integrations/components/WebhookDialog.tsx
+msgid "Вебхук змінено в іншому місці"
+msgstr "The webhook was changed elsewhere"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -2408,6 +2429,10 @@ msgstr "Document type saved"
 msgctxt "audit"
 msgid "Вид документа змінено"
 msgstr "Document type changed"
+
+#: src/features/documents/pages/DocumentTypeEditorPage.tsx
+msgid "Вид документа змінено в іншому місці"
+msgstr "The document type was changed elsewhere"
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Вид документа не знайдено"
@@ -3369,6 +3394,10 @@ msgstr "Only people with access to the document can open it."
 msgid "Відкрити документ, якого стосується акт"
 msgstr "Open the document the act is about"
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Відкрити перелік звернень"
+msgstr "Open the list of appeals"
+
 #. placeholder {0}: photo.fileName
 #: src/features/chats/components/Attachments.tsx
 #: src/features/tickets/components/TicketAttachments.tsx
@@ -3584,6 +3613,10 @@ msgstr "Replies to your comments, documents to sign, new messages and replies in
 msgctxt "help"
 msgid "Відповіді на запитання, які ставлять найчастіше."
 msgstr "Answers to the questions people ask most."
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Відповіді не надійшло. Звернення могло зареєструватися."
+msgstr "No answer came. The appeal may have been registered."
 
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "Відповіді, статус, призначення виконавця"
@@ -4116,6 +4149,14 @@ msgstr "Enter a whole number from 1 to {most}."
 msgid "Вкажіть ціле число."
 msgstr "Enter a whole number."
 
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Вкажіть час відповіді."
+msgstr "Enter the time of the answer."
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Вкажіть час пересилання."
+msgstr "Enter the time it was forwarded."
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Вкажіть час: строк термінового запиту рахується в годинах."
 msgstr "Enter the time: the deadline of an urgent request is counted in hours."
@@ -4643,6 +4684,10 @@ msgstr "Group deleted"
 #: src/features/documents/components/SignerGroupDialog.tsx
 msgid "Групу змінено"
 msgstr "Group changed"
+
+#: src/features/documents/components/SignerGroupDialog.tsx
+msgid "Групу змінено в іншому місці"
+msgstr "The group was changed elsewhere"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -5568,16 +5613,16 @@ msgid "Договір позначено розірваним"
 msgstr "Contract marked as terminated"
 
 #: src/features/notifications/lib/display.ts
-msgid "Договір продовжиться автоматично, а розбіжності не врегульовано. Повідомити іншу сторону, що Ви його не продовжуєте, можна до {day}"
-msgstr "A contract will renew automatically with unsettled disagreements. To stop it, notify the other party by {day}"
+msgid "Договір продовжиться автоматично, якщо не повідомити про непродовження"
+msgstr "The contract will renew automatically unless you give notice of non-renewal"
 
 #: src/features/notifications/lib/display.ts
-msgid "Договір продовжиться автоматично. Повідомити іншу сторону, що Ви його не продовжуєте, можна до {day}"
-msgstr "A contract will renew automatically. To stop it, notify the other party by {day}"
+msgid "Договір продовжиться автоматично, якщо не повідомити про непродовження до {day}"
+msgstr "The contract will renew automatically unless you give notice of non-renewal by {day}"
 
 #: src/features/notifications/lib/display.ts
-msgid "Договір скоро продовжиться автоматично"
-msgstr "A contract will soon renew automatically"
+msgid "Договір продовжиться автоматично, якщо не повідомити про непродовження до {day}. Розбіжності не врегульовано"
+msgstr "The contract will renew automatically unless you give notice of non-renewal by {day}. The disagreements are not settled"
 
 #: src/app/layout/navigation.ts
 #: src/features/contracts/pages/ContractsPage.tsx
@@ -7384,6 +7429,10 @@ msgid "Журнал звернень громадян"
 msgstr "Journal of citizens' appeals"
 
 #: src/features/documents/pages/JournalEditorPage.tsx
+msgid "Журнал змінено в іншому місці"
+msgstr "The journal was changed elsewhere"
+
+#: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Журнал має записи або його обрано для виду документа, тому видалити його не можна. Зробіть його неактивним, якщо він більше не потрібен."
 msgstr "The journal has entries or a document type uses it, so it cannot be deleted. Make it inactive if you no longer need it."
 
@@ -7917,11 +7966,11 @@ msgstr "Download {fileName}"
 msgid "Завантажити PDF"
 msgstr "Download PDF"
 
-#: src/features/documents/components/StaleChange.tsx
+#: src/shared/ui/StaleChange.tsx
 msgid "Завантажити актуальну версію"
 msgstr "Load the current version"
 
-#: src/features/documents/components/StaleChange.tsx
+#: src/shared/ui/StaleChange.tsx
 msgid "Завантажити актуальну версію?"
 msgstr "Load the current version?"
 
@@ -9089,6 +9138,10 @@ msgstr "The link to “{title}” will disappear from both pages. The documents 
 msgid "Зв'язок кабінету з іншими програмами Вашої організації."
 msgstr "Connections between the cabinet and your organization's other programs."
 
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Зв'язок перервався до відповіді сервера. Знайдіть звернення в переліку й реєструйте ще раз, лише якщо його там немає."
+msgstr "The connection was lost before the server answered. Look for the appeal in the list and register it again only if it is not there."
+
 #: src/features/documents/components/DocumentLinks.tsx
 msgid "Зв'язок прибрано"
 msgstr "Link removed"
@@ -9232,6 +9285,10 @@ msgstr "Appeal registered"
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Звернення користувачів"
 msgstr "User requests"
+
+#: src/features/appeals/pages/AppealRegistrationPage.tsx
+msgid "Звернення могло вже зареєструватися"
+msgstr "The appeal may already be registered"
 
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Звернення надіслано"
@@ -9544,7 +9601,7 @@ msgstr "The changes apply only to new documents: the ones already created keep t
 msgid "Зміни умов"
 msgstr "Changes of terms"
 
-#: src/features/documents/components/StaleChange.tsx
+#: src/shared/ui/StaleChange.tsx
 msgid "Зміни, які Ви щойно внесли, буде втрачено."
 msgstr "The changes you have just made will be lost."
 
@@ -10825,6 +10882,10 @@ msgstr "Sign-in directory changed"
 msgid "Каталог збережено"
 msgstr "Directory saved"
 
+#: src/features/admin/components/SignInDirectoryDialog.tsx
+msgid "Каталог змінено в іншому місці"
+msgstr "The directory was changed elsewhere"
+
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Каталог типів спільний для всіх організацій кабінету, тому змінювати його може лише адміністратор усіх організацій."
 msgstr "The type catalog is shared by all organizations in the cabinet, so only the administrator of all organizations can change it."
@@ -11017,9 +11078,7 @@ msgctxt "audit"
 msgid "Ключ API створено"
 msgstr "API key created"
 
-#: src/features/documents/components/AcquaintanceSigningDialog.tsx
-#: src/features/documents/components/ResolutionSigningDialog.tsx
-#: src/features/documents/components/SeveralSigning.tsx
+#: src/shared/signing/keyIdle.ts
 msgid "Ключ вивільнено, бо Ви довго нічого не робили. Щоб продовжити, зчитайте його ще раз."
 msgstr "The key was released because you were inactive for a while. Read it again to go on."
 
@@ -11936,6 +11995,10 @@ msgctxt "audit"
 msgid "Контрагента змінено"
 msgstr "Counterparty changed"
 
+#: src/features/counterparties/pages/CounterpartyEditorPage.tsx
+msgid "Контрагента змінено в іншому місці"
+msgstr "The counterparty was changed elsewhere"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Контрагента знову зроблено активним"
@@ -12663,6 +12726,10 @@ msgstr "Route saved"
 msgctxt "document-history"
 msgid "Маршрут змінено"
 msgstr "Route changed"
+
+#: src/features/documents/pages/SavedRouteEditorPage.tsx
+msgid "Маршрут змінено в іншому місці"
+msgstr "The route was changed elsewhere"
 
 #: src/features/documents/components/SavedRoutes.tsx
 msgid "Маршрут із такою назвою вже є: його буде замінено."
@@ -14045,6 +14112,7 @@ msgid "Не вдалося завантажити сторінки довідк�
 msgstr "Could not load the help pages. Check your internet connection."
 
 #: src/app/pages/RouteError.tsx
+#: src/features/notifications/pages/OpenNotificationPage.tsx
 msgid "Не вдалося завантажити сторінку"
 msgstr "Could not load the page"
 
@@ -16160,6 +16228,10 @@ msgstr "Master database account"
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Обліковий запис заблоковано"
 msgstr "Account blocked"
+
+#: src/features/admin/pages/UserEditorPage.tsx
+msgid "Обліковий запис змінено в іншому місці"
+msgstr "The account was changed elsewhere"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -18420,6 +18492,10 @@ msgid "Підписаний файл видалено після виходу з
 msgstr "Signed file deleted after leaving the organization"
 
 #: src/shared/signing/SigningWizard.tsx
+msgid "Підписаний файл є лише на цій сторінці: завантажте його, інакше його буде втрачено."
+msgstr "The signed file is on this page only: download it, or it will be lost."
+
+#: src/shared/signing/SigningWizard.tsx
 msgid "Підписаний файл є лише на цьому пристрої: завантажте його."
 msgstr "The signed file exists only on this device: download it."
 
@@ -18859,6 +18935,10 @@ msgstr "Unit of a registration journal"
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Підрозділ збережено"
 msgstr "Unit saved"
+
+#: src/features/admin/pages/UnitEditorPage.tsx
+msgid "Підрозділ змінено в іншому місці"
+msgstr "The unit was changed elsewhere"
 
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Підрозділ належить організації, структурою якої Ви не керуєте, тому його можна лише переглянути."
@@ -21267,6 +21347,10 @@ msgctxt "audit"
 msgid "Провайдера входу змінено"
 msgstr "Sign-in provider changed"
 
+#: src/features/admin/components/SignInProviderDialog.tsx
+msgid "Провайдера входу змінено в іншому місці"
+msgstr "The sign-in provider was changed elsewhere"
+
 #: src/features/admin/pages/SignInProvidersPage.tsx
 #: src/shared/session/adminSections.ts
 msgid "Провайдери входу"
@@ -22317,6 +22401,10 @@ msgid "Роль змінено"
 msgstr "Role changed"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
+msgid "Роль змінено в іншому місці"
+msgstr "The role was changed elsewhere"
+
+#: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Роль можна видалити, коли її не має жоден користувач у жодній організації."
 msgstr "A role can be deleted once no user in any organization has it."
 
@@ -22495,6 +22583,10 @@ msgstr "Notification encryption secret"
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Сервер або обліковий запис змінено, тому введіть пароль ще раз."
 msgstr "The server or the account has changed, so enter the password again."
+
+#: src/shared/signing/client.ts
+msgid "Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину."
+msgstr "The server is handling many signing requests right now. Try again in a minute."
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Сервер звіряє цей номер із РНОКПП у сертифікаті Вашого ключа. Якщо змінити номер, його доведеться знову підтвердити підписом."
@@ -23370,6 +23462,10 @@ msgctxt "audit"
 msgid "Справу змінено"
 msgstr "File of the file plan changed"
 
+#: src/features/casefiles/pages/CaseFileEditorPage.tsx
+msgid "Справу змінено в іншому місці"
+msgstr "The file was changed elsewhere"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Справу знищено"
@@ -23403,6 +23499,7 @@ msgstr "Try the rest again"
 #: src/features/external/pages/AboutEmailsPage.tsx
 #: src/features/external/pages/SignPage.tsx
 #: src/features/help/components/HelpSearch.tsx
+#: src/features/notifications/pages/OpenNotificationPage.tsx
 #: src/features/profile/pages/NotificationSettingsPage.tsx
 #: src/shared/pdf/PdfViewer.tsx
 #: src/shared/preview/FilePreview.tsx
@@ -24178,6 +24275,11 @@ msgstr "Deadline shortened"
 msgid "Строк скорочується з місяця до 15 днів."
 msgstr "The deadline is cut from a month to 15 days."
 
+#: src/features/appeals/components/CloseDialog.tsx
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Строк термінового запиту рахується в годинах."
+msgstr "The deadline of an urgent request is counted in hours."
+
 #: src/features/documents/components/ResolutionItem.tsx
 #: src/shared/ui/DeadlineBadge.tsx
 msgid "Строк: до {day}"
@@ -24771,6 +24873,10 @@ msgstr "Unit type saved"
 msgctxt "audit"
 msgid "Тип підрозділу змінено"
 msgstr "Unit type changed"
+
+#: src/features/admin/pages/UnitTypeEditorPage.tsx
+msgid "Тип підрозділу змінено в іншому місці"
+msgstr "The unit type was changed elsewhere"
 
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Тип підрозділу не знайдено"
@@ -26727,6 +26833,10 @@ msgstr "The chosen document type does not have this field. Choose another one."
 msgid "Цю посаду змінює адміністратор організації."
 msgstr "An administrator of the organization changes this position."
 
+#: src/shared/absences/AbsencesCard.tsx
+msgid "Ця людина має більше прав, ніж Ви, тож відсутність записує вона сама у своєму профілі."
+msgstr "This person has more rights than you, so they record the absence themselves in their profile."
+
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/integrations/components/DeliveriesDialog.tsx
 msgid "Час"
@@ -26795,6 +26905,10 @@ msgstr "Document opened at"
 msgctxt "audit-field"
 msgid "Час відмови"
 msgstr "Declined at"
+
+#: src/features/appeals/components/CloseDialog.tsx
+msgid "Час відповіді"
+msgstr "Time of the answer"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -26931,6 +27045,10 @@ msgstr "Viewed at"
 msgctxt "audit-field"
 msgid "Час передання до архіву"
 msgstr "Transferred to the archive at"
+
+#: src/features/appeals/components/RedirectDialog.tsx
+msgid "Час пересилання"
+msgstr "Time of forwarding"
 
 #: src/features/documents/components/ImportedSignatures.tsx
 #: src/features/documents/components/PaperImportedSignatures.tsx

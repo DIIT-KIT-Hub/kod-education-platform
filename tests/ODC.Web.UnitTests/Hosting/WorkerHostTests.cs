@@ -49,7 +49,7 @@ public sealed class WorkerHostTests
 
         Assert.Equal(["antivirus", "auth-server", "backups", "databases", "documents-destruction", "documents-evidence", "documents-long-term-copies", "signing", "storage"], Checks(web));
         Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-long-term-copies", "jwt-key"], Checks(auth));
-        Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-integrity", "documents-long-term-copies", "storage"], Checks(worker));
+        Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-integrity", "documents-long-term-copies", "jobs", "storage"], Checks(worker));
 
         // A process that does everything has no authentication server to ask.
         Assert.Equal(Checks(web).Union(Checks(auth), StringComparer.Ordinal).Union(Checks(worker), StringComparer.Ordinal).Except(["auth-server"], StringComparer.Ordinal).Order(StringComparer.Ordinal), Checks(all));

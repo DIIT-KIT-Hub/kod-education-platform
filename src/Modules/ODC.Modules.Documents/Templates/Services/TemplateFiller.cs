@@ -45,8 +45,7 @@ internal static partial class TemplateFiller
         var found = new List<string>();
         foreach (var part in package.TextParts)
         {
-            var xml = package.ReadXml(part);
-            CheckFields(xml);
+            var xml = ReadPart(package, part);
             found.AddRange(Paragraphs(xml).SelectMany(static texts => Places(string.Concat(texts.Select(static t => t.Value)))).Select(static p => p.Key));
         }
 
@@ -68,8 +67,7 @@ internal static partial class TemplateFiller
         var unknown = new List<string>();
         foreach (var part in package.TextParts)
         {
-            var xml = package.ReadXml(part);
-            CheckFields(xml);
+            var xml = ReadPart(package, part);
             var changed = false;
             foreach (var texts in Paragraphs(xml))
             {
@@ -91,6 +89,9 @@ internal static partial class TemplateFiller
 
             if (changed)
             {
+                // A control bound to a property of the file shows that property, not what was written into it: the converter
+                // to PDF put the key back over the value (review R10-E05).
+                xml.Descendants().Where(static e => e.Name.LocalName == "dataBinding").ToList().ForEach(static e => e.Remove());
                 package.Replace(part, xml);
             }
         }
@@ -243,6 +244,26 @@ internal static partial class TemplateFiller
     }
 
     /// <summary>
+    /// Reads a part with text: only in the format whose places are found and whose fields are checked. In the "strict" format
+    /// of Word every element has another name, so nothing would be filled in and no field refused (review R10-E06).
+    /// </summary>
+    /// <param name="package">The file.</param>
+    /// <param name="part">The part.</param>
+    /// <returns>The content.</returns>
+    /// <exception cref="DomainException">The part is of another format, or has fields that bring something in.</exception>
+    private static XDocument ReadPart(DocxPackage package, string part)
+    {
+        var xml = package.ReadXml(part);
+        if (xml.Root?.Name.Namespace != W)
+        {
+            throw new DomainException(Texts.T("Файл збережено у форматі, який кабінет не вміє заповнювати (Strict Open XML). Відкрийте його у Word, збережіть як звичайний документ «.docx» і завантажте ще раз."));
+        }
+
+        CheckFields(xml);
+        return xml;
+    }
+
+    /// <summary>
     /// Refuses the fields of Word that read another file, a database or a program.
     /// </summary>
     /// <param name="xml">The part.</param>
@@ -276,6 +297,8 @@ internal static partial class TemplateFiller
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{0,63}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyPattern();
 
-    [GeneratedRegex("(INCLUDETEXT|INCLUDEPICTURE|DDEAUTO|DDE|DATABASE|MACROBUTTON|IMPORT)\\b|\\bLINK\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    // The instructions of neighbouring fields stand with nothing between them, so no beginning of a word is asked for: only a
+    // hyperlink is no link (review R10-E07).
+    [GeneratedRegex("(INCLUDETEXT|INCLUDEPICTURE|DDEAUTO|DDE|DATABASE|MACROBUTTON|IMPORT|(?<!HYPER)LINK)\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex OutsideFieldPattern();
 }

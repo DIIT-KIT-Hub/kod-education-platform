@@ -20,7 +20,7 @@ public sealed record ProgramCall(string Command, IReadOnlyList<string> Arguments
     public long MaxResultBytes { get; init; } = long.MaxValue;
 
     /// <summary>
-    /// Gets how many characters of what it prints are kept (none by default).
+    /// Gets how many of the last characters it prints are kept (none by default).
     /// </summary>
     public int KeptOutput { get; init; }
 

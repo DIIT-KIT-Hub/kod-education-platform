@@ -18,8 +18,17 @@ const current: Schemas["AbsenceDto"] = {
 };
 
 describe("AbsencesCard", () => {
+    it("lets nobody name a substitute for a person with more rights and says who does", async () => {
+        mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [], canRecord: false });
+        renderPage(<AbsencesCard memberId="u-9" own={false} />);
+
+        expect(await screen.findByText(/має більше прав, ніж Ви/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Записати відсутність" })).not.toBeInTheDocument();
+    });
+
     it("lists the absences, whom the person stands in for, and ends one after a question", async () => {
         mockApi("get", "/api/v1/members/{memberId}/absences", {
+            canRecord: true,
             absences: [current],
             standsInFor: [
                 { ...current, id: "a-2", member: makeUserRef({ id: "u-3", fullName: "Бондар Олег" }), note: null, isCurrent: false },
@@ -41,6 +50,7 @@ describe("AbsencesCard", () => {
     it("shows ten absences at a time, and ten of those the person stands in for", async () => {
         const many = Array.from({ length: 11 }, (_, index) => ({ ...current, id: `a-${index}`, note: `Запис ${index + 1}` }));
         mockApi("get", "/api/v1/members/{memberId}/absences", {
+            canRecord: true,
             absences: many,
             standsInFor: many.map((absence, index) => ({
                 ...absence,
@@ -62,7 +72,7 @@ describe("AbsencesCard", () => {
     });
 
     it("asks for the days and the substitute, and shows why the server refused", async () => {
-        mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [] });
+        mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [], canRecord: true });
         mockApi("get", "/api/v1/members/{memberId}/absences/substitutes", [
             { id: "u-2", fullName: "Коваленко Марія", email: "m@example.com", position: "Юрист", photoId: null },
         ]);

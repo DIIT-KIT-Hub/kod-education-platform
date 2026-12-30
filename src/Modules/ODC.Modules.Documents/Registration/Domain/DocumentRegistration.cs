@@ -1,4 +1,5 @@
 using ODC.Modules.Documents.Documents.Domain;
+using ODC.Platform.Shared.Text;
 using ODC.SharedKernel.Auditing;
 using ODC.SharedKernel.Domain;
 using ODC.SharedKernel.Localization;
@@ -161,7 +162,7 @@ public sealed class DocumentRegistration
     /// <returns>The key, or <see langword="null"/> for a name without any.</returns>
     public static string? KeyOf(string? name)
     {
-        var key = string.Concat((name ?? string.Empty).Normalize().Where(char.IsLetterOrDigit)).ToUpperInvariant();
+        var key = string.Concat(UnicodeText.ToComposed(name ?? string.Empty).Where(char.IsLetterOrDigit)).ToUpperInvariant();
         return key.Length == 0 ? null : key;
     }
 

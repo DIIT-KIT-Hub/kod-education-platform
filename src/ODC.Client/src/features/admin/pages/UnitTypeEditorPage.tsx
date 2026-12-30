@@ -10,6 +10,8 @@ import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitTypeItemDto } from "@/shared/api/schema";
 import { unitTypeIcons } from "@/shared/lib/unitTypeIcons";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
@@ -71,7 +73,11 @@ export function UnitTypeEditorPage() {
         );
     }
 
-    return <UnitTypeForm key={id ?? "new"} existing={existing.data ?? null} />;
+    return (
+        <EditedRecord key={id ?? "new"} latest={existing.data ?? null} reload={() => readAgain(existing.refetch, (type) => type)}>
+            {(type) => <UnitTypeForm existing={type} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -81,6 +87,7 @@ export function UnitTypeEditorPage() {
  */
 function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null }) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const cabinetWide = hasPermission(useCurrentUser(), Permissions.administrationAll);
@@ -128,7 +135,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
         const command = { ...values, description: values.description || null };
         try {
             if (existing) {
-                await adminApi.updateUnitType(existing.id, command);
+                await adminApi.updateUnitType(existing.id, { ...command, revision: existing.revision });
             } else {
                 await adminApi.createUnitType(command);
             }
@@ -139,6 +146,10 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
             toast(t`Тип підрозділу збережено`);
             await navigate("/admin/unit-types", { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти тип підрозділу. Спробуйте ще раз.`), { tone: "error" });
         }
     }
@@ -187,6 +198,7 @@ function UnitTypeForm({ existing }: { readonly existing: UnitTypeItemDto | null 
                 )}
             </PageHeader>
 
+            <StaleRecord title={t`Тип підрозділу змінено в іншому місці`} />
             <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <fieldset className={[styles.fieldset, layout.stackLg].join(" ")} disabled={!cabinetWide}>
                     {!cabinetWide && (

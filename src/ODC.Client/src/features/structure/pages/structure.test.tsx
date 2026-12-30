@@ -159,6 +159,7 @@ describe("UnitPage", () => {
             staffCount: 4,
             canManage: true,
             edrpou: null,
+            revision: "1",
             ...overrides,
         };
     }

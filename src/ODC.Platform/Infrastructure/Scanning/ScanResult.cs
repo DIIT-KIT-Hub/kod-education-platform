@@ -21,6 +21,13 @@ public sealed record ScanResult(ScanOutcome Outcome, string? Detail)
     public static ScanResult Infected(string signature) => new(ScanOutcome.Infected, signature);
 
     /// <summary>
+    /// The answer about a file the scanner did not look through to its end.
+    /// </summary>
+    /// <param name="limit">The limit it met, as the scanner names it.</param>
+    /// <returns>The result.</returns>
+    public static ScanResult TooComplex(string limit) => new(ScanOutcome.TooComplex, limit);
+
+    /// <summary>
     /// The answer about a file that was not scanned.
     /// </summary>
     /// <param name="reason">Why, in English, without anything of the file.</param>

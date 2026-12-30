@@ -94,6 +94,7 @@ export function makeManagedType(changes: Partial<Schemas["DocumentTypeDto"]> = {
         defaultSigns: [],
         documentsCount: 0,
         canDelete: true,
+        revision: "1",
         ...changes,
     };
 }
@@ -149,6 +150,7 @@ export function makeLetterhead(changes: Partial<Schemas["LetterheadDto"]> = {}):
         email: null,
         website: null,
         typeNames: [],
+        revision: "1",
         ...changes,
     };
 }
@@ -172,6 +174,7 @@ export function makeJournal(changes: Partial<Schemas["RegistrationJournalDto"]> 
         canRead: true,
         canDelete: false,
         entryCount: 2,
+        revision: "1",
         ...changes,
     };
 }
@@ -235,6 +238,7 @@ export function makeRoute(changes: Partial<Schemas["SavedRouteDto"]> = {}): Sche
         stages: inTurn(makeRouteMember("u-1", "Коваль Ірина Петрівна"), makeRouteMember("u-2", "Шевчук Петро")),
         canEdit: true,
         forTypeId: null,
+        revision: "1",
         ...changes,
     };
 }

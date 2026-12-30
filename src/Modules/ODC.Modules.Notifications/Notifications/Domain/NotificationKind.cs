@@ -109,6 +109,12 @@ public enum NotificationKind
     /// <summary>The term of such a contract is over.</summary>
     ContractExpired = 33,
 
+    /// <summary>Somebody else recorded an absence of the user and named their substitute.</summary>
+    AbsenceRecorded = 34,
+
+    /// <summary>The user was named the substitute of a person who will be away.</summary>
+    SubstituteAppointed = 35,
+
     /// <summary>A document of the user, or one they took part in, was annulled by agreement of its parties.</summary>
     DocumentAnnulled = 60,
 

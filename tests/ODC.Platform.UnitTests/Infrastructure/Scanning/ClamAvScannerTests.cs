@@ -70,6 +70,15 @@ public sealed class ClamAvScannerTests
     }
 
     [Fact]
+    public async Task A_file_beyond_the_limits_of_clamd_is_neither_clean_nor_malware_r8_e04()
+    {
+        await using var clamd = new FakeClamd { Answer = static _ => "stream: Heuristics.Limits.Exceeded.MaxFiles FOUND\0"u8.ToArray() };
+        using var scanner = Scanner(clamd.Port);
+
+        Assert.Equal(ScanResult.TooComplex("Heuristics.Limits.Exceeded.MaxFiles"), await ScanAsync(scanner, [1]));
+    }
+
+    [Fact]
     public async Task The_name_of_malware_is_a_short_printable_line()
     {
         await using var clamd = new FakeClamd { Answer = static _ => Encoding.Latin1.GetBytes($"stream: A\r\n{new string('b', 300)} FOUND\0") };

@@ -44,7 +44,7 @@ function mockChoices() {
  */
 function renderExisting(details = makeUserDetails(), user = userWith(...Object.values(Permissions))) {
     mockApi("get", "/api/v1/users/{id}", details);
-    mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [] });
+    mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [], standsInFor: [], canRecord: true });
     mockChoices();
     return renderPage(<UserEditorPage />, { path: "/admin/users/:id", url: `/admin/users/${details.id}`, user });
 }

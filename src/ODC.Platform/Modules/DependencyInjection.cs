@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Infrastructure.Telemetry;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Files;
@@ -28,6 +29,7 @@ public static class DependencyInjection
             services.AddMessaging(ModuleCatalog.Assemblies);
             services.AddScoped<IPermissionResolver, PermissionResolver>();
             services.AddScoped<IAccessScope, AccessScope>();
+            services.AddScoped<AccountPowers>();
             services.AddScoped<Catalog>();
             services.AddScoped<PositionDirectory>();
             services.AddScoped<StorageQuota>();

@@ -1,20 +1,22 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
 import type { WebhookDto } from "@/shared/api/schema";
+import { useEditedRecord, useTouched } from "@/shared/lib/editedRecord";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
 import { Field } from "@/shared/ui/Field";
 import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
-import { integrationKeys, integrationsApi } from "@/features/integrations/api/integrationsApi";
+import { integrationKeys, integrationsApi, webhooksQuery } from "@/features/integrations/api/integrationsApi";
 import { webhookEvents } from "@/features/integrations/lib/display";
 import { isWebhookAddress, maxAddressLength } from "@/features/integrations/lib/webhookAddress";
 import { CheckGroup } from "./CheckGroup";
@@ -43,21 +45,18 @@ export function WebhookDialog({ webhook, onClose, onCreated }: WebhookDialogProp
     const { t } = useLingui();
     // An answer under way must still find its form, so the dialog closes only after it.
     const [saving, setSaving] = useState(false);
+    const { refetch } = useQuery(webhooksQuery);
+    const existing = webhook === "new" ? null : webhook;
     return (
-        <Dialog
-            open={webhook !== null}
-            onClose={onClose}
-            title={webhook === "new" ? t`Новий вебхук` : t`Змінити вебхук`}
-            locked={saving}
-        >
+        <Dialog open={webhook !== null} onClose={onClose} title={webhook === "new" ? t`Новий вебхук` : t`Змінити вебхук`} locked={saving}>
             {webhook !== null && (
-                <WebhookForm
-                    key={webhook === "new" ? "new" : webhook.id}
-                    existing={webhook === "new" ? null : webhook}
-                    onClose={onClose}
-                    onCreated={onCreated}
-                    onSaving={setSaving}
-                />
+                <EditedRecord
+                    key={existing?.id ?? "new"}
+                    latest={existing}
+                    reload={() => readAgain(refetch, (all) => all.find(({ id }) => id === existing?.id))}
+                >
+                    {(record) => <WebhookForm existing={record} onClose={onClose} onCreated={onCreated} onSaving={setSaving} />}
+                </EditedRecord>
             )}
         </Dialog>
     );
@@ -106,7 +105,9 @@ function WebhookForm({ existing, onClose, onCreated, onSaving }: WebhookFormProp
             isActive: existing?.isActive ?? true,
         },
     });
-    const { errors, isSubmitting } = formState;
+    const { errors, isDirty, isSubmitting } = formState;
+    const edited = useEditedRecord();
+    useTouched(() => isDirty);
 
     /**
      * Saves the webhook.
@@ -116,7 +117,7 @@ function WebhookForm({ existing, onClose, onCreated, onSaving }: WebhookFormProp
         onSaving(true);
         try {
             if (existing) {
-                await integrationsApi.updateWebhook(existing.id, values);
+                await integrationsApi.updateWebhook(existing.id, values, existing.revision);
                 onSaving(false);
                 toast(t`Вебхук збережено`);
                 onClose();
@@ -129,12 +130,17 @@ function WebhookForm({ existing, onClose, onCreated, onSaving }: WebhookFormProp
             await queryClient.invalidateQueries({ queryKey: integrationKeys.webhooks });
         } catch (failure) {
             onSaving(false);
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти вебхук. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
     return (
         <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
+            <StaleRecord title={t`Вебхук змінено в іншому місці`} />
             <Field label={t`Назва`} error={errors.name?.message} required>
                 {(ids) => <TextInput {...ids} {...register("name")} maxLength={maxNameLength} autoComplete="off" data-initial-focus />}
             </Field>

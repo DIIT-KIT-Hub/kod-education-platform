@@ -170,9 +170,9 @@ async function writeCode(world, organization) {
             return;
         }
 
-        const { code, name, shortName, parentId, sortOrder, isActive } = unit;
+        const { code, name, shortName, parentId, sortOrder, isActive, revision } = unit;
         const digits = edrpou(codes[organization.code]);
-        await there.put(`/api/v1/organization-units/${organization.id}`, { code, name, shortName, typeId: unit.type.id, parentId, sortOrder, isActive, edrpou: digits });
+        await there.put(`/api/v1/organization-units/${organization.id}`, { code, name, shortName, typeId: unit.type.id, parentId, sortOrder, isActive, edrpou: digits, revision });
         world.log(`  ${organization.code}: ЄДРПОУ ${digits}`);
     });
 }
@@ -207,6 +207,7 @@ async function writeCard(world, organization, change) {
                     grantedPermissions: granted,
                     deniedPermissions: denied,
                     taxNumber: card.taxNumber,
+                    revision: card.revision,
                 });
                 return true;
             });

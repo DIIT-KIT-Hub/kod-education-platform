@@ -97,7 +97,7 @@ internal sealed partial class BackupPruning(
         {
             var match = ScheduledName().Match(folder.Name[..^OrganizationBackups.TemporarySuffix.Length]);
             if (match.Success
-                && DateTimeOffset.TryParseExact(match.Groups[1].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var begun)
+                && DateTimeOffset.TryParseExact(match.Groups["moment"].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var begun)
                 && begun < before)
             {
                 folder.Delete(recursive: true);
@@ -110,7 +110,7 @@ internal sealed partial class BackupPruning(
     /// The folder names the schedule gives, with the moment the backup began.
     /// </summary>
     /// <returns>The expression.</returns>
-    [GeneratedRegex("""^.+-(\d{8}-\d{6})-scheduled\z""", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    [GeneratedRegex("""^.+-(?<moment>\d{8}-\d{6})-scheduled\z""", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 1000)]
     private static partial Regex ScheduledName();
 
     /// <summary>

@@ -1,16 +1,18 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useLingui } from "@lingui/react/macro";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Save } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { describeError } from "@/shared/api/problem";
 import type { SignInProviderDto } from "@/shared/api/schema";
+import { useEditedRecord, useTouched } from "@/shared/lib/editedRecord";
 import layout from "@/shared/styles/layout.module.css";
 import { Button } from "@/shared/ui/Button";
 import { Checkbox } from "@/shared/ui/Checkbox";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
 import { Field } from "@/shared/ui/Field";
 import { PasswordInput } from "@/shared/ui/PasswordInput";
 import { Textarea } from "@/shared/ui/Textarea";
@@ -50,6 +52,8 @@ export function SignInProviderDialog({ provider, onClose }: SignInProviderDialog
     const { t } = useLingui();
     // An answer under way must still find its form, so the dialog closes only after it.
     const [saving, setSaving] = useState(false);
+    const { refetch } = useQuery(signInProvidersQuery);
+    const existing = provider === "new" ? null : provider;
     return (
         <Dialog
             open={provider !== null}
@@ -58,12 +62,13 @@ export function SignInProviderDialog({ provider, onClose }: SignInProviderDialog
             title={provider === "new" ? t`Новий провайдер входу` : t`Змінити провайдера входу`}
         >
             {provider !== null && (
-                <ProviderForm
-                    key={provider === "new" ? "new" : provider.id}
-                    existing={provider === "new" ? null : provider}
-                    onClose={onClose}
-                    onSaving={setSaving}
-                />
+                <EditedRecord
+                    key={existing?.id ?? "new"}
+                    latest={existing}
+                    reload={() => readAgain(refetch, ({ items }) => items.find(({ id }) => id === existing?.id))}
+                >
+                    {(record) => <ProviderForm existing={record} onClose={onClose} onSaving={setSaving} />}
+                </EditedRecord>
             )}
         </Dialog>
     );
@@ -90,6 +95,7 @@ interface ProviderFormProps {
 function ProviderForm({ existing, onClose, onSaving }: ProviderFormProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
+    const edited = useEditedRecord();
     const schema = z
         .object({
             name: z
@@ -141,7 +147,8 @@ function ProviderForm({ existing, onClose, onSaving }: ProviderFormProps) {
             isEnabled: existing?.isEnabled ?? true,
         },
     });
-    const { errors, isSubmitting } = formState;
+    const { errors, isDirty, isSubmitting } = formState;
+    useTouched(() => isDirty);
 
     /**
      * Saves the provider.
@@ -156,7 +163,7 @@ function ProviderForm({ existing, onClose, onSaving }: ProviderFormProps) {
         onSaving(true);
         try {
             if (existing) {
-                await signInProvidersApi.update(existing.id, body);
+                await signInProvidersApi.update(existing.id, { ...body, revision: existing.revision });
             } else {
                 await signInProvidersApi.create(body);
             }
@@ -167,12 +174,17 @@ function ProviderForm({ existing, onClose, onSaving }: ProviderFormProps) {
             await queryClient.invalidateQueries({ queryKey: signInProvidersQuery.queryKey });
         } catch (failure) {
             onSaving(false);
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти провайдера. Спробуйте ще раз.`), { tone: "error" });
         }
     }
 
     return (
         <form className={layout.stackLg} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
+            <StaleRecord title={t`Провайдера входу змінено в іншому місці`} />
             <Field label={t`Назва`} hint={t`Її видно на кнопці сторінки входу.`} error={errors.name?.message} required>
                 {(ids) => <TextInput {...ids} {...register("name")} maxLength={maxNameLength} autoComplete="off" data-initial-focus />}
             </Field>

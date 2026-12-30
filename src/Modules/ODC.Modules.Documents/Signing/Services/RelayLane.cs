@@ -65,7 +65,6 @@ internal sealed class RelayLane
     /// </summary>
     private readonly Lock _gate = new();
 
-
     /// <summary>
     /// How many turns all people together may hold beyond their first ones.
     /// </summary>

@@ -49,6 +49,11 @@ public sealed partial class UploadScan(
     public const string InfectedCode = "file_infected";
 
     /// <summary>
+    /// The error code of a file the scanner gave up part of the way.
+    /// </summary>
+    public const string TooComplexCode = "file_not_scannable";
+
+    /// <summary>
     /// The error code of a file the scanner could not scan.
     /// </summary>
     public const string UnavailableCode = "scanner_unavailable";
@@ -106,6 +111,16 @@ public sealed partial class UploadScan(
                 metrics?.RecordScan("infected");
                 await RecordMalwareAsync(upload, kind, trail, result.Detail ?? "?");
                 return Error.Validation(Texts.T("Файл містить шкідливий код і не може бути збережений."), InfectedCode);
+
+            case ScanOutcome.TooComplex:
+                // Never decided by WhenUnavailable: whoever hides malware behind ten thousand empty files makes such a file.
+                metrics?.RecordScan("too-complex");
+                if (throttle.Count("antivirus-limits") is { } count)
+                {
+                    LogTooComplex(kind, upload.Length, result.Detail ?? "?", count);
+                }
+
+                return Error.Validation(Texts.T("Файл не вдалося перевірити на шкідливий код: у ньому забагато вкладених файлів або даних. Надішліть потрібні файли окремо."), TooComplexCode);
 
             default:
                 metrics?.RecordScan("unavailable");
@@ -226,6 +241,16 @@ public sealed partial class UploadScan(
     /// <param name="count">How many since the last line.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "An upload got no turn: its person already has every scan of one person's share taken and a full line behind them ({Count} since the last line)")]
     private partial void LogOverShare(int count);
+
+    /// <summary>
+    /// Logs uploads the scanner gave up at one of its limits.
+    /// </summary>
+    /// <param name="kind">What was uploaded.</param>
+    /// <param name="size">The size of the last one in bytes.</param>
+    /// <param name="limit">The limit it met.</param>
+    /// <param name="count">How many since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refused an upload the malware scanner did not look through to its end: {Kind}, {Size} bytes, {Limit} ({Count} since the last line)")]
+    private partial void LogTooComplex(string kind, long size, string limit, int count);
 
     /// <summary>
     /// Logs uploads the scanner did not scan.

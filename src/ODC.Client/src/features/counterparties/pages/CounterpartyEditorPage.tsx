@@ -9,6 +9,8 @@ import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { CounterpartyDetailsDto } from "@/shared/api/schema";
 import { counterpartyKindNames } from "@/shared/i18n/display";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Button, ButtonLink } from "@/shared/ui/Button";
@@ -53,7 +55,11 @@ export function CounterpartyEditorPage() {
         return <CounterpartyMissing error={counterparty.error} />;
     }
 
-    return <CounterpartyForm key={id} existing={counterparty.data} />;
+    return (
+        <EditedRecord key={id} latest={counterparty.data} reload={() => readAgain(counterparty.refetch, (found) => found)}>
+            {(found) => <CounterpartyForm existing={found} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -63,6 +69,7 @@ export function CounterpartyEditorPage() {
  */
 function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetailsDto | null }) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const form = useRef<HTMLFormElement>(null);
@@ -139,7 +146,7 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
         try {
             let id = existing?.id;
             if (id) {
-                await counterpartiesApi.update(id, body);
+                await counterpartiesApi.update(id, { ...body, revision: existing?.revision ?? null });
             } else {
                 id = await counterpartiesApi.create(body);
             }
@@ -149,6 +156,10 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
             toast(t`Контрагента збережено`);
             await navigate(`/counterparties/${id}`, { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             const message = describeError(failure, t`Не вдалося зберегти контрагента. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "counterparty_code_taken") {
                 setError("code", { message }, { shouldFocus: true });
@@ -167,6 +178,7 @@ function CounterpartyForm({ existing }: { readonly existing: CounterpartyDetails
                 breadcrumbs={[{ text: t`Контрагенти`, to: "/counterparties" }, { text: existing ? t`Редагування` : t`Новий контрагент` }]}
             />
 
+            <StaleRecord title={t`Контрагента змінено в іншому місці`} />
             <form
                 ref={form}
                 className={layout.split}

@@ -1,4 +1,5 @@
 using System.Text;
+using ODC.Platform.Shared.Text;
 
 namespace ODC.Platform.Infrastructure.Pdf;
 
@@ -95,7 +96,7 @@ public sealed class LineBreaker(PdfFontUse regular, PdfFontUse bold)
         ArgumentNullException.ThrowIfNull(text);
         var font = style.HasFlag(TextStyle.Bold) ? bold : regular;
         var glyphs = new List<LaidGlyph>(text.Length);
-        foreach (var rune in text.Normalize(NormalizationForm.FormC).EnumerateRunes())
+        foreach (var rune in UnicodeText.ToComposed(UnicodeText.WithoutNoncharacters(text)).EnumerateRunes())
         {
             if (Invisible.Contains(rune.Value) || Rune.IsControl(rune))
             {

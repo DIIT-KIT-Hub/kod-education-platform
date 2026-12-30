@@ -44,7 +44,6 @@ public sealed class ImageEncoder : IDisposable
     /// </summary>
     private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(20);
 
-
     /// <summary>
     /// The libvips loader classes of the accepted formats (<see cref="Image.FindLoadBuffer(byte[])"/> returns class names);
     /// PNG and GIF have two possible implementations depending on the libvips build.

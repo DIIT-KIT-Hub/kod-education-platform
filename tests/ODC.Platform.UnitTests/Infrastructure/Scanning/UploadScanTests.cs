@@ -134,6 +134,19 @@ public sealed class UploadScanTests : IClassFixture<PostgresDatabase>, IDisposab
     }
 
     [Fact]
+    public async Task A_file_the_scanner_gave_up_is_refused_whatever_the_setting_says_r8_e04()
+    {
+        _options.WhenUnavailable = UnscannedUploads.Accept;
+        _scanner.Answer = ScanResult.TooComplex("Heuristics.Limits.Exceeded.MaxFiles");
+
+        var refused = await RefuseAsync(Upload());
+
+        Assert.Equal((UploadScan.TooComplexCode, ErrorType.Validation), (refused?.Code, refused?.Type));
+        Assert.Empty(_audit.Entries);
+        Assert.Contains("Heuristics.Limits.Exceeded.MaxFiles", Assert.Single(_log.Messages), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Without_a_scanner_a_file_is_not_even_read()
     {
         _scanner.IsConfigured = false;
@@ -193,13 +206,13 @@ public sealed class UploadScanTests : IClassFixture<PostgresDatabase>, IDisposab
         listener.SetMeasurementEventCallback<long>((_, _, tags, _) => _counted.Add((string)tags[0].Value!));
         listener.Start();
 
-        foreach (var answer in new[] { ScanResult.Clean, ScanResult.Infected("x"), ScanResult.Unavailable("y") })
+        foreach (var answer in new[] { ScanResult.Clean, ScanResult.Infected("x"), ScanResult.TooComplex("z"), ScanResult.Unavailable("y") })
         {
             _scanner.Answer = answer;
             _ = await Services(metrics).Get<UploadScan>().RefuseAsync(Upload(), "document", AuditTrail.Platform, TestContext.Current.CancellationToken);
         }
 
-        Assert.Equal(["clean", "infected", "unavailable"], _counted);
+        Assert.Equal(["clean", "infected", "too-complex", "unavailable"], _counted);
     }
 
     /// <summary>

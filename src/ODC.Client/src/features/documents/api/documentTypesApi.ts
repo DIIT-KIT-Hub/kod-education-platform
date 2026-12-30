@@ -1,7 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { DocumentLinkKind, DocumentTypeRequestDto } from "@/shared/api/schema";
+import type { DocumentLinkKind, DocumentTypeRequestDto, UpdateDocumentTypeRequestDto } from "@/shared/api/schema";
 import { templatesKey } from "@/features/documents/api/documentTemplatesApi";
 import { documentKeys, savedRoutesQuery } from "@/features/documents/api/documentsApi";
 
@@ -48,7 +48,7 @@ export async function refreshDocumentTypes(queryClient: QueryClient): Promise<vo
  */
 export const documentTypesApi = {
     create: (body: DocumentTypeRequestDto) => unwrap(api.POST("/api/v1/document-types", { body })),
-    update: (id: string, body: DocumentTypeRequestDto) =>
+    update: (id: string, body: UpdateDocumentTypeRequestDto) =>
         unwrap(api.PUT("/api/v1/document-types/{id}", { params: { path: { id } }, body })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/document-types/{id}", { params: { path: { id } } })),
 };

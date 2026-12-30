@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Documents.Deadlines.Domain;
 using ODC.Modules.Documents.Substitution.Domain;
 using ODC.Modules.Documents.Substitution.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Access;
 using ODC.Platform.Shared.Domain.Users;
@@ -21,6 +22,7 @@ namespace ODC.Modules.Documents.Substitution.Services;
 /// <param name="catalog">The shared catalogs (who holds a permission).</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="accessScope">Where the user manages people.</param>
+/// <param name="powers">Compares what people hold with what the user holds.</param>
 /// <param name="organization">Why the user acts in the organization.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class AbsenceDesk(
@@ -28,6 +30,7 @@ internal sealed class AbsenceDesk(
     Catalog catalog,
     ICurrentUser currentUser,
     IAccessScope accessScope,
+    AccountPowers powers,
     OrganizationContext organization,
     TimeProvider timeProvider)
 {
@@ -83,6 +86,18 @@ internal sealed class AbsenceDesk(
 
         return memberId == me || (await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken)).Overlaps(units);
     }
+
+    /// <summary>
+    /// Whether the current user may name a substitute for a person they may manage: for themselves always, for somebody else
+    /// only while that person holds nothing more than they do. A substitute sees and decides everything that waits for the
+    /// absent person, so an administrator of accounts would else open the head's documents to an accomplice (review R2-E02).
+    /// </summary>
+    /// <param name="memberId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Whether they may.</returns>
+    public async Task<bool> MayRecordAsync(Guid memberId, CancellationToken cancellationToken)
+        => memberId == currentUser.Id
+            || (await powers.FindHoldingMoreAsync([memberId], await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken), cancellationToken)).Count == 0;
 
     /// <summary>
     /// Who may stand in for a person: whoever works here and may do on a route everything the person may be asked to.

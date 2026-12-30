@@ -201,6 +201,8 @@ const environment = {
     Authentication__Jwt__SigningKeyPath: signingKey(),
     // The breached-password check asks an online service: the tests do not depend on it.
     Authentication__Passwords__CheckBreachedPasswords: "false",
+    // People without an account sign by an invitation: off until an operator turns it on.
+    Documents__External__Enabled: "true",
     // All specs sign in, enrol and activate from one address, one after another, and the limit of the account forms
     // (RateLimits:AnonymousAccount for each step of the sign-in from an address, RateLimits:Account for a signed-in person)
     // counts them together: a fast run went past it and a step met 429 that has nothing to do with it (review R7-A02). 600

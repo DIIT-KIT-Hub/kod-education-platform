@@ -169,7 +169,10 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
         await World.Db.SaveChangesAsync(TestContext.Current.CancellationToken);
         World.PermissionsElsewhere[World.SignerA2.Id] = new HashSet<string>();
 
-        var sent = await World.As(World.AuthorA).SendAsync(await SendingAsync(draft));
+        // The draft read what they held, which is kept for a minute: a change of positions forgets it.
+        var author = World.As(World.AuthorA);
+        author.Get<AccessCache>().Changed();
+        var sent = await author.SendAsync(await SendingAsync(draft));
 
         Assert.Equal(ErrorType.Validation, sent.Failure());
     }

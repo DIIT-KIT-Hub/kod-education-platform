@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using ODC.Platform.Shared.Text;
 
 namespace ODC.Modules.Documents.Documents.Search.Services;
@@ -54,14 +52,8 @@ internal sealed class SearchTerms
             return null;
         }
 
-        // Broken surrogates cannot be normalized: they become replacement characters, which part words.
-        var plain = new StringBuilder(search.Length);
-        foreach (var rune in search.EnumerateRunes())
-        {
-            _ = plain.Append(Rune.GetUnicodeCategory(rune) == UnicodeCategory.OtherNotAssigned ? " " : rune.ToString());
-        }
-
-        var text = plain.ToString().Normalize(NormalizationForm.FormC);
+        // What is no character becomes the replacement character, which parts words.
+        var text = UnicodeText.ToComposed(search);
         var words = new List<string>();
         var start = -1;
         for (var i = 0; i <= text.Length && words.Count < MaxWords; i++)

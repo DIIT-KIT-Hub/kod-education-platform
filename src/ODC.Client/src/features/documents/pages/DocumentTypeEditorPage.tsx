@@ -12,6 +12,8 @@ import type { DocumentTypeDto } from "@/shared/api/schema";
 import { documentFlowNames } from "@/shared/i18n/display";
 import { kyivDay } from "@/shared/i18n/format";
 import { insideQuotes } from "@/shared/lib/quotes";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
@@ -86,7 +88,15 @@ export function DocumentTypeEditorPage() {
         );
     }
 
-    return <DocumentTypeForm key={id ?? "new"} existing={existing} />;
+    return (
+        <EditedRecord
+            key={id ?? "new"}
+            latest={existing}
+            reload={() => readAgain(types.refetch, (all) => all.find((type) => type.id === id))}
+        >
+            {(type) => <DocumentTypeForm existing={type} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -96,6 +106,7 @@ export function DocumentTypeEditorPage() {
  */
 function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | null }) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const hub = useAdminCrumbs();
@@ -251,12 +262,18 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
             signs: signsToSend(signs),
         };
         try {
-            await (existing ? documentTypesApi.update(existing.id, body) : documentTypesApi.create(body));
+            await (existing
+                ? documentTypesApi.update(existing.id, { ...body, revision: existing.revision })
+                : documentTypesApi.create(body));
             leaving.current = true;
             await refreshDocumentTypes(queryClient);
             toast(t`Вид документа збережено`);
             await navigate(listAddress, { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти вид документа. Спробуйте ще раз.`), { tone: "error" });
         }
     }
@@ -316,6 +333,7 @@ function DocumentTypeForm({ existing }: { readonly existing: DocumentTypeDto | n
                 )}
             </PageHeader>
 
+            <StaleRecord title={t`Вид документа змінено в іншому місці`} />
             <form
                 ref={form}
                 className={layout.split}

@@ -1,4 +1,5 @@
 {
   "Файл містить шкідливий код і не може бути збережений.": "The file contains malicious code and can't be saved.",
-  "Зараз не вдається перевірити файл на шкідливий код, тому його не збережено. Спробуйте ще раз за хвилину.": "The file can't be checked for malicious code right now, so it was not saved. Try again in a minute."
+  "Зараз не вдається перевірити файл на шкідливий код, тому його не збережено. Спробуйте ще раз за хвилину.": "The file can't be checked for malicious code right now, so it was not saved. Try again in a minute.",
+  "Файл не вдалося перевірити на шкідливий код: у ньому забагато вкладених файлів або даних. Надішліть потрібні файли окремо.": "The file couldn't be checked for malicious code: it holds too many files or too much data. Send the files you need separately."
 }

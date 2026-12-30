@@ -63,7 +63,13 @@ public static class JobServiceCollectionExtensions
             services.AddScoped<IImportDesk, ImportDesk>();
             services.AddScoped<IJobDesk, JobDesk>();
             services.AddBackgroundWork<BackgroundJobService>(WorkPlace.Worker, DuringMaintenance.Pauses);
-            services.AddHealthChecks().AddCheck<JobHealthCheck>("jobs", tags: [HealthCheckTags.Ready]);
+
+            // What waits is in the memory of the process that runs the jobs, so only its readiness tells of it.
+            if (services.FindProcessRole().RunsBackgroundWork)
+            {
+                services.AddHealthChecks().AddCheck<JobHealthCheck>("jobs", tags: [HealthCheckTags.Ready]);
+            }
+
             return services;
         }
 

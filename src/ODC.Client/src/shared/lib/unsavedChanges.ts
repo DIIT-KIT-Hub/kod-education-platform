@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import { useBlocker } from "react-router";
 import { confirm } from "@/shared/ui/ConfirmHost";
+import { useTouched } from "./editedRecord";
 
 /**
  * Asks before the person leaves a form with changes that were not saved: a question of the cabinet for a move inside it,
@@ -12,6 +13,7 @@ import { confirm } from "@/shared/ui/ConfirmHost";
  */
 export function useUnsavedChanges(isDirty: () => boolean, loss?: string): void {
     const { t } = useLingui();
+    useTouched(isDirty);
     const blocker = useBlocker(({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname && isDirty());
 
     useEffect(() => {

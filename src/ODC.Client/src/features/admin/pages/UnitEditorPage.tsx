@@ -10,6 +10,8 @@ import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { UnitDetailsDto, UnitOptionDto, UnitTypeItemDto } from "@/shared/api/schema";
 import { isEdrpou } from "@/shared/lib/edrpou";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -68,7 +70,12 @@ export function UnitEditorPage() {
         );
     }
 
-    return <UnitForm key={id ?? "new"} existing={existing.data ?? null} units={options.data} types={types.data} />;
+    const [units, unitTypes] = [options.data, types.data];
+    return (
+        <EditedRecord key={id ?? "new"} latest={existing.data ?? null} reload={() => readAgain(existing.refetch, (unit) => unit)}>
+            {(unit) => <UnitForm existing={unit} units={units} types={unitTypes} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -87,6 +94,7 @@ interface UnitFormProps {
  */
 function UnitForm({ existing, units, types }: UnitFormProps) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const [params] = useViewParams();
@@ -173,7 +181,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
         };
         try {
             if (existing) {
-                await adminApi.updateUnit(existing.id, command);
+                await adminApi.updateUnit(existing.id, { ...command, revision: existing.revision });
             } else {
                 await adminApi.createUnit(command);
             }
@@ -192,6 +200,10 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
             toast(t`Підрозділ збережено`);
             await navigate("/admin/units", { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти підрозділ. Спробуйте ще раз.`), { tone: "error" });
         }
     }
@@ -225,6 +237,7 @@ function UnitForm({ existing, units, types }: UnitFormProps) {
                 }
             />
 
+            <StaleRecord title={t`Підрозділ змінено в іншому місці`} />
             <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <div className={layout.stackLg}>
                     {notice && (

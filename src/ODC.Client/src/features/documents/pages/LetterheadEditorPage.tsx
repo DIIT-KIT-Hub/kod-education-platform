@@ -9,6 +9,8 @@ import { z } from "zod";
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { LetterheadDto, LetterheadRequestDto } from "@/shared/api/schema";
 import { insideQuotes } from "@/shared/lib/quotes";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { PdfDialog } from "@/shared/pdf/PdfDialog";
 import { useAdminCrumbs } from "@/shared/session/useAdminCrumbs";
@@ -79,7 +81,15 @@ export function LetterheadEditorPage() {
         );
     }
 
-    return <LetterheadForm key={id ?? "new"} existing={existing} />;
+    return (
+        <EditedRecord
+            key={id ?? "new"}
+            latest={existing}
+            reload={() => readAgain(letterheads.refetch, (all) => all.find((letterhead) => letterhead.id === id))}
+        >
+            {(letterhead) => <LetterheadForm existing={letterhead} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -89,6 +99,7 @@ export function LetterheadEditorPage() {
  */
 function LetterheadForm({ existing }: { readonly existing: LetterheadDto | null }) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const hub = useAdminCrumbs();
@@ -166,12 +177,16 @@ function LetterheadForm({ existing }: { readonly existing: LetterheadDto | null 
     async function save(values: Values): Promise<void> {
         const body = requestOf(values);
         try {
-            await (existing ? letterheadsApi.update(existing.id, body) : letterheadsApi.create(body));
+            await (existing ? letterheadsApi.update(existing.id, { ...body, revision: existing.revision }) : letterheadsApi.create(body));
             leaving.current = true;
             await refreshLetterheads(queryClient);
             toast(t`Бланк збережено`);
             await navigate(letterheadsAddress, { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             if (failure instanceof ApiError && failure.code === "letterhead_taken") {
                 setError("name", { message: failure.detail }, { shouldFocus: true });
                 return;
@@ -247,6 +262,7 @@ function LetterheadForm({ existing }: { readonly existing: LetterheadDto | null 
                 ]}
             />
 
+            <StaleRecord title={t`Бланк змінено в іншому місці`} />
             <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <div className={layout.stackLg}>
                     <Card title={t`Основне`}>

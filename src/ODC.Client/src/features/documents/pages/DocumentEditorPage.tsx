@@ -108,7 +108,7 @@ import { CounterpartiesField } from "@/features/documents/components/Counterpart
 import { CounterpartyProposal } from "@/features/documents/components/CounterpartyProposal";
 import { StageConditionState } from "@/features/documents/components/StageConditionState";
 import { StagedAnnexes } from "@/features/documents/components/StagedAnnexes";
-import { StaleChange } from "@/features/documents/components/StaleChange";
+import { StaleChange } from "@/shared/ui/StaleChange";
 import { TagsField } from "@/features/documents/components/TagsField";
 import { TemplateFieldsPanel } from "@/features/documents/components/TemplateFieldsPanel";
 import { TypeFieldProposal } from "@/features/documents/components/TypeFieldProposal";
@@ -146,7 +146,7 @@ import {
     type RouteStages,
 } from "@/features/documents/lib/route";
 import { followsRoute, signatureToSave, stagesOf } from "@/features/documents/lib/savedRoutes";
-import { isStaleChange } from "@/features/documents/lib/staleChange";
+import { isStaleChange } from "@/shared/lib/staleChange";
 import { describeConditions, outlookOf, skippedOf, unitPathOf, type DocumentFacts } from "@/features/documents/lib/stageConditions";
 import { hasUnfilledPlaces, starterTextFor } from "@/features/documents/lib/starterTexts";
 import { splitFields } from "@/features/documents/lib/templateFields";
@@ -663,13 +663,14 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         }
 
         try {
-            await savedRoutesApi.update(route.id, {
+            const form = {
                 name: route.name,
                 isShared: route.isShared,
                 stages,
                 signature: signatureToSave(signature, pdf, route),
                 forTypeId: route.forTypeId,
-            });
+            };
+            await savedRoutesApi.update(route.id, form, route.revision);
             await refreshSavedRoutes(queryClient);
             keepRoute();
             toast(t`Маршрут оновлено`);

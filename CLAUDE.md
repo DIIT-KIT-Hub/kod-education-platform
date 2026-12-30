@@ -557,7 +557,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `IAccessScope.GetAdministrationScopeAsync(permission)` (organizations) or `GetUnitScopeAsync(permission)` (units),
   never `ICurrentUser.Has` alone: the documents of an organization or a unit, their management, authoring units, the
   roles one hands out (`UserDirectory.CanAssignAsync`). Whether an account holds more than its administrator is decided
-  the same way, position by position (`UserDirectory.GetAccountsHoldingMoreAsync`, review R2-C01): what they hold in a
+  the same way, position by position (`AccountPowers` of the platform, review R2-C01): what they hold in a
   nested organization gives no power over the head of the upper one. The audit trail is the exception: one per database.
 - **People of other organizations** (`ExternalParticipants`): `IsEligibleAsync` checks (an active account holding the
   permission in an organization of theirs) while a slice validates; `AdmitAsync` is called only once the change passed
@@ -1673,8 +1673,9 @@ when it was never activated, else the notice of the reset with its button; its w
   person calls `UploadScan.RefuseAsync(upload, kind, trail, ct)` after its cheap checks (size, type, signature, the reserved
   space) and before the file is processed or stored, **never inside a transaction or holding a lane**. One person has at most 2 files scanned at once (`ScanFairness`; by the account, the invitation, else the
   address); without a turn the answer is 503 whatever `WhenUnavailable` says. Only clamd's exact
-  `stream: OK` is clean. 400 `file_infected`; 503 `scanner_unavailable` when it could not be scanned (`WhenUnavailable=Refuse`, the default;
-  `Accept` stores and audits it). The person never sees the malware's name, the audit entry never holds the file's
+  `stream: OK` is clean. 400 `file_infected`; 400 `file_not_scannable` when clamd gave the file up at one of its limits (`Heuristics.Limits.Exceeded`,
+  which `AlertExceedsMax yes` makes it tell; review R8-E04), whatever `WhenUnavailable` says; 503 `scanner_unavailable` when it could not be scanned
+  (`WhenUnavailable=Refuse`, the default; `Accept` stores and audits it). The person never sees the malware's name, the audit entry never holds the file's
   (`storage.malware-refused`, `storage.upload-not-scanned`); the metric is `odc.files.scanned`. A new upload path calls it too.
   `SignatureAgeService` asks clamd for its `VERSION` (at the start, hourly, every 5 min while something is wrong): signatures older than
   `MaxSignatureAgeDays` (7; 0 turns it off), or of an unknown age, degrade the readiness and are logged once a day; they refuse no upload.
@@ -2454,7 +2455,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
 - **Substitutes, groups and replacement** (`Substitution`, `SignerGroups`, `Documents/Reassignment`): `RouteActing` decides who may
   act on a step — the person's own first, else that of an absent colleague they stand in for. A substitute acts as themselves (own
   account, key, taxpayer number and permission) and every record names both. Absences: Kyiv days, 366 at most, no overlaps, no
-  chains (409 `absence_overlap`, `substitute_absent`, `absence_of_substitute`); an administrator never names themselves. A step may be
+  chains (409 `absence_overlap`, `substitute_absent`, `absence_of_substitute`); an administrator never names themselves, and
+  records no absence of a person who holds more than they do (`AccountPowers`; for anybody else than oneself it asks for the step-up); the person and
+  the substitute are told (`AbsenceRecorded`; review R2-E02). A step may be
   **addressed** to a position or a group (`DocumentRouteAddress`): its holders become participants when the stage opens (50 at most),
   one acts, the others become `Superseded`; with nobody found the stage waits and `RouteUpkeepService` looks again
   (`Documents:Substitution:Period`, 5 min). A replacement (`documents.manage`, step-up) takes up to 500 documents, a save each, and
@@ -2674,6 +2677,12 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `annexRevisions` beside its `revision`: a missing revision is 400 `validation`, another state 409 `concurrency` with nothing sent
   (`DocumentPackage.IsAt`). A document created and sent by one request compares nothing. The terms of a contract have a
   comparison of their own (`shownChangedAt`).
+- **A change of a record names its revision** (review R11-E01): the `PUT` of a user, a role, a unit, a unit type, a sign-in provider, a
+  webhook, a type of documents, a letterhead, a journal, a saved route, a group of signers, a counterparty and a case carries the `revision`
+  the record was read with (an opaque text: the row's version, a stamp or a fingerprint of what the form holds). None is 400 `validation`,
+  another one 409 `concurrency` with nothing changed. The revision covers everything the form edits, the rows of its lists too, and
+  nothing the form does not (a delivery that failed, a document filed). A new editor of a saved record does the same;
+  `OutdatedFormTests` holds every one over HTTP.
 - **What stands around a document** (`Documents/Register`, `History`, `Views`, `Comments`): a read of it asks
   `DocumentAccess.FindAsync`, which answers the document and since when the person may read about it: the author and whoever
   sees it by a unit or an organization everything, a participant or a guest only from their `AdmittedAt`. `DocumentRegister`

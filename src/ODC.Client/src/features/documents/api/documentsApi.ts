@@ -250,8 +250,8 @@ function savedRouteBody(form: SavedRouteForm) {
 export const savedRoutesApi = {
     create: async (form: SavedRouteForm): Promise<string> =>
         (await unwrap(api.POST("/api/v1/saved-routes", { body: savedRouteBody(form) }))).id,
-    update: (id: string, form: SavedRouteForm) =>
-        unwrap(api.PUT("/api/v1/saved-routes/{id}", { params: { path: { id } }, body: savedRouteBody(form) })),
+    update: (id: string, form: SavedRouteForm, revision: string | null) =>
+        unwrap(api.PUT("/api/v1/saved-routes/{id}", { params: { path: { id } }, body: { ...savedRouteBody(form), revision } })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/saved-routes/{id}", { params: { path: { id } } })),
 };
 

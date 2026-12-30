@@ -6,6 +6,8 @@ import { useNavigate, useParams, type NavigateOptions, type To } from "react-rou
 import { ApiError, describeError } from "@/shared/api/problem";
 import type { SavedRouteDto } from "@/shared/api/schema";
 import { insideQuotes } from "@/shared/lib/quotes";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { useViewParams, viewTarget } from "@/shared/lib/viewParams";
 import { hasPermission, Permissions, useCurrentUser } from "@/shared/session/session";
@@ -103,13 +105,15 @@ export function SavedRouteEditorPage() {
     }
 
     return (
-        <RouteForm
+        <EditedRecord
             key={id ?? copyOf ?? "new"}
-            source={source}
-            copy={id === undefined}
-            base={params.get("scope") === "base"}
-            routes={routes.data ?? []}
-        />
+            latest={source}
+            reload={() => readAgain(routes.refetch, (all) => all.find((route) => route.id === source?.id))}
+        >
+            {(route) => (
+                <RouteForm source={route} copy={id === undefined} base={params.get("scope") === "base"} routes={routes.data ?? []} />
+            )}
+        </EditedRecord>
     );
 }
 
@@ -134,6 +138,7 @@ interface RouteFormProps {
  */
 function RouteForm({ source, copy, base, routes }: RouteFormProps) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const canShare = hasPermission(useCurrentUser(), Permissions.documentsRoutes);
@@ -231,13 +236,17 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
         setBusy(true);
         try {
             const form = { name: wanted, isShared: shared, stages, signature, forTypeId };
-            await (existing ? savedRoutesApi.update(existing.id, form) : savedRoutesApi.create(form));
+            await (existing ? savedRoutesApi.update(existing.id, form, existing.revision) : savedRoutesApi.create(form));
             saved.current = true;
             await refreshSavedRoutes(queryClient);
             toast(existing ? t`Маршрут оновлено` : t`Маршрут збережено`);
             // The tab the route stands on now.
             await navigate(...arrivalAt(shared));
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             const message = describeError(failure, t`Не вдалося зберегти маршрут. Спробуйте ще раз.`);
             if (failure instanceof ApiError && failure.code === "saved_route_name_taken") {
                 refuseName(message);
@@ -271,6 +280,7 @@ function RouteForm({ source, copy, base, routes }: RouteFormProps) {
                     { text: existing ? t`«${insideQuotes(existing.name)}»` : shared ? t`Новий базовий маршрут` : t`Новий маршрут` },
                 ]}
             />
+            <StaleRecord title={t`Маршрут змінено в іншому місці`} />
             <form className={layout.split} noValidate onSubmit={(event) => event.preventDefault()}>
                 <div className={layout.stackLg}>
                     <Card ref={stagesCard} title={t`Етапи та учасники`}>

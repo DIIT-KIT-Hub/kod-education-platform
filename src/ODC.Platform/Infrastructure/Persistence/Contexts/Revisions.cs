@@ -38,7 +38,7 @@ public static class Revisions
     {
         ArgumentNullException.ThrowIfNull(db);
         ArgumentNullException.ThrowIfNull(entity);
-        return Of(db.Entry(entity).Property<uint>(Version).OriginalValue);
+        return Of((uint)db.Entry(entity).Property(Version).OriginalValue!);
     }
 
     /// <summary>

@@ -41,6 +41,7 @@ public sealed class RunAsPersonTests(PostgresDatabase database) : IClassFixture<
         var inB = (await RunAsync(world, world.People.HrA, world.People.B, DescribeAsync)).Ok();
 
         Assert.Equal(((Guid?)world.People.HrA.Id, OrganizationAccess.Member, true), (inA.User, inA.Access, inA.MayExport));
+
         // Both organizations share one database here, and with it the positions: what differs is told by the integration tests.
         Assert.Equal(((Guid?)world.People.HrA.Id, OrganizationAccess.Member), (inB.User, inB.Access));
         Assert.Equal((world.People.A.Id, world.People.B.Id), (inA.Organization, inB.Organization));

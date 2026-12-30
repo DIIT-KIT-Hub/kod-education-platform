@@ -439,7 +439,7 @@ public sealed class DirectorySignInTests : IClassFixture<PostgresDatabase>, IAsy
             const string moved = "person@elsewhere.example";
             var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
             var user = await db.Users.SingleAsync(u => u.Id == id, Token);
-            user.RewriteEmail(moved, scope.ServiceProvider.GetRequiredService<UserManager<User>>().NormalizeEmail(moved)!);
+            user.RewriteEmail(moved, scope.ServiceProvider.GetRequiredService<UserManager<User>>().NormalizeEmail(moved));
             await db.SaveChangesAsync(Token);
         }
 

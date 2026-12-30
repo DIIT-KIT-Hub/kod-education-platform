@@ -9,6 +9,8 @@ import { z } from "zod";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
 import type { PermissionDto, RoleDetailsDto } from "@/shared/api/schema";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
@@ -62,7 +64,12 @@ export function RoleEditorPage() {
         );
     }
 
-    return <RoleForm key={id ?? "new"} existing={existing.data ?? null} catalog={permissions.data} />;
+    const catalog = permissions.data;
+    return (
+        <EditedRecord key={id ?? "new"} latest={existing.data ?? null} reload={() => readAgain(existing.refetch, (role) => role)}>
+            {(role) => <RoleForm existing={role} catalog={catalog} />}
+        </EditedRecord>
+    );
 }
 
 /**
@@ -90,6 +97,7 @@ function differ(granted: ReadonlySet<string>, saved: readonly string[]): boolean
  */
 function RoleForm({ existing, catalog }: RoleFormProps) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const hub = useAdminCrumbs();
@@ -152,7 +160,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
         const command = { ...values, description: values.description || null, permissions: [...granted] };
         try {
             if (existing) {
-                await adminApi.updateRole(existing.id, command);
+                await adminApi.updateRole(existing.id, { ...command, revision: existing.revision });
             } else {
                 await adminApi.createRole(command);
             }
@@ -162,6 +170,10 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
             toast(t`Роль збережено`);
             await navigate("/admin/roles", { replace: true });
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося зберегти роль. Спробуйте ще раз.`), { tone: "error" });
         }
     }
@@ -206,6 +218,7 @@ function RoleForm({ existing, catalog }: RoleFormProps) {
                 )}
             </PageHeader>
 
+            <StaleRecord title={t`Роль змінено в іншому місці`} />
             <form className={layout.split} noValidate onSubmit={(event) => void handleSubmit(save)(event)}>
                 <div className={layout.stackLg}>
                     <Card title={t`Роль`}>

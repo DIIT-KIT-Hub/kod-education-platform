@@ -2,7 +2,7 @@ import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
-import type { CounterpartyKind, CounterpartyRequestDto, ReportFormat } from "@/shared/api/schema";
+import type { CounterpartyKind, CounterpartyRequestDto, ReportFormat, UpdateCounterpartyRequestDto } from "@/shared/api/schema";
 import { inBackground, receiveExport, type ExportOutcome } from "@/shared/exchange/jobsApi";
 import type { GridView } from "@/shared/lib/gridView";
 
@@ -156,7 +156,7 @@ export function importTemplateUrl(): string {
  */
 export const counterpartiesApi = {
     create: async (body: CounterpartyRequestDto): Promise<string> => (await unwrap(api.POST("/api/v1/counterparties", { body }))).id,
-    update: (id: string, body: CounterpartyRequestDto) =>
+    update: (id: string, body: UpdateCounterpartyRequestDto) =>
         unwrap(api.PUT("/api/v1/counterparties/{id}", { params: { path: { id } }, body })),
     setActive: (id: string, isActive: boolean) =>
         unwrap(api.PUT("/api/v1/counterparties/{id}/status", { params: { path: { id } }, body: { isActive } })),

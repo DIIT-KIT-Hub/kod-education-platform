@@ -74,9 +74,10 @@ public sealed class ModuleArchitectureTests
 
     /// <summary>
     /// The commands whose handler itself asks for the fresh confirmation, only for some of the objects they change (review
-    /// SF-2): the root unit is a whole organization, the units below it are not.
+    /// SF-2): the root unit is a whole organization, the units below it are not; one's own absence is one's own, somebody
+    /// else's gives their documents to the substitute (review R2-E02).
     /// </summary>
-    private static readonly string[] StepUpInTheHandler = ["CreateUnitCommand", "UpdateUnitCommand"];
+    private static readonly string[] StepUpInTheHandler = ["CreateUnitCommand", "RecordAbsenceCommand", "UpdateUnitCommand"];
 
     /// <summary>
     /// The commands on people, roles, organizations, the structure and one's own profile that ask for no fresh confirmation,

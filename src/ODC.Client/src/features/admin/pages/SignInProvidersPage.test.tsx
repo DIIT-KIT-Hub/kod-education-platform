@@ -21,6 +21,7 @@ const provider: Schemas["SignInProviderDto"] = {
     kind: "OpenIdConnect",
     baseDn: null,
     mailAttribute: null,
+    revision: "1",
 };
 
 /** A directory of the tests. */

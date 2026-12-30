@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Substitution.Domain;
 using ODC.Modules.Documents.Substitution.Persistence;
 using ODC.Modules.Documents.Substitution.Services;
@@ -16,11 +17,14 @@ namespace ODC.Modules.Documents.Substitution.Commands.RecordAbsence;
 
 /// <summary>
 /// Records an absence under the lock of its people; one that begins today gives the documents to the substitute at once.
+/// Whoever did not record it themselves — the person or their substitute — is told of it.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
 /// <param name="desk">The rules of the absences.</param>
 /// <param name="upkeep">Tells the substitute of the documents.</param>
+/// <param name="stepUp">Tells whether an administrator confirmed lately that it is them.</param>
+/// <param name="domainEvents">Tells the person and the substitute.</param>
 /// <param name="audit">The audit logger.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class RecordAbsenceHandler(
@@ -28,6 +32,8 @@ internal sealed class RecordAbsenceHandler(
     ICurrentUser currentUser,
     AbsenceDesk desk,
     RouteUpkeep upkeep,
+    IStepUp stepUp,
+    DomainEvents domainEvents,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<RecordAbsenceCommand, Result<Guid>>
 {
@@ -43,6 +49,17 @@ internal sealed class RecordAbsenceHandler(
         if (!await desk.MayManageAsync(request.MemberId, cancellationToken))
         {
             return AbsenceDesk.NotFound();
+        }
+
+        if (!await desk.MayRecordAsync(request.MemberId, cancellationToken))
+        {
+            return Error.Forbidden(Texts.T("Ця людина має більше прав, ніж Ви. Відсутність і заступника записує вона сама у своєму профілі або адміністратор із такими самими правами."));
+        }
+
+        // Somebody else's documents go to the substitute: a sign-in left open must not be enough for that.
+        if (request.MemberId != me && await stepUp.RefusalAsync(cancellationToken) is { } unconfirmed)
+        {
+            return unconfirmed;
         }
 
         var today = desk.Today;
@@ -89,6 +106,7 @@ internal sealed class RecordAbsenceHandler(
                     nameof(MemberAbsence),
                     absence.Id.ToString(),
                     string.Create(CultureInfo.InvariantCulture, $"{absence.StartsOn:yyyy-MM-dd} – {absence.EndsOn:yyyy-MM-dd}"));
+                domainEvents.Raise(new AbsenceRecorded(absence.Id, me, absence.MemberId, absence.SubstituteId, absence.StartsOn, absence.EndsOn));
                 await db.SaveChangesAsync(ct);
                 return absence.Id;
             },

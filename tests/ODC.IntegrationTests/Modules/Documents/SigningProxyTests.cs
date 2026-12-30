@@ -6,6 +6,8 @@ using ODC.Modules.Documents.Signing.Services;
 
 namespace ODC.IntegrationTests.Modules.Documents;
 
+#pragma warning disable xUnit1069 // The client of the tests passes the test's token with every request (ApiClient.SendAsync).
+
 /// <summary>
 /// The relay of the signing library (<c>/api/v1/eusign/proxy</c>) against fake servers of a certification authority
 /// (<see cref="CaServers"/>): it passes the library's Base64 messages to a named provider host and back, and refuses what

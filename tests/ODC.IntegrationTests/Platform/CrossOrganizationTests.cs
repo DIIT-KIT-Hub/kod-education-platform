@@ -10,6 +10,7 @@ using ODC.Modules.Notifications.Notifications.Queries.CountUnreadNotifications;
 using ODC.Modules.People.Audit.Dtos;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Access;
 using ODC.SharedKernel.Dtos;
 using ODC.SharedKernel.Paging;
 
@@ -76,7 +77,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     public async Task A_chat_with_a_person_of_another_organization_is_in_both_lists()
     {
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        using var fundEmployee = await NewFundEmployeeAsync();
         var chat = await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
         using var sent = await engineer.SendFormAsync(HttpMethod.Post, $"/api/v1/chats/{chat.Id}/messages", [("ClientId", Guid.NewGuid().ToString()), ("Body", "<p>Вітаю!</p>")]);
         await ApiClient.ExpectAsync(sent, HttpStatusCode.OK, HttpStatusCode.Created);
@@ -137,7 +138,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
     {
         // The engineer lets the fund's project coordinator into a chat of the first organization: a guest there.
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        using var fundEmployee = await NewFundEmployeeAsync();
         using var fundHead = await app.Accounts.SignInAsync(Demo.FundHead);
         await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
 
@@ -156,7 +157,7 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         // Review R7-N02 (and R2-T03): a guest admitted for one chat must not walk the organization's directory through
         // the people picker; they find the people of their chats by any part, anyone else only by the whole address.
         using var engineer = await app.Accounts.SignInAsync(Demo.Engineer);
-        using var fundEmployee = await app.Accounts.SignInAsync(Demo.FundEmployee);
+        using var fundEmployee = await NewFundEmployeeAsync();
         await engineer.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(fundEmployee.Context!.User!.Id));
         var engineerId = engineer.Context!.User!.Id;
 
@@ -254,5 +255,19 @@ public sealed class CrossOrganizationTests(OdcApplication app)
         Assert.Equal(HttpStatusCode.NotFound, platform.StatusCode);
         using var fund = await director.GetAsync("/api/v1/audit-entries?trail=FUND");
         Assert.Equal(HttpStatusCode.NotFound, fund.StatusCode);
+    }
+
+    /// <summary>
+    /// A new employee of the fund: whoever these tests let into the first organization stays a guest there, and other tests
+    /// of the run expect the demo employee to be a stranger in it.
+    /// </summary>
+    /// <returns>The employee's client.</returns>
+    private async Task<ApiClient> NewFundEmployeeAsync()
+    {
+        using var admin = await app.Accounts.AdminAsync();
+        var email = $"fund.guest.{Guid.NewGuid():N}"[..24] + "@odc.local";
+        await UserAdministration.CreateUserAsync(admin, email, "FUND", SystemRoles.Employee, "FUND");
+        await app.Mailbox.WaitForAsync(email);
+        return await app.Accounts.ActivateAsync(email, "Guest-Of-The-Fund-Pass-42");
     }
 }

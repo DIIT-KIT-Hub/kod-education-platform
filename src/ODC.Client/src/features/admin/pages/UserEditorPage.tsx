@@ -29,6 +29,8 @@ import { z } from "zod";
 import { isFullEmailAddress } from "@/shared/lib/emailAddress";
 import { revealTop } from "@/shared/lib/reveal";
 import { hasTaxNumberCheckDigit } from "@/shared/lib/taxNumber";
+import { EditedRecord, readAgain, StaleRecord } from "@/shared/ui/EditedRecord";
+import { useEditedRecord } from "@/shared/lib/editedRecord";
 import { useUnsavedChanges } from "@/shared/lib/unsavedChanges";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { describeError } from "@/shared/api/problem";
@@ -109,14 +111,18 @@ export function UserEditorPage() {
         );
     }
 
+    const [unitChoices, roleChoices] = [units.data, roles.data];
     return (
-        <UserForm
-            key={id ?? "new"}
-            existing={existing.data ?? null}
-            units={units.data}
-            roles={roles.data}
-            catalog={canEditOverrides ? (permissions.data ?? []) : []}
-        />
+        <EditedRecord key={id ?? "new"} latest={existing.data ?? null} reload={() => readAgain(existing.refetch, (account) => account)}>
+            {(account) => (
+                <UserForm
+                    existing={account}
+                    units={unitChoices}
+                    roles={roleChoices}
+                    catalog={canEditOverrides ? (permissions.data ?? []) : []}
+                />
+            )}
+        </EditedRecord>
     );
 }
 
@@ -236,6 +242,7 @@ function choicesKey(positions: readonly PositionRow[], overrides: ReadonlyMap<st
  */
 function UserForm({ existing, units, roles, catalog }: UserFormProps) {
     const { t } = useLingui();
+    const edited = useEditedRecord();
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const user = useCurrentUser();
@@ -373,6 +380,10 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
         try {
             toast(await action());
         } catch (failure) {
+            if (edited?.refused(failure)) {
+                return;
+            }
+
             toast(describeError(failure, t`Не вдалося виконати дію. Спробуйте ще раз.`), { tone: "error" });
         } finally {
             setBusy(false);
@@ -413,7 +424,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
 
         await run(async () => {
             if (existing) {
-                await adminApi.updateUser(existing.id, command);
+                await adminApi.updateUser(existing.id, { ...command, revision: existing.revision });
                 reset(values);
                 setSavedChoices(choicesKey(positions, overrides));
                 await reload();
@@ -605,6 +616,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
             </PageHeader>
 
             <div className={layout.stackLg}>
+                <StaleRecord title={t`Обліковий запис змінено в іншому місці`} />
                 {existing && !existing.hasTaxNumber && !readOnly && (
                     <Alert tone="outline" icon={FileWarning} title={t`Не може підписувати документи`}>
                         {canEditAccount

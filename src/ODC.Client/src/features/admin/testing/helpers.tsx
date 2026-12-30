@@ -251,6 +251,7 @@ export function makeUserDetails(overrides: Partial<Schemas["UserDetailsDto"]> = 
         taxNumberHolders: null,
         canReadTaxNumberEvidence: false,
         provisionedBy: null,
+        revision: "1",
         ...overrides,
     };
 }
@@ -313,6 +314,7 @@ export function makeRoleDetails(overrides: Partial<Schemas["RoleDetailsDto"]> = 
         isLeadership: false,
         permissions: ["documents.view"],
         userCount: 0,
+        revision: "1",
         ...overrides,
     };
 }
@@ -332,6 +334,7 @@ export function makeUnitType(overrides: Partial<Schemas["UnitTypeItemDto"]> = {}
         isOrganization: false,
         sortOrder: 20,
         unitCount: 0,
+        revision: "1",
         ...overrides,
     };
 }
@@ -395,6 +398,7 @@ export function makeUnitDetails(overrides: Partial<Schemas["UnitDetailsDto"]> = 
         staffCount: 7,
         canManage: true,
         edrpou: null,
+        revision: "1",
         ...overrides,
     };
 }

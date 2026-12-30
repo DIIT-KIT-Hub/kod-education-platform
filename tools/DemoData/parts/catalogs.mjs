@@ -57,7 +57,8 @@ async function writeLetterheads(world, organization, keeper) {
             const { id } = await keeper.post('/api/v1/letterheads', body);
             // A new letterhead is always active: an old one is put aside by a change.
             if (!body.isActive) {
-                await keeper.put(`/api/v1/letterheads/${id}`, body);
+                const { revision } = (await keeper.get('/api/v1/letterheads')).find(l => l.id === id);
+                await keeper.put(`/api/v1/letterheads/${id}`, { ...body, revision });
             }
         });
     }, `${organization}: letterheads`);

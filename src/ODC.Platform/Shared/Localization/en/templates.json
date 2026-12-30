@@ -35,5 +35,6 @@
   "Шаблон містить макроси, елементи керування або вбудовані об'єкти. Приберіть їх і збережіть файл у форматі .docx.": "The template contains macros, controls or embedded objects. Remove them and save the file in the .docx format.",
   "Шаблон посилається на щось поза файлом: вебсторінку, пов'язане зображення або інший документ. Приберіть такі посилання й завантажте файл ще раз.": "The template refers to something outside the file: a web page, a linked image or another document. Remove such links and upload the file again.",
   "Шаблон містить поля Word, які читають інші файли або програми (INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE). Приберіть їх і завантажте файл ще раз.": "The template contains Word fields that read other files or programs (INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE). Remove them and upload the file again.",
-  "Шаблон може мати не більше {0} місць для заповнення.": "A template can have at most {0} places to fill in."
+  "Шаблон може мати не більше {0} місць для заповнення.": "A template can have at most {0} places to fill in.",
+  "Файл збережено у форматі, який кабінет не вміє заповнювати (Strict Open XML). Відкрийте його у Word, збережіть як звичайний документ «.docx» і завантажте ще раз.": "The file is saved in a format the cabinet can't fill in (Strict Open XML). Open it in Word, save it as an ordinary .docx document and upload it again."
 }

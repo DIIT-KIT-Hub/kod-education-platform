@@ -16,21 +16,25 @@ namespace ODC.Web.UnitTests.Endpoints;
 public sealed class EndpointConventionsTests
 {
     /// <summary>
-    /// An endpoint class nobody lists in its group would answer 404 for ever, and one listed twice would be ambiguous.
+    /// An endpoint class nobody lists in its group would answer 404 for ever, and two at one address would be ambiguous. One class
+    /// may stand at several addresses: the relay of the signers is that of the visitors too.
     /// </summary>
     /// <returns>The task.</returns>
     [Fact]
-    public async Task Every_endpoint_class_is_mapped_exactly_once()
+    public async Task Every_endpoint_class_is_mapped_and_no_address_twice()
     {
         await using var pipeline = new RealPipeline();
-        var mapped = pipeline.Endpoints()
-            .Select(static endpoint => EndpointParameters.HandlerOf(endpoint)?.DeclaringType)
-            .OfType<Type>()
-            .ToLookup(static type => type);
+        var endpoints = pipeline.Endpoints().Where(static endpoint => EndpointParameters.HandlerOf(endpoint) is not null).ToList();
+        var mapped = endpoints.ToLookup(static endpoint => EndpointParameters.HandlerOf(endpoint)!.DeclaringType!);
 
         Assert.True(mapped.Count > 100);
-        Assert.Empty(ServerAssemblies.Endpoints().Where(type => mapped[type].Count() != 1).Select(static type => type.FullName));
+        Assert.Empty(ServerAssemblies.Endpoints().Where(type => !mapped[type].Any()).Select(static type => type.FullName));
         Assert.Empty(mapped.Select(static group => group.Key).Where(static type => !typeof(IEndpoint).IsAssignableFrom(type)).Select(static type => type.FullName));
+        Assert.Empty(endpoints
+            .SelectMany(static endpoint => (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? []).Select(method => $"{method} {endpoint.RoutePattern.RawText}"))
+            .GroupBy(static address => address, StringComparer.OrdinalIgnoreCase)
+            .Where(static group => group.Count() > 1)
+            .Select(static group => group.Key));
     }
 
     [Fact]

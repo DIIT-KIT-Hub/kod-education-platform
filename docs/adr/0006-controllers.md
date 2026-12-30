@@ -26,6 +26,7 @@
   - Запит із типом вмісту, якого дія не приймає, отримує 415 `unsupported_media_type` замість 404.
   - Ретранслятор перевіряє токен від CSRF двічі для `POST`: спільним фільтром і сам (для `GET` — лише сам).
   - Правила тримають тести: `FolderLayoutTests` (контролер лежить у `Controllers`), `ModuleArchitectureTests`
-    (`internal sealed`), `EndpointSecurityTests`, `ControllerConventionsTests`, `RequestBindingTests`.
+    (`internal sealed`), `EndpointSecurityTests`, `RequestBindingTests`. Тест правил самих контролерів прибрано разом із ними; тепер адреси тримає
+    `EndpointConventionsTests`.
 - **Альтернативи.** Лишити minimal API і зібрати маршрути функції в один файл — вийшов би власний аналог контролера, якого
   новий розробник не знає. Контролери з обробниками в конструкторі — залежності всіх дій створювалися б для кожного запиту.

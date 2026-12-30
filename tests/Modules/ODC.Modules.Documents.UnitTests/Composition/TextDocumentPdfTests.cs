@@ -83,6 +83,19 @@ public sealed partial class TextDocumentPdfTests
     }
 
     [Fact]
+    public void A_character_that_cannot_be_normalized_does_not_stop_the_file()
+    {
+        // Review R10-E08.
+        var pdf = Write("<p>а\uFFFEб</p>");
+
+        PdfFile.Read(pdf, pdf.Length, new PdfBudget(PdfLimits.Default)).CheckObjects();
+    }
+
+    [Fact]
+    public void Half_a_character_is_named_like_any_the_font_does_not_have()
+        => Assert.Contains("\uFFFD", Assert.Throws<DomainException>(() => Write($"<p>а{'\uD83D'}б</p>")).Message, StringComparison.Ordinal);
+
+    [Fact]
     public void A_character_the_font_does_not_have_is_named()
         => Assert.Contains("漢", Assert.Throws<DomainException>(() => Write("<p>漢字</p>")).Message, StringComparison.Ordinal);
 

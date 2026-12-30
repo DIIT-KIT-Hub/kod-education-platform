@@ -68,9 +68,10 @@ function encodedBodies(raw: string): { encoding: "base64" | "quoted-printable"; 
  * @param email The recipient.
  * @param since The moment the code was asked for (ms).
  * @param timeout How long to wait (ms).
+ * @param pattern How the code looks, its first group: six digits on a line of their own unless told otherwise.
  * @returns The code.
  */
-export async function codeFromMail(email: string, since: number, timeout = 30_000): Promise<string> {
+export async function codeFromMail(email: string, since: number, timeout = 30_000, pattern = /^\s*(\d{6})\s*$/m): Promise<string> {
     const deadline = Date.now() + timeout;
     while (Date.now() < deadline) {
         if (existsSync(mailFolder)) {
@@ -88,7 +89,7 @@ export async function codeFromMail(email: string, since: number, timeout = 30_00
                 // Long headers are folded onto the next lines (the address follows the encoded name).
                 const text = decodedText(raw).replace(/\r?\n[ \t]+/g, " ");
                 const to = /^To:.*$/im.exec(text)?.[0] ?? "";
-                const code = /^\s*(\d{6})\s*$/m.exec(text)?.[1];
+                const code = pattern.exec(text)?.[1];
                 if (to.toLowerCase().includes(email.toLowerCase()) && code) {
                     return code;
                 }

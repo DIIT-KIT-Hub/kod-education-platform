@@ -75,6 +75,8 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     AppealToReturn: Undo2,
     AppealFirstReview: Forward,
     AppealExtensionNotice: CalendarClock,
+    AbsenceRecorded: CalendarClock,
+    SubstituteAppointed: UserCheck,
     ExportReady: FileDown,
     ExportFailed: FileX2,
     ImportReady: FileUp,
@@ -113,6 +115,8 @@ const titles = {
     DocumentToSeal: msg`Документ очікує на печатку організації`,
     AppealAssigned: msg`Вам призначено звернення громадянина`,
     AppealOverdue: msg`Строк минув: звернення громадянина без відповіді`,
+    AbsenceRecorded: msg`Вам записали відсутність і призначили заступника`,
+    SubstituteAppointed: msg`Вас призначено заступником`,
     ExportReady: msg`Файл експорту готовий`,
     ExportFailed: msg`Не вдалося підготувати файл експорту`,
     ImportReady: msg`Файл перевірено: перегляньте звіт імпорту`,
@@ -159,14 +163,12 @@ function contractTitle({ kind, code }: Pick<NotificationDto, "kind" | "code">, i
 
     if (kind === "ContractNoticeDeadline") {
         if (!day) {
-            return i18n._(msg`Договір скоро продовжиться автоматично`);
+            return i18n._(msg`Договір продовжиться автоматично, якщо не повідомити про непродовження`);
         }
 
         return disputed
-            ? i18n._(
-                  msg`Договір продовжиться автоматично, а розбіжності не врегульовано. Повідомити іншу сторону, що Ви його не продовжуєте, можна до ${day}`,
-              )
-            : i18n._(msg`Договір продовжиться автоматично. Повідомити іншу сторону, що Ви його не продовжуєте, можна до ${day}`);
+            ? i18n._(msg`Договір продовжиться автоматично, якщо не повідомити про непродовження до ${day}. Розбіжності не врегульовано`)
+            : i18n._(msg`Договір продовжиться автоматично, якщо не повідомити про непродовження до ${day}`);
     }
 
     if (!day) {

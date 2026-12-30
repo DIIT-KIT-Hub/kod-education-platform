@@ -1,7 +1,7 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { SignerGroupRequestDto } from "@/shared/api/schema";
+import type { SignerGroupRequestDto, UpdateSignerGroupRequestDto } from "@/shared/api/schema";
 import { savedRoutesQuery } from "@/features/documents/api/documentsApi";
 
 /** The key of everything read about the groups. */
@@ -70,6 +70,7 @@ export async function refreshSignerGroups(queryClient: QueryClient): Promise<voi
  */
 export const signerGroupsApi = {
     create: (body: SignerGroupRequestDto) => unwrap(api.POST("/api/v1/signer-groups", { body })),
-    update: (id: string, body: SignerGroupRequestDto) => unwrap(api.PUT("/api/v1/signer-groups/{id}", { params: { path: { id } }, body })),
+    update: (id: string, body: UpdateSignerGroupRequestDto) =>
+        unwrap(api.PUT("/api/v1/signer-groups/{id}", { params: { path: { id } }, body })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/signer-groups/{id}", { params: { path: { id } } })),
 };

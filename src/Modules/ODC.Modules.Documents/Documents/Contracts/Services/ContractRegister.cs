@@ -6,7 +6,6 @@ using ODC.Modules.Documents.Documents.Contracts.Dtos;
 using ODC.Modules.Documents.Documents.Contracts.Options;
 using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Contracts.Queries.ListContracts;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Register.Services;
 using ODC.Modules.Documents.Documents.Services;

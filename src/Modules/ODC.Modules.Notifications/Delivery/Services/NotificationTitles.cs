@@ -54,6 +54,8 @@ internal static class NotificationTitles
         NotificationKind.ContractExpiring => Texts.T("Договір скоро спливає"),
         NotificationKind.ContractNoticeDeadline => Texts.T("Договір продовжиться автоматично, якщо не повідомити про непродовження"),
         NotificationKind.ContractExpired => Texts.T("Строк дії договору минув"),
+        NotificationKind.AbsenceRecorded => Texts.T("Вам записали відсутність і призначили заступника"),
+        NotificationKind.SubstituteAppointed => Texts.T("Вас призначено заступником"),
         NotificationKind.DocumentAnnulled => Texts.T("Документ анульовано"),
         NotificationKind.AppealAssigned => Texts.T("Вам передали звернення громадянина"),
         NotificationKind.AppealDueSoon => Texts.T("Наближається строк відповіді на звернення громадянина"),

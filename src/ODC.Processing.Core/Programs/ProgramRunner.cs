@@ -17,6 +17,11 @@ public static class ProgramRunner
     private const int MessageLength = 500;
 
     /// <summary>
+    /// How much of what a program writes is read at once.
+    /// </summary>
+    private const int BlockLength = 8 * 1024;
+
+    /// <summary>
     /// How often the size of the result is looked at.
     /// </summary>
     private static readonly TimeSpan WatchPeriod = TimeSpan.FromMilliseconds(250);
@@ -37,14 +42,10 @@ public static class ProgramRunner
     {
         ArgumentNullException.ThrowIfNull(call);
         using var process = new Process { StartInfo = StartOf(call) };
-        var output = new StringBuilder();
-        var message = new StringBuilder();
-        process.OutputDataReceived += (_, line) => Keep(output, line.Data, '\n', call.KeptOutput);
-        process.ErrorDataReceived += (_, line) => Keep(message, line.Data, ' ', MessageLength);
         _ = process.Start();
         process.StandardInput.Close();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        var output = KeepLastAsync(process.StandardOutput, call.KeptOutput);
+        var message = KeepFirstAsync(process.StandardError);
 
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(call.TimeLimit);
@@ -72,8 +73,8 @@ public static class ProgramRunner
         }
 
         return process.ExitCode == 0
-            ? new ConversionOutcome(ConversionVerdict.Done, Output: TextOf(output))
-            : new ConversionOutcome(ConversionVerdict.EndedWithError, ExitCode: process.ExitCode, Said: TextOf(message));
+            ? new ConversionOutcome(ConversionVerdict.Done, Output: await output)
+            : new ConversionOutcome(ConversionVerdict.EndedWithError, ExitCode: process.ExitCode, Said: await message);
     }
 
     /// <summary>
@@ -120,33 +121,67 @@ public static class ProgramRunner
     }
 
     /// <summary>
-    /// Keeps a line of what a program writes while there is room.
+    /// Reads all a program prints and keeps the end of it: what it says itself stands after what it repeats of the file.
+    /// Read by lines, the title of a PDF without a line break took a gigabyte (review R8-E06).
     /// </summary>
-    /// <param name="kept">What is kept.</param>
-    /// <param name="line">The line, or <see langword="null"/> at the end.</param>
-    /// <param name="separator">What stands after it.</param>
-    /// <param name="most">The most characters.</param>
-    private static void Keep(StringBuilder kept, string? line, char separator, int most)
+    /// <param name="stream">What it prints.</param>
+    /// <param name="most">The most characters kept.</param>
+    /// <returns>The end of the text, with its line breaks as <c>\n</c>.</returns>
+    private static async Task<string> KeepLastAsync(StreamReader stream, int most)
     {
-        lock (kept)
+        var block = new char[BlockLength];
+        var kept = new StringBuilder();
+        int read;
+        while ((read = await ReadAsync(stream, block)) > 0)
         {
-            if (line is not null && kept.Length < most)
+            if (most == 0)
             {
-                _ = kept.Append(line.AsSpan(0, Math.Min(line.Length, most - kept.Length))).Append(separator);
+                continue;
+            }
+
+            _ = kept.Append(block, 0, read);
+            if (kept.Length > most)
+            {
+                _ = kept.Remove(0, kept.Length - most);
             }
         }
+
+        return kept.ToString().ReplaceLineEndings("\n");
     }
 
     /// <summary>
-    /// Reads what was kept.
+    /// Reads all a program says of an error and keeps its beginning, in one line.
     /// </summary>
-    /// <param name="kept">What was kept.</param>
-    /// <returns>The text.</returns>
-    private static string TextOf(StringBuilder kept)
+    /// <param name="stream">What it says.</param>
+    /// <returns>The beginning.</returns>
+    private static async Task<string> KeepFirstAsync(StreamReader stream)
     {
-        lock (kept)
+        var block = new char[BlockLength];
+        var kept = new StringBuilder();
+        int read;
+        while ((read = await ReadAsync(stream, block)) > 0)
         {
-            return kept.ToString();
+            _ = kept.Append(block, 0, Math.Min(read, MessageLength - kept.Length));
+        }
+
+        return kept.ToString().ReplaceLineEndings(" ");
+    }
+
+    /// <summary>
+    /// Reads a block of what a program writes.
+    /// </summary>
+    /// <param name="stream">The stream.</param>
+    /// <param name="block">Where to.</param>
+    /// <returns>How many characters; none at the end or once the program was ended.</returns>
+    private static async Task<int> ReadAsync(StreamReader stream, char[] block)
+    {
+        try
+        {
+            return await stream.ReadAsync(block.AsMemory());
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            return 0;
         }
     }
 
