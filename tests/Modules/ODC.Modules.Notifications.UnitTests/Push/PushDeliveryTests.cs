@@ -136,6 +136,23 @@ public sealed class PushDeliveryTests : IClassFixture<PostgresDatabase>, IDispos
     }
 
     [Fact]
+    public async Task A_failure_nobody_foresaw_leaves_the_notification_to_be_sent_again()
+    {
+        // Review R4-E06: the record made before the sending stayed, and the next attempt took the message for sent.
+        await SubscribeAsync(_browser);
+        _cabinet.Outside.Answer = static _ => throw new InvalidOperationException("Not one of the expected failures.");
+        var notification = _cabinet.Plan(NotificationChannel.Push);
+        Assert.Equal(0, await _cabinet.DeliverAsync());
+        Assert.Equal(DeliveryState.Waiting, await _cabinet.StateOfAsync(notification));
+
+        _cabinet.Outside.Answer = static _ => (HttpStatusCode.Created, string.Empty);
+        _cabinet.Clock.Advance(TimeSpan.FromMinutes(20));
+        Assert.Equal(1, await _cabinet.DeliverAsync());
+
+        Assert.Equal(2, _cabinet.Outside.Calls.Count);
+    }
+
+    [Fact]
     public async Task A_push_service_that_is_down_is_tried_again_and_twenty_failures_in_a_row_end_the_subscription()
     {
         await SubscribeAsync(_browser);

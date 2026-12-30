@@ -44,9 +44,20 @@ internal sealed class TelegramMessages(MasterDbContext master, TelegramClient cl
             return reservation == ChannelReservation.AlreadySent ? DeliveryOutcome.Sent : DeliveryOutcome.Skipped;
         }
 
-        var (text, button) = EmailLayout.InLanguage(recipient.Language, () => (NotificationTitles.Of(notification.Kind, notification.Count), Texts.T("Відкрити кабінет")));
-        var url = $"{email.Value.SiteUrl.TrimEnd('/')}{NotificationLinks.OpenPath}{notification.Id}";
-        var outcome = await client.SendAsync(link.ChatId, text, (button, url), cancellationToken);
+        TelegramOutcome outcome;
+        try
+        {
+            var (text, button) = EmailLayout.InLanguage(recipient.Language, () => (NotificationTitles.Of(notification.Kind, notification.Count), Texts.T("Відкрити кабінет")));
+            var url = $"{email.Value.SiteUrl.TrimEnd('/')}{NotificationLinks.OpenPath}{notification.Id}";
+            outcome = await client.SendAsync(link.ChatId, text, (button, url), cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Review R4-E06: a failure nobody foresaw left the record, and the next attempt took the message for sent.
+            await messages.ReleaseAsync(NotificationChannel.Telegram, notification.Id, recipient.UserId);
+            throw;
+        }
+
         if (outcome == TelegramOutcome.Taken)
         {
             return DeliveryOutcome.Sent;

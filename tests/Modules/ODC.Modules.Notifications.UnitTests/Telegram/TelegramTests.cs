@@ -220,6 +220,21 @@ public sealed class TelegramTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task A_failure_nobody_foresaw_leaves_the_message_to_be_sent_again()
+    {
+        // Review R4-E06: the record made before the sending stayed, and the next attempt took the message for sent.
+        await LinkAsync(_cabinet.Person, Chat);
+        _cabinet.Outside.Answer = static _ => throw new InvalidOperationException("Not one of the expected failures.");
+        var notification = _cabinet.Plan(NotificationChannel.Telegram);
+        Assert.Equal(0, await _cabinet.DeliverAsync());
+        Assert.Equal(DeliveryState.Waiting, await _cabinet.StateOfAsync(notification));
+
+        _cabinet.Outside.Answer = static _ => (HttpStatusCode.OK, """{"ok":true}""");
+        _cabinet.Clock.Advance(TimeSpan.FromMinutes(20));
+        Assert.Equal(1, await _cabinet.DeliverAsync());
+    }
+
+    [Fact]
     public async Task Without_a_bot_nothing_is_offered()
     {
         _cabinet.Telegram.BotToken = null;

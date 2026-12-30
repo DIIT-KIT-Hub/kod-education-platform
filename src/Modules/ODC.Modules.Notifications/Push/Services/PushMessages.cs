@@ -50,7 +50,19 @@ internal sealed class PushMessages(MasterDbContext master, PushClient client, Ch
             return reservation == ChannelReservation.AlreadySent ? DeliveryOutcome.Sent : DeliveryOutcome.Skipped;
         }
 
-        var outcomes = await SendAsync(recipient.UserId, PushPayload.Of(notification, recipient.Language), cancellationToken);
+        IReadOnlyList<PushOutcome> outcomes;
+        try
+        {
+            outcomes = await SendAsync(recipient.UserId, PushPayload.Of(notification, recipient.Language), cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Review R4-E06: a failure nobody foresaw (a key that cannot be decrypted) left the record, and the next attempt
+            // took the message for sent. A browser that did take it replaces it by its tag when it comes again.
+            await messages.ReleaseAsync(NotificationChannel.Push, notification.Id, recipient.UserId);
+            throw;
+        }
+
         if (outcomes.Contains(PushOutcome.Taken))
         {
             return DeliveryOutcome.Sent;

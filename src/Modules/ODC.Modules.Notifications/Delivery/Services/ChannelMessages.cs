@@ -14,7 +14,7 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 /// <summary>
 /// Holds the messages of the channels other than e-mail to the limits of the e-mails, each channel by itself, and to one
 /// message per notification. A message is recorded before it leaves, in a transaction of its own under a lock of the person,
-/// and the record is taken back when the other side did not take it: nothing waits for another server inside a transaction,
+/// and the record is taken back when the other side did not take it or the sending failed in any other way: nothing waits for another server inside a transaction,
 /// and a server that stops in between tells nobody twice (at worst the cabinet alone tells of that notification).
 /// </summary>
 /// <param name="master">The master database.</param>
