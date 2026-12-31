@@ -647,4 +647,7 @@ client's real address behind the proxy (every client of the test had one address
   as long as it runs there.
 - A sign-out the server never confirmed (no connection, audit WEB-08) leaves the refresh token cookie in the browser until
   it expires (an hour idle, twelve at most): the page says so and repeats the sign-out while it is open.
+- Whoever lost a device and signed in on a new one cannot end the lost device's sign-in for a day (`FreshSignIns`; the owner's
+  decision of 2026-12-31, review R1-F02): an administrator ends it, else it ends by itself (an hour idle, twelve at most). A
+  code to the proven address would let whoever also reads that mailbox put the owner out.
 - The browser and its extensions are trusted while the user signs; a compromised device can misuse a key it reads.
