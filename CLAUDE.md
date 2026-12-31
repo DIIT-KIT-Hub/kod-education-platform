@@ -418,7 +418,8 @@ through it.
   starts again in the lane `Large`, which has a consumer of its own and one export at a time.
 - **A new export**: a query of plain values returning `DownloadableFile`, an endpoint that orders it, `AddReportJob<TQuery>(kind, version, format)`,
   its name in the client's `subjectOf`, and an `IReportOrderCheck<TQuery>` when something must be refused before the order. A change of
-  the query's shape takes a new version (else queued ones run as before; `job_outdated` for another). An archive of an organization's own files
+  the query's shape takes a new version (else queued ones run as before; `job_outdated` for another). The client sends the order with the
+  `Idempotency-Key` of that click (`headers: orders`): an order sent again after a lost answer is the same job, not a second one. An archive of an organization's own files
   goes through `IReportWriter.PackAsync` (the case archive, `documents.case-archive`).
 - **The number in the menu**: `background_jobs.seen_at`; `GET /api/v1/jobs/unseen` counts what ended and was not seen, the page marks what it
   shows (`POST /api/v1/jobs/seen`).
@@ -435,7 +436,7 @@ through it.
   the usual pipeline as the person (`OrganizationScopes.RunAsPersonAsync`, banned elsewhere) only while their security
   stamp stands; rights that change between making and saving, or before a download (409 `job_rights_changed`), fail it.
   Only the owner sees a job. Limits `Jobs:*`, `Storage:Quotas:Jobs*`, `RateLimits:Exchange`; prepared files live 72 h, an
-  import's source 24 h, rows 30 days; **backups leave jobs and their files out**; a destruction of a case, erasing a person or an appeal's
+  import's source 24 h, rows 30 days; a file no row names goes only a day after it was stored (a save may be under way); **backups leave jobs and their files out**; a destruction of a case, erasing a person or an appeal's
   applicant expires the organization's prepared files. Metrics `odc.jobs.finished`, `odc.reports.written`.
 
 ### Maintenance mode
@@ -847,7 +848,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   backups, logs and keys stay in folders. A bucket that does not answer is 503 `storage_unavailable` and degrades the readiness; the
   start needs it, since the marker of an unfinished restore (`orgs/<id>.restoring`) lies there. **A restore asks whose bucket it is** (review R5-E01, `StorageClaim`): the worker renews the object `cabinet.json` (a digest of the
   PostgreSQL server's identifier and the master's name, and the time) every 2 minutes; while it is younger than 10, `restore platform`
-  is refused, and `restore CODE` when the mark is another installation's, unless `--take-storage`. `StorageCopy` (command
+  is refused, and `restore CODE` when the mark is another installation's, unless `--take-storage`. A clone of the machine has the same
+  digest, so the mark names the start of the PostgreSQL server too, and every sweep of stored files asks it first: under another's mark it
+  deletes nothing (review R5-F01; what remains: `docs/ORGANIZATION-DATABASES.md`). `StorageCopy` (command
   `storage copy`) copies every file to the other store and changes no setting: run it with every server stopped.
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under
@@ -1133,7 +1136,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `OrganizationMiddleware`). Every 429 and 503 names when to try again in `Retry-After` (`Error.RetryAfter`, else 10 s:
   `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s; the proxy's
   own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`), its
-  own 413 the problem with `bad_request` like the application's, and while the application
+  own 413 the problem with `bad_request` like the application's, at most ten large bodies of one address at once (`odc_large`: 10 MB and
+  more, or of no declared length; review R4-F01), and while the application
   does not answer at all the proxy says 503 `unavailable` with `Retry-After: 15` itself, a page for a person
   and the problem for a program, instead of nginx's 502 and 504 (security test W4A-01). Strict CSP
   (`SecurityHeadersMiddleware`, one
@@ -2462,7 +2466,8 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   unit, the author, the route and the signature profile are the main document's. **Whatever moves a document goes through
   `DocumentPackage`** (`DocumentPackages.LoadAsync`): `Submit` or `Approve` on one document of a package leaves the others behind. A
   stage advances only when every document finished it (`WaitsForPackage`). Signatures stay per document. Taken off, a signed annex
-  becomes a document of its own and an unsigned one is deleted with its file, for the participants too. An operation on an annex
+  becomes a document of its own and an unsigned one is deleted with its file, for the participants too. What a registered incoming document
+  was received with stays (`DocumentAnnexes.FindReceivedAsync`); one added after the registration may be taken off (review R9-F02). An operation on an annex
   that is the package's answers 409 `document_in_package`.
 - **Substitutes, groups and replacement** (`Substitution`, `SignerGroups`, `Documents/Reassignment`): `RouteActing` decides who may
   act on a step — the person's own first, else that of an absent colleague they stand in for. A substitute acts as themselves (own

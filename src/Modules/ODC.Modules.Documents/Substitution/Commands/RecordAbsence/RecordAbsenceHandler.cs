@@ -51,9 +51,9 @@ internal sealed class RecordAbsenceHandler(
             return AbsenceDesk.NotFound();
         }
 
-        if (!await desk.MayRecordAsync(request.MemberId, cancellationToken))
+        if (await desk.CheckRecordingAsync(request.MemberId, cancellationToken) is { } refused)
         {
-            return Error.Forbidden(Texts.T("Ця людина має більше прав, ніж Ви. Відсутність і заступника записує вона сама у своєму профілі або адміністратор із такими самими правами."));
+            return refused;
         }
 
         // Somebody else's documents go to the substitute: a sign-in left open must not be enough for that.

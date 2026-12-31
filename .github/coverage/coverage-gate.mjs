@@ -98,14 +98,12 @@ function mergeReports(files) {
         // CI runs the gate after failed tests too (review R7-Y01): a failed test still writes the run's report, but a
         // run that crashed (or never started) writes none, and coverage merged without it would say nothing true.
         if (!existsSync(file)) {
-            console.error(`${file}: missing — the test run that writes it ended before writing its report (see that step)`);
-            process.exit(2);
+            fail(`${file}: missing — the test run that writes it ended before writing its report (see that step)`, 2);
         }
 
         const xml = readFileSync(file, "utf8");
         if (!/<coverage\b/.test(xml)) {
-            console.error(`${file}: not a Cobertura report`);
-            process.exit(2);
+            fail(`${file}: not a Cobertura report`, 2);
         }
 
         // A class lists its lines twice (in its methods and in its own <lines>): only the class's own list is read.
@@ -132,13 +130,28 @@ function mergeReports(files) {
     return lines;
 }
 
+/**
+ * Ends the gate: says why in the log and, on the build server, as an annotation of the run, which is read without signing in
+ * (review R7-F06).
+ * @param {string} reason Why.
+ * @param {number} code The exit code.
+ * @returns {never}
+ */
+function fail(reason, code) {
+    console.error(reason);
+    if (process.env.GITHUB_ACTIONS === "true") {
+        console.log(`::error title=Coverage::${reason.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A")}`);
+    }
+
+    process.exit(code);
+}
+
 const options = parseArguments();
 const selected = [...mergeReports(options.files).values()].filter(
     (line) => (!options.include || options.include(line.path)) && (!options.exclude || !options.exclude(line.path)),
 );
 if (selected.length === 0) {
-    console.error(`${options.label}: no lines matched`);
-    process.exit(2);
+    fail(`${options.label}: no lines matched`, 2);
 }
 
 const linePercent = (100 * selected.filter((line) => line.hit).length) / selected.length;
@@ -152,8 +165,7 @@ if (process.env.GITHUB_STEP_SUMMARY) {
 }
 
 if (linePercent < options.lines || branchPercent < options.branches) {
-    console.error(`${summary} — below the minimum`);
-    process.exit(1);
+    fail(`${summary} — below the minimum`, 1);
 }
 
 console.log(summary);

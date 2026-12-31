@@ -62,6 +62,9 @@ public static class ProgramRunner
             }
 
             await ended;
+
+            // A process the program left behind keeps the pipes open: the end of the output counts to the time too (review R4-F02).
+            _ = await Task.WhenAll(output, message).WaitAsync(limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

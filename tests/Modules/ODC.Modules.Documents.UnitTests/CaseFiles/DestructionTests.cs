@@ -29,6 +29,7 @@ using ODC.Modules.Documents.Documents.Links.Domain;
 using ODC.Modules.Documents.Documents.Links.Queries.ListDocumentLinks;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.GetDocument;
+using ODC.Modules.Documents.DocumentTypes.Domain;
 using ODC.Modules.Documents.Resolutions.Domain;
 using ODC.Modules.Documents.Resolutions.Persistence;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -383,10 +384,17 @@ public sealed class DestructionTests(PostgresDatabase database) : CaseFileTestBa
             "12-К", new DateOnly(2026, 1, 1), "Постачання паперу", 1000m, "UAH", true, new DateOnly(2026, 1, 1), new DateOnly(2036, 12, 31), ContractProlongation.None, null, null, null, null, null);
         Dated.ContractTerms.Add(new ContractTerms(documents[0], values, World.Clock.Now));
         await Dated.SaveChangesAsync(Token);
+        _ = await Dated.Set<DocumentType>().ExecuteUpdateAsync(static s => s.SetProperty(static t => t.IsContract, true), Token);
 
         var prepared = await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null));
 
         Assert.Equal((ErrorType.Conflict, CaseFileDesk.ContractInForceCode), (prepared.Error?.Type, prepared.Error?.Code));
+
+        // Terms left from a former type keep nothing: nobody could see or close them (review R5-F04).
+        _ = await Dated.Set<DocumentType>().ExecuteUpdateAsync(static s => s.SetProperty(static t => t.IsContract, false), Token);
+        var former = (await Member(Keeper).SendAsync(new PrepareDestructionActCommand([id], null))).Ok();
+        Assert.True((await Member(Keeper).SendAsync(new CancelDestructionActCommand(former))).IsSuccess);
+        _ = await Dated.Set<DocumentType>().ExecuteUpdateAsync(static s => s.SetProperty(static t => t.IsContract, true), Token);
 
         // Once the term is over nothing keeps the case.
         _ = await Dated.ContractTerms.ExecuteUpdateAsync(static s => s.SetProperty(static t => t.EndsOn, (DateOnly?)new DateOnly(2027, 12, 31)), Token);

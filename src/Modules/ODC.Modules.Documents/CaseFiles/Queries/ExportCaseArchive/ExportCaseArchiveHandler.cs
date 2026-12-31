@@ -64,7 +64,13 @@ internal sealed partial class ExportCaseArchiveHandler(
         DownloadableFile file;
         try
         {
-            file = await writer.PackAsync(CaseArchive.NameOf(caseFile), (output, ct) => archive.WriteAsync(request.Id, output, ct), cancellationToken);
+            var packed = await writer.PackAsync(CaseArchive.NameOf(caseFile), (output, ct) => archive.WriteAsync(request.Id, output, ct), cancellationToken);
+            if (!packed.IsSuccess)
+            {
+                return packed.Error;
+            }
+
+            file = packed.Value;
         }
         catch (InvalidDataException exception)
         {

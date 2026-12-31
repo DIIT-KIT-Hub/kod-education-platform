@@ -1,4 +1,5 @@
 using ODC.Modules.Notifications.Delivery.Domain;
+using ODC.Modules.Notifications.Delivery.Dtos;
 using ODC.Modules.Notifications.Delivery.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.SharedKernel.Domain;
@@ -52,6 +53,13 @@ public sealed class DeliveryRulesTests
         Assert.Throws<DomainException>(() => settings.Set(true, 24));
         Assert.Throws<DomainException>(() => settings.Set(true, -1));
     }
+
+    [Theory]
+    [InlineData(NotificationKind.ContractExpiring, "2027-01-31", "Договір діє до 31 січня 2027")]
+    [InlineData(NotificationKind.ContractNoticeDeadline, "2027-01-31", "Договір продовжиться автоматично, якщо не повідомити про непродовження до 31 січня 2027")]
+    [InlineData(NotificationKind.ContractNoticeDeadline, "2026-12-30+disagreements", "Строк повідомити про непродовження договору минув 30 грудня 2026")]
+    public void An_e_mail_about_a_contract_names_its_day_and_whether_it_passed(NotificationKind kind, string code, string expected)
+        => Assert.Equal(expected, NotificationTitles.Of(new DeliverableNotification(Guid.NewGuid(), kind, Guid.NewGuid(), "12-К", "/", 1, DateTimeOffset.UtcNow, null!, code), new DateOnly(2026, 12, 31)));
 
     [Fact]
     public void A_digest_lists_its_own_categories_and_the_immediate_e_mails_that_were_put_off()

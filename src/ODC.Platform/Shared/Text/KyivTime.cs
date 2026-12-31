@@ -11,6 +11,13 @@ public static class KyivTime
     public static TimeZoneInfo Zone { get; } = Resolve();
 
     /// <summary>
+    /// Gets the Kyiv calendar day of a moment.
+    /// </summary>
+    /// <param name="moment">The moment.</param>
+    /// <returns>The day.</returns>
+    public static DateOnly DateOf(DateTimeOffset moment) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, Zone).DateTime);
+
+    /// <summary>
     /// Gets the moment a Kyiv calendar day starts (00:00 local time), taking daylight saving time into account.
     /// </summary>
     /// <param name="date">The Kyiv date; any day of the calendar, since a filter of a list carries whatever was sent.</param>

@@ -28,6 +28,7 @@ namespace ODC.Platform.Infrastructure.Media;
 /// <param name="sweep">Walks through the stored images.</param>
 /// <param name="options">The storage settings.</param>
 /// <param name="environment">The host environment.</param>
+/// <param name="claim">Tells whether another cabinet works with the same images.</param>
 /// <param name="trails">Tells whether the database is the one the images were written with.</param>
 /// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -38,6 +39,7 @@ internal sealed partial class MediaCleanupService(
     OrphanSweep sweep,
     IOptions<StorageOptions> options,
     IHostEnvironment environment,
+    StorageClaim claim,
     AuditTrails trails,
     MaintenancePause pause,
     TimeProvider timeProvider,
@@ -135,6 +137,12 @@ internal sealed partial class MediaCleanupService(
                     continue;
                 }
 
+                if (!await claim.RenewAsync(stoppingToken))
+                {
+                    LogForeign(logger);
+                    continue;
+                }
+
                 await using var scope = scopeFactory.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<MasterDbContext>();
                 var unused = await db.MediaFiles
@@ -196,6 +204,13 @@ internal sealed partial class MediaCleanupService(
     /// <param name="temporary">How many were deleted.</param>
     [LoggerMessage(Level = LogLevel.Information, Message = "Deleted {Temporary} temporary files of interrupted writes")]
     private static partial void LogSwept(ILogger logger, int temporary);
+
+    /// <summary>
+    /// Logs images left alone since another cabinet works with them.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The images are not cleaned up: another cabinet works with the same object storage, and this one's database does not know its images")]
+    private static partial void LogForeign(ILogger logger);
 
     /// <summary>
     /// Logs a cleanup failure.

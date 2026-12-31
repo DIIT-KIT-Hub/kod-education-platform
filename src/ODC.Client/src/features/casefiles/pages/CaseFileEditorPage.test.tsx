@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { navigatedTo, renderPage } from "@/test/render";
 import { json, mockApi, problem } from "@/test/server";
@@ -63,7 +63,7 @@ describe("CaseFileEditorPage", () => {
     it("shows a taken index at its field", async () => {
         mockApi("get", "/api/v1/case-files/{id}", makeCase());
         mockApi("get", "/api/v1/case-files/units", units);
-        mockApi("put", "/api/v1/case-files/{id}", () => problem(409, "casefile_index_taken", "Такий індекс уже є."));
+        const saved = mockApi("put", "/api/v1/case-files/{id}", () => problem(409, "casefile_index_taken", "Такий індекс уже є."));
         const { user } = renderPage(<CaseFileEditorPage />, { path: "/case-files/:id/edit", url: "/case-files/case-1/edit" });
 
         expect(await screen.findByRole("textbox", { name: /^Рік/ })).toHaveAttribute("readonly");
@@ -71,5 +71,28 @@ describe("CaseFileEditorPage", () => {
 
         expect(await screen.findByText("Такий індекс уже є.")).toBeInTheDocument();
         expect(screen.getByRole("textbox", { name: /^Індекс/ })).toHaveAttribute("aria-invalid", "true");
+        expect(saved[0]?.body).toMatchObject({ revision: "1" });
+    });
+
+    it("offers the newer version of a case somebody else changed meanwhile (R11-F04)", async () => {
+        let answer = makeCase();
+        mockApi("get", "/api/v1/case-files/{id}", () => Response.json(answer));
+        mockApi("get", "/api/v1/case-files/units", units);
+        const saved = mockApi("put", "/api/v1/case-files/{id}", () => problem(409, "concurrency", "Справу вже змінено."));
+        const { user } = renderPage(<CaseFileEditorPage />, { path: "/case-files/:id/edit", url: "/case-files/case-1/edit" });
+        const index = await screen.findByRole("textbox", { name: /^Індекс/ });
+        await user.type(index, "-А");
+        await user.click(screen.getByRole("button", { name: "Зберегти справу" }));
+
+        const load = await screen.findByRole("button", { name: "Завантажити актуальну версію" });
+        expect(index).toHaveValue(`${makeCase().index}-А`);
+        answer = makeCase({ index: "99-99", revision: "2" });
+        await user.click(load);
+        await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Завантажити актуальну версію" }));
+
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /^Індекс/ })).toHaveValue("99-99"));
+        await user.click(screen.getByRole("button", { name: "Зберегти справу" }));
+        await waitFor(() => expect(saved).toHaveLength(2));
+        expect(saved[1]?.body).toMatchObject({ index: "99-99", revision: "2" });
     });
 });

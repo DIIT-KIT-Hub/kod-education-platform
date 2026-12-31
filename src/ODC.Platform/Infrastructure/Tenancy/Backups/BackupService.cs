@@ -321,8 +321,16 @@ internal sealed partial class BackupService(
 
         var before = now - Retention;
         await using var scope = scopes.CreateAsyncScope();
-        _ = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().BackupRuns
-            .Where(r => r.StartedAt < before)
+        var runs = scope.ServiceProvider.GetRequiredService<MasterDbContext>().BackupRuns;
+
+        // That a backup failed is told by its row alone: while its folder stands it must not pass for a sound one (review R5-F05).
+        var failed = await runs.AsNoTracking()
+            .Where(r => r.StartedAt < before && r.Outcome == BackupOutcome.Failed && r.Folder != null)
+            .Select(static r => new { r.Id, r.Folder })
+            .ToListAsync(cancellationToken);
+        var kept = failed.Where(r => pruning.Holds(r.Folder!)).Select(static r => r.Id).ToList();
+        _ = await runs
+            .Where(r => r.StartedAt < before && !kept.Contains(r.Id))
             .OrderBy(static r => r.StartedAt)
             .ExecuteDeleteInBatchesAsync(BatchedDeletes.DefaultSize, cancellationToken);
         _cleanedAt = now;

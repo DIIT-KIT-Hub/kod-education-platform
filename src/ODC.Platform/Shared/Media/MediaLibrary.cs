@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
@@ -104,7 +105,7 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
         }
         catch
         {
-            await DeleteFilesAsync(_added);
+            await DeleteFilesAsync(await FindUnsavedAsync());
             _added.Clear();
             _removed.Clear();
             throw;
@@ -113,6 +114,24 @@ public sealed class MediaLibrary(MasterDbContext db, IImageProcessor processor, 
         await DeleteFilesAsync(_removed);
         _removed.Clear();
         _added.Clear();
+    }
+
+    /// <summary>
+    /// The images of a failed save no row names: when the answer to a commit is lost, the save made again meets its own rows and
+    /// looks like a failure (review R5-F02). When the check itself fails the files stay, for the cleanup.
+    /// </summary>
+    /// <returns>The images.</returns>
+    private async Task<List<Guid>> FindUnsavedAsync()
+    {
+        try
+        {
+            var saved = _added.Count == 0 ? [] : await db.MediaFiles.Where(m => _added.Contains(m.Id)).Select(static m => m.Id).ToListAsync(CancellationToken.None);
+            return [.. _added.Except(saved)];
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return [];
+        }
     }
 
     /// <summary>

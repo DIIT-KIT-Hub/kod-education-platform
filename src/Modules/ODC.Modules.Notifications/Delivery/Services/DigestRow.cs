@@ -15,6 +15,7 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 /// <param name="Count">How many events it stands for.</param>
 /// <param name="CreatedAt">When the last of them happened.</param>
 /// <param name="Delivery">What became of its immediate e-mail, or <see langword="null"/> without one.</param>
+/// <param name="Code">The value its title is built with.</param>
 internal sealed record DigestRow(
     Guid Id,
     Guid UserId,
@@ -24,4 +25,5 @@ internal sealed record DigestRow(
     string Link,
     int Count,
     DateTimeOffset CreatedAt,
-    DeliveryState? Delivery);
+    DeliveryState? Delivery,
+    string? Code);

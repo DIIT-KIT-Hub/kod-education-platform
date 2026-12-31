@@ -113,6 +113,18 @@ describe("an export", () => {
 });
 
 describe("an import", () => {
+    it("tells whom the cabinet wrote to and what is left to the person (R12-F10)", () => {
+        const outcome = {
+            ...makeOutcome({ applied: true }),
+            created: 2,
+            notes: ["Запрошень активувати обліковий запис надіслано: 1 із 2."],
+        };
+        show(makeImport({ state: "Succeeded", canConfirm: false, report: outcome }));
+
+        expect(screen.getByText("Запрошень активувати обліковий запис надіслано: 1 із 2.")).toBeInTheDocument();
+        expect(screen.getByText(/паролі ніхто не передає/)).toBeInTheDocument();
+    });
+
     it("is only a check until it is confirmed", () => {
         show(makeImport({ state: "Running", report: null, canConfirm: false }));
 
@@ -242,4 +254,10 @@ describe("an import", () => {
         expect(screen.getByText(text)).toBeInTheDocument();
         expect(screen.getByRole("link", { name: "Обрати інший файл" })).toBeInTheDocument();
     });
+});
+
+it("does not deny a saved import whose report is gone (R11-F02)", () => {
+    show(makeImport({ state: "Succeeded", report: null, canCancel: false, canConfirm: false, expiresAt: null }));
+    expect(screen.queryByText(/не змінено/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Імпорт не виконано" })).not.toBeInTheDocument();
 });

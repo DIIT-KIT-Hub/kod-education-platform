@@ -50,15 +50,13 @@ export function RouteError() {
     return (
         <>
             <DocumentTitle>{t`Не вдалося завантажити сторінку`}</DocumentTitle>
-            <EmptyState
-                icon={TriangleAlert}
-                page
-                title={t`Не вдалося завантажити сторінку`}
-                text={t`Оновіть її або спробуйте пізніше.`}
-            >
+            <EmptyState icon={TriangleAlert} page title={t`Не вдалося завантажити сторінку`} text={t`Оновіть її або спробуйте пізніше.`}>
                 <Button icon={RotateCw} onClick={() => window.location.reload()}>
                     {t`Оновити`}
                 </Button>
+                <ButtonLink to="/" variant="secondary" icon={House}>
+                    {t`На головну`}
+                </ButtonLink>
             </EmptyState>
         </>
     );

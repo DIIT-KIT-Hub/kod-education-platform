@@ -50,7 +50,7 @@ internal sealed class VisitorRelay : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(loggerFactory);
         var settings = options.Value.PublicTool;
-        Lane = new RelayLane(settings.ConcurrentRequests, settings.ConcurrentRequestsPerAddress, RelayLane.Wait, time)
+        Lane = new RelayLane(settings.ConcurrentRequests, settings.ShareOfAddress(), RelayLane.Wait, time)
         {
             MaxRequest = MaxBodyLength,
             MaxAnswer = MaxAnswer,

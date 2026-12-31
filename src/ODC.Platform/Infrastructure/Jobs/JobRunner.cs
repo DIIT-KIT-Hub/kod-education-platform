@@ -2,8 +2,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Maintenance;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
@@ -64,6 +67,11 @@ internal sealed partial class JobRunner(
     /// How long the end of an attempt may take to be saved, also while the worker stops.
     /// </summary>
     private static readonly TimeSpan SettleLimit = TimeSpan.FromMinutes(1);
+
+    /// <summary>
+    /// How long one query of a job may take: as long as the databases let their application roles (nobody waits for the answer).
+    /// </summary>
+    private static readonly TimeSpan QueryLimit = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// The attempt is not this worker's any more: nothing is saved.
@@ -173,6 +181,18 @@ internal sealed partial class JobRunner(
     private static string BrokenText() => Texts.T("Не вдалося виконати через помилку в кабінеті. Спробуйте ще раз. Якщо помилка повториться, зверніться до адміністратора.");
 
     /// <summary>
+    /// The message of a job whose query takes too long.
+    /// </summary>
+    /// <returns>The message.</returns>
+    private static string SlowText() => Texts.T("Виконання тривало задовго. Звузьте відбір або розділіть файл на частини.");
+
+    /// <summary>
+    /// The message of a job nobody could do for a day.
+    /// </summary>
+    /// <returns>The message.</returns>
+    private static string WaitedText() => Texts.T("Потрібна служба не відповідала протягом доби. Замовте ще раз.");
+
+    /// <summary>
     /// The message of a job ordered by another version.
     /// </summary>
     /// <returns>The message.</returns>
@@ -183,18 +203,19 @@ internal sealed partial class JobRunner(
     /// </summary>
     /// <param name="counts">Whether the attempt counts.</param>
     /// <param name="asked">How long the service asked to wait.</param>
+    /// <param name="given">What the person is told when it was the last attempt.</param>
     /// <returns>The end.</returns>
-    private static Ending Again(bool counts, TimeSpan? asked = null) => new("retried")
+    private static Ending Again(bool counts, TimeSpan? asked = null, string? given = null) => new("retried")
     {
         Change = (job, now) =>
         {
             if (now - (job.ConfirmedAt ?? job.CreatedAt) > BackgroundJob.Lifetime)
             {
-                job.Fail(Texts.T("Потрібна служба не відповідала протягом доби. Замовте ще раз."), now);
+                job.Fail(WaitedText(), now);
             }
             else if (counts && job.Attempts >= BackgroundJob.MaxAttempts)
             {
-                job.Fail(BrokenText(), now);
+                job.Fail(given ?? BrokenText(), now);
             }
             else
             {
@@ -212,7 +233,8 @@ internal sealed partial class JobRunner(
     private static Ending Refused(Error error) => JobFailures.IsPassing(error) ? Again(counts: false, error.RetryAfter) : Failure(error.Message);
 
     /// <summary>
-    /// Whether the order is of this very job.
+    /// Whether the order is of this very job, and of this order of it: a former row written back after the job ended names the
+    /// moment it was made.
     /// </summary>
     /// <param name="organization">The organization.</param>
     /// <param name="job">The job.</param>
@@ -225,10 +247,29 @@ internal sealed partial class JobRunner(
             && order.UserId == job.RequestedById
             && order.Direction == job.Direction
             && order.Version == job.ParametersVersion
+            && order.OrderedAt == job.CreatedAt
             && string.Equals(order.Kind, job.Kind, StringComparison.Ordinal)
             && string.Equals(order.Format, job.Format, StringComparison.Ordinal)
             && string.Equals(order.Source, job.SourceSha256, StringComparison.Ordinal)
             && string.Equals(order.Parameters, JobSeals.HashOf(parameters), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Lets the queries of a job take as long as the databases allow: nobody waits for the answer.
+    /// </summary>
+    /// <param name="services">The services of the person's scope.</param>
+    private static void LetQueriesTakeLonger(IServiceProvider services)
+    {
+        services.GetRequiredService<OrganizationDbContext>().Database.SetCommandTimeout(QueryLimit);
+        services.GetRequiredService<MasterDbContext>().Database.SetCommandTimeout(QueryLimit);
+    }
+
+    /// <summary>
+    /// Whether a job was ordered, or its import confirmed, longer ago than a job is tried (review R12-F07): a row copied back
+    /// from an earlier day does nothing more. The moment is of the database's clock: that of the claim.
+    /// </summary>
+    /// <param name="job">The job.</param>
+    /// <returns>Whether it is too old.</returns>
+    private static bool IsOver(BackgroundJob job) => job.LeasedUntil - JobStore.Lease - (job.ConfirmedAt ?? job.CreatedAt) > BackgroundJob.Lifetime;
 
     /// <summary>
     /// Logs a row that does not match its seal.
@@ -355,7 +396,7 @@ internal sealed partial class JobRunner(
             return attempt.Interruption switch
             {
                 JobInterruption.Released => Released,
-                JobInterruption.TimedOut => Failure(Texts.T("Виконання тривало задовго. Звузьте відбір або розділіть файл на частини.")),
+                JobInterruption.TimedOut => Failure(SlowText()),
                 JobInterruption.CancelRequested => new Ending("cancelled") { Change = static (cancelled, now) => cancelled.Cancel(now) },
                 _ => Lost,
             };
@@ -377,7 +418,7 @@ internal sealed partial class JobRunner(
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             LogFailed(logger, job.Kind, job.Id, job.Attempts, exception);
-            return Again(counts: true);
+            return Again(counts: true, given: JobFailures.TimedOut(exception) ? SlowText() : null);
         }
     }
 
@@ -408,6 +449,11 @@ internal sealed partial class JobRunner(
         if (job.IsGivenUp)
         {
             return new Ending("cancelled") { Change = static (cancelled, now) => cancelled.Cancel(now) };
+        }
+
+        if (IsOver(job))
+        {
+            return Failure(WaitedText());
         }
 
         if (confirmation is not null && !string.Equals(confirmation.Stamp, order.Stamp, StringComparison.Ordinal))
@@ -446,6 +492,7 @@ internal sealed partial class JobRunner(
         => confirmation is not null
             && confirmation.JobId == job.Id
             && confirmation.UserId == order.UserId
+            && confirmation.ConfirmedAt == job.ConfirmedAt
             && string.Equals(confirmation.Source, order.Source, StringComparison.Ordinal)
             && seals.ReadReport(organization.Id, job) is { } report
             && string.Equals(confirmation.Report, JobSeals.HashOf(report), StringComparison.Ordinal);
@@ -478,6 +525,7 @@ internal sealed partial class JobRunner(
     {
         var person = new PersonalWork(order.UserId, job.Language, order.Stamp, order.SteppedUp, order.IpAddress, order.UserAgent);
         StoredBlob? stored = null;
+        Guid? reservation = null;
         var isKept = false;
         try
         {
@@ -486,6 +534,7 @@ internal sealed partial class JobRunner(
                 person,
                 async services =>
                 {
+                    LetQueriesTakeLonger(services);
                     if (job.Lane == JobLane.LargeExports)
                     {
                         services.GetRequiredService<ReportLimits>().UseLargeLane();
@@ -504,6 +553,20 @@ internal sealed partial class JobRunner(
                         return new Error("storage_low", Texts.T("На сервері закінчується місце для файлів. Спробуйте пізніше."), ErrorType.Unavailable);
                     }
 
+                    // How large the file is was not known when it was ordered (review R12-F01): the room is held until the row
+                    // names the file, so exports ordered while there was some left do not pass the quota together.
+                    var room = await services.GetRequiredService<StorageQuota>().ReserveAsync(
+                        services.GetRequiredService<OrganizationDbContext>(),
+                        services.GetRequiredService<JobOrders>().Kept,
+                        order.UserId,
+                        content.Length,
+                        attempt.Token);
+                    if (!room.IsSuccess)
+                    {
+                        return room.Error;
+                    }
+
+                    reservation = room.Value.Reservation;
                     stored = await services.GetRequiredService<IFileStorage>().SaveAsync(content, JobFileReferences.StorageCategory, options.Value.MaxResultMegabytes * 1024L * 1024, attempt.Token);
                     return new MadeFile(stored, result.Value.FileName, result.Value.ContentType, rights);
                 },
@@ -539,6 +602,11 @@ internal sealed partial class JobRunner(
             if (stored is not null && !isKept)
             {
                 await DiscardAsync(organization, job.Id, stored.StorageKey);
+            }
+
+            if (reservation is { } held)
+            {
+                await GiveBackAsync(organization, held);
             }
         }
     }
@@ -615,6 +683,7 @@ internal sealed partial class JobRunner(
             person,
             async services =>
             {
+                LetQueriesTakeLonger(services);
                 var import = kind.Create(services);
                 if (!services.GetRequiredService<ICurrentUser>().Has(import.Permission))
                 {
@@ -788,6 +857,22 @@ internal sealed partial class JobRunner(
             LogUndeleted(logger, jobId, exception);
         }
     }
+
+    /// <summary>
+    /// Gives the room of a file back: its row counts from now on, or there is no file.
+    /// </summary>
+    /// <param name="organization">The organization.</param>
+    /// <param name="reservation">The reservation.</param>
+    /// <returns>A task.</returns>
+    private async Task GiveBackAsync(Organization organization, Guid reservation)
+        => await scopes.TryRunAsync(
+            organization,
+            async services =>
+            {
+                await new StorageLease(services.GetRequiredService<OrganizationDbContext>(), reservation).DisposeAsync();
+                return true;
+            },
+            CancellationToken.None);
 
     /// <summary>
     /// How an attempt ended.

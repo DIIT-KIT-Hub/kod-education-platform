@@ -185,7 +185,7 @@ public sealed class SigningOptions : IValidatableObject
                 [nameof(ProxyExtraRequests)]);
         }
 
-        if (PublicTool.ConcurrentRequestsPerAddress > PublicTool.ConcurrentRequests)
+        if (PublicTool.ShareOfAddress() > PublicTool.ConcurrentRequests)
         {
             yield return new ValidationResult(
                 "Signing:PublicTool:ConcurrentRequestsPerAddress must not exceed Signing:PublicTool:ConcurrentRequests.",

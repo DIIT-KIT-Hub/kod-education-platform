@@ -1,7 +1,9 @@
 using ODC.Platform.Infrastructure.Jobs;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Access;
+using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.People.Users.Commands.ImportUsers;
@@ -37,7 +39,10 @@ internal sealed class UserImportJob(IRequestHandler<ImportUsersCommand, Result<U
         var result = await handler.HandleAsync(new ImportUsersCommand(file, DryRun: !apply), cancellationToken);
         if (!result.IsSuccess)
         {
-            return result.Error;
+            // Another change of the rights is being saved: the confirmed import waits for its turn, it has not failed (review R12-F05).
+            return string.Equals(result.Error.Code, PlatformAdministrators.BusyCode, StringComparison.Ordinal)
+                ? new Error(result.Error.Code, result.Error.Message, ErrorType.Unavailable)
+                : result.Error;
         }
 
         var report = result.Value;
@@ -47,6 +52,32 @@ internal sealed class UserImportJob(IRequestHandler<ImportUsersCommand, Result<U
             report.UsersToUpdate,
             report.UsersUnchanged,
             report.Applied,
-            [.. report.Errors.Select(static e => new ImportProblem(e.Row, e.Email, e.Message))]);
+            [.. report.Errors.Select(static e => new ImportProblem(e.Row, e.Email, e.Message))],
+            report.Applied ? Notes(report) : null);
+    }
+
+    /// <summary>
+    /// Whom the import wrote to, and whom the administrator has to tell of the activation themselves (review R12-F10).
+    /// </summary>
+    /// <param name="report">The report of the applied import.</param>
+    /// <returns>The sentences.</returns>
+    private static List<string> Notes(UserImportReportDto report)
+    {
+        var notes = new List<string>();
+        if (report.UsersToCreate > 0)
+        {
+            notes.Add(report.EmailConfigured
+                ? Texts.T("Запрошень активувати обліковий запис надіслано: {0} із {1}.", report.InvitationsSent, report.UsersToCreate)
+                : Texts.T("Кабінет не надсилає листів, тому повідомте новим працівникам самі, як активувати обліковий запис."));
+        }
+
+        if (report.ActivationCalls > 0)
+        {
+            notes.Add(report.EmailConfigured
+                ? Texts.T("Розблоковано людей, які ще не активували обліковий запис: {0}. Їм надіслано листи про активацію.", report.ActivationCalls)
+                : Texts.T("Розблоковано людей, які ще не активували обліковий запис: {0}. Повідомте їм про активацію самі: кабінет не надсилає листів.", report.ActivationCalls));
+        }
+
+        return notes;
     }
 }

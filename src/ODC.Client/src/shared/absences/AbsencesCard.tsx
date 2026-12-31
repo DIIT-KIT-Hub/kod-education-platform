@@ -94,14 +94,14 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
                     text={
                         absences.data.canRecord
                             ? t`Запишіть відпустку чи відрядження заздалегідь, щоб документи не зупинялися.`
-                            : t`Ця людина має більше прав, ніж Ви, тож відсутність записує вона сама у своєму профілі.`
+                            : t`Ця людина має більше прав, ніж Ви, або працює й там, де Ви не керуєте користувачами. Відсутність вона записує сама у своєму профілі.`
                     }
                 />
             )}
             {planned.totalCount > 0 && (
                 <List>
                     {planned.items.map((absence) => (
-                        <AbsenceRow key={absence.id} memberId={memberId} absence={absence} />
+                        <AbsenceRow key={absence.id} memberId={memberId} absence={absence} canEnd={absences.data?.canRecord === true} />
                     ))}
                 </List>
             )}
@@ -129,11 +129,23 @@ export function AbsencesCard({ memberId, own }: AbsencesCardProps) {
 }
 
 /**
+ * Props of {@link AbsenceRow}.
+ */
+interface AbsenceRowProps {
+    /** The person. */
+    readonly memberId: string;
+    /** The absence. */
+    readonly absence: AbsenceDto;
+    /** Whether the current user may end it: only whoever could record it again. */
+    readonly canEnd: boolean;
+}
+
+/**
  * An absence with its substitute and the button that ends it.
- * @param props The person and the absence.
+ * @param props The props.
  * @returns The row.
  */
-function AbsenceRow({ memberId, absence }: { readonly memberId: string; readonly absence: AbsenceDto }) {
+function AbsenceRow({ memberId, absence, canEnd }: AbsenceRowProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState(false);
@@ -181,14 +193,16 @@ function AbsenceRow({ memberId, absence }: { readonly memberId: string; readonly
             end={
                 <span className={layout.cluster}>
                     {isCurrent && <Badge tone="inverse">{t`Зараз`}</Badge>}
-                    <Button
-                        variant="secondary"
-                        busy={busy}
-                        aria-label={isCurrent ? t`Завершити відсутність ${from} — ${to}` : t`Скасувати відсутність ${from} — ${to}`}
-                        onClick={() => void end()}
-                    >
-                        {isCurrent ? t`Завершити` : t`Скасувати`}
-                    </Button>
+                    {canEnd && (
+                        <Button
+                            variant="secondary"
+                            busy={busy}
+                            aria-label={isCurrent ? t`Завершити відсутність ${from} — ${to}` : t`Скасувати відсутність ${from} — ${to}`}
+                            onClick={() => void end()}
+                        >
+                            {isCurrent ? t`Завершити` : t`Скасувати`}
+                        </Button>
+                    )}
                 </span>
             }
         />

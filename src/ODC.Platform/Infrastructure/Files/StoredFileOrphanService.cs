@@ -24,6 +24,7 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="scopes">Runs work in an organization.</param>
 /// <param name="scopeFactory">Creates scopes for the platform's files.</param>
 /// <param name="stores">Where the files are.</param>
+/// <param name="claim">Tells whether another cabinet works with the same files.</param>
 /// <param name="trails">Tells whether a database is the one the files were written with.</param>
 /// <param name="pause">Holds the rounds during a maintenance.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -35,6 +36,7 @@ internal sealed partial class StoredFileOrphanService(
     OrganizationScopes scopes,
     IServiceScopeFactory scopeFactory,
     BlobStores stores,
+    StorageClaim claim,
     AuditTrails trails,
     MaintenancePause pause,
     TimeProvider timeProvider,
@@ -64,6 +66,7 @@ internal sealed partial class StoredFileOrphanService(
         (keys, token) => named.FindAsync(db, keys, token),
         storage.DeleteAsync)
     {
+        Grace = named.GraceOf(category) ?? OrphanSweep.Grace,
         Prepare = (now, token) => named.PrepareAsync(category, db, now, token),
     };
 
@@ -76,7 +79,7 @@ internal sealed partial class StoredFileOrphanService(
     {
         var kept = references.SelectMany(static r => r.Categories.Select(category => (References: r, Category: category))).ToList();
         var deleted = 0;
-        if (IsTrusted(null, "platform"))
+        if (await IsTrustedAsync(null, "platform", cancellationToken))
         {
             foreach (var (named, category) in kept.Where(static k => LocalFileStorage.PlatformCategories.Contains(k.Category)))
             {
@@ -86,7 +89,7 @@ internal sealed partial class StoredFileOrphanService(
 
         foreach (var organization in await registry.GetAllAsync(cancellationToken))
         {
-            if (!IsTrusted(organization.Id, organization.Code))
+            if (!await IsTrustedAsync(organization.Id, organization.Code, cancellationToken))
             {
                 continue;
             }
@@ -147,6 +150,14 @@ internal sealed partial class StoredFileOrphanService(
     private static partial void LogLeftAlone(ILogger logger, string owner);
 
     /// <summary>
+    /// Logs files left alone since another cabinet works with them.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="owner">The organization's code or <c>platform</c>.</param>
+    [LoggerMessage(Level = LogLevel.Error, Message = "The stored files of {Owner} are not swept: another cabinet works with the same object storage, and this one's database does not know its files")]
+    private static partial void LogForeign(ILogger logger, string owner);
+
+    /// <summary>
     /// Whether a restore of an owner's files is unfinished: its marker stands beside them, in either store.
     /// </summary>
     /// <param name="owner">What the names of the owner's files begin with, without the slash.</param>
@@ -156,20 +167,28 @@ internal sealed partial class StoredFileOrphanService(
         => await stores.Current.FindAsync(owner + OrganizationBackups.RestoringSuffix, cancellationToken) is not null;
 
     /// <summary>
-    /// Whether a database is known to be the one its files were written with; else its files are left alone, and the log says so.
+    /// Whether a database is known to be the one its files were written with, and nobody else works with them; else its files
+    /// are left alone, and the log says so.
     /// </summary>
     /// <param name="organizationId">The organization, or <see langword="null"/> for the platform.</param>
     /// <param name="owner">The organization's code or <c>platform</c>.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The result.</returns>
-    private bool IsTrusted(Guid? organizationId, string owner)
+    private async Task<bool> IsTrustedAsync(Guid? organizationId, string owner, CancellationToken cancellationToken)
     {
-        if (trails.IsFoundWhole(organizationId))
+        if (!trails.IsFoundWhole(organizationId))
         {
-            return true;
+            LogLeftAlone(logger, owner);
+            return false;
         }
 
-        LogLeftAlone(logger, owner);
-        return false;
+        if (!await claim.RenewAsync(cancellationToken))
+        {
+            LogForeign(logger, owner);
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>

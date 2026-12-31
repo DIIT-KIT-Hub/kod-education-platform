@@ -400,7 +400,7 @@ describe("JournalEditorPage", () => {
         await user.click(screen.getByRole("button", { name: "Зберегти" }));
 
         await waitFor(() => expect(saved).toHaveLength(1));
-        expect(saved[0]?.body).toMatchObject({ name: "Кадри", indexTemplate: "К-{yyyy}/{n}", isActive: true, unitIds: [] });
+        expect(saved[0]?.body).toMatchObject({ name: "Кадри", indexTemplate: "К-{yyyy}/{n}", isActive: true, unitIds: [], revision: "1" });
     });
 
     /**

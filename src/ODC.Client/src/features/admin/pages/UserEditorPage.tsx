@@ -235,6 +235,36 @@ function choicesKey(positions: readonly PositionRow[], overrides: ReadonlyMap<st
     return JSON.stringify([positions.map((row) => [row.unitId, row.roleId, row.title, row.isPrimary]), settings]);
 }
 
+/** The personal data of the form. */
+type PersonalData = Readonly<Record<"lastName" | "firstName" | "middleName" | "phoneNumber" | "taxNumber" | "email", string>>;
+
+/**
+ * The personal data of an account as the form shows it.
+ * @param details The account.
+ * @returns The data.
+ */
+function personalData(details: UserDetailsDto | null): PersonalData {
+    return {
+        lastName: details?.lastName ?? "",
+        firstName: details?.firstName ?? "",
+        middleName: details?.middleName ?? "",
+        phoneNumber: details?.phoneNumber ?? "",
+        taxNumber: details?.taxNumber ?? "",
+        email: details?.email ?? "",
+    };
+}
+
+/**
+ * Whether an account has the personal data that was saved.
+ * @param details The account.
+ * @param values The saved data.
+ * @returns True when nothing differs.
+ */
+function holds(details: UserDetailsDto, values: PersonalData): boolean {
+    const data = personalData(details);
+    return (Object.keys(data) as (keyof PersonalData)[]).every((key) => data[key] === values[key]);
+}
+
 /**
  * The account form.
  * @param props The account and the choices.
@@ -316,14 +346,7 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
 
     const { register, handleSubmit, formState, reset } = useForm({
         resolver: zodResolver(schema),
-        defaultValues: {
-            lastName: existing?.lastName ?? "",
-            firstName: existing?.firstName ?? "",
-            middleName: existing?.middleName ?? "",
-            phoneNumber: existing?.phoneNumber ?? "",
-            taxNumber: existing?.taxNumber ?? "",
-            email: existing?.email ?? "",
-        },
+        defaultValues: personalData(existing),
     });
     const { isDirty } = formState;
     useUnsavedChanges(() => !leaving.current && (isDirty || choicesKey(positions, overrides) !== savedChoices));
@@ -425,8 +448,12 @@ function UserForm({ existing, units, roles, catalog }: UserFormProps) {
         await run(async () => {
             if (existing) {
                 await adminApi.updateUser(existing.id, { ...command, revision: existing.revision });
+                const choices = choicesKey(positions, overrides);
+                edited?.saved<UserDetailsDto>(
+                    (account) => holds(account, values) && choicesKey(positionRows(account), overridesOf(account)) === choices,
+                );
                 reset(values);
-                setSavedChoices(choicesKey(positions, overrides));
+                setSavedChoices(choices);
                 await reload();
                 return t`Зміни збережено`;
             }

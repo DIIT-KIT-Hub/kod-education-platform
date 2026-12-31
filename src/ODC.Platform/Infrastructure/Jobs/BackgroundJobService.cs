@@ -87,7 +87,15 @@ internal sealed partial class BackgroundJobService(
             return true;
         }
 
-        var (_, job) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<JobStore>().ClaimAsync(next.Lane, NamesOf(next.Lane), stopping), stopping);
+        var (isAsked, job) = await scopes.TryRunAsync(organization, services => services.GetRequiredService<JobStore>().ClaimAsync(next.Lane, NamesOf(next.Lane), stopping), stopping);
+        if (!isAsked)
+        {
+            // A database that is read but takes no write still says that a job is due: asked again at once, it would be asked
+            // without end, with a line of the log each time (review R12-F03).
+            schedule.Expect(organization.Id, next.Lane, FailurePause);
+            return true;
+        }
+
         if (job is not null)
         {
             await runner.RunAsync(organization, job, stopping);
@@ -184,8 +192,10 @@ internal sealed partial class BackgroundJobService(
             {
                 return;
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
+            catch (Exception exception)
             {
+                // Out of memory too (review R12-F02): what the job took is free by now, and a consumer that ended here would
+                // leave its lanes without one until a restart, unnoticed. The job itself has only a few attempts.
                 LogFailed(logger, exception);
                 await Task.Delay(FailurePause, time, stopping).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             }
@@ -215,7 +225,7 @@ internal sealed partial class BackgroundJobService(
             {
                 return;
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
+            catch (Exception exception)
             {
                 LogFailed(logger, exception);
             }

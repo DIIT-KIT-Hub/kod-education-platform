@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { CaseFileRequestDto, CaseFileState, JobDto, RollOverResultDto, UpdateCaseFileRequestDto } from "@/shared/api/schema";
@@ -152,7 +153,7 @@ export async function refreshCaseFiles(queryClient: QueryClient): Promise<void> 
  * @returns The job that makes the file.
  */
 export function orderCaseArchive(id: string): Promise<JobDto> {
-    return unwrap(api.POST("/api/v1/case-files/{id}/archive", { params: { path: { id } } }));
+    return unwrap(api.POST("/api/v1/case-files/{id}/archive", { headers: orders, params: { path: { id } } }));
 }
 
 /**

@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
@@ -134,6 +135,7 @@ export async function refreshCounterparties(queryClient: QueryClient): Promise<v
 export function exportCounterparties({ search, kind, isActive }: CounterpartyFilters, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/counterparties/exports", {
+            headers: orders,
             body: { format, search, kind, isActive },
         }),
     );

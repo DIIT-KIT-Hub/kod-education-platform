@@ -28,6 +28,49 @@ function image(number: number, width: number, height: number, more = ""): string
     return stream(number, `/Type /XObject /Subtype /Image /Width ${width} /Height ${height}${more}`);
 }
 
+/** The beginning of a JPEG of 300 by 200 pixels, after some junk. */
+const jpeg = "\u0001\u00ff\u00d8\u00ff\u00e0\u0000\u0004ab\u00ff\u00c0\u0000\u000b\u0008\u0000\u00c8\u0001\u002c\u0001\u0001\u0011\u0000";
+
+/** The main header of a JPEG 2000 of 300 by 200 pixels in its box. */
+const jpeg2000 =
+    "\0\0\0\u000cjP  \u00ff\u004f\u00ff\u0051\0\u0029\0\0" +
+    "\0\0\u0001\u0036" +
+    "\0\0\0\u00d2" +
+    "\0\0\0\u000a" +
+    "\0\0\0\u000a" +
+    "\0".repeat(20);
+
+/**
+ * Writes data as hexadecimal digits.
+ * @param data The data, a letter a byte.
+ * @returns The text.
+ */
+function hexOf(data: string): string {
+    return Array.from(data, (letter) => letter.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Writes data in base 85.
+ * @param data The data, a letter a byte.
+ * @returns The text.
+ */
+function ascii85Of(data: string): string {
+    let text = "";
+    for (let at = 0; at < data.length; at += 4) {
+        const part = data.slice(at, at + 4);
+        let value = Array.from(part.padEnd(4, "\0"), (letter) => letter.charCodeAt(0)).reduce((sum, byte) => sum * 256 + byte, 0);
+        const digits: string[] = [];
+        for (let index = 0; index < 5; index++) {
+            digits.unshift(String.fromCharCode(33 + (value % 85)));
+            value = Math.floor(value / 85);
+        }
+
+        text += digits.slice(0, part.length + 1).join("");
+    }
+
+    return text;
+}
+
 /**
  * Counts the pixels of the only page of a file.
  * @param commands The commands of the page.
@@ -139,5 +182,32 @@ describe("readPagePixels (R6-E04)", () => {
         const tree = "2 0 obj\n<< /Type /Pages /Kids [2 0 R] /Count 1 >>\nendobj\n";
         expect(await (await readPagePixels(bytes("no PDF"), maxImage))(1)).toBe(0);
         expect(await (await readPagePixels(new PdfBuilder().update(tree).bytes, maxImage))(1)).toBe(0);
+    });
+
+    it.each(["/SMask", "/Mask"])("counts a %s larger than the limit of one image: pdf.js decodes it (R3-F01)", async (key) => {
+        expect(
+            await pixelsOf(
+                "/A Do",
+                " /Resources << /XObject << /A 10 0 R >> >>",
+                image(10, 10, 10, ` ${key} 11 0 R`) + image(11, 50, 50, " /ImageMask true"),
+            ),
+        ).toBe(100 + 2500);
+    });
+
+    it.each<[string, string, string]>([
+        ["a JPEG", "/DCTDecode", jpeg],
+        ["a JPEG in hexadecimal digits", "[/ASCIIHexDecode /DCTDecode]", `${hexOf(jpeg)}>`],
+        ["a JPEG in base 85", "[/ASCII85Decode /DCTDecode]", `${ascii85Of(jpeg)}~>`],
+        ["a packed JPEG", "[/FlateDecode /DCTDecode]", flate(jpeg)],
+        ["a JPEG 2000", "/JPXDecode", jpeg2000],
+    ])("counts %s with the size its own data has (R3-F01)", async (_, filter, data) => {
+        const picture = stream(10, `/Type /XObject /Subtype /Image /Width 10 /Height 10 /Filter ${filter}`, data);
+        expect(await pixelsOf("/A Do", " /Resources << /XObject << /A 10 0 R >> >>", picture)).toBe(300 * 200);
+    });
+
+    it("counts a picture under filters nobody reads here as the largest one, and one among the commands by its data (R3-F01)", async () => {
+        const picture = stream(10, "/Type /XObject /Subtype /Image /Width 10 /Height 10 /Filter [/LZWDecode /DCTDecode]", "x");
+        expect(await pixelsOf("/A Do", " /Resources << /XObject << /A 10 0 R >> >>", picture)).toBe(maxImage);
+        expect(await pixelsOf(`BI /W 10 /H 10 /F /DCT ID ${jpeg} EI`, "", "")).toBe(300 * 200);
     });
 });

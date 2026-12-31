@@ -400,6 +400,26 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal(10, await _cabinet.Db.Set<WebhookSubscription>().CountAsync(Token));
     }
 
+    [Fact]
+    public async Task An_answer_that_came_as_the_server_stopped_is_written_down()
+    {
+        var created = await CreateAsync("Облік");
+        Assert.True((await _keeper.SendAsync(new TestWebhookCommand(created.Id))).IsSuccess);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        using var receiver = new StoppingReceiver(stop);
+        var keeper = _cabinet.As(_cabinet.HrA, [Permissions.Integrations.Manage], services =>
+        {
+            Configure(services);
+            services.AddSingleton<IHttpClientFactory>(receiver);
+        });
+        _cabinet.Db.DiscardChanges();
+
+        _ = await Record.ExceptionAsync(() => keeper.Get<WebhookSender>().VisitAsync(keeper.Get<IServiceProvider>(), keeper.Get<OrganizationContext>().Require(), stop.Token));
+
+        _cabinet.Db.DiscardChanges();
+        Assert.Equal(WebhookDeliveryStatus.Delivered, (await _cabinet.Db.Set<WebhookDelivery>().AsNoTracking().SingleAsync(Token)).Status);
+    }
+
     /// <summary>
     /// The command that sets up a webhook.
     /// </summary>
@@ -595,6 +615,23 @@ public sealed class WebhookTests : IClassFixture<PostgresDatabase>, IDisposable
             }
 
             return result;
+        }
+    }
+
+    /// <summary>
+    /// A receiver that answers in the very moment the server is told to stop.
+    /// </summary>
+    /// <param name="stop">Tells the server to stop.</param>
+    private sealed class StoppingReceiver(CancellationTokenSource stop) : HttpMessageHandler, IHttpClientFactory
+    {
+        /// <inheritdoc />
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        /// <inheritdoc />
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await stop.CancelAsync();
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("ok") };
         }
     }
 }

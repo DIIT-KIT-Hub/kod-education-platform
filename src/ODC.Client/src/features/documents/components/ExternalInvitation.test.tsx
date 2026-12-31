@@ -51,7 +51,7 @@ describe("ExternalInvitation", () => {
 
         expect(await screen.findByText("Запрошено")).toBeInTheDocument();
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
-        expect(screen.queryByText(/example\.com/)).not.toBeInTheDocument();
+        expect(screen.queryByText("example.com", { exact: false })).not.toBeInTheDocument();
     });
 
     it("sends a new code after a question", async () => {

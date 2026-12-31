@@ -56,7 +56,7 @@ internal sealed class UpdateAnnexHandler(
             return Error.Concurrency();
         }
 
-        if (request.File is not null && DocumentAnnexes.CheckReceived(package) is { } received)
+        if (request.File is not null && await annexes.CheckReceivedAsync(package.Main, annex, cancellationToken) is { } received)
         {
             return received;
         }

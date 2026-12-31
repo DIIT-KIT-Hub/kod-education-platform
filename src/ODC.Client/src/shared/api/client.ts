@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { organizationBase } from "./organization";
 import { endsSignIn } from "./problem";
+import { requestKeys } from "./requestKey";
 import type { paths } from "./schema";
 import { fetchWithStepUp } from "./stepUp";
 
@@ -92,4 +93,4 @@ export const api = createClient<paths>({
 export function organizationApi(code: string): string {
     return `${window.location.origin}/o/${code}`;
 }
-api.use(security);
+api.use(security, requestKeys);

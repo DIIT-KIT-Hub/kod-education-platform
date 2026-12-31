@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Scanning;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Media;
@@ -118,6 +120,37 @@ internal sealed class AttachmentStore(IImageProcessor images, IFileStorage files
         }
 
         return Result<IReadOnlyList<StoredAttachment>>.Success(attachments);
+    }
+
+    /// <summary>
+    /// Deletes the files of a message that was not saved, unless a row names them after all: when the answer to a commit is lost,
+    /// the save made again meets its own rows and looks like a failure (review R5-F02). When the check itself fails the files
+    /// stay, for the sweep of the files nobody names: a stray file is unreachable, a message without its file is broken.
+    /// </summary>
+    /// <param name="named">Tells which files the rows name.</param>
+    /// <param name="db">The database of the rows.</param>
+    /// <param name="keys">The storage keys.</param>
+    /// <returns>A task that completes when the files are dealt with.</returns>
+    public async Task DeleteUnnamedAsync(IStoredFileReferences named, DbContext db, IReadOnlyCollection<string> keys)
+    {
+        ArgumentNullException.ThrowIfNull(named);
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.Count == 0)
+        {
+            return;
+        }
+
+        IReadOnlySet<string> used;
+        try
+        {
+            used = await named.FindAsync(db, [.. keys], CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return;
+        }
+
+        await DeleteAsync(keys.Where(key => !used.Contains(key)), CancellationToken.None);
     }
 
     /// <summary>

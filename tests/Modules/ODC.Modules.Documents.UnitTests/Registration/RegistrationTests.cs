@@ -1,5 +1,7 @@
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.CaseFiles.Domain;
+using ODC.Modules.Documents.CaseFiles.Persistence;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.CreateDocument;
 using ODC.Modules.Documents.Documents.Commands.DeleteDocument;
@@ -7,6 +9,8 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Packages.Commands.AddAnnex;
 using ODC.Modules.Documents.Documents.Packages.Commands.RemoveAnnex;
 using ODC.Modules.Documents.Documents.Packages.Commands.UpdateAnnex;
+using ODC.Modules.Documents.Documents.Packages.Queries.ListAnnexes;
+using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Queries.ListDocuments;
 using ODC.Modules.Documents.Documents.Register.Queries.ExportDocuments;
 using ODC.Modules.Documents.DocumentTypes.Domain;
@@ -266,6 +270,25 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
     }
 
     [Fact]
+    public async Task An_export_names_the_act_a_document_was_destroyed_by()
+    {
+        // Review R13-F03: the page of the journal says so, and the file said that the document cannot be seen.
+        var id = await ReceiveAsync("55-Б");
+        var act = new DestructionAct(2026, 7, null, World.RegistrarA.Id, World.Clock.Now);
+        World.Db.DestructionActs.Add(act);
+        var kept = new CaseFile(2020, new CaseFileDetails("01-07", "Листування", World.World.A.Id, new CaseRetention(CaseRetentionKind.Years, 5), null, null));
+        World.Db.Set<CaseFile>().Add(kept);
+        World.Db.DestroyedDocuments.Add(new DestroyedDocument(await World.Db.Documents.Include(static d => d.DocumentType).SingleAsync(d => d.Id == id, Token), kept.Id, act.Id, World.Clock.Now));
+        await World.Db.SaveChangesAsync(Token);
+        var desk = World.Person("desk2@example.com", "Мельник", "Ольга", World.World.AHr, World.Desk);
+
+        var file = (await Member(desk).SendAsync(new ExportJournalQuery(BuiltInRegistrationJournals.Incoming, new JournalExportRequestDto(ReportFormat.Csv)))).Ok();
+
+        using var reader = new StreamReader(file.Content, Encoding.UTF8);
+        Assert.Contains("Знищено за актом 2026/7", await reader.ReadToEndAsync(Token), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Journals_added_at_the_same_moment_never_pass_the_limit_together()
     {
         var builtIn = await World.Db.Set<RegistrationJournal>().CountAsync(Token);
@@ -313,5 +336,25 @@ public sealed class RegistrationTests(PostgresDatabase database) : RegistrationT
 
         // What is told of it may still be corrected.
         Assert.True((await Member(World.RegistrarA).SendAsync(new UpdateAnnexCommand(letter, annex, revision, "Специфікація", null, BuiltInDocumentTypes.Letter, []))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task An_annex_put_to_a_received_document_by_mistake_may_be_taken_off()
+    {
+        // Review R9-F02: somebody else's scan stayed until the case was destroyed.
+        var document = await ReceiveAsync("57-В");
+        World.Clock.Now += TimeSpan.FromMinutes(1);
+        var registrar = Member(World.RegistrarA);
+        var late = (await registrar.SendAsync(new AddAnnexCommand(document, Upload("passport.pdf")))).Ok();
+        Assert.False(Assert.Single((await registrar.SendAsync(new ListAnnexesQuery(document))).Ok()).IsReceived);
+
+        Assert.True((await registrar.SendAsync(new RemoveAnnexCommand(document, late))).IsSuccess);
+        Assert.Contains(World.Audit.Entries, static e => e.Action == AuditActions.DocumentAnnexRemoved && e.Details!.Contains("SHA-256", StringComparison.Ordinal));
+
+        // What came with the letter stays as it came.
+        var received = (await registrar.SendAsync(new AddAnnexCommand(document, Upload("list.pdf")))).Ok();
+        _ = await World.Db.Documents.Where(d => d.Id == received).ExecuteUpdateAsync(static s => s.SetProperty(static d => d.CreatedAt, static d => d.CreatedAt.AddDays(-1)), TestContext.Current.CancellationToken);
+        Assert.True(Assert.Single((await Member(World.RegistrarA).SendAsync(new ListAnnexesQuery(document))).Ok()).IsReceived);
+        Assert.Equal(ErrorType.Validation, (await Member(World.RegistrarA).SendAsync(new RemoveAnnexCommand(document, received))).Failure());
     }
 }

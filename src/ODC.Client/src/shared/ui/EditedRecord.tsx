@@ -51,6 +51,8 @@ export function EditedRecord<T extends Revised>({ latest, reload, children }: Ed
     const [turn, setTurn] = useState(0);
     const [refusals, setRefusals] = useState(0);
     const isTouched = useRef<(() => boolean) | null>(null);
+    // Tells the version a save of this very form made, until it was read.
+    const isOwn = useRef<((record: T) => boolean) | null>(null);
 
     /**
      * Begins the form anew from a version.
@@ -71,10 +73,17 @@ export function EditedRecord<T extends Revised>({ latest, reload, children }: Ed
             // The same version read again: what the form does not hold (the state of an account, a count) is newer in it, and
             // stays so when a later version arrives under a touched form.
             setShown(record);
+        } else if (isOwn.current?.(record)) {
+            // What this form saved: it goes on from there, with the focus where it was and whatever was typed meanwhile (review
+            // R11-F03).
+            isOwn.current = null;
+            setShown(record);
+            setRefusals(0);
         } else if (!isTouched.current?.()) {
             begin(record);
         }
     });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- whether the form was touched is asked of it, in an effect only
     useEffect(() => arrive(latest), [latest]);
 
     const watch = useCallback((ask: () => boolean) => {
@@ -96,6 +105,9 @@ export function EditedRecord<T extends Revised>({ latest, reload, children }: Ed
                 }
 
                 return stale;
+            },
+            saved: <S extends { readonly revision: string | null }>(holds: (record: S) => boolean) => {
+                isOwn.current = holds as unknown as (record: T) => boolean;
             },
             load: async () => {
                 const record = await reload();

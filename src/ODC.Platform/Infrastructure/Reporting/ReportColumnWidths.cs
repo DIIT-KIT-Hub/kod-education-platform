@@ -50,13 +50,34 @@ internal sealed class ReportColumnWidths
     /// <param name="rows">The rows.</param>
     /// <param name="breaker">Measures the texts.</param>
     /// <param name="size">The size of the text.</param>
-    public ReportColumnWidths(IReadOnlyList<ReportColumn> columns, IReadOnlyList<IReadOnlyList<object?>> rows, LineBreaker breaker, double size)
+    /// <param name="cancellationToken">Stops the work.</param>
+    public ReportColumnWidths(IReadOnlyList<ReportColumn> columns, IReadOnlyList<IReadOnlyList<object?>> rows, LineBreaker breaker, double size, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(columns);
         ArgumentNullException.ThrowIfNull(breaker);
         var sample = ReportCells.Sample(rows).ToList();
-        _columns = columns.Select((column, index) => Measure(column, [.. sample.Select(row => ReportCells.Text(ReportCells.At(row, index)))], breaker, size)).ToList();
+        var characters = new Dictionary<char, double>();
+        var widest = ReportCells.Widest(columns, rows, line => line.Sum(CharacterWidth), cancellationToken);
+        _columns = columns.Select((column, index) => Measure(column, [.. sample.Select(row => ReportCells.Text(ReportCells.At(row, index))), widest[index]], breaker, size)).ToList();
+
+        // Each character is measured once: a list may have a million rows.
+        double CharacterWidth(char character)
+        {
+            if (!characters.TryGetValue(character, out var width))
+            {
+                width = char.IsSurrogate(character) ? size : WidthOf(character.ToString(), breaker, size, TextStyle.None);
+                characters[character] = width;
+            }
+
+            return width;
+        }
     }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ReportColumnWidths"/> class with some columns of another one.
+    /// </summary>
+    /// <param name="columns">The widths of the columns.</param>
+    private ReportColumnWidths(List<(double Least, double Wanted, double Share)> columns) => _columns = columns;
 
     /// <summary>
     /// Gets a value indicating whether the table needs the longer side of a page.
@@ -68,6 +89,13 @@ internal sealed class ReportColumnWidths
     /// Gets a value indicating whether the longer side of a page has room for every column without breaking its words.
     /// </summary>
     public bool FitsPage => _columns.Sum(static c => c.Least) * Ease <= ReportPages.RoomOf(isLandscape: true);
+
+    /// <summary>
+    /// The widths without a column.
+    /// </summary>
+    /// <param name="index">The place of the column.</param>
+    /// <returns>The widths of the others.</returns>
+    public ReportColumnWidths Without(int index) => new([.. _columns.Where((_, i) => i != index)]);
 
     /// <summary>
     /// Divides the width of a page among the columns.

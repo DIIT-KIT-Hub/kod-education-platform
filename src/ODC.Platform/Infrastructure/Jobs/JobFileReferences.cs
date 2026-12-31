@@ -24,6 +24,13 @@ internal sealed class JobFileReferences : IStoredFileReferences
     public static bool IsOwn(string? key) => key?.StartsWith(StorageCategory + "/", StringComparison.Ordinal) == true;
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A prepared list names people, and neither a quota nor an erasure sees one without a row (review R5-F03). None is the
+    /// only copy of anything: it is made or given again.
+    /// </remarks>
+    public TimeSpan? GraceOf(string category) => TimeSpan.FromDays(1);
+
+    /// <inheritdoc />
     public async Task<IReadOnlySet<string>> FindAsync(DbContext db, IReadOnlyList<string> keys, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(db);

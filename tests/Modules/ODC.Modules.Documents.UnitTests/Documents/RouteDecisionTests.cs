@@ -192,6 +192,21 @@ public sealed class RouteDecisionTests(PostgresDatabase database) : DocumentTest
         Assert.Equal(SignerStatus.Pending, (await GetAsync(World.AuthorA, id)).Participants().Single(p => p.UserId == World.SignerA2.Id).Status);
     }
 
+    [Fact]
+    public async Task A_draft_addressed_to_a_unit_switched_off_since_is_not_sent()
+    {
+        RouteStage addressed = new([new RouteParticipant(Guid.Empty, ParticipantRole.Approve, new RouteAddress(RouteSourceKind.Position, World.World.A.Id, World.Clerk.Id, string.Empty))]);
+        var draft = (await World.As(World.AuthorA).SendAsync(new CreateDocumentCommand(
+            "Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, [RouteOf.Stage((World.SignerA.Id, ParticipantRole.Sign)), addressed], Cades, false, Upload()))).Ok();
+        _ = await World.Db.OrganizationUnits.Where(u => u.Id == World.World.A.Id).ExecuteUpdateAsync(
+            static s => s.SetProperty(static u => u.IsActive, false),
+            TestContext.Current.CancellationToken);
+
+        var sent = await World.As(World.AuthorA).SendAsync(await SendingAsync(draft));
+
+        Assert.Equal(ErrorType.Validation, sent.Failure());
+    }
+
     private Task<Result<Guid>> TryAsync(params RouteStage[] stages)
         => World.As(World.AuthorA).SendAsync(new CreateDocumentCommand("Наказ", null, BuiltInDocumentTypes.Order, World.World.AHr.Id, stages, Cades, true, Upload()));
 

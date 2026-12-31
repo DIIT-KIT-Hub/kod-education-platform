@@ -162,6 +162,12 @@ public sealed class BackgroundJob : Entity
     public Guid? RequestKey { get; private set; }
 
     /// <summary>
+    /// Gets the sealed digest of what that request asked for: the key given with another request is refused, also once the job
+    /// ended.
+    /// </summary>
+    public string? RequestSeal { get; private set; }
+
+    /// <summary>
     /// Gets the sealed order; empty once the job ended.
     /// </summary>
     public string OrderSeal { get; private set; } = string.Empty;
@@ -309,6 +315,12 @@ public sealed class BackgroundJob : Entity
     /// Gets a value indicating whether the job still has something to do.
     /// </summary>
     public bool IsUnfinished => State is JobState.Queued or JobState.Running or JobState.AwaitingConfirmation;
+
+    /// <summary>
+    /// Keeps what the request that ordered the job asked for.
+    /// </summary>
+    /// <param name="seal">The sealed digest.</param>
+    public void Remember(string seal) => RequestSeal = seal;
 
     /// <summary>
     /// Names the given file.

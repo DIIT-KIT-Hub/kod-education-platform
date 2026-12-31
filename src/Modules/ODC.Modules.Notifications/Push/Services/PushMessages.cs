@@ -9,6 +9,7 @@ using ODC.Modules.Notifications.Push.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Auditing;
 using ODC.Platform.Shared.Domain.Audit;
+using ODC.Platform.Shared.Text;
 
 namespace ODC.Modules.Notifications.Push.Services;
 
@@ -53,7 +54,7 @@ internal sealed class PushMessages(MasterDbContext master, PushClient client, Ch
         IReadOnlyList<PushOutcome> outcomes;
         try
         {
-            outcomes = await SendAsync(recipient.UserId, PushPayload.Of(notification, recipient.Language), cancellationToken);
+            outcomes = await SendAsync(recipient.UserId, PushPayload.Of(notification, recipient.Language, KyivTime.DateOf(time.GetUtcNow())), cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

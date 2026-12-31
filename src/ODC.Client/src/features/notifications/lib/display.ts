@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import type { NotificationDto, NotificationKind, TicketStatus } from "@/shared/api/schema";
 import { ticketStatusNames } from "@/shared/i18n/display";
-import { formatDay } from "@/shared/i18n/format";
+import { formatDay, kyivDay } from "@/shared/i18n/format";
 
 /**
  * The icons of the notification kinds.
@@ -164,6 +164,13 @@ function contractTitle({ kind, code }: Pick<NotificationDto, "kind" | "code">, i
     if (kind === "ContractNoticeDeadline") {
         if (!day) {
             return i18n._(msg`Договір продовжиться автоматично, якщо не повідомити про непродовження`);
+        }
+
+        // A reminder that came, or is read, after the last day asks for nothing that is too late.
+        if ((code ?? "").slice(0, 10) < kyivDay(new Date())) {
+            return disputed
+                ? i18n._(msg`Строк повідомити про непродовження договору минув ${day}. Розбіжності не врегульовано`)
+                : i18n._(msg`Строк повідомити про непродовження договору минув ${day}`);
         }
 
         return disputed

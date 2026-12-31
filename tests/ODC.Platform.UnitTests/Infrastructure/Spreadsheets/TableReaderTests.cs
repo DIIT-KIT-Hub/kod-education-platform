@@ -230,6 +230,17 @@ public sealed class TableReaderTests
         Assert.Equal("ab\uFFFDc", Assert.Single(Assert.Single(table.Rows)));
     }
 
+    [Fact]
+    public void One_text_of_countless_runs_is_refused_before_the_library_loads_it()
+    {
+        var padding = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(12_000));
+        var runs = string.Concat(Enumerable.Repeat("<r/>", 450_000));
+
+        var outcome = Xlsx(RawWorkbook.Of($"<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is>{runs}</is></c></row>{RawWorkbook.Row(2, padding)}</sheetData>"));
+
+        Assert.Equal(TableVerdict.TooLarge, outcome.Verdict);
+    }
+
     /// <summary>
     /// Reads a workbook of at most a thousand rows.
     /// </summary>

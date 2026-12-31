@@ -44,7 +44,7 @@ internal sealed class RemoveAnnexHandler(
             return DocumentAnnexes.NotFound();
         }
 
-        if (DocumentAnnexes.CheckReceived(package) is { } received)
+        if (await annexes.CheckReceivedAsync(package.Main, annex, cancellationToken) is { } received)
         {
             return received;
         }
@@ -58,7 +58,9 @@ internal sealed class RemoveAnnexHandler(
 
         var result = await DomainErrors.RunGuardedAsync(async () =>
         {
-            packages.Record(AuditActions.DocumentAnnexRemoved, package, annex, $"{annex.NumberInTrail} «{annex.Title}»");
+            // Of a registered incoming document the trail says what was taken off, since the file goes with the annex.
+            var late = package.Main.KeepsReceivedFiles ? $"; додано після реєстрації, SHA-256 {annex.File.Sha256}" : string.Empty;
+            packages.Record(AuditActions.DocumentAnnexRemoved, package, annex, $"{annex.NumberInTrail} «{annex.Title}»{late}");
             var order = 0;
             foreach (var other in package.Annexes.Where(a => a.Id != annex.Id))
             {

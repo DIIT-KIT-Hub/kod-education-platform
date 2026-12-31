@@ -37,5 +37,6 @@
   "У ці дні людина сама заступає іншу. Спершу змініть те заміщення.": "On these days the person stands in for somebody else. Change that substitution first.",
   "Ця людина має більше прав, ніж Ви. Відсутність і заступника записує вона сама у своєму профілі або адміністратор із такими самими правами.": "This person has more rights than you do. They record their absence and substitute themselves in their profile, or an administrator with the same rights does.",
   "Вам записали відсутність і призначили заступника": "Your absence was recorded and a substitute was named",
-  "Вас призначено заступником": "You have been named a substitute"
+  "Вас призначено заступником": "You have been named a substitute",
+  "Ця людина працює і там, де Ви не керуєте користувачами. Відсутність і заступника записує вона сама у своєму профілі або адміністратор, який керує всіма її підрозділами.": "This person also works where you do not manage the users. They record the absence and the substitute in their own profile, or an administrator who manages all of their units does."
 }

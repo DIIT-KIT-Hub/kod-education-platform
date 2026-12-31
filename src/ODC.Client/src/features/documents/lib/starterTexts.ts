@@ -234,5 +234,5 @@ export function starterTextFor(typeId: string): string | null {
  * @returns True while a `[вкажіть …]` is left, also when a format begins inside it.
  */
 export function hasUnfilledPlaces(html: string): boolean {
-    return /\[\s*вкажіть/iu.test(html.replace(/<[^>]*>/gu, ""));
+    return /\[\s*вкажіть/iu.test(html.split(/<[^>]*>/u).join(""));
 }

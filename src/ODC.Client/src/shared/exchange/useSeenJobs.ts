@@ -1,10 +1,24 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import type { JobDto } from "@/shared/api/schema";
+import type { JobDto, PagedResultOfJobDto } from "@/shared/api/schema";
 import { jobKeys, jobsApi } from "./jobsApi";
 
 /** Nothing new was shown yet. */
 const nothing: ReadonlySet<string> = new Set();
+
+/**
+ * Takes the mark of new jobs off what is kept of the lists: a page opened again shows that first (review R11-F05).
+ * @param queryClient The query cache.
+ * @param ids The jobs that were seen.
+ */
+function forgetNew(queryClient: QueryClient, ids: ReadonlySet<string>): void {
+    const seen = (job: JobDto): JobDto => (ids.has(job.id) && job.isNew ? { ...job, isNew: false } : job);
+    queryClient.setQueriesData<PagedResultOfJobDto>(
+        { queryKey: jobKeys.lists },
+        (page) => page && { ...page, items: page.items.map(seen) },
+    );
+    ids.forEach((id) => queryClient.setQueryData<JobDto>(jobKeys.details(id), (job) => job && seen(job)));
+}
 
 /**
  * Tells the server which ended jobs the page shows, so that they leave the number in the menu, and remembers for this visit
@@ -24,8 +38,12 @@ export function useSeenJobs(jobs: readonly JobDto[]): ReadonlySet<string> {
     useEffect(() => {
         if (unseen !== "") {
             // A mark that did not reach the server only leaves the number in the menu until the next visit.
-            jobsApi.markSeen(unseen.split(",")).then(
-                () => void queryClient.invalidateQueries({ queryKey: jobKeys.unseen }),
+            const ids = new Set(unseen.split(","));
+            jobsApi.markSeen([...ids]).then(
+                () => {
+                    forgetNew(queryClient, ids);
+                    void queryClient.invalidateQueries({ queryKey: jobKeys.unseen });
+                },
                 () => undefined,
             );
         }

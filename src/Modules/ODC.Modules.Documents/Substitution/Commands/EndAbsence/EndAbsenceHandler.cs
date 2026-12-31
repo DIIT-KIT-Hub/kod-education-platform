@@ -33,6 +33,12 @@ internal sealed class EndAbsenceHandler(OrganizationDbContext db, AbsenceDesk de
             return AbsenceDesk.NotFound();
         }
 
+        // Whoever could not name the substitute again takes none away (review R1-F03).
+        if (await desk.CheckRecordingAsync(request.MemberId, cancellationToken) is { } refused)
+        {
+            return refused;
+        }
+
         var today = desk.Today;
         return await ModelRules.InTransactionAsync<Result>(
             db,

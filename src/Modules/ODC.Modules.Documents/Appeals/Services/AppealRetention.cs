@@ -54,7 +54,25 @@ internal sealed class AppealRetention(OrganizationDbContext db, AppealDesk desk,
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How many.</returns>
-    public Task<int> SweepAsync(CancellationToken cancellationToken)
+    public async Task<int> SweepAsync(CancellationToken cancellationToken)
+    {
+        var erased = await EraseDueAsync(cancellationToken);
+        if (erased > 0)
+        {
+            // A file prepared before may still name them; after the commit, since one made until then read the former name
+            // (review R5-F06). The applicants are erased already: this is not given up with the service.
+            await PreparedFiles.ExpireAllAsync(db, CancellationToken.None);
+        }
+
+        return erased;
+    }
+
+    /// <summary>
+    /// Erases a batch of the applicants whose time came.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>How many.</returns>
+    private Task<int> EraseDueAsync(CancellationToken cancellationToken)
         => ModelRules.InTransactionAsync(
             db,
             async ct =>
@@ -84,12 +102,6 @@ internal sealed class AppealRetention(OrganizationDbContext db, AppealDesk desk,
                 }
 
                 await db.SaveChangesAsync(ct);
-                if (due.Count > 0)
-                {
-                    // A file prepared before may still name them.
-                    await PreparedFiles.ExpireAllAsync(db, ct);
-                }
-
                 return due.Count;
             },
             cancellationToken);

@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type {
@@ -203,7 +204,7 @@ export function appealReportQuery(from: string, to: string) {
  * @returns The job that makes the file.
  */
 export function exportAppealReport(from: string, to: string, format: ReportFormat): Promise<JobDto> {
-    return unwrap(api.POST("/api/v1/appeals/report-exports", { body: { format, from, to } }));
+    return unwrap(api.POST("/api/v1/appeals/report-exports", { headers: orders, body: { format, from, to } }));
 }
 
 /**

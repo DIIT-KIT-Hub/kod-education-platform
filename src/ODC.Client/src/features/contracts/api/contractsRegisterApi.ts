@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { ContractDisagreementState, ContractState, JobDto, ReportFormat } from "@/shared/api/schema";
@@ -139,6 +140,7 @@ export function filterCounterpartyQuery(id: string | undefined) {
 export function exportContracts(filters: ContractFilters, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/contracts/exports", {
+            headers: orders,
             body: {
                 format,
                 state: filters.state,

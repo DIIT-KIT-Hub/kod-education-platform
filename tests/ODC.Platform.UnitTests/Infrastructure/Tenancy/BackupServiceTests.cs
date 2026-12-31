@@ -297,6 +297,51 @@ public sealed class BackupServiceTests : IClassFixture<PostgresDatabase>, IDispo
         Assert.Empty(await RunsAsync());
     }
 
+    [Fact]
+    public async Task A_failed_backup_whose_folder_stands_is_told_of_as_long_as_it_stands()
+    {
+        // Review R5-F05: without its record the folder passes for a sound backup.
+        _options.Schedule.Enabled = false;
+        var then = _clock.GetUtcNow().AddDays(-366);
+        var folder = WriteBackup("platform-20251224-000000-scheduled", Guid.NewGuid(), then);
+        var failed = new BackupRun(null, "platform", BackupTrigger.Scheduled, null, then);
+        failed.Fail("unreadable", Path.GetFileName(folder), null, then);
+        await AddRunAsync(failed);
+
+        _ = await Service.RunOnceAsync(Token);
+        Assert.Equal(failed.Id, Assert.Single(await RunsAsync()).Id);
+
+        // The service cleans once a day.
+        Directory.Delete(folder, recursive: true);
+        _clock.Advance(TimeSpan.FromDays(1));
+        _ = await Service.RunOnceAsync(Token);
+        Assert.Empty(await RunsAsync());
+    }
+
+    [Fact]
+    public async Task A_folder_somebody_holds_open_keeps_no_other_from_going()
+    {
+        // Review R5-F05: the first folder that could not be deleted ended the pruning.
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "An open file keeps a folder only on Windows.");
+        _options.Schedule.KeepDaily = 1;
+        _options.Schedule.KeepWeekly = 0;
+        _options.Schedule.KeepMonthly = 0;
+        var id = await AddOrganizationAsync("ORG");
+        var now = _clock.GetUtcNow();
+        var held = WriteBackup("org-20261201-000000-scheduled", id, now.AddDays(-24));
+        var other = WriteBackup("org-20261202-000000-scheduled", id, now.AddDays(-23));
+        _ = WriteBackup("org-20261225-000000-scheduled", id, now);
+
+        IReadOnlyList<string> deleted;
+        await using (new FileStream(Path.Combine(held, OrganizationBackups.ManifestFile), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            deleted = await _services.GetRequiredService<BackupPruning>().PruneAsync(new BackupTarget(id, "ORG"), Token);
+        }
+
+        Assert.Equal([Path.GetFileName(other)], deleted);
+        Assert.True(Directory.Exists(held));
+    }
+
     /// <summary>
     /// Writes the folder of a backup with nothing but a manifest.
     /// </summary>

@@ -12,7 +12,7 @@
   "Підключено Telegram": "Telegram connected",
   "До Вашого облікового запису підключено чат у Telegram: бот кабінету надсилатиме туди сповіщення без назв документів, номерів та імен.": "A Telegram chat was connected to your account: the cabinet's bot will send notifications there without document titles, numbers or names.",
   "Переглянути налаштування": "View the settings",
-  "Якщо це були не Ви, відключіть Telegram у профілі, змініть пароль і повідомте адміністратора.": "If this was not you, disconnect Telegram in your profile, change your password and tell the administrator.",
+  "Якщо це були не Ви, відключіть Telegram у профілі, змініть пароль і повідомте адміністратора. Якщо новий пристрій не дає цього зробити, попросіть адміністратора завершити всі Ваші сеанси.": "If this was not you, disconnect Telegram in your profile, change your password and tell the administrator. If the new device does not let you do it, ask the administrator to end all your sessions.",
   "Сповіщення вимкнено. Щоб знову їх отримувати, підключіть Telegram у профілі кабінету.": "Notifications are off. To receive them again, connect Telegram in your profile in the cabinet.",
   "Цей бот надсилає сповіщення кабінету. Підключити його можна у профілі кабінету, вимкнути — командою /stop.": "This bot sends notifications of the cabinet. Connect it in your profile in the cabinet; turn it off with /stop.",
   "Telegram підключено. Сюди надходитимуть сповіщення без назв, номерів та імен. Вимкнути їх можна командою /stop.": "Telegram is connected. Notifications without titles, numbers or names will come here. Turn them off with /stop.",

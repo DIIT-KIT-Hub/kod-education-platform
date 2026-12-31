@@ -49,6 +49,11 @@ export function Content() {
                 <li>Create new recovery codes there: the previous ones stop working.</li>
                 <li>Tell the administrator of your organization.</li>
             </Steps>
+            <p>
+                If you have just signed in from a new browser and the cabinet does not let you change the password, do it on a device you
+                have used for longer. If you have no such device at hand, ask your administrator right away to end all your sessions:{" "}
+                <Ref to="profile-sessions" />.
+            </p>
             <Related topics={["profile-security", "profile-sessions", "signing-keys"]} />
         </>
     );

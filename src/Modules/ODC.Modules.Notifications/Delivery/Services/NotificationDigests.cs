@@ -110,7 +110,7 @@ internal sealed partial class NotificationDigests(
             .. unread
                 .SelectMany(o => o.Value
                     .Where(n => n.UserId == recipient.UserId && Lists(recipient.Preferences.ModeOf(NotificationChannel.Email, NotificationCategories.Of(n.Kind)), n.Delivery))
-                    .Select(n => new DeliverableNotification(n.Id, n.Kind, n.EntityId, n.Subject, n.Link, n.Count, n.CreatedAt, o.Organization)))
+                    .Select(n => new DeliverableNotification(n.Id, n.Kind, n.EntityId, n.Subject, n.Link, n.Count, n.CreatedAt, o.Organization, n.Code)))
                 .OrderByDescending(static n => n.CreatedAt),
         ];
     }
@@ -153,7 +153,8 @@ internal sealed partial class NotificationDigests(
                 n.Link,
                 n.Count,
                 n.CreatedAt,
-                deliveries.Where(d => d.NotificationId == n.Id && d.Channel == NotificationChannel.Email).Select(static d => (DeliveryState?)d.State).FirstOrDefault()))
+                deliveries.Where(d => d.NotificationId == n.Id && d.Channel == NotificationChannel.Email).Select(static d => (DeliveryState?)d.State).FirstOrDefault(),
+                n.Code))
             .ToListAsync(cancellationToken);
     }
 
@@ -222,7 +223,11 @@ internal sealed partial class NotificationDigests(
 
             var listed = recipient is null ? [] : ListFor(recipient, unread);
             var since = digest.LastDigestAt ?? now - FirstPeriod;
-            var send = listed.Exists(n => n.CreatedAt > since);
+
+            // While an organization stays silent the moment kept does not move, and what was shown yesterday would be new again
+            // every day (review R4-F03).
+            var fresh = isSilent && since < now - FirstPeriod ? now - FirstPeriod : since;
+            var send = listed.Exists(n => n.CreatedAt > fresh);
 
             // What this digest does not show stays newer than the moment kept.
             var waiting = recipient is null ? null : FindWaiting(recipient, unread);

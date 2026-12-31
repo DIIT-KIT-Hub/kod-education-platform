@@ -111,6 +111,21 @@ internal sealed class ExportJournalHandler(
     };
 
     /// <summary>
+    /// What the document of a line is about, as the page of the journal says it: one that was destroyed is known by the act.
+    /// </summary>
+    /// <param name="entry">The line.</param>
+    /// <returns>The text.</returns>
+    private static string? SummaryOf(JournalEntryDto entry)
+    {
+        if (entry.DestructionAct is { } act)
+        {
+            return Texts.T("Знищено за актом {0}", act);
+        }
+
+        return entry.IsWithheld ? Texts.T("Документ недоступний для перегляду") : entry.Summary ?? entry.Title;
+    }
+
+    /// <summary>
     /// Reads the lines of the file.
     /// </summary>
     /// <param name="journalId">The journal.</param>
@@ -174,7 +189,7 @@ internal sealed class ExportJournalHandler(
                 entry.Correspondent,
                 entry.CorrespondentNumber,
                 entry.CorrespondentDate,
-                entry.IsWithheld ? Texts.T("Документ недоступний для перегляду") : entry.Summary ?? entry.Title,
+                SummaryOf(entry),
                 NameOf(entry.Way),
                 entry.Status is { } status ? DocumentNames.Of(status) : null,
                 RegistrarOf(entry),

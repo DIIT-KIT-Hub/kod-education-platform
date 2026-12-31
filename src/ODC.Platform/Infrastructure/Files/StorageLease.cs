@@ -11,6 +11,11 @@ namespace ODC.Platform.Infrastructure.Files;
 /// <param name="reservation">The reservation (none for an upload without files).</param>
 public sealed class StorageLease(DbContext db, Guid? reservation) : IAsyncDisposable
 {
+    /// <summary>
+    /// Gets the reservation, for a holder that saves the rows in another unit of work than this one.
+    /// </summary>
+    public Guid? Reservation => reservation;
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

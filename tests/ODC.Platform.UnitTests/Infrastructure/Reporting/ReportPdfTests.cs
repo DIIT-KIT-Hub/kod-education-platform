@@ -297,4 +297,19 @@ public sealed class ReportPdfTests
         Assert.Equal(2, pdf.Head.Count);
         Assert.Equal("Сформовано 29.12.2026 14:05 за Києвом", pdf.Pages[0].Foot[0]);
     }
+
+    [Fact]
+    public async Task An_amount_longer_than_the_sampled_ones_stays_in_one_line()
+    {
+        using var desk = new ReportDesk();
+        var table = new ReportTable(
+            "Договори",
+            [new ReportColumn("Номер", ReportColumnKind.Code), new ReportColumn("Назва"), new ReportColumn("Сума", ReportColumnKind.Money)],
+            [.. Enumerable.Range(0, 1000).Select(static IReadOnlyList<object?> (i) => [$"{i}", "Договір", i == 333 ? 125_000_000m : i])],
+            []);
+
+        var pdf = new ReportPdfFile(await desk.WriteAsync(table, ReportFormat.Pdf));
+
+        Assert.Contains(pdf.Pages.SelectMany(static p => p.Texts), static t => string.Concat(t.Text.Where(char.IsAsciiDigit)) == "12500000000");
+    }
 }

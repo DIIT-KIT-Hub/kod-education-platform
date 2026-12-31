@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Permissions } from "@/shared/session/session";
 import { captureDownloads } from "@/test/downloads";
-import { exportAs, makeImport, makeOutcome, serveJob } from "@/test/jobs";
+import { exportAs, makeImport, makeOrdered, makeOutcome, orderedText, serveJob } from "@/test/jobs";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi } from "@/test/server";
 import { clearToastsAfterEach, findToast, makeRoleOptions, userWith } from "@/features/admin/testing/helpers";
@@ -168,17 +168,14 @@ describe("UsersImportPage", () => {
         await findToast("Не вдалося завантажити шаблон. Спробуйте ще раз.");
     });
 
-    it("exports every user with toasts for the start and the end", async () => {
-        const saved = captureDownloads();
-        const exports = mockApi("get", "/api/v1/user-exports", () => file("users-20261109-1000.xlsx"));
+    it("orders the export of every user", async () => {
+        const exports = mockApi("post", "/api/v1/user-exports", makeOrdered);
         const page = renderImport();
 
         await exportAs(page.user, "Excel");
 
-        await findToast("Експорт розпочато. Файл завантажиться, щойно буде готовий.");
-        await findToast("Експорт завершено: файл users-20261109-1000.xlsx завантажено.");
-        expect(Object.fromEntries(exports[0]?.query ?? [])).toEqual({ format: "Xlsx" });
-        expect(saved.map(({ name }) => name)).toEqual(["users-20261109-1000.xlsx"]);
+        expect(await screen.findByText(orderedText)).toBeInTheDocument();
+        expect(exports[0]?.body).toMatchObject({ format: "Xlsx", taxNumber: null });
     });
 
     it("hides the export from someone without the export permission", async () => {

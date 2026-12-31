@@ -98,6 +98,17 @@ describe("AnnexesEditor", () => {
         expect(changed.map(({ body }) => (body as FormData).get("revision"))).toEqual(["2", "3"]);
     });
 
+    it("offers neither to take off nor to replace what an incoming document was received with (R9-F02)", async () => {
+        const { user } = show([makeAnnex("a", { isReceived: true }), makeAnnex("b")]);
+
+        expect(await screen.findByRole("button", { name: "Прибрати додаток: Наказ b" })).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Прибрати додаток: Наказ a" })).not.toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: "Змінити додаток: Наказ a" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).queryByText("Замінити файл")).not.toBeInTheDocument();
+        expect(within(dialog).getByText("Файл не змінюється")).toBeInTheDocument();
+    });
+
     it("says that a signed annex becomes a document of its own, and tells the server's refusal", async () => {
         const removed = mockApi("delete", "/api/v1/documents/{id}/annexes/{annexId}", problem(409, "concurrency", "Документ змінився."));
         const { user } = show([makeAnnex("a", { canBeDeleted: false })]);

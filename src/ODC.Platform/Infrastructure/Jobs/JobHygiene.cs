@@ -32,6 +32,16 @@ internal sealed class JobHygiene(OrganizationDbContext db, IFileStorage files, J
         ArgumentNullException.ThrowIfNull(db);
         await ExpireAsync(db.Set<BackgroundJob>().Where(static j => j.State == JobState.AwaitingConfirmation || (j.State == JobState.Succeeded && j.Direction == JobDirection.Export)), cancellationToken);
         await ForgetReportsAsync(db.Set<BackgroundJob>().Where(static j => j.State == JobState.Succeeded && j.Direction == JobDirection.Import), cancellationToken);
+
+        // Why an import failed may quote an address of its file, and the name of a file may be a person's (review R12-F06). A
+        // file that still waits for its deletion keeps an empty name: the row of a file has one.
+        await db.Set<BackgroundJob>()
+            .Where(static j => j.Direction == JobDirection.Import && (j.Error != null || j.SourceName != null))
+            .Where(static j => j.State != JobState.Queued && j.State != JobState.Running)
+            .ExecuteUpdateAsync(
+                static s => s.SetProperty(static j => j.Error, (string?)null)
+                    .SetProperty(static j => j.SourceName, static j => j.SourceStorageKey == null ? null : string.Empty),
+                cancellationToken);
         await db.Set<BackgroundJob>()
             .Where(static j => j.State == JobState.Running && j.ConfirmedAt == null)
             .ExecuteUpdateAsync(

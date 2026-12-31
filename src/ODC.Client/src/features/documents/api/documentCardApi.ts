@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { JobDto, ReportFormat } from "@/shared/api/schema";
@@ -117,6 +118,7 @@ export const filterUnitsQuery = queryOptions({
 export function exportDocuments(filters: DocumentFilters, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/document-exports", {
+            headers: orders,
             body: {
                 format,
                 scope: filters.scope,

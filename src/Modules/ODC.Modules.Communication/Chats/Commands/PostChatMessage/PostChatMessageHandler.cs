@@ -69,14 +69,13 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
         var body = sanitizer.SanitizeMessage(message.Body ?? string.Empty);
         var text = sanitizer.ToText(body);
         var stored = new List<string>();
-        List<Guid> saving = [];
         var committed = false;
         try
         {
             var attachments = await room.SaveAttachmentsAsync(message.Files, stored, cancellationToken);
             if (!attachments.IsSuccess)
             {
-                await room.DeleteFilesAsync(stored, cancellationToken);
+                await room.DeleteUnsavedFilesAsync(stored);
                 return attachments.Error;
             }
 
@@ -86,14 +85,13 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                 var member = await db.ChatMembers.FirstOrDefaultAsync(m => m.ChatId == chatId && m.UserId == me, cancellationToken);
                 if (member is null)
                 {
-                    await room.DeleteFilesAsync(stored, cancellationToken);
+                    await room.DeleteUnsavedFilesAsync(stored);
                     return ChatService.NotFound();
                 }
 
                 var added = new ChatMessage(chatId, chat.NextSequence(timeProvider.GetUtcNow()), me, message.ClientId, body, text, attachments.Value);
                 db.ChatMessages.Add(added);
                 member.MarkRead(added.Sequence);
-                saving = [added.Id];
                 try
                 {
                     // Written into the outbox by this very save (review R4-N04); a failed save takes it away with the
@@ -114,7 +112,7 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
                     db.DiscardChanges();
                     if (await room.FindSentMessageAsync(chatId, me, message.ClientId, cancellationToken) is { } twin)
                     {
-                        await room.DeleteFilesAsync(stored, cancellationToken);
+                        await room.DeleteUnsavedFilesAsync(stored);
                         return twin;
                     }
 
@@ -130,13 +128,13 @@ internal sealed class PostChatMessageHandler(OrganizationDbContext db, IRichText
         }
         catch (DomainException exception) when (!committed)
         {
-            await room.DeleteMessageFilesAsync(saving, stored);
+            await room.DeleteUnsavedFilesAsync(stored);
             return Error.Validation(exception.Message);
         }
         catch when (!committed)
         {
             // Only files of messages that were not saved go; after the commit the messages keep them.
-            await room.DeleteMessageFilesAsync(saving, stored);
+            await room.DeleteUnsavedFilesAsync(stored);
             throw;
         }
     }

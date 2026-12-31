@@ -50,6 +50,11 @@ internal static class WorkbookReader
     private const int MaxDepth = 32;
 
     /// <summary>
+    /// The most elements of one text: a cell formatted letter by letter has some thousands, and the library keeps them all at once.
+    /// </summary>
+    private const int MaxPartsOfText = 10_000;
+
+    /// <summary>
     /// The namespace of a sheet's elements.
     /// </summary>
     private const string SheetNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -139,6 +144,8 @@ internal static class WorkbookReader
         using var stream = part.GetStream(FileMode.Open, FileAccess.Read);
         using var reader = XmlReader.Create(stream, settings);
         var elements = 0;
+        var text = -1;
+        var parts = 0;
         while (reader.Read())
         {
             budget.Tick();
@@ -147,7 +154,24 @@ internal static class WorkbookReader
                 throw Unreadable();
             }
 
-            if (reader.NodeType == XmlNodeType.Element && ++elements > maxElements)
+            if (reader.NodeType != XmlNodeType.Element)
+            {
+                continue;
+            }
+
+            if (++elements > maxElements)
+            {
+                throw TooLarge();
+            }
+
+            // The library reads a whole text with its formatted runs into memory: a file of 262 KB took more than a gigabyte
+            // (review R13-F04).
+            if (text < 0 || reader.Depth <= text)
+            {
+                text = reader.LocalName is "si" or "is" ? reader.Depth : -1;
+                parts = 0;
+            }
+            else if (++parts > MaxPartsOfText)
             {
                 throw TooLarge();
             }

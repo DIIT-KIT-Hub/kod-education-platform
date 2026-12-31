@@ -60,4 +60,14 @@ describe("useKeyIdleLimit", () => {
 
         expect(release).not.toHaveBeenCalled();
     });
+
+    it("counts turning the wheel over the document as a movement (R3-F03)", () => {
+        renderPage(<Holder waits />);
+        for (let i = 0; i < 12; i++) {
+            fireEvent.wheel(document.body);
+            pass(30_000);
+        }
+
+        expect(release).not.toHaveBeenCalled();
+    });
 });

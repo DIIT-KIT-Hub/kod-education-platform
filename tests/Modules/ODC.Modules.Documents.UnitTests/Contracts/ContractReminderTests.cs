@@ -177,6 +177,21 @@ public sealed class ContractReminderTests(PostgresDatabase database) : ContractT
         Assert.Empty(await ToldAsync(World.SignerA, id));
     }
 
+    [Fact]
+    public async Task Every_reminder_of_the_last_day_to_refuse_is_a_notification_of_its_own()
+    {
+        // Only a new notification goes out by e-mail: one that repeats an unread one stays in the cabinet.
+        var id = await ContractAsync(Prolonged());
+        var day = new DateOnly(2026, 10, 31);
+        At(2026, 10, 24);
+        await DeliverAsync(new ContractReminderDue(id, day, ContractReminder.NoticeDeadline));
+        At(2026, 10, 31);
+        await DeliverAsync(new ContractReminderDue(id, day, ContractReminder.NoticeDeadline));
+
+        await using var db = World.OpenContext();
+        Assert.Equal(2, await db.Set<Notification>().CountAsync(n => n.UserId == World.AuthorA.Id && n.EntityId == id && n.Kind == NotificationKind.ContractNoticeDeadline, Token));
+    }
+
     /// <summary>
     /// Terms that prolong themselves by a year on the last of November; the last day to refuse is the last of October.
     /// </summary>

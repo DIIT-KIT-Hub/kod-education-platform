@@ -30,10 +30,13 @@ export function useKeyIdleLimit(waits: boolean, release: () => void): void {
         };
         window.addEventListener("pointerdown", again, true);
         window.addEventListener("keydown", again, true);
+        // A long document is read by the wheel alone (review R3-F03).
+        window.addEventListener("wheel", again, { capture: true, passive: true });
         return () => {
             clearTimeout(timer);
             window.removeEventListener("pointerdown", again, true);
             window.removeEventListener("keydown", again, true);
+            window.removeEventListener("wheel", again, true);
         };
     }, [waits]);
 }

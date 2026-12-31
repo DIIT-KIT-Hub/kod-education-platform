@@ -620,7 +620,9 @@ internal sealed partial class DocumentSignatureVerifier
 
         // The chain of a certificate that was not in force is still asked for, at a moment it was: the issuer tells more.
         var at = judgedAt < validFrom ? validFrom : judgedAt;
-        at = at > validTo ? validTo : at;
+
+        // A second before the end: OpenSSL counts the last second as past, and the issuer would be unknown (review R7-F01).
+        at = at >= validTo ? validTo.AddSeconds(-1) : at;
         var status = ImportReason.None;
         if (await CheckValueAsync(found, evidence, at, cancellationToken) is { } refusal)
         {

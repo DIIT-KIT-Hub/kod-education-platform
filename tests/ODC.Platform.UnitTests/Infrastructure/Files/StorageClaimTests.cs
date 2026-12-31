@@ -1,4 +1,6 @@
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Platform.Infrastructure.Files;
@@ -138,6 +140,25 @@ public sealed class StorageClaimTests : IClassFixture<PostgresDatabase>, IDispos
         await claim.EnsureFreeAsync(ownIsAllowed: false, take: false, Token);
 
         Assert.Null(await folder.FindAsync(StorageClaim.MarkerObject, Token));
+    }
+
+    [Fact]
+    public async Task A_copy_of_the_machine_is_not_the_cabinet_it_was_copied_from()
+    {
+        // Review R5-F01: a snapshot of the machine has the same identifier of the server and the same name of the master.
+        _clock.SetUtcNow(DateTimeOffset.UtcNow.AddMinutes(10));
+        Assert.True(await Cabinet("odc").RenewAsync(Token));
+        var mark = JsonNode.Parse(_storage.Objects.Single(static o => o.Key.EndsWith(StorageClaim.MarkerObject, StringComparison.Ordinal)).Value)!.AsObject();
+        var started = mark.Single(static p => p.Key.Equals("serverStartedAt", StringComparison.OrdinalIgnoreCase)).Key;
+        mark[started] = mark[started]!.GetValue<DateTimeOffset>().AddDays(-30);
+        await _objects.WriteAsync(StorageClaim.MarkerObject, replace: true, async (target, token) => await target.WriteAsync(JsonSerializer.SerializeToUtf8Bytes(mark), token), Token);
+
+        Assert.False(await Cabinet("odc").RenewAsync(Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Cabinet("odc").EnsureFreeAsync(ownIsAllowed: true, take: false, Token));
+
+        // Nobody renews it any more: the copy is alone.
+        _clock.Advance(StorageClaim.Lifetime);
+        Assert.True(await Cabinet("odc").RenewAsync(Token));
     }
 
     /// <summary>

@@ -21,12 +21,14 @@ internal static class ReportPdf
     /// </summary>
     /// <param name="output">Where the file goes; it stays open.</param>
     /// <param name="table">The register.</param>
+    /// <param name="choice">The columns it shows (<see cref="Choose"/>).</param>
     /// <param name="origin">Where the file comes from.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    public static void Write(Stream output, ReportTable table, ReportOrigin origin, CancellationToken cancellationToken)
+    public static void Write(Stream output, ReportTable table, ReportColumnChoice choice, ReportOrigin origin, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var (grid, left) = Choose(table);
+        ArgumentNullException.ThrowIfNull(choice);
+        var grid = choice.Of(table);
         var blocks = new List<ReportBlock>();
         if (table.Facts.Count > 0)
         {
@@ -34,13 +36,13 @@ internal static class ReportPdf
         }
 
         blocks.Add(grid);
-        var note = string.Join('\n', new[] { table.Note, left }.Where(static text => !string.IsNullOrWhiteSpace(text)));
+        var note = string.Join('\n', new[] { table.Note, choice.Left }.Where(static text => !string.IsNullOrWhiteSpace(text)));
         if (note.Length > 0)
         {
             blocks.Add(new ReportText(note, IsMuted: true));
         }
 
-        Write(output, new ReportPaper(table.Title, null, blocks), HouseStyle.RegisterSize, origin, cancellationToken);
+        Write(output, new ReportPaper(table.Title, null, blocks), HouseStyle.RegisterSize, choice.Widths, origin, cancellationToken);
     }
 
     /// <summary>
@@ -51,21 +53,25 @@ internal static class ReportPdf
     /// <param name="origin">Where the file comes from.</param>
     /// <param name="cancellationToken">Stops the work.</param>
     public static void Write(Stream output, ReportPaper paper, ReportOrigin origin, CancellationToken cancellationToken)
-        => Write(output, paper, HouseStyle.GridSize, origin, cancellationToken);
+        => Write(output, paper, HouseStyle.GridSize, known: null, origin, cancellationToken);
 
     /// <summary>
-    /// Leaves out the details a page has no room for, the last ones first: a table of every column would break its words.
+    /// Leaves out the details a page has no room for, the last ones first: a table of every column would break its words. Chosen
+    /// once for a whole register, so the files it is divided into show the same columns (review R13-F02).
     /// </summary>
-    /// <param name="table">The register.</param>
-    /// <returns>What the page shows, and the sentence that names the columns left out, if there are any.</returns>
-    private static (ReportGrid Grid, string? Left) Choose(ReportTable table)
+    /// <param name="table">The register with all its rows.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>What the pages show.</returns>
+    public static ReportColumnChoice Choose(ReportTable table, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(table);
+
         // Fonts of its own: the file holds only the characters it shows.
         var breaker = new LineBreaker(new PdfFontUse(PdfFonts.Embedded.Regular, showsMissing: true), new PdfFontUse(PdfFonts.Embedded.Bold, showsMissing: true));
         var shown = Enumerable.Range(0, table.Columns.Count).ToList();
         var left = new List<string>();
-        var grid = new ReportGrid(table.Columns, table.Rows);
-        while (!new ReportColumnWidths(grid.Columns, grid.Rows, breaker, HouseStyle.RegisterSize).FitsPage)
+        var widths = new ReportColumnWidths(table.Columns, table.Rows, breaker, HouseStyle.RegisterSize, cancellationToken);
+        while (!widths.FitsPage)
         {
             var last = shown.FindLastIndex(index => table.Columns[index].IsDetail);
             if (last < 0)
@@ -75,10 +81,10 @@ internal static class ReportPdf
 
             left.Insert(0, table.Columns[shown[last]].Title);
             shown.RemoveAt(last);
-            grid = new ReportGrid(shown.ConvertAll(index => table.Columns[index]), new ShownRows(table.Rows, [.. shown]));
+            widths = widths.Without(last);
         }
 
-        return (grid, left.Count == 0 ? null : Texts.T("На аркуш не вмістилися стовпці: {0}. Вони є у файлах Excel і CSV.", string.Join(", ", left)));
+        return new ReportColumnChoice(shown, widths, left.Count == 0 ? null : Texts.T("На аркуш не вмістилися стовпці: {0}. Вони є у файлах Excel і CSV.", string.Join(", ", left)));
     }
 
     /// <summary>
@@ -87,9 +93,10 @@ internal static class ReportPdf
     /// <param name="output">Where the file goes.</param>
     /// <param name="paper">Its parts.</param>
     /// <param name="gridSize">The size of the text of its tables.</param>
+    /// <param name="known">The widths of the columns of its table, when they were measured already.</param>
     /// <param name="origin">Where it comes from.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private static void Write(Stream output, ReportPaper paper, double gridSize, ReportOrigin origin, CancellationToken cancellationToken)
+    private static void Write(Stream output, ReportPaper paper, double gridSize, ReportColumnWidths? known, ReportOrigin origin, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(paper);
@@ -102,7 +109,7 @@ internal static class ReportPdf
         var widths = new Dictionary<ReportGrid, ReportColumnWidths>(ReferenceEqualityComparer.Instance);
         foreach (var grid in grids)
         {
-            widths[grid] = new ReportColumnWidths(grid.Columns, grid.Rows, breaker, gridSize);
+            widths[grid] = known ?? new ReportColumnWidths(grid.Columns, grid.Rows, breaker, gridSize, cancellationToken);
         }
 
         var isTagged = grids.Sum(static grid => (long)grid.Rows.Count * grid.Columns.Count) <= ReportStructure.MaxCells;

@@ -75,8 +75,16 @@ internal sealed partial class WebhookSender(
             var ids = claimed.Select(static d => d.SubscriptionId).Distinct().ToList();
             var subscriptions = await db.WebhookSubscriptions.AsNoTracking().Where(s => ids.Contains(s.Id)).ToDictionaryAsync(static s => s.Id, cancellationToken);
             var outcomes = new WebhookOutcome?[claimed.Count];
-            await Parallel.ForAsync(0, claimed.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken }, async (i, ct) =>
-                outcomes[i] = subscriptions.TryGetValue(claimed[i].SubscriptionId, out var subscription) ? await SendAsync(subscription, claimed[i], ct) : null);
+            try
+            {
+                await Parallel.ForAsync(0, claimed.Count, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken }, async (i, ct) =>
+                    outcomes[i] = subscriptions.TryGetValue(claimed[i].SubscriptionId, out var subscription) ? await SendAsync(subscription, claimed[i], ct) : null);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // The server stops: what the receivers answered already is written down below, or they would get it twice
+                // (review R9-F06).
+            }
 
             for (var i = 0; i < claimed.Count; i++)
             {
@@ -86,6 +94,8 @@ internal sealed partial class WebhookSender(
                     await RecordAsync(db, audit, claimed[i].Id, outcome, CancellationToken.None);
                 }
             }
+
+            cancellationToken.ThrowIfCancellationRequested();
         }
 
         var next = await db.WebhookDeliveries

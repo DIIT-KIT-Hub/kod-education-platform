@@ -582,30 +582,12 @@ internal sealed class ChatService(
     public Task DeleteFilesAsync(IEnumerable<string> keys, CancellationToken cancellationToken) => attachmentStore.DeleteAsync(keys, cancellationToken);
 
     /// <summary>
-    /// Deletes the files stored for messages after a failure, but only when the messages were not saved: a failure after
-    /// the commit (an interceptor, loading the answer, a cancelled request) leaves messages that need their files. When
-    /// the check itself fails the files stay — a stray file is unreachable, a message without its file is broken.
+    /// Deletes the files stored for a message that was not saved; those a saved message names after all stay (a failure after the
+    /// commit: a lost answer, an interceptor, loading the answer, a cancelled request).
     /// </summary>
-    /// <param name="messageIds">The messages the files belong to (none: nothing was being saved yet).</param>
     /// <param name="keys">The storage keys.</param>
     /// <returns>A task that completes when the files are dealt with.</returns>
-    public async Task DeleteMessageFilesAsync(IReadOnlyCollection<Guid> messageIds, IEnumerable<string> keys)
-    {
-        ArgumentNullException.ThrowIfNull(messageIds);
-        try
-        {
-            if (messageIds.Count > 0 && await db.ChatMessages.AsNoTracking().AnyAsync(m => messageIds.Contains(m.Id), CancellationToken.None))
-            {
-                return;
-            }
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            return;
-        }
-
-        await DeleteFilesAsync(keys, CancellationToken.None);
-    }
+    public Task DeleteUnsavedFilesAsync(IReadOnlyCollection<string> keys) => attachmentStore.DeleteUnnamedAsync(new ChatFileReferences(), db, keys);
 
     /// <summary>
     /// A change of a chat for its system note.

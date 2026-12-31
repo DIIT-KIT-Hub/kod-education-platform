@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { unwrap } from "@/shared/api/problem";
@@ -221,6 +222,7 @@ function userFilterBody(filters: UserFilters | undefined) {
 export function exportUsers(filters: UserFilters | undefined, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/user-exports", {
+            headers: orders,
             body: { ...userFilterBody(filters), taxNumber: filters?.taxNumber ?? null, format },
         }),
     );

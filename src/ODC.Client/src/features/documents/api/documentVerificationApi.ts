@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
@@ -84,7 +85,7 @@ export const documentVerificationApi = {
  * @returns The job that makes the file.
  */
 export function orderSignatureSheet(id: string): Promise<JobDto> {
-    return unwrap(api.POST("/api/v1/documents/{id}/sheet.pdf", { params: { path: { id } } }));
+    return unwrap(api.POST("/api/v1/documents/{id}/sheet.pdf", { headers: orders, params: { path: { id } } }));
 }
 
 /**
@@ -93,5 +94,5 @@ export function orderSignatureSheet(id: string): Promise<JobDto> {
  * @returns The job that makes the file.
  */
 export function orderVerificationProtocol(id: string): Promise<JobDto> {
-    return unwrap(api.POST("/api/v1/documents/{id}/protocol.pdf", { params: { path: { id } } }));
+    return unwrap(api.POST("/api/v1/documents/{id}/protocol.pdf", { headers: orders, params: { path: { id } } }));
 }

@@ -37,12 +37,14 @@ public sealed partial class Mailbox(string folder)
     /// Whether an e-mail to an address is waiting in the folder (not handed out yet).
     /// </summary>
     /// <param name="address">The recipient.</param>
+    /// <param name="subject">What its subject begins with; any by default.</param>
     /// <returns>Whether there is one.</returns>
-    public bool HasMailTo(string address)
+    public bool HasMailTo(string address, string subject = "")
         => Directory.Exists(folder)
             && Directory.EnumerateFiles(folder, "*.eml")
                 .Where(path => !_taken.ContainsKey(path))
-                .Any(path => TryLoadAsync(path).GetAwaiter().GetResult()?.To.Mailboxes.Any(m => string.Equals(m.Address, address, StringComparison.OrdinalIgnoreCase)) == true);
+                .Select(static path => TryLoadAsync(path).GetAwaiter().GetResult())
+                .Any(message => message?.Subject?.StartsWith(subject, StringComparison.Ordinal) != false && message?.To.Mailboxes.Any(m => string.Equals(m.Address, address, StringComparison.OrdinalIgnoreCase)) == true);
 
     /// <summary>
     /// Waits for the next e-mail to an address and takes the six-digit code out of its text.

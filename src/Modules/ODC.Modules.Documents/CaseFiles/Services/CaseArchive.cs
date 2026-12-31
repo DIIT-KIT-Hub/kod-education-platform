@@ -129,8 +129,8 @@ internal sealed class CaseArchive(
     /// <param name="caseFileId">The case, whose documents the user sees all.</param>
     /// <param name="output">Where to write.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>A task that completes when the package is whole.</returns>
-    public async Task WriteAsync(Guid caseFileId, Stream output, CancellationToken cancellationToken)
+    /// <returns>Nothing once the package is whole, or why there is none: a server busy with other files.</returns>
+    public async Task<Error?> WriteAsync(Guid caseFileId, Stream output, CancellationToken cancellationToken)
     {
         var caseFile = await db.CaseFiles.AsNoTracking().Include(static c => c.OrganizationUnit).SingleAsync(c => c.Id == caseFileId, cancellationToken);
         var ids = await InOrder(db.Documents.AsNoTracking().Where(d => d.CaseFileId == caseFileId)).Select(static d => d.Id).ToListAsync(cancellationToken);
@@ -154,7 +154,13 @@ internal sealed class CaseArchive(
             caseFile.ScheduleReference,
             caseFile.ClosedAt,
             caseFile.RetainUntil);
-        await WriteTextAsync(zip, entries, "inventory.csv", await WriteInventoryAsync(documents, cancellationToken), cancellationToken);
+        var inventory = await WriteInventoryAsync(documents, cancellationToken);
+        if (!inventory.IsSuccess)
+        {
+            return inventory.Error;
+        }
+
+        await WriteTextAsync(zip, entries, "inventory.csv", inventory.Value, cancellationToken);
         await WriteTextAsync(zip, entries, "inventory.json", JsonSerializer.SerializeToUtf8Bytes(new ArchiveInventoryDto(described, documents), Json), cancellationToken);
 
         var evidence = await db.CaseEvidence.AsNoTracking().FirstOrDefaultAsync(e => e.CaseFileId == caseFileId, cancellationToken);
@@ -169,6 +175,7 @@ internal sealed class CaseArchive(
         var manifest = new ArchiveManifestDto(FormatVersion, time.GetUtcNow(), described, documents.Count, [.. entries]);
         await WriteTextAsync(zip, entries, "manifest.json", JsonSerializer.SerializeToUtf8Bytes(manifest, Json), cancellationToken);
         await zip.DisposeAsync();
+        return null;
     }
 
     /// <summary>
@@ -231,9 +238,8 @@ internal sealed class CaseArchive(
     /// </summary>
     /// <param name="documents">The documents.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The CSV file.</returns>
-    /// <exception cref="InvalidOperationException">The table was not written: the package must not become whole without it.</exception>
-    private async Task<byte[]> WriteInventoryAsync(List<ArchiveDocumentDto> documents, CancellationToken cancellationToken)
+    /// <returns>The CSV file, or the refusal: the package must not become whole without it.</returns>
+    private async Task<Result<byte[]>> WriteInventoryAsync(List<ArchiveDocumentDto> documents, CancellationToken cancellationToken)
     {
         ReportColumn[] columns =
         [
@@ -264,7 +270,7 @@ internal sealed class CaseArchive(
         var written = await reports.WriteAsync(new ReportTable(Texts.T("Внутрішній опис"), columns, rows, []), ReportFormat.Csv, "inventory", cancellationToken);
         if (!written.IsSuccess)
         {
-            throw new InvalidOperationException("The inventory of the case could not be written.");
+            return written.Error;
         }
 
         await using var content = written.Value.Content;

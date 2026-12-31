@@ -66,6 +66,45 @@ internal static class ReportCells
     }
 
     /// <summary>
+    /// The widest value of every column whose values stay in one line — a number, an amount, a day, a moment, a code —, of all
+    /// the rows: the largest amount is the rare one, and broken in two lines, or shown as <c>####</c>, it is read as another
+    /// one (review R13-F01). The texts wrap, so a sample tells enough of them.
+    /// </summary>
+    /// <param name="columns">The columns.</param>
+    /// <param name="rows">The rows.</param>
+    /// <param name="width">How wide a line of a value is.</param>
+    /// <param name="cancellationToken">Stops the work.</param>
+    /// <returns>The value of each column, empty for a column of texts.</returns>
+    public static IReadOnlyList<string> Widest(IReadOnlyList<ReportColumn> columns, IReadOnlyList<IReadOnlyList<object?>> rows, Func<string, double> width, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(columns);
+        ArgumentNullException.ThrowIfNull(rows);
+        ArgumentNullException.ThrowIfNull(width);
+        var measured = Enumerable.Range(0, columns.Count).Where(i => columns[i].Kind != ReportColumnKind.Text).ToList();
+        var widest = columns.Select(static _ => (Text: string.Empty, Width: 0d)).ToArray();
+        for (var i = 0; i < rows.Count && measured.Count > 0; i++)
+        {
+            if (i % 500 == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            var row = rows[i];
+            foreach (var column in measured)
+            {
+                var text = Text(At(row, column));
+                var length = text.Split('\n').Max(width);
+                if (length > widest[column].Width)
+                {
+                    widest[column] = (text, length);
+                }
+            }
+        }
+
+        return [.. widest.Select(static w => w.Text)];
+    }
+
+    /// <summary>
     /// A text without the characters XML cannot hold (control characters, halves of surrogate pairs), cut to the longest text
     /// of a cell.
     /// </summary>

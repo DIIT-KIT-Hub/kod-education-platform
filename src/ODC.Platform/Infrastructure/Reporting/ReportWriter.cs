@@ -45,14 +45,19 @@ internal sealed partial class ReportWriter(
     public ReportRows NewRows() => new(spools.New);
 
     /// <inheritdoc />
-    public async Task<DownloadableFile> PackAsync(string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken)
+    public async Task<Result<DownloadableFile>> PackAsync(string fileName, Func<Stream, CancellationToken, Task<Error?>> write, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(fileName);
         ArgumentNullException.ThrowIfNull(write);
         var content = new ReportContent(spools.New);
         try
         {
-            await write(content, cancellationToken);
+            if (await write(content, cancellationToken) is { } refused)
+            {
+                await content.DisposeAsync();
+                return refused;
+            }
+
             content.Complete();
         }
         catch
@@ -84,11 +89,14 @@ internal sealed partial class ReportWriter(
         };
         var parts = RowRange.Divide(table.Rows, divided.RowsOf(format));
         return parts.Count == 1
-            ? MakeAsync(format, $"{file}.{extension}", mediaType, table.Rows.Count, output => Write(output, table, format, origin, cancellationToken), cancellationToken)
+            ? MakeAsync(format, $"{file}.{extension}", mediaType, table.Rows.Count, output => Write(output, table, format, Choose(), origin, cancellationToken), cancellationToken)
             : MakeAsync(format, $"{file}.zip", "application/zip", table.Rows.Count, WriteArchive, cancellationToken);
+
+        ReportColumnChoice? Choose() => format == ReportFormat.Pdf ? ReportPdf.Choose(table, cancellationToken) : null;
 
         void WriteArchive(Stream output)
         {
+            var choice = Choose();
             using var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
             for (var i = 0; i < parts.Count; i++)
             {
@@ -97,7 +105,7 @@ internal sealed partial class ReportWriter(
                 entry.LastWriteTime = TimeZoneInfo.ConvertTime(origin.Moment, KyivTime.Zone);
                 using var content = entry.Open();
                 var part = table with { Title = Texts.T("{0}, частина {1} з {2}", table.Title, i + 1, parts.Count), Rows = parts[i] };
-                Write(content, part, format, origin, cancellationToken);
+                Write(content, part, format, choice, origin, cancellationToken);
             }
         }
     }
@@ -124,9 +132,10 @@ internal sealed partial class ReportWriter(
     /// <param name="output">Where it goes.</param>
     /// <param name="table">The list, or its part.</param>
     /// <param name="format">The format.</param>
+    /// <param name="choice">The columns of a PDF.</param>
     /// <param name="origin">Where the file comes from.</param>
     /// <param name="cancellationToken">Stops the work.</param>
-    private void Write(Stream output, ReportTable table, ReportFormat format, ReportOrigin origin, CancellationToken cancellationToken)
+    private void Write(Stream output, ReportTable table, ReportFormat format, ReportColumnChoice? choice, ReportOrigin origin, CancellationToken cancellationToken)
     {
         switch (format)
         {
@@ -137,7 +146,7 @@ internal sealed partial class ReportWriter(
                 ReportCsv.Write(output, table, cancellationToken);
                 break;
             default:
-                ReportPdf.Write(output, table, origin, cancellationToken);
+                ReportPdf.Write(output, table, choice ?? ReportPdf.Choose(table, cancellationToken), origin, cancellationToken);
                 break;
         }
     }

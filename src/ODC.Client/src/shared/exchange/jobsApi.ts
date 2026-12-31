@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { apiUrl } from "@/shared/api/organization";
@@ -109,7 +110,9 @@ export function rememberJob(queryClient: QueryClient, job: JobDto): void {
  */
 export const jobsApi = {
     startImport: (kind: ImportKind, file: File): Promise<JobDto> =>
-        unwrap(api.POST("/api/v1/imports/{kind}", { params: { path: { kind } }, body: { file }, bodySerializer: toFormData })),
+        unwrap(
+            api.POST("/api/v1/imports/{kind}", { headers: orders, params: { path: { kind } }, body: { file }, bodySerializer: toFormData }),
+        ),
     confirm: (id: string): Promise<JobDto> => unwrap(api.POST("/api/v1/jobs/{id}/confirmation", { params: { path: { id } } })),
     cancel: (id: string) => unwrap(api.DELETE("/api/v1/jobs/{id}", { params: { path: { id } } })),
     markSeen: (ids: readonly string[]) => unwrap(api.POST("/api/v1/jobs/seen", { body: { ids: [...ids] } })),

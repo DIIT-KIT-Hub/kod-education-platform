@@ -133,7 +133,7 @@ function ExportStage({ job }: ExportStageProps) {
     if (isUnderWay(job)) {
         return (
             <Card title={t`Файл готується`}>
-                <p>{t`Сторінку можна закрити: готовий файл чекатиме тут, а кабінет надішле Вам сповіщення.`}</p>
+                <p>{t`Сторінку можна закрити: готовий файл чекатиме тут. Про довгу підготовку кабінет надішле сповіщення.`}</p>
                 <Progress />
                 <div className={layout.cluster}>
                     <CancelButton job={job} running={actions.running} onCancel={() => void actions.cancel()} />
@@ -212,7 +212,7 @@ function ImportStage({ job, onAnotherFile }: ImportStageProps) {
             <Card title={applying ? t`Кабінет зберігає записи` : t`Кабінет перевіряє файл`}>
                 <p>
                     {applying
-                        ? t`Сторінку можна закрити: результат чекатиме у «Файли та імпорт», а кабінет надішле Вам сповіщення.`
+                        ? t`Сторінку можна закрити: результат чекатиме у «Файли та імпорт». Про довге збереження кабінет надішле сповіщення.`
                         : t`Дані ще не змінюються. Сторінку можна закрити: звіт чекатиме у «Файли та імпорт».`}
                 </p>
                 <Progress />
@@ -275,6 +275,19 @@ function ImportStage({ job, onAnotherFile }: ImportStageProps) {
                     )}
                     {count === 0 && <AnotherFile job={job} primary onAnotherFile={onAnotherFile} />}
                     <CancelButton job={job} running={actions.running} onCancel={() => void actions.cancel()} />
+                </div>
+            </Card>
+        );
+    }
+
+    if (job.state === "Succeeded") {
+        // The report goes after three days, what it told of stays.
+        return (
+            <Card title={t`Імпорт виконано`}>
+                <p>{t`Дані збережено. Звіт уже видалено.`}</p>
+                <div className={layout.cluster}>
+                    <SubjectLink job={job} primary />
+                    <AnotherFile job={job} onAnotherFile={onAnotherFile} />
                 </div>
             </Card>
         );
@@ -358,15 +371,21 @@ function ImportDone({ job, report, onAnotherFile }: ImportDoneProps) {
     const { t } = useLingui();
     const created = formatNumber(report.created);
     const updated = formatNumber(report.updated);
+    const notes = report.notes ?? [];
     return (
         <Card title={t`Імпорт виконано`}>
             <Alert tone="outline" icon={CircleCheck}>
                 {t`Створено: ${created}, оновлено: ${updated}.`}
             </Alert>
             <ImportReport report={report} />
-            {job.kind === "people.users" && report.created > 0 && (
+            {job.kind === "people.users" && (report.created > 0 || notes.length > 0) && (
                 <Alert tone="outline" icon={MailCheck}>
-                    {t`Нові користувачі активують облікові записи самі, паролі ніхто не передає. Кабінет надсилає їм запрошення листом. Якщо надсилання листів не налаштовано, повідомте їх про активацію самі: вона починається на сторінці входу.`}
+                    {notes.map((note) => (
+                        <p key={note}>{note}</p>
+                    ))}
+                    {report.created > 0 && (
+                        <p>{t`Нові користувачі активують облікові записи самі, паролі ніхто не передає. Активація починається на сторінці входу.`}</p>
+                    )}
                 </Alert>
             )}
             <div className={layout.cluster}>

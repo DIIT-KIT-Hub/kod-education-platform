@@ -481,6 +481,41 @@ public sealed class JobDeskTests(PostgresDatabase database) : IClassFixture<Post
         Assert.Empty(await world.ReadAsync(ReadActionsAsync));
     }
 
+    [Fact]
+    public async Task The_same_order_while_the_first_one_waits_is_the_first_one()
+    {
+        // Review R12-F08: a second click, or a request sent again with another key, prepared the file twice.
+        using var world = new JobWorld(database);
+        var first = await world.OrderExportAsync(world.People.HrA, "Коваль");
+
+        Assert.Equal(first, await world.OrderExportAsync(world.People.HrA, "Коваль"));
+        Assert.NotEqual(first, await world.OrderExportAsync(world.People.HrA, "Мельник"));
+        Assert.NotEqual(first, await world.OrderExportAsync(world.People.Admin, "Коваль"));
+        while (await world.ReadAsync(static db => db.Set<BackgroundJob>().AnyAsync(static j => j.State == JobState.Queued, Token)))
+        {
+            await world.RunNextAsync(JobLane.Exports);
+        }
+
+        // Once it is made the data may be others.
+        Assert.NotEqual(first, await world.OrderExportAsync(world.People.HrA, "Коваль"));
+    }
+
+    [Fact]
+    public async Task A_key_used_for_another_request_is_refused()
+    {
+        // Review R12-F08: the person got the file of the former filter for the new one.
+        using var world = new JobWorld(database);
+        var key = Guid.NewGuid();
+        var importKey = Guid.NewGuid();
+        Assert.True((await world.TryOrderExportAsync(world.People.HrA, "Коваль", key)).IsSuccess);
+        Assert.True((await world.TryOrderImportAsync(world.People.HrA, requestKey: importKey)).IsSuccess);
+
+        Assert.Equal(JobOrders.RequestKeyCode, (await world.TryOrderExportAsync(world.People.HrA, "Мельник", key)).Error?.Code);
+        Assert.Equal(JobOrders.RequestKeyCode, (await world.TryOrderImportAsync(world.People.HrA, requestKey: importKey, content: "email\nother@example.com\n")).Error?.Code);
+        Assert.Equal(2, await world.CountJobsAsync());
+        Assert.Single(world.StoredFiles());
+    }
+
     /// <summary>
     /// Reads the audit entries of the exchange.
     /// </summary>

@@ -1,4 +1,5 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
@@ -196,6 +197,7 @@ export const acquaintanceApi = {
     orderSheet: (id: string, roundId: string, { unitId, state }: SheetFilters): Promise<JobDto> =>
         unwrap(
             api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/sheet.pdf", {
+                headers: orders,
                 params: { path: { id, roundId }, query: { unitId: unitId ?? undefined, state: state ?? undefined } },
             }),
         ),
@@ -203,6 +205,7 @@ export const acquaintanceApi = {
     exportSheet: (id: string, roundId: string, filters: SheetFilters, format: ReportFormat): Promise<JobDto> =>
         unwrap(
             api.POST("/api/v1/documents/{id}/acquaintance/rounds/{roundId}/exports", {
+                headers: orders,
                 params: { path: { id, roundId } },
                 body: { format, ...filters },
             }),

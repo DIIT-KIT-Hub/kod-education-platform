@@ -100,5 +100,6 @@
   "Стерти дані заявника не можна: на документ цього звернення або на його справу діє правова заборона знищення.": "The applicant's data cannot be erased: a legal hold on destruction covers a document of this appeal or its case.",
   "Реєстрація звернень громадян і запитів на інформацію, призначення виконавців, продовження строків, закриття, теми, неробочі дні та вилучення персональних даних.": "Registering citizens' appeals and information requests, assigning executors, extending deadlines, closing, topics, non-working days and erasing personal data.",
   "Перегляд звернень громадян": "View citizens' appeals",
-  "Перегляд звернень громадян і звіту про них у підрозділі, де діє посада, та вкладених підрозділах. Дані заявника видно лише за зверненнями, на які відповідає цей підрозділ.": "Viewing citizens' appeals and their report in the unit of the position and the units under it. The applicant's data is shown only for the appeals this unit answers."
+  "Перегляд звернень громадян і звіту про них у підрозділі, де діє посада, та вкладених підрозділах. Дані заявника видно лише за зверненнями, на які відповідає цей підрозділ.": "Viewing citizens' appeals and their report in the unit of the position and the units under it. The applicant's data is shown only for the appeals this unit answers.",
+  "Документ-відповідь анульовано, тому закрити звернення ним не можна. Поверніть звернення до роботи й дайте іншу відповідь.": "The document with the answer was annulled, so the appeal cannot be closed with it. Return the appeal to work and give another answer."
 }

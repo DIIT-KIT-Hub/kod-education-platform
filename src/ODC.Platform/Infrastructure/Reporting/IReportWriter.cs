@@ -41,8 +41,8 @@ public interface IReportWriter
     /// nothing to them.
     /// </summary>
     /// <param name="fileName">The name of the archive with its extension.</param>
-    /// <param name="write">Writes it from its beginning to its end.</param>
+    /// <param name="write">Writes it from its beginning to its end, or says why there is none.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The archive.</returns>
-    Task<DownloadableFile> PackAsync(string fileName, Func<Stream, CancellationToken, Task> write, CancellationToken cancellationToken);
+    /// <returns>The archive, or the refusal.</returns>
+    Task<Result<DownloadableFile>> PackAsync(string fileName, Func<Stream, CancellationToken, Task<Error?>> write, CancellationToken cancellationToken);
 }

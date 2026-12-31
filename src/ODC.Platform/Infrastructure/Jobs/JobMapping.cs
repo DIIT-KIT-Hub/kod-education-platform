@@ -24,7 +24,7 @@ internal static class JobMapping
             job.Kind,
             job.State,
             job.Format,
-            job.Direction == JobDirection.Export ? job.ResultName : job.SourceName,
+            job.Direction == JobDirection.Export ? job.ResultName : NullIfEmpty(job.SourceName),
             job.Direction == JobDirection.Export ? job.ResultSize : job.SourceSize,
             CanDownload: job is { State: JobState.Succeeded, ResultStorageKey: not null } && isThere,
             CanCancel: job is { IsUnfinished: true, IsApplying: false, CancelRequestedAt: null },
@@ -48,4 +48,11 @@ internal static class JobMapping
         var digits = jobId.ToString("N", CultureInfo.InvariantCulture)[^8..].ToUpperInvariant();
         return $"{digits[..4]}-{digits[4..]}";
     }
+
+    /// <summary>
+    /// The name of a file, or <see langword="null"/> for one that was forgotten.
+    /// </summary>
+    /// <param name="name">The kept name.</param>
+    /// <returns>The name.</returns>
+    private static string? NullIfEmpty(string? name) => string.IsNullOrEmpty(name) ? null : name;
 }

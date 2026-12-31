@@ -28,6 +28,11 @@ internal static partial class TemplateFiller
     private const int ExcerptLength = 40;
 
     /// <summary>
+    /// What stands in an instruction for the field inside it.
+    /// </summary>
+    private const char Nested = '\uFFFC';
+
+    /// <summary>
     /// The namespace of the elements of a text document.
     /// </summary>
     private static readonly XNamespace W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -270,12 +275,73 @@ internal static partial class TemplateFiller
     /// <exception cref="DomainException">There is one.</exception>
     private static void CheckFields(XDocument xml)
     {
-        var instructions = string.Concat(xml.Descendants(W + "instrText").Select(static e => e.Value));
-        var simple = string.Join('\n', xml.Descendants(W + "fldSimple").Select(static e => (string?)e.Attribute(W + "instr")));
-        if (OutsideFieldPattern().IsMatch(instructions) || OutsideFieldPattern().IsMatch(simple))
+        var simple = xml.Descendants(W + "fldSimple").Select(static e => (string?)e.Attribute(W + "instr") ?? string.Empty);
+        if (FindInstructions(xml).Concat(simple).Any(static instruction => OutsideFieldPattern().IsMatch(instruction)))
         {
             throw new DomainException(Texts.T("Шаблон містить поля Word, які читають інші файли або програми (INCLUDETEXT, INCLUDEPICTURE, LINK, DDE, DATABASE). Приберіть їх і завантажте файл ще раз."));
         }
+    }
+
+    /// <summary>
+    /// The instructions of the fields of a part, each put together from its pieces: the name of a field is the first word of its
+    /// own instruction, and an address in it that ends with "link" is no such name (review R9-F07). A field inside another one
+    /// leaves the mark <see cref="Nested"/> in the outer instruction.
+    /// </summary>
+    /// <param name="xml">The part.</param>
+    /// <returns>The instructions.</returns>
+    private static List<string> FindInstructions(XDocument xml)
+    {
+        var found = new List<string>();
+        var open = new Stack<(StringBuilder Text, bool IsResult)>();
+        var loose = new StringBuilder();
+        foreach (var element in xml.Descendants())
+        {
+            if (element.Name == W + "instrText")
+            {
+                if (open.TryPeek(out var field))
+                {
+                    _ = field.IsResult ? field.Text : field.Text.Append(element.Value);
+                    if (field.IsResult)
+                    {
+                        found.Add(element.Value);
+                    }
+
+                    continue;
+                }
+
+                // Outside a field no program writes one: each piece is judged alone and with those before it.
+                found.Add(element.Value);
+                _ = loose.Append(element.Value);
+                continue;
+            }
+
+            if (element.Name != W + "fldChar")
+            {
+                continue;
+            }
+
+            switch ((string?)element.Attribute(W + "fldCharType"))
+            {
+                case "begin":
+                    if (open.TryPeek(out var outer) && !outer.IsResult)
+                    {
+                        _ = outer.Text.Append(Nested);
+                    }
+
+                    open.Push((new StringBuilder(), IsResult: false));
+                    break;
+                case "separate" when open.TryPop(out var named):
+                    open.Push((named.Text, IsResult: true));
+                    break;
+                case "end" when open.TryPop(out var ended):
+                    found.Add(ended.Text.ToString());
+                    break;
+            }
+        }
+
+        found.AddRange(open.Select(static field => field.Text.ToString()));
+        found.Add(loose.ToString());
+        return found;
     }
 
     /// <summary>
@@ -297,8 +363,7 @@ internal static partial class TemplateFiller
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]{0,63}\\z", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyPattern();
 
-    // The instructions of neighbouring fields stand with nothing between them, so no beginning of a word is asked for: only a
-    // hyperlink is no link (review R10-E07).
-    [GeneratedRegex("(INCLUDETEXT|INCLUDEPICTURE|DDEAUTO|DDE|DATABASE|MACROBUTTON|IMPORT|(?<!HYPER)LINK)\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
+    // The first word names the field; one a field inside makes a part of is refused too, whatever it would say.
+    [GeneratedRegex("^\\W*((INCLUDETEXT|INCLUDEPICTURE|DDEAUTO|DDE|DATABASE|MACROBUTTON|IMPORT|LINK)\\b|\\w*\\uFFFC)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture, matchTimeoutMilliseconds: 2000)]
     private static partial Regex OutsideFieldPattern();
 }

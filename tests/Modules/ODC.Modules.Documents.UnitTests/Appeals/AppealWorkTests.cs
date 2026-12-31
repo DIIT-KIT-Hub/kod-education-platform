@@ -423,6 +423,25 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.Equal(AppealTopic.MaxTopics, await World.Db.Set<AppealTopic>().CountAsync(Token));
     }
 
+    [Fact]
+    public async Task An_answer_annulled_before_the_closing_closes_nothing()
+    {
+        var id = await TakeAsync(Manager, Received(World.World.A));
+        var document = await RegisterAsync(submit: true, World.SignerA);
+        Assert.True((await LinkAsync(Manager, id, document)).IsSuccess);
+        Assert.True((await SignAsync(World.SignerA, document)).IsSuccess);
+        await SettleAsync();
+        Assert.Equal(AppealState.Answered, (await CardAsync(Manager, id)).State);
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
+                static s => s.SetProperty(static d => d.Status, DocumentStatus.Annulled).SetProperty(static d => d.AnnulledAt, static d => d.CompletedAt),
+                Token);
+        }
+
+        Assert.False((await CloseAsync(Manager, id, null)).IsSuccess);
+    }
+
     private async Task<Result> ExtendAsync(Guid id, DateOnly dueOn, DateOnly informedOn, RequestExtensionGround? ground = null, string? decidedBy = Head)
         => await Member(Manager).SendAsync(new ExtendAppealCommand(id, new AppealExtension(dueOn, "Потрібне обстеження", informedOn, ground, decidedBy), await AppealRevisionAsync(id)));
 

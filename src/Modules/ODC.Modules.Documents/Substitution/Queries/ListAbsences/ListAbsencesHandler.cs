@@ -39,7 +39,7 @@ internal sealed class ListAbsencesHandler(OrganizationDbContext db, AbsenceDesk 
         // The note is the absent person's: nobody reads it on the card of their substitute.
         List<AbsenceDto> absences = [.. rows.Where(a => a.MemberId == member).Select(a => Describe(a, a.Note, today))];
         List<AbsenceDto> others = [.. rows.Where(a => a.SubstituteId == member).Select(a => Describe(a, null, today))];
-        return new MemberAbsencesDto(absences, others, await desk.MayRecordAsync(member, cancellationToken));
+        return new MemberAbsencesDto(absences, others, await desk.CheckRecordingAsync(member, cancellationToken) is null);
     }
 
     /// <summary>

@@ -47,7 +47,7 @@ function line(number, hits, condition) {
 function run(...args) {
     const summary = join(folder, "summary.md");
     writeFileSync(summary, "");
-    const result = spawnSync(process.execPath, [gate, ...args], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: summary } });
+    const result = spawnSync(process.execPath, [gate, ...args], { encoding: "utf8", env: { ...process.env, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: summary } });
     return { status: result.status, output: `${result.stdout}${result.stderr}`, summary: readFileSync(summary, "utf8") };
 }
 
@@ -74,6 +74,7 @@ describe("the coverage gate", () => {
             const verdict = run(...minimum, "--include", "/Domain/", unit, integration);
             assert.equal(verdict.status, 1, verdict.output);
             assert.match(verdict.output, /below the minimum/u);
+            assert.match(verdict.output, /^::error title=Coverage::.*lines 75\.0 %25 .*below the minimum$/mu);
             assert.match(verdict.summary, /lines 75\.0 %/u);
         }
     });
@@ -84,6 +85,7 @@ describe("the coverage gate", () => {
         const missing = run(unit, join(folder, "gone.xml"));
         assert.equal(missing.status, 2);
         assert.match(missing.output, /gone\.xml: missing/u);
+        assert.match(missing.output, /^::error title=Coverage::.*gone\.xml: missing/mu);
         assert.equal(run(other).status, 2);
         assert.equal(run("--include", "/Nowhere/", unit).status, 2);
         assert.equal(run("--lines", "many", unit).status, 2);

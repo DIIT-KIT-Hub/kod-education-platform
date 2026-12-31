@@ -26,16 +26,40 @@ internal static class JobFailures
     private static readonly TimeSpan FirstPause = TimeSpan.FromSeconds(30);
 
     /// <summary>
-    /// Whether an exception passes by itself: the database is busy or away, the storage or an organization the work depends
-    /// on does not answer.
+    /// Whether an exception passes by itself: the database is away, the storage or an organization the work depends on does not
+    /// answer. A query that ran out of time does not (<see cref="TimedOut"/>).
     /// </summary>
     /// <param name="exception">The exception.</param>
     /// <returns>Whether it passes.</returns>
     public static bool IsPassing(Exception exception)
     {
+        if (TimedOut(exception))
+        {
+            return false;
+        }
+
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is OrganizationUnavailableException or StorageUnavailableException or PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } or NpgsqlException { IsTransient: true })
+            if (current is OrganizationUnavailableException or StorageUnavailableException or NpgsqlException { IsTransient: true })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a query took longer than it may. Such an attempt counts (review R12-F04): the same query over the same data
+    /// takes as long again, and repeated for a day it would only load the server.
+    /// </summary>
+    /// <param name="exception">The exception.</param>
+    /// <returns>Whether it did.</returns>
+    public static bool TimedOut(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } or NpgsqlException { InnerException: TimeoutException })
             {
                 return true;
             }

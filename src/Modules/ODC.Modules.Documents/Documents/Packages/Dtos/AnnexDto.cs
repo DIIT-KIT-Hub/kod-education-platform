@@ -23,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Packages.Dtos;
 /// <param name="CanBeDeleted">Whether removing it deletes it: one that keeps signatures becomes a document of its own.</param>
 /// <param name="Revision">The revision of the annex, which its change names: told only to its author while they may change it.</param>
 /// <param name="CanSeal">Whether it waits now for the seal of the organization from the current user.</param>
+/// <param name="IsReceived">Whether it came with an incoming document a journal holds: its file is neither replaced nor taken off.</param>
 public sealed record AnnexDto(
     Guid Id,
     string? RegistrationNumber,
@@ -39,4 +40,5 @@ public sealed record AnnexDto(
     Guid? CombinedSignatureId,
     bool CanBeDeleted,
     int? Revision,
-    bool CanSeal = false);
+    bool CanSeal = false,
+    bool IsReceived = false);

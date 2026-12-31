@@ -6,17 +6,20 @@ using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Notifications.Dtos;
 using ODC.Modules.Notifications.Notifications.Services;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Text;
 
 namespace ODC.Modules.Notifications.Notifications.EventHandlers;
 
 /// <summary>
 /// Reminds the responsible person and the author of a contract of its term, and takes the reminders back once its terms
-/// changed or it was closed. A later reminder of the same kind repeats the unread one instead of adding another. Whoever sees a
+/// changed or it was closed. Every reminder is a notification of its own, or the later ones, the last day among them, would
+/// never leave the cabinet by e-mail (review R9-F01); a second delivery of the same day adds none. Whoever sees a
 /// protocol of disagreements nobody settled yet is told of it in the same reminder, by its code.
 /// </summary>
 /// <param name="facts">Reads the contracts.</param>
 /// <param name="notifier">Creates notifications.</param>
-internal sealed class ContractNotifications(IContractFacts facts, INotifier notifier) : IDomainEventHandler<ContractReminderDue>, IDomainEventHandler<ContractTermsChanged>
+/// <param name="timeProvider">The clock.</param>
+internal sealed class ContractNotifications(IContractFacts facts, INotifier notifier, TimeProvider timeProvider) : IDomainEventHandler<ContractReminderDue>, IDomainEventHandler<ContractTermsChanged>
 {
     /// <summary>
     /// What follows the day in the code of a reminder that mentions unsettled disagreements.
@@ -54,7 +57,7 @@ internal sealed class ContractNotifications(IContractFacts facts, INotifier noti
         var draft = new NotificationDraft(kind, null, domainEvent.DocumentId, $"{contract.RegistrationNumber} · {contract.Title}", null, $"/documents/{domainEvent.DocumentId}")
         {
             Code = domainEvent.Day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            Collect = true,
+            OnceSince = KyivTime.StartOfDay(KyivTime.DateOf(timeProvider.GetUtcNow())),
         };
         await notifier.NotifyAsync(draft with { Code = draft.Code + DisagreementsMark }, contract.ToldOfDisagreements, cancellationToken);
         await notifier.NotifyAsync(draft, [.. contract.Keepers.Except(contract.ToldOfDisagreements)], cancellationToken);

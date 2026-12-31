@@ -17446,6 +17446,11 @@ export interface components {
              * @default false
              */
             canSeal: boolean;
+            /**
+             * @description Whether it came with an incoming document a journal holds: its file is neither replaced nor taken off.
+             * @default false
+             */
+            isReceived: boolean;
         };
         /** @description Body of `PUT /api/v1/documents/{id}/annexes/order`. */
         AnnexOrderRequestDto: {
@@ -22667,6 +22672,11 @@ export interface components {
             applied: boolean;
             /** @description What is wrong with the rows; with any of them nothing is saved. */
             problems: components["schemas"]["ImportProblem"][];
+            /**
+             * @description What else the import did or left to the person who ordered it, a sentence each in their language: whom it
+             *     wrote to, for one. They name nobody.
+             */
+            notes?: null | string[];
         };
         /** @description Something wrong in an imported file. */
         ImportProblem: {

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Infrastructure.Tenancy.Authorization;
@@ -212,6 +213,10 @@ public sealed class AccountAnonymization(
                     await CopyAsync(db, profile, traces, cancellationToken);
                     db.AuditEntries.Add(EntryOf(user));
                     await db.SaveChangesAsync(cancellationToken);
+
+                    // Once more: an export that read the former name was saved between the removal above and this save
+                    // (review R5-F06).
+                    await PreparedFiles.ExpireAllAsync(db, cancellationToken);
                 });
             }
             else
@@ -221,6 +226,7 @@ public sealed class AccountAnonymization(
                 await using var db = admin.OwnerContext(organization);
                 await CopyAsync(db, profile, traces, cancellationToken);
                 await db.SaveChangesAsync(cancellationToken);
+                await PreparedFiles.ExpireAllAsync(db, cancellationToken);
             }
         }
 

@@ -123,7 +123,20 @@ describe("SignInProvidersPage", () => {
 
         await findToast("Провайдера входу збережено");
         expect(calls).toHaveLength(1);
-        expect(calls[0]?.body).toMatchObject({ clientSecret: null, domains: ["company.example", "fund.example"] });
+        expect(calls[0]?.body).toMatchObject({ clientSecret: null, domains: ["company.example", "fund.example"], revision: "1" });
+    });
+
+    it("keeps what was typed when somebody else changed the provider meanwhile (R11-F04)", async () => {
+        mockApi("put", "/api/v1/sign-in-providers/{id}", problem(409, "concurrency", "Провайдера вже змінено."));
+        const { user } = renderProviders();
+
+        await user.click(await screen.findByRole("button", { name: "Змінити провайдера «Компанія»" }));
+        const name = within(openDialog()).getByLabelText(/^Назва/);
+        await user.type(name, " 2");
+        await user.click(within(openDialog()).getByRole("button", { name: "Зберегти" }));
+
+        expect(await within(openDialog()).findByRole("button", { name: "Завантажити актуальну версію" })).toBeInTheDocument();
+        expect(name).toHaveValue("Компанія 2");
     });
 
     it("says why the server refused and keeps the form", async () => {
@@ -220,6 +233,17 @@ describe("SignInProvidersPage", () => {
         await user.type(within(dialog).getByLabelText(/^Службовий обліковий запис/), "X");
         await user.click(within(dialog).getByRole("button", { name: "Зберегти" }));
         expect(await within(dialog).findByText(/введіть пароль ще раз/)).toBeInTheDocument();
+    });
+
+    it("saves a directory with the version its form was opened with (R11-F04)", async () => {
+        const calls = mockApi("put", "/api/v1/sign-in-providers/{id}", 204);
+        const { user } = renderProviders([directory], 10, ["dc1.company.example"]);
+
+        await user.click(await screen.findByRole("button", { name: "Змінити провайдера «Каталог»" }));
+        await user.type(within(openDialog()).getByLabelText(/^Назва/), "!");
+        await user.click(within(openDialog()).getByRole("button", { name: "Зберегти" }));
+
+        await waitFor(() => expect(calls[0]?.body).toMatchObject({ name: "Каталог!", revision: "1" }));
     });
 
     it("shows ten providers at a time", async () => {

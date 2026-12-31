@@ -58,28 +58,42 @@ internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser cu
             var attachments = await desk.SaveAttachmentsAsync(request.Files, stored, cancellationToken);
             if (!attachments.IsSuccess)
             {
-                await desk.DeleteAttachmentsAsync(stored, cancellationToken);
+                await desk.DeleteUnsavedAsync(stored);
                 return attachments.Error;
             }
 
             var name = await desk.GetNameAsync(me, cancellationToken);
             for (var attempt = 1; ; attempt++)
             {
-                db.TicketMessages.AddRange(ticket.Comment(me, name, desk.IsHandler, request.Body, attachments.Value, timeProvider.GetUtcNow()));
+                var added = ticket.Comment(me, name, desk.IsHandler, request.Body, attachments.Value, timeProvider.GetUtcNow()).ToList();
+                var ids = added.ConvertAll(static m => m.Id);
+                db.TicketMessages.AddRange(added);
                 try
                 {
                     await db.SaveChangesAsync(cancellationToken);
                     return Result.Success();
                 }
-                catch (DbUpdateConcurrencyException) when (attempt < CommentAttempts)
+                catch (DbUpdateException exception) when (DatabaseErrors.IsRace(exception))
                 {
+                    // The answer to the commit was lost, and the save made again met its own rows: the message is there, and
+                    // written once more it would stand twice (review R5-F02).
+                    db.DiscardChanges();
+                    if (await db.TicketMessages.AnyAsync(m => ids.Contains(m.Id), cancellationToken))
+                    {
+                        return Result.Success();
+                    }
+
+                    if (exception is not DbUpdateConcurrencyException || attempt >= CommentAttempts)
+                    {
+                        throw;
+                    }
+
                     // The other side answered or a handler changed the request meanwhile (its row version): the
                     // message goes on top of the newest state, with the automatic changes worked out again.
-                    db.DiscardChanges();
                     ticket = await desk.GetVisibleAsync(request.Id, me, cancellationToken);
                     if (ticket is not { IsOpen: true })
                     {
-                        await desk.DeleteAttachmentsAsync(stored, CancellationToken.None);
+                        await desk.DeleteUnsavedAsync(stored);
                         return ticket is null ? TicketService.NotFound() : Error.Validation(Texts.T("Звернення закрито: відповісти на нього не можна."));
                     }
                 }
@@ -87,12 +101,12 @@ internal sealed class CommentOnTicketHandler(MasterDbContext db, ICurrentUser cu
         }
         catch (DomainException exception)
         {
-            await desk.DeleteAttachmentsAsync(stored, cancellationToken);
+            await desk.DeleteUnsavedAsync(stored);
             return Error.Validation(exception.Message);
         }
         catch
         {
-            await desk.DeleteAttachmentsAsync(stored, CancellationToken.None);
+            await desk.DeleteUnsavedAsync(stored);
             throw;
         }
     }

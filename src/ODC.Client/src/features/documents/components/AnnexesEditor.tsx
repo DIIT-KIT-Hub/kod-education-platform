@@ -188,6 +188,7 @@ export function AnnexesEditor({ documentId, types, accept, disabled, onBusyChang
                                         index={index}
                                         count={items.length}
                                         disabled={blocked}
+                                        fixed={annex.isReceived}
                                         onMove={(by) =>
                                             void run(
                                                 () =>

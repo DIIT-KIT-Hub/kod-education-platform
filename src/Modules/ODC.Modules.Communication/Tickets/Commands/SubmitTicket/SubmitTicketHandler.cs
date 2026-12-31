@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Tickets.Domain;
 using ODC.Modules.Communication.Tickets.Persistence;
 using ODC.Modules.Communication.Tickets.Services;
@@ -44,24 +45,38 @@ internal sealed class SubmitTicketHandler(
             var attachments = await desk.SaveAttachmentsAsync(request.Files, stored, cancellationToken);
             if (!attachments.IsSuccess)
             {
-                await desk.DeleteAttachmentsAsync(stored, cancellationToken);
+                await desk.DeleteUnsavedAsync(stored);
                 return attachments.Error;
             }
 
             var (ticket, description) = Ticket.Submit(me, request.Category, request.Priority, request.Subject, request.Description, attachments.Value, timeProvider.GetUtcNow());
             db.Tickets.Add(ticket);
             db.TicketMessages.Add(description);
-            await db.SaveChangesAsync(cancellationToken);
-            return ticket.Id;
+            var id = ticket.Id;
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (DatabaseErrors.IsUniqueViolation(exception))
+            {
+                // The answer to the commit was lost, and the save made again met its own rows: the request is there.
+                db.DiscardChanges();
+                if (!await db.Tickets.AnyAsync(t => t.Id == id, cancellationToken))
+                {
+                    throw;
+                }
+            }
+
+            return id;
         }
         catch (DomainException exception)
         {
-            await desk.DeleteAttachmentsAsync(stored, cancellationToken);
+            await desk.DeleteUnsavedAsync(stored);
             return Error.Validation(exception.Message);
         }
         catch
         {
-            await desk.DeleteAttachmentsAsync(stored, CancellationToken.None);
+            await desk.DeleteUnsavedAsync(stored);
             throw;
         }
     }

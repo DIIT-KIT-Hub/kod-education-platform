@@ -195,6 +195,24 @@ const installed = "${{ !cancelled() && steps.install.outcome == 'success' }}";
 const trusted = "${{ env.ODC_TRUSTED_RUN == 'true' }}";
 const coverage = "--coverage --coverage-settings \"$GITHUB_WORKSPACE/.github/coverage/coverage.settings.xml\" --coverage-output-format cobertura --coverage-output coverage.cobertura.xml";
 
+/** Every project of the solution filter, as the steps that go through them list it (review R7-F07). */
+const eachProject = "for folder in $(node -p 'JSON.parse(require(\"fs\").readFileSync(\"tests/UnitTests.slnf\", \"utf8\")).solution.projects.map((p) => require(\"path\").posix.dirname(p)).join(\" \")'); do";
+
+/** The run of one project's unit tests. */
+const unitTest = `LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx ${coverage} || status=1`;
+
+/** The step of the unit tests, whole: another list of projects, or a loop that ends early, would leave tests unrun without a word. */
+const unitTests = ["status=0", eachProject, unitTest, "done", 'exit "$status"'];
+
+/** The two gates of the coverage. */
+const coverageGates = [
+    'node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude "$GENERATED" $REPORTS || status=1',
+    'node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include "/Modules/**/Domain/" $REPORTS || status=1',
+];
+
+/** The step of the coverage, whole: the reports it reads are those of the same projects. */
+const coverageStep = ["status=0", "REPORTS=TestResults/integration/coverage.cobertura.xml", eachProject, 'REPORTS="$REPORTS TestResults/unit/$(basename "$folder")/coverage.cobertura.xml"', "done", ...coverageGates, 'exit "$status"'];
+
 /**
  * The gates: the job, a whole line of the step's script (continued lines joined; a pattern where a part of it changes with
  * every update), the step's condition, if it has one, and the variables the line reads from the workflow (`variables`: the
@@ -208,13 +226,13 @@ export const gates = [
     { job: "ci.yml/server", line: "dotnet build tests/UnitTests.slnf -c Release -p:SkipClientBuild=true" },
     { job: "ci.yml/server", line: "dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context MasterDbContext || status=1", condition: "${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}" },
     { job: "ci.yml/server", line: "dotnet ef migrations has-pending-model-changes --project src/ODC.Web --configuration Release --no-build --context OrganizationDbContext || status=1", condition: "${{ !cancelled() && (steps.build_unit.outcome == 'success' || steps.build_integration.outcome == 'success') }}" },
-    { job: "ci.yml/server", line: `LD_LIBRARY_PATH="$GITHUB_WORKSPACE/$folder/bin/Release/net11.0/iit" dotnet test "$folder" -c Release --no-build --results-directory "TestResults/unit/$(basename "$folder")" --report-trx ${coverage} || status=1`, condition: built },
+    { job: "ci.yml/server", line: unitTest, condition: built, script: unitTests },
     { job: "ci.yml/server", line: namedSteps["ci.yml/server"].build_integration, condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
     { job: "ci.yml/server", line: `dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx ${coverage}`, condition: "${{ !cancelled() && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "dotnet build services/processing/ODC.Processing.slnx -c Release", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
     { job: "ci.yml/server", line: "dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx", condition: "${{ !cancelled() && steps.build_processing.outcome == 'success' }}" },
-    { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label server --lines 90 --branches 80 --exclude \"$GENERATED\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}", variables: { GENERATED: "/obj/|/Migrations/|.g.cs$|/tests/" } },
-    { job: "ci.yml/server", line: "node .github/coverage/coverage-gate.mjs --label domain --lines 96 --branches 90 --include \"/Modules/**/Domain/\" $REPORTS || status=1", condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
+    { job: "ci.yml/server", line: coverageGates[0], script: coverageStep, condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}", variables: { GENERATED: "/obj/|/Migrations/|.g.cs$|/tests/" } },
+    { job: "ci.yml/server", line: coverageGates[1], script: coverageStep, condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: packageLists.search, condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}", script: ["set -euo pipefail", packageLists.cabinet, packageLists.processing, packageLists.search] },
     { job: "ci.yml/samples", line: writesVariables },
     { job: "ci.yml/samples", line: "sudo sysctl -q -w kernel.yama.ptrace_scope=2", condition: trusted },
@@ -842,9 +860,11 @@ export function workflowProblems(name, source) {
             problems.push(`${gate.job}: the gate is gone: ${gate.line}`);
         } else if (!step) {
             problems.push(`${gate.job}: the gate runs on another condition (${holding[0].if ?? "none"}): ${gate.line}`);
-        } else if (gate.script && commandsOf(step.run).join("\n") !== gate.script.join("\n")) {
-            problems.push(`${gate.job}: the script around the gate is not the one the rules name: ${gate.line}`);
         } else {
+            if (gate.script && commandsOf(step.run).join("\n") !== gate.script.join("\n")) {
+                problems.push(`${gate.job}: the script around the gate is not the one the rules name: ${gate.line}`);
+            }
+
             problems.push(...givenProblems(gate.variables, { ...workflow.env, ...job.env, ...step.env }, step.run).map(problem => `${gate.job}: the gate ${problem}: ${gate.line}`));
         }
     }

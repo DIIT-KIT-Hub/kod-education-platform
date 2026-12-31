@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
@@ -200,6 +201,7 @@ export function resolutionPeopleQuery(term: string) {
 export function exportResolutions(filters: ResolutionFilters, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/resolutions/exports", {
+            headers: orders,
             body: { format, scope: filters.scope, state: filters.state, search: filters.search },
         }),
     );

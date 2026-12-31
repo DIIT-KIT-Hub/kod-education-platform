@@ -60,6 +60,8 @@ public sealed class PlatformBackupTests(OdcApplication app)
         (int Code, string Output, string Error) platform;
         await using (var rotation = await MasterLocks.TakeAsync(master.OwnerConnectionString, MasterLocks.PlatformFiles, wait: true, token))
         {
+            // The folder is named by the second, and the failed backup above has its own (review R7-F03).
+            lost.Clock.Advance(TimeSpan.FromSeconds(2));
             var waiting = RunAsync(lost, "backup", "platform");
             await Task.Delay(TimeSpan.FromMilliseconds(500), token);
             Assert.False(waiting.IsCompleted);

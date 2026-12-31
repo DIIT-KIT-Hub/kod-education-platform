@@ -74,11 +74,7 @@ internal sealed class AbsenceDesk(
             return false;
         }
 
-        var units = await db.Members.AsNoTracking()
-            .Where(m => m.Id == memberId && m.IsActive)
-            .SelectMany(static m => m.Positions)
-            .Select(static p => p.OrganizationUnitId)
-            .ToListAsync(cancellationToken);
+        var units = await FindUnitsAsync(memberId, cancellationToken);
         if (units.Count == 0)
         {
             return false;
@@ -88,16 +84,32 @@ internal sealed class AbsenceDesk(
     }
 
     /// <summary>
-    /// Whether the current user may name a substitute for a person they may manage: for themselves always, for somebody else
-    /// only while that person holds nothing more than they do. A substitute sees and decides everything that waits for the
-    /// absent person, so an administrator of accounts would else open the head's documents to an accomplice (review R2-E02).
+    /// Refuses to name or to take away a substitute of a person the current user may manage: for themselves never, for somebody
+    /// else unless every position of that person is theirs to manage and the person holds nothing more than they do. A substitute
+    /// sees and decides everything that waits for the absent person, in every organization of this database, so an administrator
+    /// of accounts would else open the head's documents, or those of the upper organization, to an accomplice (reviews R2-E02,
+    /// R1-F01).
     /// </summary>
     /// <param name="memberId">The person.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether they may.</returns>
-    public async Task<bool> MayRecordAsync(Guid memberId, CancellationToken cancellationToken)
-        => memberId == currentUser.Id
-            || (await powers.FindHoldingMoreAsync([memberId], await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken), cancellationToken)).Count == 0;
+    /// <returns>The refusal, or <see langword="null"/> when they may.</returns>
+    public async Task<Error?> CheckRecordingAsync(Guid memberId, CancellationToken cancellationToken)
+    {
+        if (memberId == currentUser.Id)
+        {
+            return null;
+        }
+
+        var scope = await accessScope.GetAdministrationScopeAsync(Permissions.Users.Manage, cancellationToken);
+        if (!scope.Covers(await FindUnitsAsync(memberId, cancellationToken)))
+        {
+            return Error.Forbidden(Texts.T("Ця людина працює і там, де Ви не керуєте користувачами. Відсутність і заступника записує вона сама у своєму профілі або адміністратор, який керує всіма її підрозділами."));
+        }
+
+        return (await powers.FindHoldingMoreAsync([memberId], scope, cancellationToken)).Count > 0
+            ? Error.Forbidden(Texts.T("Ця людина має більше прав, ніж Ви. Відсутність і заступника записує вона сама у своєму профілі або адміністратор із такими самими правами."))
+            : null;
+    }
 
     /// <summary>
     /// Who may stand in for a person: whoever works here and may do on a route everything the person may be asked to.
@@ -167,4 +179,17 @@ internal sealed class AbsenceDesk(
             ? Error.Conflict(Texts.T("У ці дні людина сама заступає іншу. Спершу змініть те заміщення."), SubstituteOfOthersCode)
             : null;
     }
+
+    /// <summary>
+    /// The units of a person's positions.
+    /// </summary>
+    /// <param name="memberId">The person.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The units; none for a blocked person.</returns>
+    private Task<List<Guid>> FindUnitsAsync(Guid memberId, CancellationToken cancellationToken)
+        => db.Members.AsNoTracking()
+            .Where(m => m.Id == memberId && m.IsActive)
+            .SelectMany(static m => m.Positions)
+            .Select(static p => p.OrganizationUnitId)
+            .ToListAsync(cancellationToken);
 }

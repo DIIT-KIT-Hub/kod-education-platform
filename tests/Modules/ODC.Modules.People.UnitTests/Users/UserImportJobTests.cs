@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using ODC.Modules.People.Users.Commands.ImportUsers;
 using ODC.Platform.Infrastructure.Jobs;
+using ODC.Platform.Infrastructure.Tenancy.Authorization;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -56,6 +57,32 @@ public sealed class UserImportJobTests
         var result = await new UserImportJob(new Command(refusal)).RunAsync(new ImportInput(Stream.Null, "people.csv", 0, FrozenDictionary<string, string>.Empty), apply: true, Token);
 
         Assert.Equal(refusal, result.Error);
+    }
+
+    [Fact]
+    public async Task An_import_that_met_another_change_of_the_rights_waits_for_its_turn()
+    {
+        // Review R12-F05: a conflict ended the confirmed import for good.
+        var busy = Error.Conflict("busy", PlatformAdministrators.BusyCode);
+
+        var result = await new UserImportJob(new Command(busy)).RunAsync(new ImportInput(Stream.Null, "people.csv", 0, FrozenDictionary<string, string>.Empty), apply: true, Token);
+
+        Assert.Equal((ErrorType.Unavailable, PlatformAdministrators.BusyCode), (result.Error?.Type, result.Error?.Code));
+    }
+
+    [Theory]
+    [InlineData(true, true, 2, "2")]
+    [InlineData(true, false, 2, "не надсилає листів")]
+    [InlineData(false, true, 0, null)]
+    public async Task What_was_sent_and_what_is_left_to_do_is_told(bool applied, bool mail, int notes, string? says)
+    {
+        // Review R12-F10: whether the invitations went out was lost on the way from the command.
+        var report = new UserImportReportDto(7, 3, 0, 0, applied, [], applied ? 2 : 0, 1, mail);
+
+        var outcome = (await new UserImportJob(new Command(report)).RunAsync(new ImportInput(Stream.Null, "people.csv", 0, FrozenDictionary<string, string>.Empty), applied, Token)).Ok();
+
+        Assert.Equal(notes, outcome.Notes?.Count ?? 0);
+        Assert.Contains(says ?? string.Empty, string.Concat(outcome.Notes ?? []), StringComparison.Ordinal);
     }
 
     /// <summary>

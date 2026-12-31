@@ -1,9 +1,13 @@
+using System.Reflection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Delivery.Options;
 using ODC.Modules.Notifications.Delivery.Persistence;
 using ODC.Modules.Notifications.Delivery.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
+using ODC.Platform.Infrastructure.Tenancy.Across;
+using ODC.Platform.Shared.Domain.Tenancy;
 using ODC.Platform.Shared.Email;
 
 namespace ODC.Modules.Notifications.UnitTests.Delivery;
@@ -182,6 +186,27 @@ public sealed class NotificationDigestTests(PostgresDatabase database) : IClassF
         Assert.Contains("ще 3", text, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task An_organization_that_stays_silent_does_not_bring_the_same_digest_every_day_r4_f03()
+    {
+        // Review R4-F03: the moment kept did not move, so what was shown yesterday was new again today.
+        using var cabinet = new DeliveryCabinet(database);
+        cabinet.Add(NotificationKind.DocumentSigned, subject: "Підписаний наказ", delivery: false);
+        Assert.Equal(1, await RunAsync());
+
+        cabinet.Clock.Advance(TimeSpan.FromDays(1));
+        Assert.Equal(0, await RunAsync());
+
+        Task<int> RunAsync()
+        {
+            cabinet.World.Db.ChangeTracker.Clear();
+            var services = cabinet.Services();
+            var across = DispatchProxy.Create<IAcrossOrganizations, WithASilentOne>();
+            ((WithASilentOne)(object)across).Inner = services.Get<IAcrossOrganizations>();
+            return ActivatorUtilities.CreateInstance<NotificationDigests>(services.Get<IServiceProvider>(), across).RunAsync(Token);
+        }
+    }
+
     /// <summary>
     /// Sets what became of the immediate e-mail of a notification.
     /// </summary>
@@ -191,4 +216,32 @@ public sealed class NotificationDigestTests(PostgresDatabase database) : IClassF
     /// <returns>How many rows changed.</returns>
     private static Task<int> SetStateAsync(DeliveryCabinet cabinet, Notification notification, DeliveryState state)
         => cabinet.World.Db.NotificationDeliveries.Where(d => d.NotificationId == notification.Id).ExecuteUpdateAsync(s => s.SetProperty(static d => d.State, state), Token);
+
+    /// <summary>
+    /// The organizations of the test and one more of everybody's that never answers.
+    /// </summary>
+#pragma warning disable CA1852 // DispatchProxy derives the proxy from it as the test runs.
+    internal class WithASilentOne : DispatchProxy
+#pragma warning restore CA1852
+    {
+        /// <summary>
+        /// The organization that never answers.
+        /// </summary>
+        private static readonly Organization Silent = new(Guid.NewGuid(), "SILENT", "Німа", "odc_tests_silent");
+
+        /// <summary>
+        /// Gets or sets the organizations of the test.
+        /// </summary>
+        public IAcrossOrganizations? Inner { get; set; }
+
+        /// <inheritdoc />
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+        {
+            ArgumentNullException.ThrowIfNull(targetMethod);
+            ArgumentNullException.ThrowIfNull(args);
+            return targetMethod.Name == nameof(IAcrossOrganizations.GetWorkplacesOfAsync)
+                ? Task.FromResult<IReadOnlyDictionary<Guid, IReadOnlyList<Organization>>>(((IReadOnlyCollection<Guid>)args[0]!).ToDictionary<Guid, Guid, IReadOnlyList<Organization>>(static id => id, static _ => [Silent]))
+                : targetMethod.Invoke(Inner, args);
+        }
+    }
 }

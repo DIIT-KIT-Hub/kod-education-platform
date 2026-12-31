@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { toFormData } from "@/shared/api/formData";
 import { unwrap } from "@/shared/api/problem";
@@ -130,6 +131,7 @@ export function journalEntriesQuery(id: string, request: JournalPageRequest) {
 export function exportJournal(id: string, filters: JournalFilters, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/registration-journals/{id}/exports", {
+            headers: orders,
             params: { path: { id } },
             body: {
                 format,

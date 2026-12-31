@@ -60,7 +60,9 @@ public sealed class ActivationTests(OdcApplication app)
             (await active.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Replace(Demo.Engineer, "ghost@odc.local", StringComparison.Ordinal));
         await app.MailSettledAsync();
         Assert.False(app.Mailbox.HasMailTo("ghost@odc.local"));
-        Assert.False(app.Mailbox.HasMailTo(Demo.Engineer));
+
+        // Other tests write to the engineer too: only a code is what must not come (review R7-F03).
+        Assert.False(app.Mailbox.HasMailTo(Demo.Engineer, "Код активації"));
     }
 
     [Fact]

@@ -168,7 +168,7 @@ describe("LetterheadEditorPage", () => {
     });
 
     it("puts a taken name under its field and stays on the form", async () => {
-        mockApi("put", "/api/v1/letterheads/{id}", () => problem(409, "letterhead_taken", "Бланк із такою назвою вже є."));
+        const saved = mockApi("put", "/api/v1/letterheads/{id}", () => problem(409, "letterhead_taken", "Бланк із такою назвою вже є."));
         const { user } = renderExisting(letter);
 
         const name = await screen.findByRole("textbox", { name: "Назва" });
@@ -176,6 +176,7 @@ describe("LetterheadEditorPage", () => {
 
         expect(await screen.findByText("Бланк із такою назвою вже є.")).toBeInTheDocument();
         await waitFor(() => expect(name).toHaveFocus());
+        expect(saved[0]?.body).toMatchObject({ revision: "1" });
     });
 
     it("shows a sample of what is typed without saving it, and lets the file go when the window closes", async () => {

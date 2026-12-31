@@ -9,5 +9,5 @@ namespace ODC.Modules.Integrations.Exchange.Queries.GetJob;
 /// One of the person's own jobs with its report.
 /// </summary>
 /// <param name="Id">The job.</param>
-[NoPermission("One's own jobs; the kind's permission is asked by the desk.")]
+[NoPermission("One's own jobs, whatever one may do now: what one's own file said. A prepared file asks for the rights again as it is given.")]
 public sealed record GetJobQuery(Guid Id) : IQuery<Result<JobDto>>;

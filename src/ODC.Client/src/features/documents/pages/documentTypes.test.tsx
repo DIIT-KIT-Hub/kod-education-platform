@@ -177,6 +177,7 @@ describe("DocumentTypeEditorPage", () => {
         const body = saved[0]?.body as Schemas["DocumentTypeRequestDto"];
         expect(body.signs).toEqual([{ text: "рахунок на оплату", place: "Anywhere", weight: 3 }]);
         expect(body.fields?.[0]?.meaning).toBe("Amount");
+        expect(body).toMatchObject({ revision: "1" });
     });
 
     it("sends the own signs back untouched and may return to the built-in ones", async () => {

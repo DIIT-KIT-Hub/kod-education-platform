@@ -10,6 +10,11 @@ namespace ODC.Modules.Documents.Signing.Options;
 public sealed class PublicSigningOptions
 {
     /// <summary>
+    /// How many exchanges one client address may hold without a setting of its own.
+    /// </summary>
+    private const int UsualShare = 4;
+
+    /// <summary>
     /// Gets or sets a value indicating whether the page works. Off, its addresses answer 404 and the page says so.
     /// </summary>
     public bool Enabled { get; set; } = true;
@@ -22,10 +27,11 @@ public sealed class PublicSigningOptions
 
     /// <summary>
     /// Gets or sets how many of them one client address may hold, never more than <see cref="ConcurrentRequests"/>: one more
-    /// visitor of an office behind that address is told that the server is busy.
+    /// visitor of an office behind that address is told that the server is busy. Without a value four, or all of them when there
+    /// are fewer: a smaller lane set before this setting existed still starts (review R3-F02).
     /// </summary>
     [Range(1, 64)]
-    public int ConcurrentRequestsPerAddress { get; set; } = 4;
+    public int? ConcurrentRequestsPerAddress { get; set; }
 
     /// <summary>
     /// Gets or sets the messages to the providers in a minute from one client address: reading a key whose provider is not
@@ -40,4 +46,10 @@ public sealed class PublicSigningOptions
     /// </summary>
     [Range(1, 100_000)]
     public int RequestsInTotal { get; set; } = 600;
+
+    /// <summary>
+    /// How many exchanges one client address may hold.
+    /// </summary>
+    /// <returns>The number.</returns>
+    public int ShareOfAddress() => ConcurrentRequestsPerAddress ?? Math.Min(UsualShare, ConcurrentRequests);
 }

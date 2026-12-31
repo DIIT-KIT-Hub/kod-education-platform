@@ -12,6 +12,8 @@ export interface AnnexButtonsProps {
     readonly index: number;
     /** How many annexes there are. */
     readonly count: number;
+    /** Whether it stays with the document: it came with an incoming one a journal holds. */
+    readonly fixed?: boolean;
     /** Whether nothing may be pressed now. */
     readonly disabled: boolean;
     /** Moves the annex one place up (-1) or down (1). */
@@ -25,7 +27,7 @@ export interface AnnexButtonsProps {
  * @param props The props.
  * @returns The buttons.
  */
-export function AnnexButtons({ title, index, count, disabled, onMove, onRemove }: AnnexButtonsProps) {
+export function AnnexButtons({ title, index, count, fixed = false, disabled, onMove, onRemove }: AnnexButtonsProps) {
     const { t } = useLingui();
     return (
         <>
@@ -35,9 +37,11 @@ export function AnnexButtons({ title, index, count, disabled, onMove, onRemove }
             <Button variant="ghost" iconOnly icon={ArrowDown} disabled={disabled || index === count - 1} onClick={() => onMove(1)}>
                 {t`Перемістити нижче: ${title}`}
             </Button>
-            <Button variant="ghost" iconOnly icon={Trash2} disabled={disabled} onClick={onRemove}>
-                {t`Прибрати додаток: ${title}`}
-            </Button>
+            {!fixed && (
+                <Button variant="ghost" iconOnly icon={Trash2} disabled={disabled} onClick={onRemove}>
+                    {t`Прибрати додаток: ${title}`}
+                </Button>
+            )}
         </>
     );
 }

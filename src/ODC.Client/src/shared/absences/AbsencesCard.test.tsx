@@ -26,6 +26,14 @@ describe("AbsencesCard", () => {
         expect(screen.queryByRole("button", { name: "Записати відсутність" })).not.toBeInTheDocument();
     });
 
+    it("offers no end of an absence they could not record again (R1-F03)", async () => {
+        mockApi("get", "/api/v1/members/{memberId}/absences", { absences: [current], standsInFor: [], canRecord: false });
+        renderPage(<AbsencesCard memberId="u-9" own={false} />);
+
+        expect(await screen.findByText("Заступник: Коваленко Марія")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: /^Завершити відсутність/ })).not.toBeInTheDocument();
+    });
+
     it("lists the absences, whom the person stands in for, and ends one after a question", async () => {
         mockApi("get", "/api/v1/members/{memberId}/absences", {
             canRecord: true,

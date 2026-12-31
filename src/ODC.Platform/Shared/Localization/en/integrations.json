@@ -23,5 +23,5 @@
   "У Вас уже {0} чинних ключів API — це найбільша кількість. Відкличте зайвий і створіть новий.": "You already have {0} valid API keys, the most you may have. Revoke one you do not need and create a new one.",
   "У Вашому обліковому записі створено ключ API: з ним інша програма працює з кабінетом від Вашого імені.": "An API key was created in your account: with it another program works with the cabinet on your behalf.",
   "Ця адреса недоступна для ключів API. Перелік доступних адрес — у документації з інтеграцій.": "This address is not open to API keys. The open addresses are listed in the integration documentation.",
-  "Якщо це були не Ви, відкличте ключ, змініть пароль і повідомте адміністратора.": "If this was not you, revoke the key, change your password and tell the administrator."
+  "Якщо це були не Ви, відкличте ключ, змініть пароль і повідомте адміністратора. Якщо новий пристрій не дає цього зробити, попросіть адміністратора завершити всі Ваші сеанси.": "If this was not you, revoke the key, change your password and tell the administrator. If the new device does not let you do it, ask the administrator to end all your sessions."
 }

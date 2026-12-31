@@ -21,6 +21,13 @@ public interface IStoredFileReferences
     IReadOnlyCollection<string> Categories { get; }
 
     /// <summary>
+    /// How old a file without a row must be to be deleted.
+    /// </summary>
+    /// <param name="category">The category.</param>
+    /// <returns>The age; <see langword="null"/> for the usual month, which the files people give the cabinet have.</returns>
+    TimeSpan? GraceOf(string category) => null;
+
+    /// <summary>
     /// Ends what could still name a file the walk is about to find unnamed, before the first row is asked for (an upload
     /// whose reservation is over). Most modules have nothing of the kind.
     /// </summary>

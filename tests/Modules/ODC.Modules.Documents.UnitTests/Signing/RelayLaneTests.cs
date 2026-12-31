@@ -459,6 +459,14 @@ public sealed class RelayLaneTests
         Assert.Equal(1, lane.Free);
     }
 
+    [Fact]
+    public void A_small_lane_of_visitors_starts_without_the_new_setting_r3_f02()
+    {
+        var options = new SigningOptions { PublicTool = new PublicSigningOptions { ConcurrentRequests = 2 } };
+
+        Assert.True(IsValid(options));
+    }
+
     /// <summary>
     /// Takes a turn as the relay does for a request without a body: a place in the lane, then a turn.
     /// </summary>

@@ -90,6 +90,11 @@ internal sealed class JobWorld : IDisposable
     private readonly ServiceProvider _provider;
 
     /// <summary>
+    /// How many exports were ordered without a search of their own.
+    /// </summary>
+    private int _orders;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="JobWorld"/> class: the databases are emptied and filled anew.
     /// </summary>
     /// <param name="database">The databases of the test.</param>
@@ -271,14 +276,14 @@ internal sealed class JobWorld : IDisposable
     /// Orders an export.
     /// </summary>
     /// <param name="user">Who orders it.</param>
-    /// <param name="search">What is searched for.</param>
+    /// <param name="search">What is searched for (something of its own each time by default: the same export that still waits is not ordered twice).</param>
     /// <param name="requestKey">The key of the request.</param>
     /// <param name="kind">The kind, when it is not the one this cabinet knows.</param>
     /// <returns>The job, or why it was refused.</returns>
     public Task<Result<BackgroundJob>> TryOrderExportAsync(User user, string? search = null, Guid? requestKey = null, JobKind? kind = null)
         => ActAsync(user, services => services.GetRequiredService<JobOrders>().AddAsync(
             kind ?? Get<JobKinds>().FindReport(typeof(JobSheetQuery))!,
-            JobJson.Write(new JobSheetQuery(search)),
+            JobJson.Write(new JobSheetQuery(search ?? (requestKey is null ? $"{Interlocked.Increment(ref _orders)}" : null))),
             "xlsx",
             null,
             steppedUp: false,

@@ -1,9 +1,12 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Communication.Chats.Commands.PostChatMessage;
+using ODC.Modules.Communication.Chats.Domain;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Files;
 using ODC.SharedKernel.Results;
 
@@ -180,6 +183,22 @@ public sealed class ChatFileTests : IClassFixture<PostgresDatabase>, IDisposable
         Assert.Equal((ErrorType.Unavailable, "storage_low"), (refused.Failure(), refused.Error?.Code));
         Assert.Empty(_world.Files.Stored);
         Assert.True((await a.SendAsync(chat, Message(), Token)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task A_lost_answer_to_the_commit_keeps_the_files_of_the_message()
+    {
+        // Review round 15 (R5-F02): the message found its own first save as a twin and deleted the only files.
+        var chat = (await _world.As(_world.EmployeeA).Chats.OpenDirectAsync(_world.EmployeeB.Id, Token)).Ok();
+        var lost = new LostCommits(chooses: static db => db.ChangeTracker.Entries<ChatMessage>().Any(static e => e.State == EntityState.Added));
+        await using var db = new OrganizationDbContext(lost.Retrying((DbContextOptions<OrganizationDbContext>)_world.Db.GetService<IDbContextOptions>()));
+        var sender = _world.As(_world.EmployeeA, services => services.AddSingleton(db)).Chats;
+
+        var sent = (await sender.SendAsync(chat, Message(Pdf(1_000)), Token)).Ok();
+
+        Assert.Equal(1, lost.Count);
+        Assert.Single(sent.Attachments);
+        Assert.Single(_world.Files.Stored);
     }
 
     /// <summary>

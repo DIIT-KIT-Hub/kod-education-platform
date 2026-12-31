@@ -173,7 +173,7 @@ internal sealed partial class NotificationDeliveries(
             return delivery.Channel == NotificationChannel.Email ? DeliveryOutcome.Deferred : DeliveryOutcome.Skipped;
         }
 
-        var content = new DeliverableNotification(notification.Id, notification.Kind, notification.EntityId, notification.Subject, notification.Link, notification.Count, notification.CreatedAt, organization.Require());
+        var content = new DeliverableNotification(notification.Id, notification.Kind, notification.EntityId, notification.Subject, notification.Link, notification.Count, notification.CreatedAt, organization.Require(), notification.Code);
         return await channel.DeliverAsync(content, recipient, cancellationToken);
     }
 

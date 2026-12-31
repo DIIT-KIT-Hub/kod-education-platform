@@ -14,6 +14,7 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 /// </summary>
 /// <param name="desk">The shared document rules.</param>
 /// <param name="conditions">The conditions of the stages.</param>
+/// <param name="addressing">Tells which positions and groups still exist.</param>
 /// <param name="submissions">How often documents may be sent.</param>
 /// <param name="externalInvitations">Whether people without an account may be invited.</param>
 /// <param name="files">Deletes the file the signers were sent before, once nothing refers to it.</param>
@@ -22,6 +23,7 @@ namespace ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 internal sealed class ChangeDocumentStatusHandler(
     DocumentService desk,
     RouteConditions conditions,
+    RouteAddressing addressing,
     SubmissionLimits submissions,
     ExternalInvitations externalInvitations,
     DocumentFiles files,
@@ -116,7 +118,14 @@ internal sealed class ChangeDocumentStatusHandler(
             return null;
         }
 
-        var route = decision?.Participants ?? document.WholeRoute().SelectMany(static s => s.Participants);
+        var route = (decision?.Participants ?? document.WholeRoute().SelectMany(static s => s.Participants)).ToList();
+        var addressed = await addressing.DescribeAsync([new RouteStage([.. route.Where(static p => p.Address is not null)])], cancellationToken);
+        if (!addressed.IsSuccess)
+        {
+            // The position or the group is gone since the draft was saved: the stage would wait for nobody (review R9-F04).
+            return addressed.Error;
+        }
+
         var asked = route.Where(p => p.IsPerson && !package.Documents.All(d => d.IsSignedBy(p))).ToList();
         return asked.Count == 0 ? null : await desk.CheckParticipantsAsync(asked, document.OrganizationUnitId, cancellationToken);
     }

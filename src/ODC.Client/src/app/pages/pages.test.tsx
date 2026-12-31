@@ -61,6 +61,8 @@ describe("RouteError", () => {
 
         expect(await screen.findByText("Не вдалося завантажити сторінку")).toBeInTheDocument();
         expect(screen.getByText("Оновіть її або спробуйте пізніше.")).toBeInTheDocument();
+        // The manual has no menu of the cabinet, so this is the way on without the network (R11-F06).
+        expect(screen.getByRole("link", { name: "На головну" })).toHaveAttribute("href", "/");
         expect(logged).toHaveBeenCalledWith(failure);
 
         await page.user.click(screen.getByRole("button", { name: "Оновити" }));

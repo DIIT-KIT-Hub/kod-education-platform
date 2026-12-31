@@ -294,6 +294,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
             new OrganizationScopes(scopeFactory, new OrganizationSchema(), NullLogger<OrganizationScopes>.Instance),
             scopeFactory,
             new BlobStores(store, null),
+            new StorageClaim(new BlobStores(store, null), null!, scopeFactory, World.Clock),
             trails,
             new MaintenancePause(maintenance, Options.Create(new MaintenanceOptions()), World.Clock),
             World.Clock,

@@ -12,7 +12,8 @@ namespace ODC.Platform.Infrastructure.Files;
 /// The mark of the cabinet that works with an object storage: the object <see cref="MarkerObject"/> names the installation
 /// and the moment a running process renewed it last (<see cref="StorageClaimService"/>). A restore replaces files, and an
 /// empty database says nothing of the bucket its settings name: a trial restore on another machine with the settings of
-/// production would replace the files of the cabinet at work (review R5-E01). A folder belongs to its machine and has no mark.
+/// production would replace the files of the cabinet at work (review R5-E01). The sweeps ask it too: a cabinet whose database
+/// knows nothing of the files here must delete none of them (review R5-F01). A folder belongs to its machine and has no mark.
 /// </summary>
 /// <param name="stores">Where the files are.</param>
 /// <param name="master">The master database, a part of the installation's identity.</param>
@@ -34,6 +35,12 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
     /// How long a mark counts after it was renewed: a few renewals may fail.
     /// </summary>
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// How far the clocks of a server of the application and of its database may be apart, and how long a server that stops may
+    /// still renew the mark.
+    /// </summary>
+    private static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(1);
 
     /// <summary>
     /// The JSON of the mark.
@@ -63,7 +70,7 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
             return;
         }
 
-        if (ownIsAllowed && string.Equals(mark.Installation, await IdentifyAsync(cancellationToken), StringComparison.Ordinal))
+        if (ownIsAllowed && IsOf(mark, await IdentifyAsync(cancellationToken)))
         {
             return;
         }
@@ -85,13 +92,13 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
             return true;
         }
 
-        var installation = await IdentifyAsync(cancellationToken);
-        if (await FindAsync(objects, cancellationToken) is { } mark && IsFresh(mark) && !string.Equals(mark.Installation, installation, StringComparison.Ordinal))
+        var own = await IdentifyAsync(cancellationToken);
+        if (await FindAsync(objects, cancellationToken) is { } mark && IsFresh(mark) && !IsOf(mark, own))
         {
             return false;
         }
 
-        var renewed = JsonSerializer.SerializeToUtf8Bytes(new Mark(installation, timeProvider.GetUtcNow()), Json);
+        var renewed = JsonSerializer.SerializeToUtf8Bytes(own with { RenewedAt = timeProvider.GetUtcNow() }, Json);
         await objects.WriteAsync(MarkerObject, replace: true, async (target, token) => await target.WriteAsync(renewed, token), cancellationToken);
         return true;
     }
@@ -131,6 +138,20 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
     }
 
     /// <summary>
+    /// Whether a mark is this installation's. A copy of the machine — a snapshot, a base backup of the database — has the same
+    /// identifier and the same name of the master, but a database server that started at another moment: a mark that names
+    /// another start and was renewed since this server started is somebody's who works beside it (review R5-F01). After a
+    /// restart of the own server the mark names the former start, but nobody renewed it since; and one of a server this one
+    /// took over from is out of date in ten minutes.
+    /// </summary>
+    /// <param name="mark">The mark.</param>
+    /// <param name="own">What this installation would write.</param>
+    /// <returns>The result.</returns>
+    private static bool IsOf(Mark mark, Mark own)
+        => string.Equals(mark.Installation, own.Installation, StringComparison.Ordinal)
+            && (mark.ServerStartedAt is not { } started || started == own.ServerStartedAt || mark.RenewedAt <= own.ServerStartedAt + Tolerance);
+
+    /// <summary>
     /// Whether a mark still counts (one of a clock that is ahead does).
     /// </summary>
     /// <param name="mark">The mark.</param>
@@ -142,14 +163,16 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
     /// the name of the master there. A trial cabinet with the same settings has another server; nothing is kept for it.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The identity (a digest: the storage is somebody else's machine).</returns>
-    private async Task<string> IdentifyAsync(CancellationToken cancellationToken)
+    /// <returns>The mark it would write (of the identity a digest: the storage is somebody else's machine).</returns>
+    private async Task<Mark> IdentifyAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        var server = await scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database
+        var database = scope.ServiceProvider.GetRequiredService<MasterDbContext>().Database;
+        var server = await database
             .SqlQueryRaw<string>("SELECT system_identifier::text AS \"Value\" FROM pg_control_system()")
             .SingleAsync(cancellationToken);
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{server}/{master.DatabaseName}")));
+        var started = await database.SqlQueryRaw<DateTimeOffset>("SELECT pg_postmaster_start_time() AS \"Value\"").SingleAsync(cancellationToken);
+        return new Mark(Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"{server}/{master.DatabaseName}"))), timeProvider.GetUtcNow(), started);
     }
 
     /// <summary>
@@ -157,5 +180,6 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
     /// </summary>
     /// <param name="Installation">The installation.</param>
     /// <param name="RenewedAt">When it said last that it works.</param>
-    private sealed record Mark(string Installation, DateTimeOffset RenewedAt);
+    /// <param name="ServerStartedAt">When its database server started; nothing in a mark of an earlier version.</param>
+    private sealed record Mark(string Installation, DateTimeOffset RenewedAt, DateTimeOffset? ServerStartedAt = null);
 }

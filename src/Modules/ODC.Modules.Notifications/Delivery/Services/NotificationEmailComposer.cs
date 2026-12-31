@@ -15,7 +15,8 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 /// </summary>
 /// <param name="options">The address of the site.</param>
 /// <param name="tokens">Makes the unsubscribe links.</param>
-internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, UnsubscribeTokens tokens)
+/// <param name="timeProvider">The clock.</param>
+internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, UnsubscribeTokens tokens, TimeProvider timeProvider)
 {
     /// <summary>
     /// The page of the settings in the client.
@@ -38,6 +39,11 @@ internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, 
     private string Site => options.Value.SiteUrl.TrimEnd('/');
 
     /// <summary>
+    /// Gets the day in Kyiv.
+    /// </summary>
+    private DateOnly Today => KyivTime.DateOf(timeProvider.GetUtcNow());
+
+    /// <summary>
     /// Whether an e-mail may be sent to a person at all: an active account whose owner proved the address.
     /// </summary>
     /// <param name="recipient">The person.</param>
@@ -55,7 +61,7 @@ internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, 
         var category = NotificationCategories.Of(notification.Kind);
         return EmailLayout.InLanguage(recipient.Language, () =>
         {
-            var title = NotificationTitles.Of(notification.Kind, notification.Count);
+            var title = NotificationTitles.Of(notification, Today);
             var details = new List<KeyValuePair<string, string>>();
             if (!NotificationRecipients.IsAboutThePlatform(notification.Kind))
             {
@@ -98,7 +104,7 @@ internal sealed class NotificationEmailComposer(IOptions<EmailOptions> options, 
                 .ThenBy(static g => g.Key.Category)
                 .Select(g => new EmailSection(
                     g.Key.Organization is { } organization ? $"{organization.Name} · {NotificationTitles.Of(g.Key.Category)}" : NotificationTitles.Of(g.Key.Category),
-                    [.. g.Select(n => new EmailLink(LineOf(NotificationTitles.Of(n.Kind, n.Count), n.Subject), Site + NotificationLinks.PathOf(n), MomentOf(n.CreatedAt)))]))
+                    [.. g.Select(n => new EmailLink(LineOf(NotificationTitles.Of(n, Today), n.Subject), Site + NotificationLinks.PathOf(n), MomentOf(n.CreatedAt)))]))
                 .ToList();
             var more = notifications.Count - limit;
             return Render(

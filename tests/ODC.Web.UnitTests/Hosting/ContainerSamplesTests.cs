@@ -279,7 +279,7 @@ public sealed class ContainerSamplesTests
         const string After = "';";
         var sample = Lines(Read("deploy/nginx/odc.conf"));
 
-        Assert.Contains("    error_page 502 504 $odc_unavailable;", sample);
+        Assert.Contains("    error_page 502 504 =503 $odc_unavailable;", sample);
 
         // A page for a person and the problem for a program, divided exactly as during the maintenance.
         var map = sample.IndexOf("map \"$request_method:$uri\" $odc_unavailable {");
@@ -446,6 +446,16 @@ public sealed class ContainerSamplesTests
         Assert.Contains("read_only: true", production, StringComparison.Ordinal);
         Assert.Contains("cap_drop: [ALL]", production, StringComparison.Ordinal);
         Assert.Contains("no-new-privileges:true", production, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_proxy_takes_only_a_few_large_bodies_of_one_client_at_once_r4_f01()
+    {
+        // Review R4-F01: nginx keeps a body on the disk before anybody signed in, 300 of 120 MB from one address.
+        var sample = Lines(Read("deploy/nginx/odc.conf"));
+
+        Assert.Contains(sample, static line => line.StartsWith("limit_conn_zone $odc_large ", StringComparison.Ordinal));
+        Assert.Contains(sample, static line => line.StartsWith("    limit_conn odc_large ", StringComparison.Ordinal));
     }
 
     /// <summary>

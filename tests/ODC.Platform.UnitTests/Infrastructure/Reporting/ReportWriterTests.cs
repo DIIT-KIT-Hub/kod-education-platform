@@ -235,4 +235,33 @@ public sealed class ReportWriterTests
 
         Task SaveAsync(string name, byte[] content) => File.WriteAllBytesAsync(Path.Combine(folder, name), content, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task Every_part_of_a_divided_PDF_has_the_same_columns()
+    {
+        using var desk = new ReportDesk(divided: new ReportFileLimits(PdfRows: 10));
+        var table = new ReportTable(
+            "Реєстр",
+            [new ReportColumn("Номер", ReportColumnKind.Code), .. Enumerable.Range(1, 12).Select(static n => new ReportColumn($"Стовпець {n}", IsDetail: n > 2))],
+            [.. Enumerable.Range(0, 20).Select(static IReadOnlyList<object?> (i) => [$"{i}", .. Enumerable.Repeat<object?>(i < 10 ? "так" : "високопрофесійна", 12)])],
+            []);
+
+        var file = (await desk.Writer.WriteAsync(table, ReportFormat.Pdf, "register", TestContext.Current.CancellationToken)).Ok();
+
+        await using var archive = new ZipArchive(file.Content, ZipArchiveMode.Read);
+        Assert.Equal(2, archive.Entries.Count);
+        var left = new List<bool>();
+        foreach (var entry in archive.Entries)
+        {
+            using var copy = new MemoryStream();
+            await using (var content = await entry.OpenAsync(TestContext.Current.CancellationToken))
+            {
+                await content.CopyToAsync(copy, TestContext.Current.CancellationToken);
+            }
+
+            left.Add(new ReportPdfFile(copy.ToArray()).Pages.SelectMany(static p => p.Texts).Any(static t => t.Text.StartsWith("На аркуш", StringComparison.Ordinal)));
+        }
+
+        Assert.Equal(left[0], left[1]);
+    }
 }

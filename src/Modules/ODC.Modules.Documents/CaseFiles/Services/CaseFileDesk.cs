@@ -206,6 +206,9 @@ internal sealed class CaseFileDesk(OrganizationDbContext db, IAccessScope access
         var today = Today;
         var found = await ContractStates.InForce(db.ContractTerms.AsNoTracking())
             .Where(t => t.Document!.CaseFileId != null && caseIds.Contains(t.Document.CaseFileId.Value))
+
+            // Only where the card of the contract is: terms left from a former type nobody could close (review R5-F04).
+            .Where(static t => t.Document!.DocumentType!.IsContract && t.Document.PackageId == null)
             .Where(t => t.Prolongation == ContractProlongation.Automatic || t.EndsOn == null || t.EndsOn >= today)
             .OrderBy(static t => t.DocumentId)
             .Select(static t => new { t.DocumentId, t.Document!.RegistrationNumber })

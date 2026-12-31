@@ -52,7 +52,7 @@ internal sealed partial class StorageClaimService(BlobStores stores, StorageClai
     /// Logs another cabinet in the same storage.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Critical, Message = "Another cabinet works with the same files (cabinet.json in Storage:S3): each deletes what the other's database does not name. Stop one of them and give it a bucket or a prefix of its own")]
+    [LoggerMessage(Level = LogLevel.Critical, Message = "Another cabinet works with the same files (cabinet.json in Storage:S3): a file one of them deletes is gone for the other, and this one does not sweep them. Stop one of them and give it a bucket or a prefix of its own")]
     private static partial void LogForeign(ILogger logger);
 
     /// <summary>

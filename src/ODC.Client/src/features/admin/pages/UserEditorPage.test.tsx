@@ -757,7 +757,7 @@ describe("UserEditorPage — what the viewer may change", () => {
         await page.user.click(screen.getByRole("button", { name: "Зберегти зміни" }));
 
         await findToast("Зміни збережено");
-        expect(updated[0]?.body).toMatchObject({ positions: [] });
+        expect(updated[0]?.body).toMatchObject({ positions: [], revision: "1" });
         expect(updated[0]?.headers.get("X-CSRF-TOKEN")).toBe("csrf-test-token");
     });
 

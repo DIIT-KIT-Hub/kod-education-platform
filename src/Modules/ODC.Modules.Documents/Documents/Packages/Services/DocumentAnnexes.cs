@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.DocumentTypes.Domain;
+using ODC.Modules.Documents.Registration.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Files;
 using ODC.Platform.Shared.Identity;
@@ -31,20 +32,6 @@ internal sealed class DocumentAnnexes(OrganizationDbContext db, ICurrentUser cur
     public static Error NotFound() => Error.NotFound(Texts.T("Додаток не знайдено."));
 
     /// <summary>
-    /// Refuses to replace the file of an annex, or to take the annex off, once a journal holds the incoming document it was
-    /// received with.
-    /// </summary>
-    /// <param name="package">The document with its annexes.</param>
-    /// <returns>The refusal, or <see langword="null"/> when the annexes may change.</returns>
-    public static Error? CheckReceived(DocumentPackage package)
-    {
-        ArgumentNullException.ThrowIfNull(package);
-        return package.Main.KeepsReceivedFiles
-            ? Error.Validation(Texts.T("Додаток зареєстрованого вхідного документа не можна ні замінити, ні вилучити."))
-            : null;
-    }
-
-    /// <summary>
     /// Checks an uploaded file by the rules of every document file: its type, size and first bytes.
     /// </summary>
     /// <param name="file">The file.</param>
@@ -64,6 +51,47 @@ internal sealed class DocumentAnnexes(OrganizationDbContext db, ICurrentUser cur
         }
 
         return await FileSignatures.MatchesAsync(file.Content, file.FileName, cancellationToken) ? contentType : FileSignatures.Mismatch(file.FileName);
+    }
+
+    /// <summary>
+    /// Refuses to replace the file of an annex, or to take the annex off, once a journal holds the incoming document it was
+    /// received with.
+    /// </summary>
+    /// <param name="main">The main document.</param>
+    /// <param name="annex">The annex.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The refusal, or <see langword="null"/> when the annex may change.</returns>
+    public async Task<Error?> CheckReceivedAsync(Document main, Document annex, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(annex);
+        return (await FindReceivedAsync(main, [annex], cancellationToken)).Count > 0
+            ? Error.Validation(Texts.T("Додаток зареєстрованого вхідного документа не можна ні замінити, ні вилучити."))
+            : null;
+    }
+
+    /// <summary>
+    /// Finds the annexes an incoming document was received with, which stay as they are once a journal holds it. One added after
+    /// the registration is the author's own: somebody else's scan put there by mistake must not stay until the case is destroyed
+    /// (review R9-F02).
+    /// </summary>
+    /// <param name="main">The main document.</param>
+    /// <param name="annexes">Annexes of it.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Those that stay.</returns>
+    public async Task<IReadOnlySet<Guid>> FindReceivedAsync(Document main, IReadOnlyCollection<Document> annexes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(main);
+        ArgumentNullException.ThrowIfNull(annexes);
+        if (!main.KeepsReceivedFiles || annexes.Count == 0)
+        {
+            return new HashSet<Guid>();
+        }
+
+        var registered = await db.DocumentRegistrations.AsNoTracking()
+            .Where(r => r.DocumentId == main.Id)
+            .Select(static r => (DateTimeOffset?)r.RegisteredAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        return annexes.Where(a => registered is null || a.CreatedAt <= registered).Select(static a => a.Id).ToHashSet();
     }
 
     /// <summary>

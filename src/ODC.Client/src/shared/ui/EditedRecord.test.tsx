@@ -30,6 +30,9 @@ function Form({ item }: { readonly item: Item | null }) {
             <button type="button" onClick={() => edited?.refused(new ApiError(409, "concurrency", "Дані змінилися."))}>
                 Зберегти
             </button>
+            <button type="button" onClick={() => edited?.saved<Item>((record) => record.name === "Друга")}>
+                Збережено
+            </button>
         </>
     );
 }
@@ -77,6 +80,19 @@ describe("EditedRecord", () => {
         await readAnew();
         expect(field()).toHaveValue("Друга!");
         expect(screen.getByText("2: 7")).toBeInTheDocument();
+    });
+
+    it("goes on from the version it saved itself, with what was typed meanwhile (R11-F03)", async () => {
+        const { user } = renderPage(<Page reload={vi.fn()} />);
+        const field = screen.getByRole("textbox", { name: "Назва" });
+        await user.type(field, "!");
+        await user.click(screen.getByRole("button", { name: "Збережено" }));
+        await user.click(screen.getByRole("button", { name: "Прочитати знову" }));
+
+        // The very same field, not a form begun anew.
+        expect(screen.getByRole("textbox", { name: "Назва" })).toBe(field);
+        expect(field).toHaveValue("Перша!");
+        expect(screen.getByText("2: 2")).toBeInTheDocument();
     });
 
     it("offers what is saved now after a save made from an earlier version", async () => {

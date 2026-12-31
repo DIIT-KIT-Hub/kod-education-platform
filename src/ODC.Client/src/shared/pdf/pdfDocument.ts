@@ -2,6 +2,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFPageProxy } from "pdf
 import type { OptionalContentConfig } from "pdfjs-dist/types/src/display/optional_content_config";
 import type { PDFObjects } from "pdfjs-dist/types/src/display/pdf_objects";
 import { readPagePixels } from "./pageImages";
+import { PixelRoom } from "./pixelRoom";
 import { readsAlike } from "./pdfAgreement";
 
 /**
@@ -259,13 +260,18 @@ export async function openPdf(bytes: ArrayBuffer, signal: AbortSignal): Promise<
     /** The pages the strict reading did not draw whole. */
     const damaged = new Set<number>();
     let tolerant: Promise<PDFDocumentProxy> | undefined;
+    const room = new PixelRoom(maxPagePixels);
     const draw = async (number: number, width: number, stop: AbortSignal): Promise<DrawnPage> => {
         // Before either reading is asked for the page: asking for its commands decodes its images.
-        if ((await pagePixels(number)) > maxPagePixels) {
+        const pixels = await pagePixels(number);
+        if (pixels > maxPagePixels) {
             throw new Error("The images of the page are too large together.");
         }
 
         stop.throwIfAborted();
+        return room.run(pixels, stop, () => drawIn(number, width, stop));
+    };
+    const drawIn = async (number: number, width: number, stop: AbortSignal): Promise<DrawnPage> => {
         if (!damaged.has(number)) {
             const drawn = await drawPage(pdfjs, file, number, width, stop).catch(() => null);
             stop.throwIfAborted();

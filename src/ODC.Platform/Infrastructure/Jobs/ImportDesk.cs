@@ -74,7 +74,9 @@ internal sealed class ImportDesk(
             return unconfirmed;
         }
 
-        var repeated = await orders.FindRepeatedAsync(known, requestKey, cancellationToken);
+        var name = Guard.FileName(upload.FileName, BackgroundJob.FileNameMaxLength);
+        var parameters = JobJson.Write(options.ToDictionary(StringComparer.Ordinal));
+        var repeated = await orders.FindRepeatedAsync(known, requestKey, JobOrders.RequestOf(parameters, null, name, upload.Length), cancellationToken);
         if (!repeated.IsSuccess)
         {
             return repeated.Error;
@@ -85,14 +87,13 @@ internal sealed class ImportDesk(
             return JobMapping.ToDto(earlier, await store.NowAsync(cancellationToken));
         }
 
-        var name = Guard.FileName(upload.FileName, BackgroundJob.FileNameMaxLength);
         var refusal = CheckOptions(options) ?? await CheckFileAsync(import, upload, name, cancellationToken) ?? await orders.CheckLimitsAsync(cancellationToken);
         if (refusal is not null)
         {
             return refusal;
         }
 
-        return await TakeAsync(known, import, upload, name, JobJson.Write(options.ToDictionary(StringComparer.Ordinal)), requestKey, cancellationToken);
+        return await TakeAsync(known, import, upload, name, parameters, requestKey, cancellationToken);
     }
 
     /// <summary>
@@ -175,7 +176,7 @@ internal sealed class ImportDesk(
         }
         catch (Exception exception) when (exception is DbUpdateException or OperationCanceledException)
         {
-            // Whether the order was committed is not known: a file nobody names is swept away a month later.
+            // Whether the order was committed is not known: a file nobody names is swept away after a day.
             isTaken = true;
             throw;
         }

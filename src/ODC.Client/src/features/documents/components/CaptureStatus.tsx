@@ -9,7 +9,7 @@ import { foundAnything } from "@/features/documents/lib/capture";
 import styles from "./Capture.module.css";
 
 /** The refusals about the file itself: the same file will be refused again, so nothing is offered to repeat. */
-const aboutFile = new Set(["validation", "file_content_mismatch", "file_infected"]);
+const aboutFile = new Set(["validation", "file_content_mismatch", "file_infected", "file_not_scannable"]);
 
 /**
  * What became of the reading of the form's file, in a short line under it. It never stands in the way: the form is filled

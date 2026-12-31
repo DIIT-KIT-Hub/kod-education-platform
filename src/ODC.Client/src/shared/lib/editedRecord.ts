@@ -11,6 +11,11 @@ export interface EditedRecordState {
      * @returns True when it was that, so the form reports nothing itself.
      */
     readonly refused: (failure: unknown) => boolean;
+    /**
+     * Tells that the form was saved and stays open: the version with what it saved is its own, not a change made elsewhere.
+     * @param holds Whether a version holds exactly what was saved.
+     */
+    readonly saved: <T extends { readonly revision: string | null }>(holds: (record: T) => boolean) => void;
     /** How many saves were refused so. */
     readonly refusals: number;
     /** Puts what is saved now in place of the form. */

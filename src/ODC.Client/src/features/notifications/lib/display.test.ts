@@ -37,6 +37,15 @@ describe("the title of a reminder about a contract", () => {
         expect(disputed).not.toContain("+");
     });
 
+    it("does not ask for a notice once the last day has passed (R9-F05)", () => {
+        const past = notificationTitle(reminder("ContractNoticeDeadline", "2020-01-31"), i18n);
+        const disputed = notificationTitle(reminder("ContractNoticeDeadline", "2020-01-31+disagreements"), i18n);
+
+        expect(past).toMatch(/^Строк повідомити про непродовження договору минув 31/);
+        expect(disputed).toMatch(/минув 31.*Розбіжності не врегульовано$/);
+        expect(notificationTitle(reminder("ContractNoticeDeadline", "2999-01-31"), i18n)).not.toContain("минув");
+    });
+
     it("does without a day", () => {
         expect(notificationTitle(reminder("ContractExpiring", null), i18n)).toBe("Строк дії договору закінчується");
     });

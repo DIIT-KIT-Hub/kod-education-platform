@@ -39,6 +39,11 @@ internal sealed class JobSeals(IDataProtectionProvider protection)
     private const string ReportPurpose = "ODC.Jobs.Report.v1";
 
     /// <summary>
+    /// The purpose of the seals of the requests.
+    /// </summary>
+    private const string RequestPurpose = "ODC.Jobs.Request.v1";
+
+    /// <summary>
     /// The SHA-256 of a text, as the seals name it.
     /// </summary>
     /// <param name="text">The text.</param>
@@ -79,6 +84,26 @@ internal sealed class JobSeals(IDataProtectionProvider protection)
         ArgumentNullException.ThrowIfNull(file);
         return Protect(ResultPurpose, organizationId, file.JobId, JsonSerializer.Serialize(file));
     }
+
+    /// <summary>
+    /// Seals what a request with a key asked for: a digest of it, which outlives the order. Not in the clear: a search is short
+    /// enough to be guessed.
+    /// </summary>
+    /// <param name="organizationId">The organization of the job.</param>
+    /// <param name="jobId">The job.</param>
+    /// <param name="request">What was asked for.</param>
+    /// <returns>The seal.</returns>
+    public string SealRequest(Guid organizationId, Guid jobId, string request) => Protect(RequestPurpose, organizationId, jobId, HashOf(request));
+
+    /// <summary>
+    /// Whether a job was ordered by a request that asked for the same.
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="job">The job.</param>
+    /// <param name="request">What is asked for now.</param>
+    /// <returns>Whether it was; also of a job that keeps no such seal (an earlier version ordered it).</returns>
+    public bool IsRequestOf(Guid organizationId, BackgroundJob job, string request)
+        => job.RequestSeal is null || string.Equals(Unprotect(RequestPurpose, organizationId, job.Id, job.RequestSeal), HashOf(request), StringComparison.Ordinal);
 
     /// <summary>
     /// Opens the order of a job.

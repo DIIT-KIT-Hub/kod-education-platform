@@ -58,6 +58,7 @@ internal sealed class BackgroundJobConfiguration : IEntityTypeConfiguration<Back
         builder.Property(static j => j.Parameters).HasComment("Encrypted with Data Protection; empty once the job ended");
         builder.Property(static j => j.Report).HasComment("Encrypted with Data Protection: it names people");
         builder.Property(static j => j.OrderSeal).HasComment("Who ordered what, sealed with Data Protection: the row alone runs nothing");
+        builder.Property(static j => j.RequestSeal).HasComment("What the request with this key asked for: a digest sealed with Data Protection");
         builder.Ignore(static j => j.IsApplying);
         builder.Ignore(static j => j.IsUnfinished);
 

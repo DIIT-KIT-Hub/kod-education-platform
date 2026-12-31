@@ -15,6 +15,7 @@ namespace ODC.Modules.Notifications.Delivery.Dtos;
 /// <param name="Count">How many events it stands for.</param>
 /// <param name="CreatedAt">When the last of them happened.</param>
 /// <param name="Organization">The organization it was saved in.</param>
+/// <param name="Code">The value its title is built with (<see cref="Notification.Code"/>).</param>
 internal sealed record DeliverableNotification(
     Guid Id,
     NotificationKind Kind,
@@ -23,4 +24,5 @@ internal sealed record DeliverableNotification(
     string Link,
     int Count,
     DateTimeOffset CreatedAt,
-    Organization Organization);
+    Organization Organization,
+    string? Code = null);

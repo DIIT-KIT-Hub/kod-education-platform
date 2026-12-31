@@ -56,5 +56,6 @@
   "Журнал з таким кодом або назвою вже є. Вкажіть інші.": "A journal with this code or name already exists. Enter others.",
   "Вхідні документи": "Incoming documents",
   "Вихідні документи": "Outgoing documents",
-  "Внутрішні документи": "Internal documents"
+  "Внутрішні документи": "Internal documents",
+  "Знищено за актом {0}": "Destroyed by act {0}"
 }

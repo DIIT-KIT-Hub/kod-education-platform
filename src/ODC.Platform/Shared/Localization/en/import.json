@@ -28,5 +28,9 @@
   "Це окремий підпис: у ньому немає самого документа. Додайте файл, який ним підписано.": "This is a detached signature: it does not hold the document itself. Add the file it signs.",
   "Разом із підписом XAdES додайте файл, який ним підписано.": "Add the file a XAdES signature signs together with it.",
   "У файлі понад {0} підписів. Такий файл імпортувати не можна.": "The file has more than {0} signatures. Such a file cannot be imported.",
-  "У файлі немає підписів. Незасвідчений файл додайте як новий документ.": "The file has no signatures. Add an unsigned file as a new document."
+  "У файлі немає підписів. Незасвідчений файл додайте як новий документ.": "The file has no signatures. Add an unsigned file as a new document.",
+  "Запрошень активувати обліковий запис надіслано: {0} із {1}.": "Invitations to activate the account sent: {0} of {1}.",
+  "Кабінет не надсилає листів, тому повідомте новим працівникам самі, як активувати обліковий запис.": "The cabinet sends no e-mail, so tell the new employees yourself how to activate their accounts.",
+  "Розблоковано людей, які ще не активували обліковий запис: {0}. Їм надіслано листи про активацію.": "People unblocked who have not activated their accounts yet: {0}. They were e-mailed about the activation.",
+  "Розблоковано людей, які ще не активували обліковий запис: {0}. Повідомте їм про активацію самі: кабінет не надсилає листів.": "People unblocked who have not activated their accounts yet: {0}. Tell them about the activation yourself: the cabinet sends no e-mail."
 }

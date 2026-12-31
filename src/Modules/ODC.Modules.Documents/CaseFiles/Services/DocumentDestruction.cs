@@ -375,6 +375,10 @@ internal sealed partial class DocumentDestruction(
         await db.SaveChangesAsync(cancellationToken);
         LogDestroyed(logger, caseFileId, actId, count);
 
+        // Once more: a package that read the documents before they went may have been saved between the removal above and
+        // this save (review R5-F06).
+        await PreparedFiles.ExpireAllAsync(db, cancellationToken);
+
         if (act.Cases.All(static c => c.DestroyedAt is not null))
         {
             var total = await db.DestroyedDocuments.CountAsync(d => d.ActId == actId, cancellationToken);

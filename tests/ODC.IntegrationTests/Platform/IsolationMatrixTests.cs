@@ -308,6 +308,9 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         using var director = await app.Accounts.SignInAsync(Demo.Director);
         using var deputy = await app.Accounts.SignInAsync(Demo.Deputy);
         var own = await director.PostAsync<ChatIdResponseDto>("/api/v1/chats/direct", new OpenDirectChatRequestDto(deputy.Context!.User!.Id));
+
+        // Somebody nobody let in anywhere: other tests make the fund's employee a guest of the first organization (review R7-F03).
+        var outsider = await UserAdministration.CreateUserAsync(admin, $"outsider-{Guid.NewGuid():N}@odc.local", "FUND", SystemRoles.Employee, "FUND");
         var refused = new List<string>();
 
         // Review R7-Q02: each request must be refused for the identifier itself (404 where it is not there, or the 403 of
@@ -337,14 +340,14 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         await RefusedAsync("unit", "POST", "/api/v1/organization-units", Refusal.Invalid(NoSuchParent), () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
 
         // An executor of the fund replaced, or made the new one.
-        await RefusedAsync("reassignment", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(fund.EmployeeId, deputy.Context.User.Id)));
-        await RefusedAsync("reassignment to", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(deputy.Context.User.Id, fund.EmployeeId)));
-        await RefusedAsync("reassignment preview", "GET", "/api/v1/document-reassignments/preview", Refusal.NotFound, () => director.GetAsync($"/api/v1/document-reassignments/preview?FromId={fund.EmployeeId}&ToId={deputy.Context.User.Id}"));
+        await RefusedAsync("reassignment", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(outsider, deputy.Context.User.Id)));
+        await RefusedAsync("reassignment to", "POST", "/api/v1/document-reassignments", Refusal.NotFound, () => director.PostAsync("/api/v1/document-reassignments", new ReassignDocumentsRequestDto(deputy.Context.User.Id, outsider)));
+        await RefusedAsync("reassignment preview", "GET", "/api/v1/document-reassignments/preview", Refusal.NotFound, () => director.GetAsync($"/api/v1/document-reassignments/preview?FromId={outsider}&ToId={deputy.Context.User.Id}"));
 
         Assert.True(refused.Count == 0, "Accepted an identifier of the fund or leaked:" + Environment.NewLine + string.Join(Environment.NewLine, refused));
 
         // A filter by a unit of the fund lists nobody of the fund.
-        Assert.DoesNotContain(fund.EmployeeId.ToString(), await TextAsync(director, $"/api/v1/users?UnitId={fund.UnitId}&PageSize=100"), StringComparison.Ordinal);
+        Assert.DoesNotContain(outsider.ToString(), await TextAsync(director, $"/api/v1/users?UnitId={fund.UnitId}&PageSize=100"), StringComparison.Ordinal);
 
         // The own chat holds nothing of the fund.
         Assert.DoesNotContain(SecretMessage, await TextAsync(director, $"/api/v1/chats/{own.Id}/messages"), StringComparison.Ordinal);

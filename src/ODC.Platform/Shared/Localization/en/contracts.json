@@ -47,5 +47,8 @@
   "Час зміни умов": "Time the terms were changed",
   "Договір скоро спливає": "A contract ends soon",
   "Договір продовжиться автоматично, якщо не повідомити про непродовження": "A contract will be prolonged automatically unless you refuse in time",
-  "Строк дії договору минув": "The term of a contract is over"
+  "Строк дії договору минув": "The term of a contract is over",
+  "Договір діє до {0}": "The contract is in force until {0}",
+  "Строк повідомити про непродовження договору минув {0}": "The time to give notice of not prolonging the contract ended on {0}",
+  "Договір продовжиться автоматично, якщо не повідомити про непродовження до {0}": "The contract will be prolonged automatically unless notice of not prolonging it is given by {0}"
 }

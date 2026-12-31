@@ -151,15 +151,21 @@ export function AnnexDialog({ documentId, annex, types, accept, open, onSaved, o
                     {(ids) => <Select {...ids} value={typeId} onChange={setTypeId} options={options} />}
                 </Field>
                 <DocumentTypeFields fields={fields} values={values} checked={checked} onChange={setValues} wideClass={undefined} />
-                <FileDrop
-                    compact
-                    icon={FileUp}
-                    accept={accept}
-                    disabled={saving}
-                    title={file?.name ?? t`Замінити файл`}
-                    hint={file ? formatFileSize(file.size) : annex.file.fileName}
-                    onFiles={choose}
-                />
+                {annex.isReceived ? (
+                    <Alert title={t`Файл не змінюється`}>
+                        {t`Він надійшов разом із вхідним документом, тому його не можна ні замінити, ні прибрати.`}
+                    </Alert>
+                ) : (
+                    <FileDrop
+                        compact
+                        icon={FileUp}
+                        accept={accept}
+                        disabled={saving}
+                        title={file?.name ?? t`Замінити файл`}
+                        hint={file ? formatFileSize(file.size) : annex.file.fileName}
+                        onFiles={choose}
+                    />
+                )}
                 {file && annex.signedCount > 0 && (
                     <Alert tone="danger" icon={TriangleAlert} title={t`Підписи цього додатка буде анульовано`}>
                         {t`Їх накладено на попередній файл. Підписанти підписуватимуть новий.`}

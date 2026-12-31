@@ -73,6 +73,10 @@ describe("CounterpartyEditorPage", () => {
 
         expect(await screen.findByText("Такий код уже є.")).toBeInTheDocument();
         await waitFor(() => expect(screen.getByRole("textbox", { name: /Код ЄДРПОУ/ })).toHaveFocus());
-        expect(calls[0]?.body).toMatchObject({ shortName: "Приклад 2", contacts: [{ fullName: "Коваль Ірина", position: "Бухгалтер" }] });
+        expect(calls[0]?.body).toMatchObject({
+            shortName: "Приклад 2",
+            contacts: [{ fullName: "Коваль Ірина", position: "Бухгалтер" }],
+            revision: "1",
+        });
     });
 });

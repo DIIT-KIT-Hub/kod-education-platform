@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -77,13 +78,25 @@ internal sealed class JobOrders(
     public bool CanOrder => user is { IsAuthenticated: true, Id: not null } && organization is { Current: not null, Access: OrganizationAccess.Member or OrganizationAccess.Platform };
 
     /// <summary>
+    /// What a request asks for, to be compared with an earlier one of the same key.
+    /// </summary>
+    /// <param name="parameters">The parameters as JSON.</param>
+    /// <param name="format">The format of an export.</param>
+    /// <param name="fileName">The name of the given file.</param>
+    /// <param name="fileSize">Its size.</param>
+    /// <returns>The text.</returns>
+    public static string RequestOf(string parameters, string? format, string? fileName = null, long? fileSize = null)
+        => string.Create(CultureInfo.InvariantCulture, $"{parameters}\n{format}\n{fileName}\n{fileSize}");
+
+    /// <summary>
     /// Finds what the same request ordered before.
     /// </summary>
     /// <param name="kind">The kind asked for now.</param>
     /// <param name="requestKey">The key of the request, if it has one.</param>
+    /// <param name="request">What it asks for (<see cref="RequestOf"/>).</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The job, nothing, or the refusal of a key used for another kind.</returns>
-    public async Task<Result<BackgroundJob?>> FindRepeatedAsync(JobKind kind, Guid? requestKey, CancellationToken cancellationToken)
+    /// <returns>The job, nothing, or the refusal of a key used for another request.</returns>
+    public async Task<Result<BackgroundJob?>> FindRepeatedAsync(JobKind kind, Guid? requestKey, string request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(kind);
         if (requestKey is null)
@@ -93,7 +106,7 @@ internal sealed class JobOrders(
 
         var userId = user.Id;
         var job = await db.Set<BackgroundJob>().AsNoTracking().FirstOrDefaultAsync(j => j.RequestedById == userId && j.RequestKey == requestKey, cancellationToken);
-        return job is null || (job.Direction == kind.Direction && string.Equals(job.Kind, kind.Name, StringComparison.Ordinal))
+        return job is null || (job.Direction == kind.Direction && string.Equals(job.Kind, kind.Name, StringComparison.Ordinal) && seals.IsRequestOf(organization.Require().Id, job, request))
             ? Result<BackgroundJob?>.Success(job)
             : Error.Conflict(Texts.T("Цей запит уже використано для іншого завдання. Оновіть сторінку та спробуйте ще раз."), RequestKeyCode);
     }
@@ -127,7 +140,7 @@ internal sealed class JobOrders(
     /// <param name="steppedUp">Whether the person just confirmed with the second factor.</param>
     /// <param name="requestKey">The key of the request.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The job — the earlier one when the request was repeated —, or the refusal.</returns>
+    /// <returns>The job — the earlier one when the request was repeated, or the very same export still waits —, or the refusal.</returns>
     public async Task<Result<BackgroundJob>> AddAsync(
         JobKind kind,
         string parameters,
@@ -161,7 +174,7 @@ internal sealed class JobOrders(
         {
             db.DiscardChanges();
             audit.Discard();
-            var earlier = await FindRepeatedAsync(kind, requestKey, cancellationToken);
+            var earlier = await FindRepeatedAsync(kind, requestKey, RequestOf(parameters, format, source?.Name, source?.Blob.Size), cancellationToken);
             if (!earlier.IsSuccess)
             {
                 return earlier.Error;
@@ -208,13 +221,14 @@ internal sealed class JobOrders(
         db.DiscardChanges();
         audit.Discard();
         await CountLimits.LockAsync(db, LimitLock, null, cancellationToken);
-        var repeated = await FindRepeatedAsync(kind, requestKey, cancellationToken);
+        var request = RequestOf(parameters, format, source?.Name, source?.Blob.Size);
+        var repeated = await FindRepeatedAsync(kind, requestKey, request, cancellationToken);
         if (!repeated.IsSuccess)
         {
             return repeated.Error;
         }
 
-        if (repeated.Value is { } earlier)
+        if ((repeated.Value ?? await FindWaitingAsync(organizationId, person, stamp, kind, parameters, format, cancellationToken)) is { } earlier)
         {
             return earlier;
         }
@@ -261,6 +275,11 @@ internal sealed class JobOrders(
             seals.ProtectParameters(organizationId, id, parameters),
             seals.Seal(order),
             now);
+        if (requestKey is not null)
+        {
+            job.Remember(seals.SealRequest(organizationId, id, request));
+        }
+
         if (source is { } file)
         {
             job.TakeSource(file.Blob, file.Name);
@@ -275,5 +294,46 @@ internal sealed class JobOrders(
             AuditTrail.Organization);
         await db.SaveChangesAsync(cancellationToken);
         return job;
+    }
+
+    /// <summary>
+    /// Finds the very same export of the person that no worker took yet (review R12-F01): its file will hold the data of the
+    /// moment it is made, so one asked for again meanwhile would only be a second copy. One under way has read its data
+    /// already, so a new order is another file.
+    /// </summary>
+    /// <param name="organizationId">The organization.</param>
+    /// <param name="person">The person.</param>
+    /// <param name="stamp">The security stamp of the account.</param>
+    /// <param name="kind">The kind.</param>
+    /// <param name="parameters">The parameters as JSON.</param>
+    /// <param name="format">The format.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The job, or <see langword="null"/>.</returns>
+    private async Task<BackgroundJob?> FindWaitingAsync(
+        Guid organizationId,
+        Guid person,
+        string? stamp,
+        JobKind kind,
+        string parameters,
+        string? format,
+        CancellationToken cancellationToken)
+    {
+        if (kind.Direction != JobDirection.Export)
+        {
+            return null;
+        }
+
+        var name = kind.Name;
+        var language = Languages.Current;
+        var waiting = await db.Set<BackgroundJob>().AsNoTracking()
+            .Where(j => j.RequestedById == person && j.State == JobState.Queued && j.Direction == JobDirection.Export && j.Kind == name && j.Format == format && j.Language == language)
+            .OrderBy(static j => j.Id)
+            .ToListAsync(cancellationToken);
+        var digest = JobSeals.HashOf(parameters);
+        var current = JwtTokenService.StampFingerprint(stamp);
+        return waiting.Find(j => seals.OpenOrder(organizationId, j) is { } order
+            && order.Version == kind.Version
+            && string.Equals(order.Parameters, digest, StringComparison.Ordinal)
+            && string.Equals(order.Stamp, current, StringComparison.Ordinal));
     }
 }

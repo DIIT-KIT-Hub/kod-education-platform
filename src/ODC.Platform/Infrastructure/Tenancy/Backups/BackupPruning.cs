@@ -44,6 +44,13 @@ internal sealed partial class BackupPruning(
     public string Root => Path.GetFullPath(Path.Combine(environment.ContentRootPath, organizationOptions.Value.BackupRoot));
 
     /// <summary>
+    /// Whether a folder of the backups is still there.
+    /// </summary>
+    /// <param name="folder">Its name.</param>
+    /// <returns>The result.</returns>
+    public bool Holds(string folder) => Directory.Exists(Path.Combine(Root, Path.GetFileName(folder)));
+
+    /// <summary>
     /// Deletes the backups of a target the rules no longer keep.
     /// </summary>
     /// <param name="target">The target.</param>
@@ -71,8 +78,18 @@ internal sealed partial class BackupPruning(
 
             // A deletion cut off leaves a .tmp folder, never half a backup under its name.
             var temporary = backup.Path + OrganizationBackups.TemporarySuffix;
-            DurableMoves.MoveFolder(backup.Path, temporary);
-            Directory.Delete(temporary, recursive: true);
+            try
+            {
+                DurableMoves.MoveFolder(backup.Path, temporary);
+                Directory.Delete(temporary, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // One folder somebody holds open keeps none of the others (review R5-F05).
+                LogNotDeleted(logger, exception, backup.Name);
+                continue;
+            }
+
             LogPruned(logger, target.Code, backup.Name);
             deleted.Add(backup.Name);
         }
@@ -100,8 +117,15 @@ internal sealed partial class BackupPruning(
                 && DateTimeOffset.TryParseExact(match.Groups["moment"].Value, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var begun)
                 && begun < before)
             {
-                folder.Delete(recursive: true);
-                LogUnfinishedDeleted(logger, folder.Name);
+                try
+                {
+                    folder.Delete(recursive: true);
+                    LogUnfinishedDeleted(logger, folder.Name);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    LogNotDeleted(logger, exception, folder.Name);
+                }
             }
         }
     }
@@ -129,6 +153,15 @@ internal sealed partial class BackupPruning(
     /// <param name="folder">Its folder.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "The scheduled backup {Folder} was never finished (its process was killed) and was deleted")]
     private static partial void LogUnfinishedDeleted(ILogger logger, string folder);
+
+    /// <summary>
+    /// Logs a folder that could not be deleted.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="exception">Why.</param>
+    /// <param name="folder">The folder.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The backup folder {Folder} could not be deleted; the next backup tries again")]
+    private static partial void LogNotDeleted(ILogger logger, Exception exception, string folder);
 
     /// <summary>
     /// Logs a folder left alone.

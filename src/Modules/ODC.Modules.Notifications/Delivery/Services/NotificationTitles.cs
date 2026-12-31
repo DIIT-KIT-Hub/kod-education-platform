@@ -1,4 +1,6 @@
+using System.Globalization;
 using ODC.Modules.Notifications.Delivery.Domain;
+using ODC.Modules.Notifications.Delivery.Dtos;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.SharedKernel.Localization;
 
@@ -10,6 +12,30 @@ namespace ODC.Modules.Notifications.Delivery.Services;
 /// </summary>
 internal static class NotificationTitles
 {
+    /// <summary>
+    /// What happened, with the day a reminder of a contract is about: that e-mail is of use only with its date (review R9-F01).
+    /// </summary>
+    /// <param name="notification">The notification.</param>
+    /// <param name="today">The day in Kyiv.</param>
+    /// <returns>The title.</returns>
+    public static string Of(DeliverableNotification notification, DateOnly today)
+    {
+        ArgumentNullException.ThrowIfNull(notification);
+        if (notification.Code is not { Length: >= 10 } code || !DateOnly.TryParseExact(code.AsSpan(0, 10), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        {
+            return Of(notification.Kind, notification.Count);
+        }
+
+        var shown = day.ToString("d MMMM yyyy", CultureInfo.CurrentCulture);
+        return notification.Kind switch
+        {
+            NotificationKind.ContractExpiring => Texts.T("Договір діє до {0}", shown),
+            NotificationKind.ContractNoticeDeadline when day < today => Texts.T("Строк повідомити про непродовження договору минув {0}", shown),
+            NotificationKind.ContractNoticeDeadline => Texts.T("Договір продовжиться автоматично, якщо не повідомити про непродовження до {0}", shown),
+            _ => Of(notification.Kind, notification.Count),
+        };
+    }
+
     /// <summary>
     /// What happened.
     /// </summary>

@@ -184,6 +184,37 @@ public sealed class AbsenceTests(PostgresDatabase database) : DocumentTestBase(d
         Assert.Empty(servers[0].Get<DomainEvents>().TakeIntegrationEvents());
     }
 
+    [Fact]
+    public async Task Nobody_records_an_absence_of_a_person_who_also_works_outside_their_scope()
+    {
+        // Review R1-F01: the substitute gets the person's documents of the upper organization too, where HR of the subsidiary manages nobody.
+        var role = World.World.AddRole("people-s", Permissions.Users.View, Permissions.Users.Manage, Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign);
+        var administrator = World.Person("people.s@example.com", "Мельник", "Марія", World.World.S, role);
+        var both = World.World.AddPerson("both@example.com", (World.World.AHr, World.Clerk, true), (World.World.SDev, World.Clerk, false));
+
+        // Whoever works only in the subsidiary is theirs to record.
+        Assert.True((await RecordAsync(administrator, World.SignerS, both, 5, 6)).IsSuccess);
+
+        Assert.False((await World.As(administrator).SendAsync(new ListAbsencesQuery(both.Id))).Ok().CanRecord);
+        Assert.False((await RecordAsync(administrator, both, World.SignerS, 0, 1)).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Nobody_ends_an_absence_they_could_not_record()
+    {
+        // Review R1-F03: HR took the substitute of somebody above them off and could not record the absence again.
+        var administrator = Administrator();
+        var id = (await RecordAsync(World.RegistrarA, World.RegistrarA, World.SignerA2, 0, 1)).Ok();
+
+        Assert.Equal(ErrorType.Forbidden, (await World.As(administrator).SendAsync(new EndAbsenceCommand(World.RegistrarA.Id, id))).Failure());
+        Assert.Single((await World.As(World.RegistrarA).SendAsync(new ListAbsencesQuery(World.RegistrarA.Id))).Ok().Absences);
+
+        // One's own is always one's own to end, and HR ends what they could record.
+        Assert.True((await World.As(World.RegistrarA).SendAsync(new EndAbsenceCommand(World.RegistrarA.Id, id))).IsSuccess);
+        var theirs = (await RecordAsync(World.SignerA, World.SignerA, World.SignerA2, 0, 1)).Ok();
+        Assert.True((await World.As(administrator).SendAsync(new EndAbsenceCommand(World.SignerA.Id, theirs))).IsSuccess);
+    }
+
     /// <summary>
     /// Counts the sessions of the test database that wait for a lock.
     /// </summary>
@@ -197,7 +228,7 @@ public sealed class AbsenceTests(PostgresDatabase database) : DocumentTestBase(d
     private User Administrator()
     {
         var role = new Role("people", "Кадри", null, isSystem: false);
-        role.SetPermissions([Permissions.Users.View, Permissions.Users.Manage, Permissions.Documents.View, Permissions.Documents.Sign]);
+        role.SetPermissions([Permissions.Users.View, Permissions.Users.Manage, Permissions.Documents.View, Permissions.Documents.Create, Permissions.Documents.Sign]);
         World.World.Master.Roles.Add(role);
         World.World.Master.SaveChanges();
         return World.Person("people.a@example.com", "Мельник", "Марія", World.World.A, role);

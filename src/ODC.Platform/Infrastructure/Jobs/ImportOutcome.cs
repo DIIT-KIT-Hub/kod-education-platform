@@ -9,4 +9,6 @@ namespace ODC.Platform.Infrastructure.Jobs;
 /// <param name="Unchanged">How many are the same already.</param>
 /// <param name="Applied">Whether it is saved.</param>
 /// <param name="Problems">What is wrong with the rows; with any of them nothing is saved.</param>
-public sealed record ImportOutcome(int Rows, int Created, int Updated, int Unchanged, bool Applied, IReadOnlyList<ImportProblem> Problems);
+/// <param name="Notes">What else the import did or left to the person who ordered it, a sentence each in their language: whom it
+/// wrote to, for one. They name nobody.</param>
+public sealed record ImportOutcome(int Rows, int Created, int Updated, int Unchanged, bool Applied, IReadOnlyList<ImportProblem> Problems, IReadOnlyList<string>? Notes = null);

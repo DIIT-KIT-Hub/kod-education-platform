@@ -1,6 +1,14 @@
+using System.Diagnostics.Metrics;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Jobs;
+using ODC.Platform.Infrastructure.Persistence.Contexts;
+using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Shared.Domain.Users;
+using ODC.Platform.Shared.Files;
+using ODC.SharedKernel.Results;
 
 namespace ODC.Platform.UnitTests.Infrastructure.Jobs;
 
@@ -206,6 +214,44 @@ public sealed class JobHygieneTests(PostgresDatabase database) : IClassFixture<P
         Assert.True(JobFileReferences.IsOwn(result));
         Assert.False(JobFileReferences.IsOwn("documents/2026/12/one"));
         Assert.False(JobFileReferences.IsOwn(null));
+    }
+
+    [Fact]
+    public async Task A_prepared_file_no_row_names_goes_as_soon_as_a_prepared_file_would()
+    {
+        // Review round 15 (R5-F03): the worker died between the file and its row; the list of people stayed for a month.
+        using var world = new JobWorld(database);
+        var id = await world.PreparedExportAsync(world.People.HrA);
+        await world.SqlAsync($"DELETE FROM background_jobs WHERE id = {id}");
+        Assert.Single(world.StoredFiles());
+        world.Time.Advance(TimeSpan.FromHours(73));
+
+        await using var meters = new ServiceCollection().AddMetrics().BuildServiceProvider();
+        var sweep = new OrphanSweep(new OdcMetrics(meters.GetRequiredService<IMeterFactory>()), world.Time, NullLogger<OrphanSweep>.Instance);
+        _ = await world.AsServerAsync(services =>
+        {
+            var db = services.GetRequiredService<OrganizationDbContext>();
+            return sweep.RunAsync(db, StoredFileOrphanService.FilesOf(new JobFileReferences(), JobFileReferences.StorageCategory, db, services.GetRequiredService<IFileStorage>()), "A", Token);
+        });
+
+        Assert.Empty(world.StoredFiles());
+    }
+
+    [Fact]
+    public async Task Erasing_somebody_forgets_what_a_failed_import_said_of_them()
+    {
+        using var world = new JobWorld(database);
+        var id = await world.OrderImportAsync(world.People.HrA);
+        world.Script.Import = static (_, _, _) => Task.FromResult<Result<ImportOutcome>>(Error.Validation("petrenko@example.com: the address is taken"));
+        Assert.Equal(JobState.Failed, (await world.RunNextAsync(JobLane.Imports)).State);
+
+        await world.ReadAsync(async db =>
+        {
+            await PreparedFiles.ExpireAllAsync(db, Token);
+            return true;
+        });
+
+        Assert.DoesNotContain("petrenko@example.com", (await world.JobAsync(id)).Error ?? string.Empty, StringComparison.Ordinal);
     }
 
     /// <summary>

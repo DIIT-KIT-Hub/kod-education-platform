@@ -16,6 +16,11 @@ internal sealed record SweptFiles(
     Func<string, CancellationToken, Task> Delete)
 {
     /// <summary>
+    /// Gets how old a file without a row must be to be deleted.
+    /// </summary>
+    public TimeSpan Grace { get; init; } = OrphanSweep.Grace;
+
+    /// <summary>
     /// Gets what is done before the first row is asked for (<see cref="IStoredFileReferences.PrepareAsync"/>).
     /// </summary>
     public Func<DateTimeOffset, CancellationToken, Task> Prepare { get; init; } = static (_, _) => Task.CompletedTask;

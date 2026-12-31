@@ -232,6 +232,7 @@ describe("SavedRouteEditorPage", () => {
             signatureFormat: "AsicE",
             signaturePackaging: "Enveloped",
             signatureLevel: "B-LT",
+            revision: "1",
         });
     });
 

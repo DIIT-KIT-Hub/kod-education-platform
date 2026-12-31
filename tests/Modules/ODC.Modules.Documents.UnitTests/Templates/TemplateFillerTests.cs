@@ -176,6 +176,14 @@ public sealed class TemplateFillerTests
         Assert.Contains(".docx", Refusal(DocxFixture.Zip(("[Content_Types].xml", Encoding.UTF8.GetBytes("<!DOCTYPE a [<!ENTITY b \"c\">]><a>&b;</a>")))), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void An_address_that_ends_with_link_is_no_link_field()
+    {
+        const string Hyperlink = "<w:p><w:r><w:instrText>HYPERLINK \"https://example.com/permalink\"</w:instrText></w:r></w:p>";
+
+        Assert.Empty(TemplateFiller.FindPlaceholders(DocxPackage.Read(DocxFixture.Build(Hyperlink))));
+    }
+
     /// <summary>
     /// Fills a file in.
     /// </summary>

@@ -86,6 +86,48 @@ public sealed class OutdatedFormTests(OdcApplication app)
     }
 
     /// <summary>
+    /// A change of nothing but a list of the form — the rows of another table — makes the form opened before it outdated too
+    /// (review R1-F04).
+    /// </summary>
+    /// <param name="collection">The collection the editor belongs to, which is also the address its form is filled from.</param>
+    /// <returns>A task.</returns>
+    [Theory]
+    [InlineData("registration-journals")]
+    [InlineData("saved-routes")]
+    [InlineData("signer-groups")]
+    [InlineData("sign-in-providers")]
+    public async Task A_change_of_a_list_alone_makes_an_open_form_outdated(string collection)
+    {
+        using var admin = await app.Accounts.AdminAsync();
+        var body = await BodyAsync(admin, collection);
+        var id = (await admin.PostAsync<CreatedIdDto>($"/api/v1/{collection}", body)).Id;
+        var opened = await RevisionAsync(admin, collection, id);
+        using var clerk = await app.Accounts.SignInAsync(Demo.Clerk);
+        var other = clerk.Context!.User!.Id;
+        var (field, list) = collection switch
+        {
+            "registration-journals" => ("unitIds", (object)new[] { (await admin.GetAsync<List<UnitOptionDto>>("/api/v1/users/units")).Single(static u => u.Code == "ORG").Id }),
+            "saved-routes" => ("stages", new[] { new { participants = new[] { new { userId = other, role = "Acknowledge" } } } }),
+            "signer-groups" => ("memberIds", new[] { other }),
+            _ => ("domains", new[] { $"{Guid.NewGuid():N}.example.com" }),
+        };
+
+        await ApiClient.ExpectAsync(await ChangeAsync(field, list), HttpStatusCode.NoContent);
+
+        using var refused = await ChangeAsync("name", $"Друга {Guid.NewGuid():N}");
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("concurrency", await ApiClient.ProblemCodeAsync(refused));
+        if (collection == "sign-in-providers")
+        {
+            // The limit of ten serves every test of the host.
+            await ApiClient.ExpectAsync(await admin.DeleteAsync($"/api/v1/{collection}/{id}"), HttpStatusCode.NoContent);
+        }
+
+        Task<HttpResponseMessage> ChangeAsync(string changed, object value)
+            => admin.PutAsync($"/api/v1/{collection}/{id}", new Dictionary<string, object?>(body, StringComparer.Ordinal) { [changed] = value, ["revision"] = opened });
+    }
+
+    /// <summary>
     /// Reads what a form is filled from.
     /// </summary>
     /// <param name="client">The administrator.</param>

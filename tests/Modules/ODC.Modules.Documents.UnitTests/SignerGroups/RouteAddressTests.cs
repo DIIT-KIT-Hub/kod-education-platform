@@ -129,6 +129,21 @@ public sealed class RouteAddressTests(PostgresDatabase database) : DocumentTestB
         Assert.Equal(SignerGroup.MaxGroups, await World.Db.Set<SignerGroup>().CountAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task A_change_of_the_people_alone_makes_an_open_form_outdated()
+    {
+        // Review R1-F04: the people are rows of their own, so the version of the group's row has to be moved for them.
+        var group = await GroupAsync("Склад", World.SignerA);
+        var registrar = World.As(World.RegistrarA);
+        var opened = Assert.Single(await registrar.SendAsync(new ListSignerGroupsQuery())).Revision;
+
+        Assert.True((await registrar.SendAsync(new UpdateSignerGroupCommand(group, "Склад", [World.SignerA2.Id], opened))).IsSuccess);
+        var late = await registrar.SendAsync(new UpdateSignerGroupCommand(group, "Склад", [World.SignerA.Id], opened));
+
+        Assert.Equal("concurrency", late.Error?.Code);
+        Assert.Equal([World.SignerA2.Id], Assert.Single(await registrar.SendAsync(new ListSignerGroupsQuery())).Members.Select(static m => m.Id));
+    }
+
     private static RouteStage Stage(RouteAddress address) => new([new RouteParticipant(Guid.Empty, ParticipantRole.Approve, address)]);
 
     private static RouteAddress ToGroup(Guid id) => new(RouteSourceKind.Group, id, null, string.Empty);

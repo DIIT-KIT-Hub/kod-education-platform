@@ -46,6 +46,20 @@ public sealed class ProgramRunnerTests : IDisposable
         Assert.InRange(outcome.Said.Length, 1, 500);
     }
 
+    [Fact]
+    public async Task A_child_that_outlives_the_program_does_not_hold_the_run_beyond_its_time_r4_f02()
+    {
+        // Review R4-F02: the end of the output was awaited without the limit, and the child keeps the pipe open.
+        var limit = TimeSpan.FromSeconds(3);
+        var call = OperatingSystem.IsWindows()
+            ? new ProgramCall(Path.Combine(Environment.SystemDirectory, "cmd.exe"), ["/d", "/c", "start", "/b", "ping", "-n", "25", "127.0.0.1"], Path.GetTempPath(), limit)
+            : new ProgramCall("/bin/sh", ["-c", "sleep 25 & echo done"], Path.GetTempPath(), limit);
+
+        var outcome = await ProgramRunner.RunAsync(call, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ConversionVerdict.TimedOut, outcome.Verdict);
+    }
+
     /// <summary>
     /// Prints a file of the folder with a program every system has.
     /// </summary>

@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { orders } from "@/shared/api/requestKey";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
 import type { JobDto, ReportFormat } from "@/shared/api/schema";
@@ -63,6 +64,7 @@ export const sealUsersQuery = queryOptions({
 export function exportSealUses(filters: SealUseFilters, format: ReportFormat): Promise<JobDto> {
     return unwrap(
         api.POST("/api/v1/documents/seal-uses/exports", {
+            headers: orders,
             body: { format, from: filters.from, to: filters.to, userId: filters.userId },
         }),
     );

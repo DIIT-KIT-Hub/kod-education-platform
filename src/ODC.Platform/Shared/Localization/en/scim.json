@@ -6,7 +6,7 @@
   "Створено токен SCIM": "SCIM token created",
   "Від Вашого імені створено токен, з яким система організації створює, змінює та блокує облікові записи в кабінеті.": "A token was created in your name. With it the organization's system creates, changes and blocks accounts in the cabinet.",
   "Переглянути з'єднання": "View connections",
-  "Якщо це були не Ви, відкличте з'єднання, змініть пароль і повідомте адміністратора.": "If this was not you, revoke the connection, change your password and tell the administrator.",
+  "Якщо це були не Ви, відкличте з'єднання, змініть пароль і повідомте адміністратора. Якщо новий пристрій не дає цього зробити, попросіть адміністратора завершити всі Ваші сеанси.": "If this was not you, revoke the connection, change your password and tell the administrator. If the new device does not let you do it, ask the administrator to end all your sessions.",
   "Токен може діяти від 1 до {0} днів.": "A token can be valid for 1 to {0} days.",
   "Тіло запиту SCIM має бути у форматі JSON.": "The body of a SCIM request must be JSON.",
   "Тіло запиту SCIM завелике.": "The body of the SCIM request is too large.",

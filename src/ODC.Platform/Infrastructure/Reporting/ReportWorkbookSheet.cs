@@ -72,7 +72,9 @@ internal sealed partial class ReportWorkbookSheet(XmlWriter xml)
     public void WriteTable(ReportTable table, bool isFirst, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var widths = table.Columns.Select((column, index) => WidthOf(column, table.Rows, index)).ToList();
+        var sample = table.Rows.Take(ReportCells.Sampled).ToList();
+        var widest = ReportCells.Widest(table.Columns, table.Rows, static line => line.Length, cancellationToken);
+        var widths = table.Columns.Select((column, index) => WidthOf(column, sample, index, widest[index])).ToList();
         var last = ColumnOf(table.Columns.Count);
         var range = string.Create(CultureInfo.InvariantCulture, $"A1:{last}{table.Rows.Count + 1}");
 
@@ -169,13 +171,14 @@ internal sealed partial class ReportWorkbookSheet(XmlWriter xml)
     /// How wide a column is, in characters.
     /// </summary>
     /// <param name="column">The column.</param>
-    /// <param name="rows">The rows.</param>
+    /// <param name="rows">Some of the rows.</param>
     /// <param name="index">The index of the column.</param>
+    /// <param name="widest">The longest value of a column of no texts.</param>
     /// <returns>The width.</returns>
-    private static double WidthOf(ReportColumn column, IReadOnlyList<IReadOnlyList<object?>> rows, int index)
+    private static double WidthOf(ReportColumn column, List<IReadOnlyList<object?>> rows, int index, string widest)
     {
-        var lengths = rows.Take(ReportCells.Sampled).Select(row => ReportCells.Text(ReportCells.At(row, index)).Split('\n').Max(static line => line.Length)).Order().ToList();
-        var longest = lengths.Count == 0 ? 0 : lengths[^1];
+        var lengths = rows.Select(row => ReportCells.Text(ReportCells.At(row, index)).Split('\n').Max(static line => line.Length)).Order().ToList();
+        var longest = widest.Split('\n').Max(static line => line.Length);
         var word = column.Title.Split(' ').Max(static w => w.Length) + Sides;
         var weight = column.Weight > 0 ? column.Weight : 1;
         double width = column.Kind switch

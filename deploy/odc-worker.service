@@ -99,7 +99,8 @@ SystemCallErrorNumber=EPERM
 # MemoryDenyWriteExecute stays off: the JIT compiler of .NET writes the code it runs.
 
 # So a runaway work ends the worker, which starts again and goes on with what the databases hold, and never the machine. It
-# reads no uploads and checks no signatures; a backup streams. Fit it to yours, together with the limit of odc.service.
+# checks no signatures, and a backup streams; the table of an import is read by the processing service, or here when
+# Processing:Url is empty: leave room for it then. Fit it to yours, together with the limit of odc.service.
 MemoryHigh=1536M
 MemoryMax=2G
 TasksMax=1024

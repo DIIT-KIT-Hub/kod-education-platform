@@ -34,15 +34,16 @@ internal sealed record PushPayload(string Title, string Body, string Url, string
     /// </summary>
     /// <param name="notification">The notification.</param>
     /// <param name="language">The language of the recipient.</param>
+    /// <param name="today">The day in Kyiv.</param>
     /// <returns>The message.</returns>
-    public static PushPayload Of(DeliverableNotification notification, string? language)
+    public static PushPayload Of(DeliverableNotification notification, string? language, DateOnly today)
     {
         ArgumentNullException.ThrowIfNull(notification);
 
         // The subject of a chat is often the name of the person who writes.
         var body = notification.Kind == NotificationKind.ChatMessage ? string.Empty : Shorten(notification.Subject);
         return EmailLayout.InLanguage(language, () => new PushPayload(
-            NotificationTitles.Of(notification.Kind, notification.Count),
+            NotificationTitles.Of(notification, today),
             body,
             NotificationLinks.PathOf(notification),
             notification.Id.ToString("N"),

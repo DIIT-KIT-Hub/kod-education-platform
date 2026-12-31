@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 using ODC.Platform.Infrastructure.Files;
 using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Reporting;
@@ -140,7 +141,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         await AgeAsync(world, id, TimeSpan.FromMinutes(1));
         await world.RunNextAsync(JobLane.Imports);
         (await world.ConfirmAsync(world.People.HrA, id)).Ok();
-        await world.SqlAsync($"UPDATE background_jobs SET confirmed_at = confirmed_at - interval '1 minute' WHERE id = {id}");
+        await AgeConfirmationAsync(world, id, TimeSpan.FromMinutes(1));
         await world.RunNextAsync(JobLane.Imports);
         var failed = await world.OrderImportAsync(world.People.HrA);
         await AgeAsync(world, failed, TimeSpan.FromMinutes(1));
@@ -621,6 +622,132 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         Assert.Equal(JobState.Succeeded, (await world.JobAsync(id)).State);
     }
 
+    [Fact]
+    public async Task Exports_ordered_before_the_quota_was_full_do_not_pass_it_together()
+    {
+        using var world = new JobWorld(database, configure: static services => services.Configure<StorageQuotaOptions>(static o => o.JobsPersonMegabytes = 1));
+        await world.OrderExportAsync(world.People.HrA, "first");
+        await world.OrderExportAsync(world.People.HrA, "second");
+        world.Script.Export = static (_, _) => Task.FromResult(JobScript.File(new string('x', 700 * 1024)));
+
+        var first = await world.RunNextAsync(JobLane.Exports);
+        var second = await world.RunNextAsync(JobLane.Exports);
+
+        Assert.Equal(JobState.Succeeded, first.State);
+        Assert.Equal(JobState.Failed, second.State);
+        Assert.Single(world.StoredFiles());
+    }
+
+    [Fact]
+    public async Task A_consumer_out_of_memory_goes_on_or_stops_the_service()
+    {
+        using var world = new JobWorld(database, static o => o.Concurrency = 1);
+        var id = await world.OrderExportAsync(world.People.HrA);
+        var thrown = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        world.Script.Export = (_, _) =>
+        {
+            thrown.TrySetResult();
+#pragma warning disable CA2201, MA0012 // The very exception the consumer lets through.
+            throw new OutOfMemoryException();
+#pragma warning restore CA2201, MA0012
+        };
+        var service = world.Get<BackgroundJobService>();
+        await service.StartAsync(Token);
+        try
+        {
+            await thrown.Task.WaitAsync(Limit, Token);
+            world.Script.Export = static (_, _) => Task.FromResult(JobScript.File());
+
+            // Only the lease of the attempt that ended so runs out, and the time passes only until the next one begins: a slow
+            // machine would lose the lease of that one too.
+            var lost = (await world.JobAsync(id)).LeaseToken;
+            for (var look = 0; look < 120 && !service.ExecuteTask!.IsCompleted && await world.JobAsync(id) is { State: not JobState.Succeeded } job; look++)
+            {
+                if (job.LeaseToken == lost)
+                {
+                    await world.SqlAsync($"UPDATE background_jobs SET leased_until = clock_timestamp() - interval '1 second' WHERE lease_token = {lost}");
+                    world.Time.Advance(TimeSpan.FromSeconds(11));
+                    world.Get<JobSchedule>().Request(world.People.A.Id);
+                }
+
+                await Task.Delay(TimeSpan.FromMilliseconds(250), Token);
+            }
+
+            Assert.True(
+                service.ExecuteTask!.IsCompleted || (await world.JobAsync(id)).State == JobState.Succeeded,
+                "The consumer is gone, and the service runs on without it.");
+        }
+        finally
+        {
+            await service.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task A_job_the_database_does_not_let_take_is_not_asked_for_again_at_once()
+    {
+        using var world = new JobWorld(database);
+        await world.OrderExportAsync(world.People.HrA);
+        await world.SqlAsync($"ALTER TABLE background_jobs ADD CONSTRAINT r12_nobody_takes CHECK (state <> 'Running')");
+        try
+        {
+            JobLane[] exports = [JobLane.Exports];
+            var service = world.Get<BackgroundJobService>();
+
+            Assert.True(await service.RunNextAsync(exports, Token));
+            Assert.False(await service.RunNextAsync(exports, Token));
+        }
+        finally
+        {
+            await world.SqlAsync($"ALTER TABLE background_jobs DROP CONSTRAINT r12_nobody_takes");
+        }
+    }
+
+    [Fact]
+    public async Task A_query_that_takes_too_long_is_not_repeated_for_a_day()
+    {
+        using var world = new JobWorld(database);
+        await world.OrderExportAsync(world.People.HrA);
+        world.Script.Export = static (_, _) => throw new NpgsqlException("Exception while reading from stream", new TimeoutException());
+
+        var job = await world.RunNextAsync(JobLane.Exports);
+        for (var attempt = 1; attempt < BackgroundJob.MaxAttempts && job.State == JobState.Queued; attempt++)
+        {
+            await world.MakeDueAsync();
+            job = await world.RunNextAsync(JobLane.Exports);
+        }
+
+        Assert.Equal(JobState.Failed, job.State);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(25, true)]
+    public async Task A_former_row_written_back_does_nothing_again(int hours, bool sealedAnew)
+    {
+        // Review R12-F07: the seals of a job that ended say the same as those of a waiting one.
+        using var world = new JobWorld(database);
+        var id = await world.OrderExportAsync(world.People.HrA);
+        if (sealedAnew)
+        {
+            await AgeAsync(world, id, TimeSpan.FromHours(hours));
+        }
+        else
+        {
+            await world.SqlAsync($"UPDATE background_jobs SET created_at = created_at + {TimeSpan.FromHours(hours)} WHERE id = {id}");
+        }
+
+        var ran = false;
+        world.Script.Export = (_, _) =>
+        {
+            ran = true;
+            return Task.FromResult(JobScript.File());
+        };
+
+        Assert.Equal(JobState.Failed, (await world.RunNextAsync(JobLane.Exports)).State);
+        Assert.False(ran);
+    }
+
     /// <summary>
     /// Takes the due export and runs it until something breaks it off.
     /// </summary>
@@ -643,13 +770,36 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     }
 
     /// <summary>
-    /// Makes a job older than it is.
+    /// Makes a job older than it is, its sealed order too.
     /// </summary>
     /// <param name="world">The cabinet.</param>
     /// <param name="id">The job.</param>
     /// <param name="age">By how much.</param>
     /// <returns>The task.</returns>
-    private static Task AgeAsync(JobWorld world, Guid id, TimeSpan age) => world.SqlAsync($"UPDATE background_jobs SET created_at = created_at - {age} WHERE id = {id}");
+    private static async Task AgeAsync(JobWorld world, Guid id, TimeSpan age)
+    {
+        await world.SqlAsync($"UPDATE background_jobs SET created_at = created_at - {age} WHERE id = {id}");
+        var job = await world.JobAsync(id);
+        var seals = world.Get<JobSeals>();
+        var order = seals.OpenOrder(world.People.A.Id, job)!;
+        await world.SqlAsync($"UPDATE background_jobs SET order_seal = {seals.Seal(order with { OrderedAt = job.CreatedAt })} WHERE id = {id}");
+    }
+
+    /// <summary>
+    /// Makes the confirmation of an import older than it is.
+    /// </summary>
+    /// <param name="world">The cabinet.</param>
+    /// <param name="id">The job.</param>
+    /// <param name="age">By how much.</param>
+    /// <returns>The task.</returns>
+    private static async Task AgeConfirmationAsync(JobWorld world, Guid id, TimeSpan age)
+    {
+        await world.SqlAsync($"UPDATE background_jobs SET confirmed_at = confirmed_at - {age} WHERE id = {id}");
+        var job = await world.JobAsync(id);
+        var seals = world.Get<JobSeals>();
+        var confirmation = seals.OpenConfirmation(world.People.A.Id, job)!;
+        await world.SqlAsync($"UPDATE background_jobs SET confirmation_seal = {seals.Seal(world.People.A.Id, confirmation with { ConfirmedAt = job.ConfirmedAt!.Value })} WHERE id = {id}");
+    }
 
     /// <summary>
     /// Takes the access of the HR specialist away.

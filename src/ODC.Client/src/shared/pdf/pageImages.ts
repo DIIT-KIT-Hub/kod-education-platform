@@ -10,6 +10,7 @@ import {
     type PdfValue,
 } from "@/shared/signing/pdfStructure";
 import { agreementLimits } from "./pdfAgreement";
+import { pictureSize, readPicture } from "./pictureSize";
 
 /**
  * Tells how many pixels the images of a page have together.
@@ -51,6 +52,9 @@ interface Commands {
 /** A name in the commands of a page. */
 const namePattern = /\/([^\0\t\n\f\r ()<>[\]{}/%]+)/g;
 
+/** How much of an image written among the commands is looked at for its own size. */
+const inlineHeader = 65_536;
+
 /** The width or the height of an image written among the commands, and the word that ends its description. */
 const inlinePattern = /\/(?:(W|Width)|H|Height)[\0\t\n\f\r ]*([+\d.]+)|\bID\b/g;
 
@@ -59,7 +63,8 @@ const inlinePattern = /\/(?:(W|Width)|H|Height)[\0\t\n\f\r ]*([+\d.]+)|\bID\b/g;
  * every image, and it decodes all the images of a page before anything of it is drawn: a file of 37 KB with three
  * images just under the limit took 2.2 GB. Only their sizes are read here, nothing is decoded: of every image the page,
  * a form, a pattern or a letter in it, or an annotation on it uses, each counted once. An image pdf.js refuses by itself
- * is not counted, since it is never decoded.
+ * is not counted, since it is never decoded; a mask is, however large, since that limit does not hold for masks. A JPEG or
+ * a JPEG 2000 counts with the size its own data has, which is the one it is decoded with (review R3-F01).
  *
  * The strict reader of the signed files does the reading. A file it does not read counts for none: nothing is known of its
  * pages then, and the viewer already says that nothing vouches for the file.
@@ -146,10 +151,26 @@ async function weigh(pdf: Uint8Array, file: PdfFile, page: Page, maxImage: numbe
     /** The objects met so far: an image used twice is decoded once, and a form that draws itself is read once. */
     const seen = new Set<number>();
     const pending: Drawing[] = [];
+    const pictures: { readonly picture: PdfObject; readonly isMask: boolean }[] = [];
     let total = 0;
-    const add = (width: number, height: number) => {
-        const pixels = width * height;
-        total += pixels > 0 && pixels <= maxImage ? pixels : 0;
+
+    /**
+     * Counts an image.
+     * @param object The image.
+     * @param isMask Whether it is the mask of another one.
+     */
+    const add = async ({ dataStart, dataLength, value }: PdfObject, isMask: boolean): Promise<void> => {
+        const side = (short: string, long: string) => {
+            const size = file.resolve(entryOf(value, short) ?? entryOf(value, long));
+            return size?.kind === "number" ? size.value : 0;
+        };
+        const pixels = side("W", "Width") * side("H", "Height");
+        if (!isMask && pixels > maxImage) {
+            return;
+        }
+
+        const real = await readPicture(pdf, dataStart, dataLength, value, (entry) => file.resolve(entry), budget);
+        total += Math.max(pixels, real === "unknown" ? maxImage : real, 0);
     };
 
     /**
@@ -176,8 +197,9 @@ async function weigh(pdf: Uint8Array, file: PdfFile, page: Page, maxImage: numbe
      * Takes a stream a drawing uses: an image counts, whatever else has commands of its own is looked at later.
      * @param value The reference to it.
      * @param resources The resources of the drawing, for a form that names none.
+     * @param isMask Whether it is the mask of an image.
      */
-    const use = (value: PdfValue | undefined, resources: PdfValue): void => {
+    const visit = (value: PdfValue | undefined, resources: PdfValue, isMask = false): void => {
         const object = streamOf(value);
         if (object === null) {
             return;
@@ -188,18 +210,14 @@ async function weigh(pdf: Uint8Array, file: PdfFile, page: Page, maxImage: numbe
             return;
         }
 
-        const side = (short: string, long: string) => {
-            const size = file.resolve(entryOf(object.value, short) ?? entryOf(object.value, long));
-            return size?.kind === "number" ? size.value : 0;
-        };
-        add(side("W", "Width"), side("H", "Height"));
-        use(entryOf(object.value, "SMask"), resources);
-        use(entryOf(object.value, "Mask"), resources);
+        pictures.push({ picture: object, isMask });
+        visit(entryOf(object.value, "SMask"), resources, true);
+        visit(entryOf(object.value, "Mask"), resources, true);
     };
 
     pending.push({ content: contentOf(file, page), resources: page.resources });
     for (const appearance of appearancesOf(file, page)) {
-        use(appearance, page.resources);
+        visit(appearance, page.resources);
     }
 
     for (let drawing = pending.pop(); drawing !== undefined; drawing = pending.pop()) {
@@ -214,11 +232,11 @@ async function weigh(pdf: Uint8Array, file: PdfFile, page: Page, maxImage: numbe
                 : [];
         };
         for (const value of [...used("XObject"), ...used("Pattern")]) {
-            use(value, resources);
+            visit(value, resources);
         }
 
         for (const state of used("ExtGState")) {
-            use(entryOf(file.resolve(entryOf(file.resolve(state), "SMask")), "G"), resources);
+            visit(entryOf(file.resolve(entryOf(file.resolve(state), "SMask")), "G"), resources);
         }
 
         for (const value of used("Font")) {
@@ -226,9 +244,13 @@ async function weigh(pdf: Uint8Array, file: PdfFile, page: Page, maxImage: numbe
             const letters = file.resolve(entryOf(font, "CharProcs"));
             if (nameAt(font, "Subtype") === "Type3" && letters?.kind === "dictionary") {
                 const own = file.resolve(entryOf(font, "Resources")) ?? resources;
-                letters.entries.forEach((letter) => use(letter, own));
+                letters.entries.forEach((letter) => visit(letter, own));
             }
         }
+    }
+
+    for (const { picture, isMask } of pictures) {
+        await add(picture, isMask);
     }
 
     return total;
@@ -278,12 +300,7 @@ function appearancesOf(file: PdfFile, page: Page): (PdfValue | undefined)[] {
  * @param budget The budget of the page.
  * @returns What they say, or null when they cannot be read.
  */
-async function readCommands(
-    pdf: Uint8Array,
-    content: readonly PdfObject[],
-    maxImage: number,
-    budget: PdfBudget,
-): Promise<Commands | null> {
+async function readCommands(pdf: Uint8Array, content: readonly PdfObject[], maxImage: number, budget: PdfBudget): Promise<Commands | null> {
     let text = "";
     try {
         for (const { dataStart, dataLength, value } of content) {
@@ -301,13 +318,16 @@ async function readCommands(
 
     let pixels = 0;
     let [width, height] = [0, 0];
-    for (const [word, isWidth, size] of text.matchAll(inlinePattern)) {
+    for (const { 0: word, 1: isWidth, 2: size, index } of text.matchAll(inlinePattern)) {
         if (word !== "ID") {
             [width, height] = isWidth === undefined ? [width, Number(size)] : [Number(size), height];
             continue;
         }
 
-        pixels += width * height > 0 && width * height <= maxImage ? width * height : 0;
+        // One white space, then the data.
+        const start = index + word.length + 1;
+        const real = pictureSize(Uint8Array.from(text.slice(start, start + inlineHeader), (letter) => letter.charCodeAt(0)));
+        pixels += width * height > 0 && width * height <= maxImage ? Math.max(width * height, real) : 0;
         [width, height] = [0, 0];
     }
 

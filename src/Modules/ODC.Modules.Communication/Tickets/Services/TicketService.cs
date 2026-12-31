@@ -223,12 +223,11 @@ internal sealed class TicketService(MasterDbContext db, IAcrossOrganizations acr
     }
 
     /// <summary>
-    /// Deletes stored files after a failed message.
+    /// Deletes the files stored for a message that was not saved; those a saved one names after all stay.
     /// </summary>
     /// <param name="stored">The keys of the stored files.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that completes when the files are gone.</returns>
-    public Task DeleteAttachmentsAsync(List<string> stored, CancellationToken cancellationToken) => attachmentStore.DeleteAsync(stored, cancellationToken);
+    public Task DeleteUnsavedAsync(List<string> stored) => attachmentStore.DeleteUnnamedAsync(new TicketStoredFiles(), db, stored);
 
     /// <summary>
     /// Loads a part of the history of a request with its files: the newest <see cref="HistoryPageSize"/> entries, or
