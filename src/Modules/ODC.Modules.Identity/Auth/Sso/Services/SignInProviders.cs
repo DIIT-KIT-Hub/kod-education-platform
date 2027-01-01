@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.Modules.Identity.Auth.Ldap.Services;
+using ODC.Modules.Identity.Auth.Saml.Dtos;
+using ODC.Modules.Identity.Auth.Saml.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -39,9 +41,14 @@ internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory
     public const string UnreachableCode = "sign_in_provider_unreachable";
 
     /// <summary>
-    /// Gets the address to register at every provider.
+    /// Gets the address to register at every provider of OpenID Connect.
     /// </summary>
     public string RedirectUri => SsoAddresses.RedirectUri(emailOptions.Value.SiteUrl);
+
+    /// <summary>
+    /// Gets what every provider of SAML 2.0 is told of the cabinet.
+    /// </summary>
+    public SamlServiceDto SamlService => SamlAddresses.Of(emailOptions.Value.SiteUrl);
 
     /// <summary>
     /// Names a provider for the audit trail.
@@ -49,7 +56,15 @@ internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory
     /// <param name="provider">The provider.</param>
     /// <returns>The text.</returns>
     public static string Describe(IdentityProvider provider)
-        => $"{(provider.Kind == IdentityProviderKind.Directory ? "Каталог" : "Провайдер")} «{provider.Name}», {provider.Issuer}, домени: {string.Join(", ", provider.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal))}, {(provider.IsEnabled ? "увімкнено" : "вимкнено")}";
+        => $"{NameOf(provider.Kind)} «{provider.Name}», {provider.Issuer}, домени: {string.Join(", ", provider.Domains.Select(static d => d.Domain).Order(StringComparer.Ordinal))}, {(provider.IsEnabled ? "увімкнено" : "вимкнено")}{DescribeCertificates(provider)}";
+
+    /// <summary>
+    /// Whether a provider of a kind gives the cabinet a secret. One of SAML 2.0 does not: its answers are signed, and nothing is
+    /// asked of it by the server.
+    /// </summary>
+    /// <param name="kind">The kind of the provider.</param>
+    /// <returns>The result.</returns>
+    public static bool HasSecret(IdentityProviderKind kind) => kind != IdentityProviderKind.Saml;
 
     /// <summary>
     /// The refusal of a provider without a secret.
@@ -88,6 +103,11 @@ internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory
         {
             var settings = new DirectorySettings(provider.BaseDn, provider.MailAttribute ?? DirectoryMailAttribute.Mail);
             return await probe.CheckAsync(provider.Issuer, new LdapAccount(provider.ClientIdentifier, secret), settings, cancellationToken);
+        }
+
+        if (provider.Kind == IdentityProviderKind.Saml)
+        {
+            return Result.Success();
         }
 
         return await directory.CheckAsync(provider.Issuer, cancellationToken)
@@ -198,4 +218,27 @@ internal sealed class SignInProviders(MasterDbContext db, SsoDirectory directory
             return Error.Conflict(Texts.T("Один із доменів уже належить іншому провайдеру: домен може мати лише одного."), DomainTakenCode);
         }
     }
+
+    /// <summary>
+    /// Names the certificates of a SAML provider for the audit trail: whose signature was accepted since when is what an
+    /// investigation asks first.
+    /// </summary>
+    /// <param name="provider">The provider.</param>
+    /// <returns>The text, empty for a provider of another kind.</returns>
+    private static string DescribeCertificates(IdentityProvider provider)
+        => provider.Kind == IdentityProviderKind.Saml
+            ? $", сертифікати SHA-256: {string.Join(", ", SamlCertificateDto.Of(provider.ListSamlCertificates()).Select(static c => c.Thumbprint))}"
+            : string.Empty;
+
+    /// <summary>
+    /// Names a kind for the audit trail.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>The text.</returns>
+    private static string NameOf(IdentityProviderKind kind) => kind switch
+    {
+        IdentityProviderKind.Directory => "Каталог",
+        IdentityProviderKind.Saml => "Провайдер SAML",
+        _ => "Провайдер",
+    };
 }

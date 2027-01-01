@@ -1,3 +1,5 @@
+using ODC.Modules.Identity.Auth.Saml.Commands.CompleteSaml;
+using ODC.Modules.Identity.Auth.Saml.Queries.GetSamlServiceMetadata;
 using ODC.Modules.Identity.Auth.Sso.Commands.CompleteSso;
 using ODC.Modules.Identity.Auth.Sso.Commands.StartSso;
 using ODC.Modules.Identity.Auth.Sso.Queries.ListSsoProviders;
@@ -20,5 +22,7 @@ internal static class SsoEndpoints
             .WorksDuringMaintenance("the sign-in at the provider of an organization")
             .MapEndpoint<ListSsoProvidersEndpoint>()
             .MapEndpoint<StartSsoEndpoint>()
-            .MapEndpoint<CompleteSsoEndpoint>();
+            .MapEndpoint<CompleteSsoEndpoint>()
+            .MapEndpoint<GetSamlServiceMetadataEndpoint>()
+            .MapEndpoint<CompleteSamlEndpoint>();
 }

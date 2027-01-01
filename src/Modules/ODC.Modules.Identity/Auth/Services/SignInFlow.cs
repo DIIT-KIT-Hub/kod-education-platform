@@ -540,7 +540,13 @@ internal sealed class SignInFlow(
             return $"Вхід через видаленого провайдера {loginProvider}";
         }
 
-        return $"Вхід через «{provider.Name}» ({(provider.Kind == IdentityProviderKind.Directory ? "каталог LDAP" : "OpenID Connect")})";
+        var kind = provider.Kind switch
+        {
+            IdentityProviderKind.Directory => "каталог LDAP",
+            IdentityProviderKind.Saml => "SAML 2.0",
+            _ => "OpenID Connect",
+        };
+        return $"Вхід через «{provider.Name}» ({kind})";
     }
 
     /// <summary>

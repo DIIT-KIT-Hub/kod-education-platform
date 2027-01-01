@@ -39,6 +39,35 @@ public static class ProviderAddress
     }
 
     /// <summary>
+    /// Reads the entity ID of a SAML provider: a name, usually written as an address or a URN, which nobody connects to. It is
+    /// kept as typed: an assertion must name it character by character.
+    /// </summary>
+    /// <param name="value">The entity ID.</param>
+    /// <returns>The entity ID.</returns>
+    /// <exception cref="DomainException">It breaks a rule.</exception>
+    public static string NormalizeEntityId(string? value)
+    {
+        var text = Guard.Text(value, MaxLength, "Ідентифікатор провайдера (entity ID)");
+        return text.Any(static c => char.IsWhiteSpace(c) || char.IsControl(c))
+            ? throw new DomainException(Texts.T("Ідентифікатор провайдера (entity ID) не може містити пробілів. Скопіюйте його точно так, як його подає провайдер."))
+            : text;
+    }
+
+    /// <summary>
+    /// Reads an address only the browser of a person goes to, never the server: so a name or a port of a private network is fine.
+    /// </summary>
+    /// <param name="value">The address.</param>
+    /// <returns>The address.</returns>
+    /// <exception cref="DomainException">The address breaks a rule.</exception>
+    public static string NormalizeBrowserAddress(string? value)
+    {
+        var text = Guard.Text(value, MaxLength, "Адреса входу (SSO URL)");
+        return Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.AbsoluteUri.Length <= MaxLength
+            ? uri.AbsoluteUri
+            : throw new DomainException(Texts.T("Вкажіть адресу входу провайдера (SSO URL), що починається з https://."));
+    }
+
+    /// <summary>
     /// Reads an address when it keeps to the rules.
     /// </summary>
     /// <param name="value">The address.</param>

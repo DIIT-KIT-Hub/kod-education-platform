@@ -49,6 +49,31 @@ internal sealed partial class SsoClient(IHttpClientFactory clients, LogThrottle 
     }
 
     /// <summary>
+    /// Reads a document of text: the metadata of a SAML provider, whose address an administrator typed.
+    /// </summary>
+    /// <param name="address">The address.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The text, or <see langword="null"/> when it cannot be read.</returns>
+    public async Task<string?> ReadTextAsync(Uri address, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, address);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/samlmetadata+xml"));
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("*/*", 0.5));
+        var (status, answer) = await SendBytesAsync(request, cancellationToken);
+        if (status is HttpStatusCode.OK && answer is not null)
+        {
+            return Encoding.UTF8.GetString(answer);
+        }
+
+        if (status is { } given)
+        {
+            Report(address.IdnHost, given.ToString());
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Exchanges a code for the token of the person (RFC 6749 §4.1.3, RFC 7636 §4.5).
     /// </summary>
     /// <param name="metadata">The provider's metadata.</param>
@@ -128,20 +153,32 @@ internal sealed partial class SsoClient(IHttpClientFactory clients, LogThrottle 
     /// <returns>The status, or <see langword="null"/> when no answer came, and the JSON object of the answer, if it is one.</returns>
     private async Task<(HttpStatusCode? Status, JsonElement? Answer)> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
-        var host = request.RequestUri!.IdnHost;
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        var (status, bytes) = await SendBytesAsync(request, cancellationToken);
+        var answer = bytes is null ? null : SsoDocuments.ReadObject(bytes);
+        if (status is { } given && (given != HttpStatusCode.OK || answer is null))
+        {
+            Report(request.RequestUri!.IdnHost, given.ToString());
+        }
+
+        return (status, answer);
+    }
+
+    /// <summary>
+    /// Sends a request and reads the whole answer as it is.
+    /// </summary>
+    /// <param name="request">The request.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The status with the answer, or nothing when none came, which is logged.</returns>
+    private async Task<(HttpStatusCode? Status, byte[]? Answer)> SendBytesAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var host = request.RequestUri!.IdnHost;
         request.Headers.UserAgent.Add(new ProductInfoHeaderValue("ODC", null));
         try
         {
             // The client buffers the answer, up to MaxAnswer, within its deadline.
             using var response = await clients.CreateClient(ClientName).SendAsync(request, cancellationToken);
-            var answer = SsoDocuments.ReadObject(await response.Content.ReadAsByteArrayAsync(cancellationToken));
-            if (response.StatusCode != HttpStatusCode.OK || answer is null)
-            {
-                Report(host, response.StatusCode.ToString());
-            }
-
-            return (response.StatusCode, answer);
+            return (response.StatusCode, await response.Content.ReadAsByteArrayAsync(cancellationToken));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

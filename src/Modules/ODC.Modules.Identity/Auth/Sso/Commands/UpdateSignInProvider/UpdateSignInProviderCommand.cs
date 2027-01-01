@@ -1,4 +1,5 @@
 using ODC.Modules.Identity.Auth.Ldap.Domain;
+using ODC.Modules.Identity.Auth.Saml.Domain;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Messaging;
 using ODC.SharedKernel.Results;
@@ -18,15 +19,17 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
 /// <param name="IsEnabled">Whether people sign in with it.</param>
 /// <param name="Directory">What a directory has besides; the kind never changes.</param>
 /// <param name="Revision">The revision the change was made from; <see langword="null"/> for a change made from no form.</param>
+/// <param name="Saml">What a SAML provider has besides; the kind never changes.</param>
 [RequirePermission(Permissions.Administration.AllOrganizations)]
 [RequiresStepUp]
 public sealed record UpdateSignInProviderCommand(
     Guid Id,
     string Name,
     string Issuer,
-    string ClientId,
+    string? ClientId,
     string? ClientSecret,
     IReadOnlyList<string> Domains,
     bool IsEnabled,
     DirectorySettings? Directory = null,
-    string? Revision = null) : ICommand<Result<Guid>>;
+    string? Revision = null,
+    SamlSettings? Saml = null) : ICommand<Result<Guid>>;

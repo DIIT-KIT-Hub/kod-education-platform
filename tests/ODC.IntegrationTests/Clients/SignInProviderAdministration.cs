@@ -28,6 +28,6 @@ public static class SignInProviderAdministration
         var shown = (await admin.GetAsync<SignInProvidersDto>(Providers)).Items.Single(p => p.Id == provider);
         return await admin.PutAsync(
             $"{Providers}/{provider}",
-            new UpdateSignInProviderRequestDto(settings.Name, settings.Issuer, settings.ClientId, settings.ClientSecret, settings.Domains, settings.IsEnabled, shown.Revision, settings.Kind, settings.BaseDn, settings.MailAttribute));
+            new UpdateSignInProviderRequestDto(settings.Name, settings.Issuer, settings.ClientId, settings.ClientSecret, settings.Domains, settings.IsEnabled, shown.Revision, settings.Kind, settings.BaseDn, settings.MailAttribute, settings.Saml));
     }
 }

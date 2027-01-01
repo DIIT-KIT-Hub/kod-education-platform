@@ -11,6 +11,7 @@ using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.Modules.Identity.Auth.Ldap.Options;
 using ODC.Modules.Identity.Auth.Ldap.Services;
 using ODC.Modules.Identity.Auth.Options;
+using ODC.Modules.Identity.Auth.Saml.Services;
 using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Endpoints;
@@ -131,6 +132,8 @@ public sealed class IdentityModule : IModule
         services.AddSingleton<SsoTokens>();
         services.AddScoped<SsoCeremonies>();
         services.AddScoped<SsoAccounts>();
+        services.AddScoped<SsoLanding>();
+        services.AddSingleton<SamlAssertions>();
         services.AddScoped<SignInProviders>();
 
         // An administrator types the issuer and the provider's documents name the other addresses: public ones only, no

@@ -14,7 +14,9 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
 /// <summary>
 /// Changes a provider. With another issuer or client its identifiers of people may be other people's, so every link goes,
 /// and the secret is asked for again: the former one is never sent to an address it was not given for. The identifiers of a
-/// directory are its own whatever account reads them, so there only another host drops the links.
+/// directory are its own whatever account reads them, so there only another host drops the links; those of a SAML provider are
+/// other ones when it has another name or the cabinet reads them from another attribute. Another certificate drops none: a
+/// provider renews it.
 /// </summary>
 /// <param name="db">The master database.</param>
 /// <param name="providers">What the slices of the providers share.</param>
@@ -59,11 +61,12 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
     /// <param name="provider">The provider as it becomes.</param>
     /// <param name="address">Its former address.</param>
     /// <param name="clientId">Its former client identifier.</param>
+    /// <param name="subjectAttribute">The attribute its identifiers of people were read from.</param>
     /// <returns>The result.</returns>
-    private static bool HasOtherPeople(IdentityProvider provider, string address, string clientId)
+    private static bool HasOtherPeople(IdentityProvider provider, string address, string clientId, string? subjectAttribute)
         => provider.Kind == IdentityProviderKind.Directory
             ? LdapServer.Find(provider.Issuer)?.Host != LdapServer.Find(address)?.Host
-            : provider.Issuer != address || provider.ClientIdentifier != clientId;
+            : provider.Issuer != address || provider.ClientIdentifier != clientId || provider.SamlSubjectAttribute != subjectAttribute;
 
     /// <summary>
     /// Asks the provider when what people sign in with changes. A directory is asked with its password; one that is switched
@@ -76,14 +79,14 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
     private async Task<Error?> CheckAsync(UpdateSignInProviderCommand request, IdentityProvider next, CancellationToken cancellationToken)
     {
         var (wasEnabled, address, account) = (next.IsEnabled, next.Issuer, next.ClientIdentifier);
-        next.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory);
+        next.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory, request.Saml);
         if ((next.IsEnabled || next.Issuer != address) && providers.CheckHost(next) is { Error: { } forbidden })
         {
             return forbidden;
         }
 
         var isDirectory = next.Kind == IdentityProviderKind.Directory;
-        if (!next.IsEnabled || (wasEnabled && next.Issuer == address && !isDirectory))
+        if (!next.IsEnabled || !SignInProviders.HasSecret(next.Kind) || (wasEnabled && next.Issuer == address && !isDirectory))
         {
             return null;
         }
@@ -117,19 +120,22 @@ internal sealed class UpdateSignInProviderHandler(MasterDbContext db, SignInProv
             return Error.Concurrency();
         }
 
-        var (issuer, clientId, name) = (provider.Issuer, provider.ClientIdentifier, provider.Name);
-        provider.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory);
+        var (issuer, clientId, subjectAttribute, name) = (provider.Issuer, provider.ClientIdentifier, provider.SamlSubjectAttribute, provider.Name);
+        provider.Set(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory, request.Saml);
         var isAnother = provider.Issuer != issuer || provider.ClientIdentifier != clientId;
-        if (SignInProviders.ReadSecret(request.ClientSecret, provider.Kind) is { } secret)
+        if (SignInProviders.HasSecret(provider.Kind))
         {
-            provider.SetSecret(secrets.Protect(provider, secret));
-        }
-        else if (isAnother)
-        {
-            return SignInProviders.SecretRequired(provider.Kind);
+            if (SignInProviders.ReadSecret(request.ClientSecret, provider.Kind) is { } secret)
+            {
+                provider.SetSecret(secrets.Protect(provider, secret));
+            }
+            else if (isAnother)
+            {
+                return SignInProviders.SecretRequired(provider.Kind);
+            }
         }
 
-        var unlinked = await providers.UnlinkAsync(provider, HasOtherPeople(provider, issuer, clientId), cancellationToken);
+        var unlinked = await providers.UnlinkAsync(provider, HasOtherPeople(provider, issuer, clientId, subjectAttribute), cancellationToken);
         if (provider.Name != name)
         {
             var (login, renamed) = (provider.LoginProvider, provider.Name);

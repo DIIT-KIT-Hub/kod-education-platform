@@ -27,6 +27,6 @@ internal sealed class CreateSignInProviderEndpoint : IEndpoint
         IRequestHandler<CreateSignInProviderCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(
-            new CreateSignInProviderCommand(body.Name, body.Issuer, body.ClientId, body.ClientSecret, body.Domains, body.IsEnabled ?? true, body.ReadDirectory()),
+            new CreateSignInProviderCommand(body.Name, body.Issuer, body.ClientId, body.ClientSecret, body.Domains, body.IsEnabled ?? true, body.ReadDirectory(), body.ReadSaml()),
             cancellationToken)).ToCreated(static id => $"{ApiRoutes.Root}/sign-in-providers/{id}");
 }

@@ -10,4 +10,7 @@ public enum IdentityProviderKind
 
     /// <summary>With the password of a directory (LDAP, Active Directory), typed on the cabinet's page.</summary>
     Directory = 1,
+
+    /// <summary>With a signed SAML 2.0 assertion, on the provider's own page.</summary>
+    Saml = 2,
 }

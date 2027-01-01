@@ -57,6 +57,8 @@ public sealed class MaintenanceSurfaceTests : IAsyncDisposable
         ["GET /api/v1/auth/sso/providers"] = MaintenanceReach.Always,
         ["POST /api/v1/auth/sso/{id:guid}/start"] = MaintenanceReach.Always,
         ["GET /api/v1/auth/sso/callback"] = MaintenanceReach.Always,
+        ["GET /api/v1/auth/sso/saml/metadata"] = MaintenanceReach.Always,
+        ["POST /api/v1/auth/sso/saml/acs"] = MaintenanceReach.Always,
         ["GET /api/v1/auth/session"] = MaintenanceReach.Always,
         ["PUT /api/v1/auth/session/activity"] = MaintenanceReach.Always,
         ["POST /api/v1/auth/session/binding"] = MaintenanceReach.Always,

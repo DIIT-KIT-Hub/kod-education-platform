@@ -1,4 +1,5 @@
 using ODC.Modules.Identity.Auth.Ldap.Commands.CheckSignInDirectory;
+using ODC.Modules.Identity.Auth.Saml.Queries.ReadSamlMetadata;
 using ODC.Modules.Identity.Auth.Sso.Commands.CreateSignInProvider;
 using ODC.Modules.Identity.Auth.Sso.Commands.DeleteSignInProvider;
 using ODC.Modules.Identity.Auth.Sso.Commands.UpdateSignInProvider;
@@ -25,5 +26,6 @@ internal static class SignInProvidersEndpoints
             .MapEndpoint<CreateSignInProviderEndpoint>()
             .MapEndpoint<UpdateSignInProviderEndpoint>()
             .MapEndpoint<DeleteSignInProviderEndpoint>()
-            .MapEndpoint<CheckSignInDirectoryEndpoint>();
+            .MapEndpoint<CheckSignInDirectoryEndpoint>()
+            .MapEndpoint<ReadSamlMetadataEndpoint>();
 }

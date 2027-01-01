@@ -25,8 +25,10 @@ internal sealed class CreateSignInProviderHandler(MasterDbContext db, SignInProv
         ArgumentNullException.ThrowIfNull(request);
         return DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
-            var provider = new IdentityProvider(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory);
-            if (SignInProviders.ReadSecret(request.ClientSecret, provider.Kind) is not { } secret)
+            var provider = new IdentityProvider(request.Name, request.Issuer, request.ClientId, request.Domains, request.IsEnabled, request.Directory, request.Saml);
+            var hasSecret = SignInProviders.HasSecret(provider.Kind);
+            var secret = hasSecret ? SignInProviders.ReadSecret(request.ClientSecret, provider.Kind) : string.Empty;
+            if (secret is null)
             {
                 return SignInProviders.SecretRequired(provider.Kind);
             }
@@ -36,7 +38,11 @@ internal sealed class CreateSignInProviderHandler(MasterDbContext db, SignInProv
                 return forbidden;
             }
 
-            provider.SetSecret(secrets.Protect(provider, secret));
+            if (hasSecret)
+            {
+                provider.SetSecret(secrets.Protect(provider, secret));
+            }
+
             if (provider.IsEnabled && await providers.CheckAsync(provider, secret, cancellationToken) is { Error: { } refusal })
             {
                 return refusal;

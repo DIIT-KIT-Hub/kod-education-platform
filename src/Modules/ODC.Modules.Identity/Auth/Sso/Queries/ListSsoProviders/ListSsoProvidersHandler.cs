@@ -24,7 +24,7 @@ internal sealed class ListSsoProvidersHandler(MasterDbContext db, SsoButtons but
         }
 
         var providers = await db.IdentityProviders.AsNoTracking()
-            .Where(static p => p.IsEnabled && p.Kind == IdentityProviderKind.OpenIdConnect)
+            .Where(static p => p.IsEnabled && p.Kind != IdentityProviderKind.Directory)
             .OrderBy(static p => p.Name)
             .Select(static p => new SsoProviderDto(p.Id, p.Name))
             .ToListAsync(cancellationToken);

@@ -1,0 +1,22 @@
+{
+  "Адреса входу (SSO URL)": "Sign-in address (SSO URL)",
+  "Адреса метаданих": "Metadata address",
+  "Атрибут електронної пошти": "E-mail attribute",
+  "Атрибут незмінного ідентифікатора": "Permanent identifier attribute",
+  "Вкажіть адресу входу провайдера (SSO URL), що починається з https://.": "Enter the provider's sign-in address (SSO URL) that begins with https://.",
+  "Вкажіть атрибут електронної пошти або атрибут незмінного ідентифікатора: один NameID не може бути і тим, і тим.": "Enter the e-mail attribute or the permanent identifier attribute: one NameID cannot be both.",
+  "Вкажіть від 1 до {0} сертифікатів підпису провайдера.": "Enter 1 to {0} signing certificates of the provider.",
+  "Вставте метадані провайдера або вкажіть їхню адресу, що починається з https:// і доступна з інтернету.": "Paste the provider's metadata or enter their address that begins with https:// and can be reached from the internet.",
+  "За цією адресою метадані не вдалося отримати. Перевірте адресу або вставте документ.": "The metadata could not be read at this address. Check the address or paste the document.",
+  "Ключ сертифіката підпису провайдера не підходить: потрібен RSA щонайменше 2048 бітів або ECDSA щонайменше 256 бітів.": "The key of the provider's signing certificate does not fit: RSA of at least 2048 bits or ECDSA of at least 256 bits is needed.",
+  "Метадані провайдера": "Provider metadata",
+  "Ідентифікатор провайдера (entity ID)": "Provider identifier (entity ID)",
+  "Ідентифікатор провайдера (entity ID) не може містити пробілів. Скопіюйте його точно так, як його подає провайдер.": "The provider identifier (entity ID) cannot contain spaces. Copy it exactly as the provider gives it.",
+  "Сертифікат підпису провайдера не вдалося прочитати. Вставте його у форматі PEM або Base64, без приватного ключа.": "The provider's signing certificate could not be read. Paste it as PEM or Base64, without a private key.",
+  "Сертифікати підпису": "Signing certificates",
+  "Строк дії цих метаданих минув. Завантажте в провайдера нові.": "These metadata have expired. Download new ones from the provider.",
+  "У метаданих немає адреси входу з прив'язкою HTTP-Redirect, а інших кабінет не підтримує.": "The metadata have no sign-in address with the HTTP-Redirect binding, and the cabinet supports no other.",
+  "У метаданих немає провайдера входу SAML 2.0 (IDPSSODescriptor). Можливо, це метадані сервісу, а не провайдера.": "The metadata have no SAML 2.0 sign-in provider (IDPSSODescriptor). They may be those of a service, not of a provider.",
+  "У метаданих немає сертифіката підпису провайдера.": "The metadata have no signing certificate of the provider.",
+  "Це не метадані одного провайдера SAML 2.0: потрібен документ XML з елементом EntityDescriptor.": "These are not the metadata of one SAML 2.0 provider: an XML document with the element EntityDescriptor is needed."
+}

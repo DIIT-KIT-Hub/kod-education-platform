@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Identity.Auth.Ldap.Options;
+using ODC.Modules.Identity.Auth.Saml.Dtos;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Dtos;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
@@ -44,7 +45,18 @@ internal sealed class ListSignInProvidersHandler(MasterDbContext db, SignInProvi
             row.Provider.Kind,
             row.Provider.BaseDn,
             row.Provider.MailAttribute,
+            DescribeSaml(row.Provider),
             Revisions.Of(row.Version)));
-        return new SignInProvidersDto(providers.RedirectUri, IdentityProvider.MaxProviders, items, directories.Value.AllowedHosts);
+        return new SignInProvidersDto(providers.RedirectUri, IdentityProvider.MaxProviders, items, directories.Value.AllowedHosts, providers.SamlService);
     }
+
+    /// <summary>
+    /// Describes what a SAML provider has besides.
+    /// </summary>
+    /// <param name="provider">The provider.</param>
+    /// <returns>The settings, or <see langword="null"/> for a provider of another kind.</returns>
+    private static SamlSettingsDto? DescribeSaml(IdentityProvider provider)
+        => provider.SamlSsoUrl is { } address
+            ? new SamlSettingsDto(address, SamlCertificateDto.Of(provider.ListSamlCertificates()), provider.SamlSubjectAttribute, provider.SamlEmailAttribute)
+            : null;
 }

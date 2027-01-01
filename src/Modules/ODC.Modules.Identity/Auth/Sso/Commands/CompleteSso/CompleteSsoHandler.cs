@@ -1,16 +1,9 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using ODC.Modules.Identity.Auth.Services;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Persistence;
 using ODC.Modules.Identity.Auth.Sso.Services;
-using ODC.Platform.Infrastructure.Identity.Tokens;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
-using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Messaging;
-using ODC.Platform.Shared.Auditing;
-using ODC.Platform.Shared.Domain.Audit;
-using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Identity.Auth.Sso.Commands.CompleteSso;
 
@@ -27,12 +20,8 @@ namespace ODC.Modules.Identity.Auth.Sso.Commands.CompleteSso;
 /// <param name="tokens">Checks the token.</param>
 /// <param name="secrets">The secrets of the providers.</param>
 /// <param name="providers">What the slices of the providers share.</param>
-/// <param name="accounts">Finds the account.</param>
-/// <param name="signInManager">Opens the pending sign-in.</param>
-/// <param name="audit">The audit logger.</param>
-/// <param name="throttle">Keeps repeated lines out of the log.</param>
-/// <param name="logger">The logger.</param>
-internal sealed partial class CompleteSsoHandler(
+/// <param name="landing">Opens the pending sign-in, or refuses it.</param>
+internal sealed class CompleteSsoHandler(
     MasterDbContext db,
     SsoCeremonies ceremonies,
     SsoDirectory directory,
@@ -40,11 +29,7 @@ internal sealed partial class CompleteSsoHandler(
     SsoTokens tokens,
     SsoSecrets secrets,
     SignInProviders providers,
-    SsoAccounts accounts,
-    SignInManager<User> signInManager,
-    IAuditLogger audit,
-    LogThrottle throttle,
-    ILogger<CompleteSsoHandler> logger) : IRequestHandler<CompleteSsoCommand, string>
+    SsoLanding landing) : IRequestHandler<CompleteSsoCommand, string>
 {
     /// <summary>
     /// The longest value of the provider's answer that is read.
@@ -59,37 +44,13 @@ internal sealed partial class CompleteSsoHandler(
         try
         {
             ceremony = request.State is { Length: <= MaxLength } state ? await ceremonies.TakeAsync(state, cancellationToken) : null;
-            return ceremony is null ? Refuse(SsoRefusal.Failed, "state", null) : await AnswerAsync(request, ceremony, cancellationToken);
+            return ceremony is null ? landing.Refuse(SsoRefusal.Failed, "state", null) : await AnswerAsync(request, ceremony, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // The key that signs the pending sign-in made no signature, the database is busy, or something nobody foresaw.
-            if (throttle.Count("sso-unfinished") is { } count)
-            {
-                LogUnfinished(logger, count, exception);
-            }
-
-            return Refuse(SsoRefusal.Unavailable, exception is SigningKeyUnavailableException ? "key" : "failure", ceremony);
+            return landing.Abandon(exception, ceremony);
         }
     }
-
-    /// <summary>
-    /// Logs a refused answer of a provider.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="reason">What was missing or wrong.</param>
-    /// <param name="count">The refusals since the last line.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A sign-in at an identity provider was refused: {Reason} ({Count} refusals since the last line)")]
-    private static partial void LogRefused(ILogger logger, string reason, int count);
-
-    /// <summary>
-    /// Logs an answer of a provider the cabinet failed to finish.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="count">The failures since the last line.</param>
-    /// <param name="exception">The newest failure.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "A sign-in at an identity provider was not finished, and the person was sent back to the sign-in page ({Count} failures since the last line)")]
-    private static partial void LogUnfinished(ILogger logger, int count, Exception exception);
 
     /// <summary>
     /// Checks the answer to the sign-in this browser began.
@@ -103,7 +64,7 @@ internal sealed partial class CompleteSsoHandler(
         // A person who gave up at the provider, or was refused there.
         if (!string.IsNullOrEmpty(request.Error) || request.Code is not { Length: > 0 and <= MaxLength } code)
         {
-            return Refuse(SsoRefusal.Failed, "answer", ceremony);
+            return landing.Refuse(SsoRefusal.Failed, "answer", ceremony);
         }
 
         var provider = await db.IdentityProviders.AsNoTracking()
@@ -111,19 +72,19 @@ internal sealed partial class CompleteSsoHandler(
             .FirstOrDefaultAsync(p => p.Id == ceremony.ProviderId && p.IsEnabled && p.Kind == IdentityProviderKind.OpenIdConnect, cancellationToken);
         if (provider is null)
         {
-            return Refuse(SsoRefusal.Failed, "provider", ceremony);
+            return landing.Refuse(SsoRefusal.Failed, "provider", ceremony);
         }
 
         if (await directory.FindAsync(provider.Issuer, cancellationToken) is not { } metadata)
         {
-            return Refuse(SsoRefusal.Unavailable, "metadata", ceremony);
+            return landing.Refuse(SsoRefusal.Unavailable, "metadata", ceremony);
         }
 
         // One address takes the answers of every provider, so an answer that names its provider must name this one
         // (RFC 9207), and one that never does so is a mix-up when the provider always does.
         if (request.Issuer is null ? metadata.NamesIssuer : request.Issuer != provider.Issuer)
         {
-            return Refuse(SsoRefusal.Failed, "issuer", ceremony);
+            return landing.Refuse(SsoRefusal.Failed, "issuer", ceremony);
         }
 
         return await ExchangeAsync(provider, metadata, code, ceremony, cancellationToken);
@@ -142,58 +103,21 @@ internal sealed partial class CompleteSsoHandler(
     {
         if (secrets.Read(provider) is not { } secret)
         {
-            return Refuse(SsoRefusal.Unavailable, "secret", ceremony);
+            return landing.Refuse(SsoRefusal.Unavailable, "secret", ceremony);
         }
 
         var exchange = await client.ExchangeAsync(metadata, provider.ClientIdentifier, secret, code, ceremony.Verifier, providers.RedirectUri, cancellationToken);
         if (exchange.IdToken is not { } token)
         {
-            return Refuse(exchange.IsUnavailable ? SsoRefusal.Unavailable : SsoRefusal.Failed, "code", ceremony);
+            return landing.Refuse(exchange.IsUnavailable ? SsoRefusal.Unavailable : SsoRefusal.Failed, "code", ceremony);
         }
 
         var check = await tokens.CheckAsync(token, provider, metadata, ceremony.Nonce, cancellationToken);
         if (check.Identity is not { } identity)
         {
-            return Refuse(SsoRefusal.Failed, check.Problem ?? "token", ceremony);
+            return landing.Refuse(SsoRefusal.Failed, check.Problem ?? "token", ceremony);
         }
 
-        var outcome = await accounts.FindAsync(provider, identity, cancellationToken);
-        if (outcome.User is not { } user)
-        {
-            return Refuse(outcome.Refusal, "account", ceremony);
-        }
-
-        // The pending sign-in of a right password, with the same rules: the lock of the second factor stops it too, and the
-        // authenticator is never skipped.
-        var result = await signInManager.ExternalLoginSignInAsync(provider.LoginProvider, identity.Subject, isPersistent: false, bypassTwoFactor: false);
-        if (!result.RequiresTwoFactor)
-        {
-            await audit.WriteAsync(
-                result.IsLockedOut ? AuditActions.LockedOut : AuditActions.SignInFailed,
-                user.Id,
-                user.FullName,
-                $"Вхід через «{provider.Name}»: {(result.IsLockedOut ? "спроба під час блокування" : "обліковий запис щойно змінено")}",
-                CancellationToken.None);
-            return Refuse(SsoRefusal.Failed, "sign-in", ceremony);
-        }
-
-        return SsoAddresses.Next(SignInFlow.NextStep(user).Next, ceremony);
-    }
-
-    /// <summary>
-    /// Refuses the sign-in: a line in the log a minute at most (anybody can cause it), and the sign-in page with the code.
-    /// </summary>
-    /// <param name="refusal">What the page is told.</param>
-    /// <param name="reason">What the log is told.</param>
-    /// <param name="ceremony">The sign-in, when it is known.</param>
-    /// <returns>The address.</returns>
-    private string Refuse(SsoRefusal refusal, string reason, SsoCeremony? ceremony)
-    {
-        if (throttle.Count("sso-refused") is { } count)
-        {
-            LogRefused(logger, reason, count);
-        }
-
-        return SsoAddresses.Refused(refusal, ceremony);
+        return await landing.OpenAsync(provider, identity, ceremony, cancellationToken);
     }
 }

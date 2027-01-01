@@ -270,9 +270,13 @@ internal sealed class SsoAccounts(
     private async Task<bool> StandsAsync(IdentityProvider provider, SsoIdentity identity)
     {
         var (id, issuer, clientId, domain) = (provider.Id, provider.Issuer, provider.ClientIdentifier, IdentityProviderDomain.Of(identity.Email));
+
+        // Of a SAML provider also what the assertion was checked and read with: a certificate taken away links nobody any more.
+        var (certificates, subject, email) = (provider.SamlCertificates ?? string.Empty, provider.SamlSubjectAttribute ?? string.Empty, provider.SamlEmailAttribute ?? string.Empty);
         var found = await db.Database.SqlQuery<int>($"""
             SELECT 1 AS "Value" FROM identity_providers AS p
             WHERE p.id = {id} AND p.is_enabled AND p.issuer = {issuer} AND p.client_identifier = {clientId}
+              AND coalesce(p.saml_certificates, '') = {certificates} AND coalesce(p.saml_subject_attribute, '') = {subject} AND coalesce(p.saml_email_attribute, '') = {email}
               AND EXISTS (SELECT 1 FROM identity_provider_domains AS d WHERE d.provider_id = p.id AND d.domain = {domain})
             FOR SHARE OF p
             """).ToListAsync(CancellationToken.None);

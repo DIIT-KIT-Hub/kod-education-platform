@@ -69,6 +69,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "GET /api/v1/auth/sso/providers",
         "POST /api/v1/auth/sso/{id:guid}/start",
         "GET /api/v1/auth/sso/callback",
+        "GET /api/v1/auth/sso/saml/metadata",
+        "POST /api/v1/auth/sso/saml/acs",
         "POST /api/v1/auth/session/renewal",
         "POST /api/v1/auth/language",
         "GET /api/v1/auth/activation",
@@ -86,7 +88,8 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
     /// State-changing endpoints without the antiforgery token: the 404 of unknown addresses and the health status
     /// words (any method; nothing changes); the SignalR hub,
     /// which accepts connections of the own origin only and through which the client changes nothing (every change goes
-    /// through the API; the only call is the typing signal); and the two addresses only the browser itself calls, for a sign-in bound to its
+    /// through the API; the only call is the typing signal); the answer of a SAML provider, which the provider's page posts: it counts
+    /// only for the request an encrypted cookie of this very browser names; and the two addresses only the browser itself calls, for a sign-in bound to its
     /// device: their proof is a signature over a challenge issued to that very sign-in, and its cookies are SameSite=Strict.
     /// </summary>
     private static readonly HashSet<string> WithoutAntiforgery =
@@ -100,6 +103,7 @@ public sealed class EndpointSecurityTests : IAsyncDisposable
         "POST /csp-reports",
         "POST /api/v1/auth/session/binding",
         "POST /api/v1/auth/session/renewal",
+        "POST /api/v1/auth/sso/saml/acs",
         "POST /api/v1/notifications/unsubscribe",
     ];
 
