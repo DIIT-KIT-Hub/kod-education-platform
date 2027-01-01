@@ -443,6 +443,17 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         // Nor does the card offer what the server refuses (review R16-09).
         Assert.False((await CardAsync(Manager, id)).Rights.CanClose);
         Assert.False((await CloseAsync(Manager, id, null)).IsSuccess);
+
+        // An annulled answer that went to the archive has the state of an archived document and is annulled all the same.
+        await using (var db = World.OpenContext())
+        {
+            _ = await db.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
+                static s => s.SetProperty(static d => d.Status, DocumentStatus.Archived).SetProperty(static d => d.ArchivedFrom, (DocumentStatus?)DocumentStatus.Annulled),
+                Token);
+        }
+
+        Assert.False((await CardAsync(Manager, id)).Rights.CanClose);
+        Assert.False((await CloseAsync(Manager, id, null)).IsSuccess);
     }
 
     private async Task<Result> ExtendAsync(Guid id, DateOnly dueOn, DateOnly informedOn, RequestExtensionGround? ground = null, string? decidedBy = Head)

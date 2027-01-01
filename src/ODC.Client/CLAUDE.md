@@ -710,7 +710,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   `shared/styles/unfold.module.css` (the branches of `UnitTree`). Its tones are mixed from its own ink, so it stands on
   inverse surfaces too. In the manual a question of `<Faq>` is `<Question title>`.
 - **Less motion**: the rule at the end of `global.module.css` shortens every animation and transition to 0.01 ms under
-  `prefers-reduced-motion: reduce` — not to zero, since `AppShell` waits for `transitionend` —, and the duration tokens, for
+  `prefers-reduced-motion: reduce` — not to zero, so the events that end a transition or an animation still come —, and the duration tokens, for
   `::backdrop` and `::details-content`, which a universal selector does not reach. `Progress` keeps still
   stripes, `Skeleton` its pause before it shows, `OtpInput` the delay that holds the browser's autofill colour. A script that
   scrolls takes `scrollBehavior()` of `shared/lib/motion.ts`, never `"smooth"`.

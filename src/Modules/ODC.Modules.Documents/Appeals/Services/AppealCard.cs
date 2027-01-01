@@ -3,7 +3,6 @@ using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
-using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -47,7 +46,7 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
         var units = await names.GetUnitsAsync([appeal.RegistrationUnitId, appeal.ResponsibleUnitId], cancellationToken);
         var topics = await names.GetTopicsAsync(appeal.TopicId is { } id ? [id] : [], cancellationToken);
         var answer = appeal.AnswerDocumentId;
-        var documents = await GetDocumentsAsync(appeal.Files.Select(static f => f.DocumentId).Append(answer ?? Guid.Empty), cancellationToken);
+        var (documents, annulled) = await GetDocumentsAsync(appeal.Files.Select(static f => f.DocumentId).Append(answer ?? Guid.Empty), cancellationToken);
         var answered = answer is { } answerId ? documents.GetValueOrDefault(answerId) : null;
         return new AppealDto(
             appeal.Id,
@@ -100,7 +99,7 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             [.. appeal.Files.OrderBy(static f => f.LinkedAt).Select(f => documents.GetValueOrDefault(f.DocumentId)).OfType<AppealDocumentDto>()],
             [.. appeal.Actions.OrderBy(static a => a.At).ThenBy(static a => a.Kind).ThenBy(static a => a.Id).Select(a => new AppealActionDto(a.Id, a.Kind, a.ActorId is { } actor ? AppealNames.NameOf(people, actor) : null, a.At, isShown ? a.Note : null, a.Day))],
             appeal.Revision,
-            RightsOf(reader, appeal, answered?.Status == DocumentStatus.Annulled, latest, redirectBy, now));
+            RightsOf(reader, appeal, answer is { } given && annulled.Contains(given), latest, redirectBy, now));
     }
 
     /// <summary>
@@ -153,8 +152,9 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
     /// </summary>
     /// <param name="ids">The documents.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The documents by identifier.</returns>
-    private async Task<Dictionary<Guid, AppealDocumentDto>> GetDocumentsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
+    /// <returns>The documents by identifier, and which of them are annulled: by the moment of the annulment, as the closing
+    /// asks it, since an annulled document that went to the archive has the state of an archived one.</returns>
+    private async Task<(Dictionary<Guid, AppealDocumentDto> Documents, HashSet<Guid> Annulled)> GetDocumentsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
         var wanted = ids.Distinct().ToList();
         var titles = await (await visibility.FindAmongAsync(wanted, cancellationToken))
@@ -162,10 +162,12 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             .ToDictionaryAsync(static d => d.Id, static d => d.Title, cancellationToken);
         var documents = await db.Documents.AsNoTracking()
             .Where(d => wanted.Contains(d.Id))
-            .Select(static d => new { d.Id, d.RegistrationNumber, d.Status, d.CompletedAt })
+            .Select(static d => new { d.Id, d.RegistrationNumber, d.Status, d.CompletedAt, IsAnnulled = d.AnnulledAt != null })
             .ToListAsync(cancellationToken);
-        return documents.ToDictionary(
-            static d => d.Id,
-            d => new AppealDocumentDto(d.Id, d.RegistrationNumber, titles.GetValueOrDefault(d.Id), d.Status, d.CompletedAt, titles.ContainsKey(d.Id)));
+        return (
+            documents.ToDictionary(
+                static d => d.Id,
+                d => new AppealDocumentDto(d.Id, d.RegistrationNumber, titles.GetValueOrDefault(d.Id), d.Status, d.CompletedAt, titles.ContainsKey(d.Id))),
+            [.. documents.Where(static d => d.IsAnnulled).Select(static d => d.Id)]);
     }
 }
