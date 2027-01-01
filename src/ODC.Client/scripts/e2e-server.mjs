@@ -10,8 +10,13 @@
 // first; nothing else is touched. The same goes when the server stops (Ctrl+C), so the runs leave nothing on the
 // developer's PostgreSQL; `--keep` leaves it all for the next start, and so does CI, whose server is thrown away.
 //
+// `E2E_INSTANCE` (lower-case letters and digits) names a second server beside the usual one: its database is
+// `…_<instance>_e2e` and its state `e2e/.state-<instance>`, so a run that must not mix with the other specs' data (one
+// that signs with a person's real key) neither reads nor drops theirs. Playwright is pointed at the same folder with
+// `E2E_STATE_DIR`.
+//
 // Environment: E2E_PORT (7181), E2E_CONFIGURATION (Lead: the developer's own instance often locks bin/Debug),
-// E2E_PASSWORD, ConnectionStrings__Database (CI), PSQL.
+// E2E_PASSWORD, E2E_INSTANCE, ConnectionStrings__Database (CI), PSQL.
 import { execFileSync, spawn } from "node:child_process";
 import { generateKeyPairSync, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -22,7 +27,13 @@ import { databaseOf, parseConnection, testConnection } from "./connection-string
 const client = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = resolve(client, "../..");
 const web = join(repository, "src", "ODC.Web");
-const state = join(client, "e2e", ".state");
+const instance = process.env.E2E_INSTANCE ?? "";
+if (!/^[a-z0-9]{0,12}$/.test(instance)) {
+    throw new Error("E2E_INSTANCE is at most twelve lower-case letters and digits.");
+}
+
+const state = join(client, "e2e", instance ? `.state-${instance}` : ".state");
+const suffix = instance ? `_${instance}_e2e` : "_e2e";
 const port = process.env.E2E_PORT ?? "7181";
 const configuration = process.env.E2E_CONFIGURATION ?? "Lead";
 
@@ -51,7 +62,7 @@ function testDatabase() {
 
     // The administration account when the secrets have one (a master's owner set up as in production may create
     // neither the databases nor the roles of the tests).
-    const connection = testConnection(secrets, "_e2e");
+    const connection = testConnection(secrets, suffix);
     if (!connection) {
         throw new Error("The connection string of the user secrets names no database.");
     }

@@ -1,0 +1,97 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 4 0 R >>
+endobj
+4 0 obj
+<< /Length 38 >>
+stream
+BT /F1 24 Tf 72 700 Td (Pay 100) Tj ET
+endstream
+endobj
+xref
+0 1
+0000000000 65535 f 
+1 1
+0000000009 00000 n 
+2 1
+0000000058 00000 n 
+3 1
+0000000115 00000 n 
+4 1
+0000000290 00000 n 
+trailer
+<< /Size 5 /Root 1 0 R >>
+startxref
+378
+%%EOF
+6 0 obj
+<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /ETSI.CAdES.detached /ByteRange [0 0000000692 0000000714 0000000816] /Contents <3082ABCDEF0123456789> /M (D:20261208120000+02'00') >>
+endobj
+7 0 obj
+<< /Type /Annot /Subtype /Widget /FT /Sig /T (Signature6) /V 6 0 R /Rect [0 0 0 0] /F 132 /P 3 0 R >>
+endobj
+8 0 obj
+<< /Fields [7 0 R] /SigFlags 3 >>
+endobj
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 8 0 R >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents 4 0 R /Annots [7 0 R] >>
+endobj
+9 0 obj
+<< /Producer (IIT) /Creator (IIT) /CreationDate (D:20261213120000+02'00') /ModDate (D:20261213120000+02'00') >>
+endobj
+xref
+1 1
+0000000920 00000 n 
+3 1
+0000000985 00000 n 
+6 1
+0000000557 00000 n 
+7 1
+0000000754 00000 n 
+8 1
+0000000871 00000 n 
+9 1
+0000001176 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info 5 0 R /Prev 378 >>
+startxref
+1303
+%%EOF
+10 0 obj
+<< /Type /DSS /Certs [11 0 R] >>
+endobj
+11 0 obj
+<< /Length 4 >>
+stream
+CERT
+endstream
+endobj
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /AcroForm 8 0 R /DSS 10 0 R >>
+endobj
+12 0 obj
+<< /Producer (IIT) /Creator (IIT) /CreationDate (D:20261213120000+02'00') /ModDate (D:20261213120000+02'00') >>
+endobj
+xref
+1 1
+0000001633 00000 n 
+10 1
+0000001530 00000 n 
+11 1
+0000001579 00000 n 
+12 1
+0000001710 00000 n 
+trailer
+<< /Size 13 /Root 1 0 R /Info 5 1 R /Prev 1303 >>
+startxref
+1838
+%%EOF

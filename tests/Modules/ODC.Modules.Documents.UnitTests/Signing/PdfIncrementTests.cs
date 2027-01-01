@@ -80,6 +80,47 @@ public sealed class PdfIncrementTests
     private static readonly (int Number, string Body)[] FormAttack = [.. LongTerm, (16, "<< /Fm 17 0 R >>"), FormPay900(17)];
 
     [Fact]
+    public void The_information_a_signer_names_and_never_writes_is_accepted_only_where_there_was_none()
+    {
+        // The IIT library signing a document without information (found with a real key on 2027-01-02): its trailer
+        // names as /Info the number the document's /Size gave, which nobody writes, then the same number under
+        // generation 1 with the validation data; the information itself stands under a number nothing refers to.
+        const string Named = "/Root 1 0 R /Info 7 0 R";
+        const string NamedAgain = "/Root 1 0 R /Info 7 1 R";
+        var bare = PdfFixture.Write(
+            "/Root 1 0 R",
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> >>"),
+            (2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+            (3, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> /Annots [6 0 R] >>"),
+            (4, "<< /Length 29 >> stream\nBT /F1 12 Tf (Pay 100) Tj ET\nendstream"),
+            (5, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+            (6, "<< /FT /Tx /T (Amount) /V (100) /Type /Annot /Subtype /Widget /Rect [10 10 90 30] /P 3 0 R >>"));
+        (int Number, string Body)[] signer = [.. Signature, (10, "<< /Producer () /CreationDate (D:20261206) >>")];
+        Assert.Equal(PdfCheck.Accepted, Check(signer, trailer: Named, basis: bare));
+        Assert.Equal(PdfCheck.Accepted, Check(signer, trailer: NamedAgain, basis: bare));
+
+        // Never in place of information the signed version has: it would be lost.
+        Assert.Equal(PdfCheck.Changed, Check(Signature, trailer: "/Root 1 0 R /Info 30 0 R"));
+        Assert.Equal(PdfCheck.Changed, Check(Signature, trailer: "/Root 1 0 R /Info 30 1 R"));
+
+        // The validation data under such a trailer, and the number staying unwritten: whoever defines it later defines
+        // an object the signed file already refers to.
+        var signed = Encoding.Latin1.GetString(PdfFixture.Sign(PdfFixture.Append(bare, Named, signer)).Pdf);
+        (int Number, string Body)[] store =
+        [
+            (1, "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [6 0 R] >> /DSS 11 0 R >>"),
+            (11, "<< /Type /DSS /Certs [12 0 R] >>"),
+            (12, "<< /Length 4 >> stream\nCERT\nendstream"),
+        ];
+        PdfCheck After(string trailer, params (int Number, string Body)[] more)
+            => PdfIncrement.CheckValidationData(Encoding.Latin1.GetBytes(PdfFixture.Append(signed, trailer, [.. store, .. more])), signed.Length);
+        Assert.Equal(PdfCheck.Accepted, After(Named));
+        Assert.Equal(PdfCheck.Accepted, After(NamedAgain, (13, "<< /Producer () /CreationDate (D:20261206) >>")));
+        Assert.Equal(PdfCheck.Changed, After(Named, (7, "<< /Producer (IIT) >>")));
+        Assert.Equal(PdfCheck.Changed, After(Named, (7, "<< /Producer (IIT) /Title (Pay 900) >>")));
+    }
+
+    [Fact]
     public void A_signature_with_its_invisible_field_and_widget_is_accepted()
     {
         Assert.Equal(PdfCheck.Accepted, Check(Signer));

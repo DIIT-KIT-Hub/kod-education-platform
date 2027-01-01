@@ -138,7 +138,7 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
   validation data adding only what the document security store reaches (also through a cross-reference and an object
   stream), a trailer `/Size` that would hide an object refused, a copy of the document information taken only while
   nothing — the update, a trailer, the signed version, a freed number's last definition — refers to it (review R7-Y05),
-  a freed number defined again only under the generation of its last definition (R6-Y02), XMP metadata compared at any
+  a freed number defined again only under the generation of its last definition (R6-Y02), a trailer naming as the information a number nobody writes accepted only where the signed version has none, as the IIT library signs a PDF without information, XMP metadata compared at any
   depth — a changing property only where properties stand —, the busy gate; `PdfParityTests`: every file of
   `tests/fixtures/pdf-parity`, written by the client's `src/test/pdfParity.ts`, decided by `PdfInspection` with the
   error its `manifest.json` names — the client's `pdfParity.test.ts` reads the same files, review R6-Y01; every rule

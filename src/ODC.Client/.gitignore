@@ -4,5 +4,6 @@ dist/
 
 # End-to-end tests: the state of a local run (keys, passwords, mail, storage) and the reports.
 e2e/.state/
+e2e/.state-*/
 test-results/
 playwright-report/

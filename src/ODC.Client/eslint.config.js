@@ -27,6 +27,7 @@ export default tseslint.config(
             "test-results",
             "playwright-report",
             "e2e/.state",
+            "e2e/.state-*",
             "node_modules",
             "src/locales/**/*.ts",
             "src/shared/api/schema.d.ts",

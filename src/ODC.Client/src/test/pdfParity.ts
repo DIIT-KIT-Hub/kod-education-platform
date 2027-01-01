@@ -413,6 +413,41 @@ function treeDocument(tree: string, after = ""): PdfBuilder {
         .validationData();
 }
 
+/**
+ * A document without information, signed as the IIT library signs one (found with a real key on 2027-01-02): its
+ * trailer names as /Info the number the document's /Size gave, which nobody writes, and the information stands under
+ * another number nothing refers to.
+ * @returns The builder, signed; its next objects start at 10.
+ */
+function signedWithoutInformation(): PdfBuilder {
+    const pdf = new PdfBuilder("", "", helvetica);
+    pdf.information = "";
+    pdf.size = 5;
+    pdf.revise(
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n" +
+            `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]${helvetica} /Contents 4 0 R >>\nendobj\n` +
+            `4 0 obj\n<< /Length ${pay100.length} >>\nstream\n${pay100}\nendstream\nendobj\n`,
+    );
+    // The signer's objects follow the number its trailers name.
+    pdf.size = 6;
+    pdf.information = " /Info 5 0 R";
+    pdf.sign({ extra: `9 0 obj\n${informationCopy}\nendobj\n` });
+    pdf.size = 10;
+    return pdf;
+}
+
+/**
+ * Adds validation data under a trailer with another /Info entry.
+ * @param pdf The signed builder.
+ * @param information The trailer's /Info entry.
+ * @param extra More objects of the update.
+ * @returns The builder.
+ */
+function validatedUnder(pdf: PdfBuilder, information: string, extra = ""): PdfBuilder {
+    pdf.information = information;
+    return pdf.validationData(extra);
+}
+
 /** The root of the page tree as {@link treeDocument} takes it, whole. */
 const wholeTree = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
 
@@ -1146,4 +1181,30 @@ export const parityCases: readonly ParityCase[] = [
         () => reservingDocument("0000000000 65535 f ").sign().validationData(),
         "R6-D02",
     ),
+    {
+        name: "information-never-written",
+        review: "IIT-INFO",
+        description:
+            "a document without information: the signer's trailer names /Info 5 0 R, the validation data's /Info 5 1 R, and nobody writes 5",
+        client: "signed",
+        server: null,
+        build: () => validatedUnder(signedWithoutInformation(), " /Info 5 1 R", `12 0 obj\n${informationCopy}\nendobj\n`),
+    },
+    {
+        name: "information-never-written-then-defined",
+        review: "IIT-INFO",
+        description: "the same document whose validation data write the number 5 its trailers name",
+        client: "changed",
+        server: "signature_coverage",
+        build: () =>
+            validatedUnder(signedWithoutInformation(), " /Info 5 0 R", "5 0 obj\n<< /Producer (IIT) /Title (Pay 900) >>\nendobj\n"),
+    },
+    {
+        name: "information-dropped",
+        review: "IIT-INFO",
+        description: "a document with information; validation data whose trailer names a number nobody wrote instead",
+        client: "changed",
+        server: "signature_coverage",
+        build: () => validatedUnder(payDocument().sign(), " /Info 30 0 R"),
+    },
 ];

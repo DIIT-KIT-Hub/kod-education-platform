@@ -590,7 +590,12 @@ function trailersKeep(change: Change): boolean {
         }
 
         const info = entryOf(trailer, "Info");
-        if (info === undefined || same(info, entryOf(was, "Info"), change.budget)) {
+        const former = entryOf(was, "Info");
+        if (info === undefined || same(info, former, change.budget)) {
+            return true;
+        }
+
+        if (namesNothing(change, info) && (former === undefined || namesNothing(change, former))) {
             return true;
         }
 
@@ -602,6 +607,21 @@ function trailersKeep(change: Change): boolean {
             isAllowedInfo(change.before.resolve(entryOf(was, "Info")), written, change.budget)
         );
     });
+}
+
+/**
+ * Tells whether a trailer's /Info names an object nobody wrote: a reference to a number the signed version never used
+ * and the update does not define, the null object for every viewer under any generation. The IIT library writes such a
+ * trailer when the file it signs has no document information (`/Info N 0 R` with the signed version's /Size as the
+ * number, then `/Info N 1 R` with the validation data). Accepted only while the signed version has no information
+ * either; the number stays unwritten, since a later update that defines it defines an object the file refers to (the
+ * server's `NamesNothing`).
+ * @param change The change.
+ * @param info The trailer's /Info.
+ * @returns Whether it names nothing.
+ */
+function namesNothing(change: Change, info: PdfValue): boolean {
+    return info.kind === "reference" && !change.before.everUsed(info.number) && change.update.newest(info.number) === undefined;
 }
 
 /**

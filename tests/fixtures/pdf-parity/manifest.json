@@ -1378,6 +1378,45 @@
             ],
             "client": "signed",
             "server": null
+        },
+        {
+            "file": "information-never-written.pdf",
+            "review": "IIT-INFO",
+            "description": "a document without information: the signer's trailer names /Info 5 0 R, the validation data's /Info 5 1 R, and nobody writes 5",
+            "basisLength": 557,
+            "range": [
+                692,
+                714,
+                816
+            ],
+            "client": "signed",
+            "server": null
+        },
+        {
+            "file": "information-never-written-then-defined.pdf",
+            "review": "IIT-INFO",
+            "description": "the same document whose validation data write the number 5 its trailers name",
+            "basisLength": 557,
+            "range": [
+                692,
+                714,
+                816
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
+        },
+        {
+            "file": "information-dropped.pdf",
+            "review": "IIT-INFO",
+            "description": "a document with information; validation data whose trailer names a number nobody wrote instead",
+            "basisLength": 631,
+            "range": [
+                766,
+                788,
+                664
+            ],
+            "client": "changed",
+            "server": "signature_coverage"
         }
     ]
 }

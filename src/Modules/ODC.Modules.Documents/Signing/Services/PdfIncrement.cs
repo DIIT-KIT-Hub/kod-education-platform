@@ -340,6 +340,7 @@ internal static partial class PdfIncrement
             }
 
             if (trailer["Info"] is { } info && !PdfValue.Same(info, was["Info"], change.Budget)
+                && !(NamesNothing(change, info) && (was["Info"] is not { } former || NamesNothing(change, former)))
                 && !(info.IsReference && change.IsNew(info.ObjectNumber) && IsAllowedInfo(change.Before.Resolve(was["Info"]), change.Update.Newest(info.ObjectNumber)!, change.Budget)))
             {
                 return false;
@@ -348,6 +349,21 @@ internal static partial class PdfIncrement
 
         return true;
     }
+
+    /// <summary>
+    /// Tells whether a trailer's <c>/Info</c> names an object nobody wrote: a reference to a number the signed version
+    /// never used and the update does not define, which is the null object for every viewer under any generation. The
+    /// IIT library writes such a trailer when the file it signs has no document information: <c>/Info N 0 R</c> with
+    /// the signed version's <c>/Size</c> as the number, then <c>/Info N 1 R</c> with the validation data, and the
+    /// information itself under another number nothing refers to. It is accepted only while the signed version has no
+    /// information either, so no information is lost; and the number stays unwritten, since a later update that
+    /// defines it defines an object the file already refers to (<see cref="IsAllowedNewObject"/>).
+    /// </summary>
+    /// <param name="change">The change.</param>
+    /// <param name="info">The trailer's <c>/Info</c>.</param>
+    /// <returns>Whether it names nothing.</returns>
+    private static bool NamesNothing(Change change, PdfValue info)
+        => info.IsReference && !change.Before.EverUsed(info.ObjectNumber) && change.Update.Newest(info.ObjectNumber) is null;
 
     /// <summary>
     /// Decides whether an object of the signed version may be defined again: one in use, or one a section of the

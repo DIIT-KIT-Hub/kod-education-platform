@@ -834,6 +834,8 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   newest PostgreSQL in Program Files) and `e2e/.state`, and stopping the server (Ctrl+C) removes the same, so no run
   leaves databases behind; `--keep` keeps them for the next start (CI does too). One killed outright cannot: the next
   `--fresh` does it. The launch configuration `odc-e2e` runs it with `--fresh`.
+- `E2E_INSTANCE=<name>` starts a second server beside the usual one, with the database `…_<name>_e2e` and the state `e2e/.state-<name>` (Playwright: `E2E_STATE_DIR`), so a run that must not mix with the other specs' data touches none of it.
+- `e2e/real-key.spec.ts` signs with a person's real key and the providers' real servers (a visitor's file, a PDF inside the file, the statement about the taxpayer number and a document). It is skipped unless `E2E_KEY_FILE`, `E2E_KEY_PASSWORD` and `E2E_KEY_TAX_NUMBER` name one; none of the three is ever written to a log, a trace or the repository (`fillSecret`), its pictures go to `test-results`, and it runs on an instance of its own, dropped afterwards: its data holds a real person's number and signatures.
 - Reading the connection string (the database a `ConnectionStrings__Database` names, the `_e2e` suffix, the psql
   environment of `--fresh`) lives in `scripts/connection-string.mjs`; `scripts/connection-string.test.mjs` runs with
   `pnpm test` (a key such as `Database` once lost its letter s there and CI never started the server).

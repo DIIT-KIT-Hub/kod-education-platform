@@ -2117,7 +2117,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   object at or beyond the newest `/Size`), the catalog changes
   only `/AcroForm` (its `/Fields` grow by new signature fields and `/SigFlags`: no `/XFA`, no `/NeedAppearances`),
   `/DSS` and an exact copy of `/Pages`, a page only its `/Annots` (grow by new signature widgets), the information only
-  producer, creator and dates; a new signature field or widget has no actions and draws nothing (no appearance, or a
+  producer, creator and dates — and where the signed version has none, a trailer may name as `/Info` a number nobody ever writes, under any generation: the IIT library signs a PDF without information so (`NamesNothing`; found with a real key on 2027-01-02, when every such PDF was refused) —; a new signature field or widget has no actions and draws nothing (no appearance, or a
   zero-size or hidden rectangle: the "sneaky signature" attack), a new object is never a number the signed version
   already refers to, a page, a catalog or another annotation, and the update holds exactly the one signature dictionary
   whose byte range is verified (a signature, not a document time-stamp); 400 `signature_pdf_changed`; after the signed

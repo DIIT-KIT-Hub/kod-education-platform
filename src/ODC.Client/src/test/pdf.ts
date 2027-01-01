@@ -182,6 +182,11 @@ export class PdfBuilder {
     xref: number | null = null;
     /** Where the newest signer's update starts: the length of the version it signs (a time-stamp is no signer). */
     signedFrom = 0;
+    /**
+     * The /Info entry the next trailers carry (the document's information, object 5, by default; "" for none). The IIT
+     * library names a number nobody wrote when the document it signs has no information.
+     */
+    information = " /Info 5 0 R";
     /** The highest /Size written so far: a later trailer never names a smaller one (review R6-Y03). */
     private written = 0;
 
@@ -274,7 +279,7 @@ export class PdfBuilder {
         const previous = this.xref === null ? "" : ` /Prev ${this.xref}`;
         const computed = `/Size ${this.sizeFor(objects, [...entries.keys(), ...(options.free?.keys() ?? [])])}`;
         const size = options.size ?? computed;
-        this.text += `${objects}${table}trailer\n<< ${size} /Root 1 0 R /Info 5 0 R${previous}${options.trailer ?? ""} >>\nstartxref\n${xref}\n%%EOF\n`;
+        this.text += `${objects}${table}trailer\n<< ${size} /Root 1 0 R${this.information}${previous}${options.trailer ?? ""} >>\nstartxref\n${xref}\n%%EOF\n`;
         this.xref = xref;
         return this;
     }
@@ -323,7 +328,7 @@ export class PdfBuilder {
         const parameters = options.predictor ? " /DecodeParms << /Predictor 12 /Columns 7 >>" : "";
         const prev = this.xref === null ? "" : ` /Prev ${this.xref}`;
         return (
-            `${number} 0 obj\n<< /Type /XRef /Size ${this.sizeFor(options.objects ?? "", all.keys())} /Index [${index}] /W [1 4 2] /Root 1 0 R /Info 5 0 R${prev}${options.trailer ?? ""}` +
+            `${number} 0 obj\n<< /Type /XRef /Size ${this.sizeFor(options.objects ?? "", all.keys())} /Index [${index}] /W [1 4 2] /Root 1 0 R${this.information}${prev}${options.trailer ?? ""}` +
             `${options.plain ? "" : ` /Filter /FlateDecode${parameters}`} /Length ${data.length} >>\nstream\n${data}\nendstream\nendobj\n`
         );
     }
