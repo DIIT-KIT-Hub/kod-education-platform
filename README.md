@@ -14,6 +14,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/adr](docs/adr/) | модульний моноліт, ролі процесу й служби довкола, модулі й події, дані, CQRS, журнал і аудит; прийняті рішення |
 | [docs/SECURITY-DESIGN.md](docs/SECURITY-DESIGN.md) | як захищено кабінет: вхід, сесії, дозволи, файли, заголовки, аудит |
+| [docs/SECURITY-CONTROLS.md](docs/SECURITY-CONTROLS.md) | матриця заходів безпеки: самооцінка за ASVS, ISO 27001 і вимогами України, відомі прогалини |
 | [docs/JWT-CONFORMANCE.md](docs/JWT-CONFORMANCE.md) | токени входу проти стандартів, вимога за вимогою |
 | [docs/SIGNING.md](docs/SIGNING.md) | електронний підпис на кваліфікованому сертифікаті у браузері й перевірка підписів на сервері |
 | [docs/API.md](docs/API.md) | REST API: правила й усі адреси (таблицю генерує тест) |

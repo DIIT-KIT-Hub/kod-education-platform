@@ -1,7 +1,8 @@
 # Безпека КОД
 
 Як захищено кабінет: вхід і сесії, дозволи, файли, заголовки, перевірка вводу, журнал аудиту. Повідомити про вразливість —
-[SECURITY.md](../SECURITY.md); модель загроз — [threat-model.md](threat-model.md); підпис — [SIGNING.md](SIGNING.md).
+[SECURITY.md](../SECURITY.md); модель загроз — [threat-model.md](threat-model.md); підпис — [SIGNING.md](SIGNING.md);
+відповідність стандартам і вимогам України, відомі прогалини — [SECURITY-CONTROLS.md](SECURITY-CONTROLS.md).
 
 - **Вхід через ASP.NET Core Identity** (`SignInManager.PasswordSignInAsync`, далі код другого фактора перевіряє сам кабінет: `SignInFlow.CheckAsync`). **2FA обов'язкова**: після пароля користувача без автентифікатора спрямовують на прив'язку (QR + ключ, TOTP RFC 6238), потім видаються 10 резервних кодів.
 - **Активація замість тимчасових паролів** (OWASP Authentication / Forgot Password Cheat Sheets, NIST SP 800-63B-4 про коди, надіслані на адресу облікового запису). Обліковий запис створюється без пароля (`PasswordHash = null`); скидання пароля адміністратором видаляє пароль і завершує всі входи. Власник підтверджує пошту одноразовим кодом і задає пароль сам (`AccountActivationService`, `/api/v1/auth/activation`):
