@@ -33,6 +33,8 @@
 | `/auth/session/renewal` | `POST` (без входу) |
 | `/auth/sso/callback` | `GET` (без входу) |
 | `/auth/sso/providers` | `GET` (без входу) |
+| `/auth/sso/saml/acs` | `POST` (без входу) |
+| `/auth/sso/saml/metadata` | `GET` (без входу) |
 | `/auth/sso/{id}/start` | `POST` (без входу) |
 | `/auth/step-up` | `POST` |
 | `/auth/step-up/passkey` | `POST` |
@@ -52,6 +54,7 @@
 | --- | --- |
 | `/sign-in-providers` | `GET`, `POST` |
 | `/sign-in-providers/directory-check` | `POST` |
+| `/sign-in-providers/saml-metadata` | `POST` |
 | `/sign-in-providers/{id}` | `PUT`, `DELETE` |
 
 ## Головна

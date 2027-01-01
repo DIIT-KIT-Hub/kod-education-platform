@@ -67,7 +67,8 @@ the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authe
   health words, the address of the browsers' CSP reports (`/csp-reports`), the unsubscribe link of an e-mail
   (`/api/v1/notifications/unsubscribe`, with its token) and the verification of a printed copy (`/verify`,
   `GET /api/v1/verification/{code}`, with its code), the names of the enabled identity providers with the start and the
-  callback of a sign-in through one (`/api/v1/auth/sso`), the page `/about-emails`, and the state of a maintenance
+  callback of a sign-in through one (`/api/v1/auth/sso`; of a SAML provider a form another site posts, `saml/acs`, and the
+  cabinet's metadata, `saml/metadata`), the page `/about-emails`, and the state of a maintenance
   (`GET /api/v1/maintenance`): its mode, planned times and the administrator's public message, nothing before it is
   announced, never a reason, a version or a name.
 - **A program with an API key** — acts as the key's owner in one organization, at the addresses of `ApiKeySurface`, with the
@@ -225,8 +226,10 @@ is the processing service, which holds nothing.
 | A hostile or broken-into provider signs in as anybody of its domains | the cabinet's second factor stays; nobody with `administration.all` in any organization is let in; a domain belongs to one provider, named by a platform administrator; the owner is e-mailed about a new link. **Residual**: a person without an authenticator yet is protected by the provider alone | `SsoTests` |
 | A forged or replayed answer, sign-in CSRF, a code injected, providers mixed up | `state` and `nonce` bound to the browser by an encrypted cookie used once, PKCE, `iss` of the answer checked | `SsoTests` |
 | A forged token | [JWT-CONFORMANCE.md](JWT-CONFORMANCE.md), "Кабінет як сторона, що довіряє провайдеру" | `SsoTokenTests` |
+| A forged SAML answer: a wrapped or foreign signature, a weak algorithm, a comment in a name, a DTD, an answer for another service | one form of signature alone, checked with the pinned certificates; every value read from the signed bytes parsed again; issuer, audience, recipient, destination and times checked; no DTD, limits of size, depth and nodes | `SamlAssertionTests` |
+| A SAML answer replayed or posted into another person's browser (sign-in CSRF; the address takes no antiforgery token) | it counts only with the encrypted `SameSite=None` cookie of the browser that asked, its `RelayState` and its request in `InResponseTo`; the cookie and the assertion are each used once; no IdP-initiated sign-in | `SamlTests`, `SsoCallbackTests` |
 | The cabinet used to reach inner servers through a provider's addresses | https and public addresses only, ports 443 and 8443, no redirects or proxy, limits of time and size | — |
-| An account prepared with another person's address | only an address its owner proved in the cabinet is linked; the token must say `email_verified` | `SsoTests` |
+| An account prepared with another person's address | only an address its owner proved in the cabinet is linked; the token must say `email_verified`; a SAML provider has no such word, its pinned certificates and domains stand for it. **Residual**: a provider where people change their own address | `SsoTests`, `SamlTests` |
 
 #### Sign-in with an organization's directory (LDAP)
 

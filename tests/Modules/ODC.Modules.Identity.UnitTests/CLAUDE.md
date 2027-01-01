@@ -26,6 +26,8 @@ dotnet test tests/Modules/ODC.Modules.Identity.UnitTests -c Lead --no-build
   address changed meanwhile — `HookedPasswordValidator` —: reviews R1-W04-1 to 3);
 - the tokens of an organization's identity provider (`SsoTokenTests` on `FakeIdentityProvider`: each check of
   `docs/JWT-CONFORMANCE.md`; the whole sign-in is `SsoTests` of the integration tests);
+- the answers of a SAML 2.0 provider (`SamlAssertionTests` on `FakeSamlProvider`: every check, the wrapped signatures and the
+  other known forgeries; the whole sign-in is `SamlTests` of the integration tests);
 - the sign-in with an organization's directory: `DirectorySignInTests` (on `FakeDirectory`: every refusal is one answer after
   one search and one password sent, which passwords never leave the cabinet, parallel guesses within the limit),
   `LdapClientTests` (the real client against `LdapTestServer`, a directory over TLS on the loopback), `LdapWireTests` (what a

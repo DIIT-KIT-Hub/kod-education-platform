@@ -109,7 +109,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `CaseFiles/Preservation/Copies` | renewed copies of signed files of closed cases; a format is an `ILongTermCopyBuilder` |
   | `Signing`, `Home` | the verifier, the relay, the trust list and the signing tool; the home page |
 
-- Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider) and `Auth/Ldap` (with a directory's password), Notifications `Push` and
+- Other modules by their newer features: Identity `Auth/Sso` (sign-in through an organization's provider), `Auth/Saml` (through a SAML 2.0 one: the same rules, another message) and `Auth/Ldap` (with a directory's password), Notifications `Push` and
   `Telegram` (channels that quote nothing), Integrations `Mcp` (reads through `IDocumentReader` only) and
   `Scim` (writes accounts through `IAccountProvisioning` of People only; its token opens `/api/v1/scim/v2` alone), Organizations the page of
   the backups.

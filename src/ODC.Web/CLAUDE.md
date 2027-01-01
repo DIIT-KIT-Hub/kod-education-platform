@@ -277,7 +277,8 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
   rules of `__Host-`), `Secure`, `HttpOnly`, `Path=/` (written out: the default is `/o/{code}` there, which a browser
   refuses; review PIPE-01, `CookieTests`), `SameSite=Strict`, never `Lax` (the owner's
   decision of 2026-12-23: the client's page is served without a sign-in and makes every request itself) — but for
-  `__Host-Http-odc.sso`, which must come back with the redirect of an identity provider and opens nothing by itself; token cookies are written only by the JWT handler / sign-in
+  `__Host-Http-odc.sso`, which must come back with the redirect of an identity provider and opens nothing by itself, and `__Host-Http-odc.saml`
+  (`None`), which must come with the form the page of a SAML provider posts and opens nothing either; token cookies are written only by the JWT handler / sign-in
   manager, the activation cookie by the endpoints of the activation (`ActivationCookie`).
 - Messages: Ukrainian `Texts.T("…")` with a literal key; English in `src/ODC.Platform/Shared/Localization/en/*.json`
   (the file names still follow the former projects: `domain`, `application`, `infrastructure`, `web`, `common`). Guard

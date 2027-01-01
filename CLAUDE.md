@@ -1463,7 +1463,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
 - **Sign-in through an organization's provider** (OpenID Connect, `Auth/Sso` of Identity; providers on `/admin/sign-in-providers` with
   `administration.all`): **it replaces the password, never the second factor** — the callback opens the same pending sign-in.
   Code flow with PKCE, `state` and `nonce` in the cookie `__Host-Http-odc.sso` (10 min, once: `TwoFactorRedemptions`), **the only
-  `SameSite=Lax` cookie**. The account is the one linked with the `sub` (`user_logins`), else the one with the token's address when
+  `SameSite=Lax` cookie** (that of SAML, below, the only `None`). The account is the one linked with the `sub` (`user_logins`), else the one with the token's address when
   `email_verified`, the domain is the provider's and the owner proved the address here; none is ever created. Refused: a
   blocked account, a holder of `administration.all` in any organization (nobody is let in while one does not answer). The first
   sign-in of an account that awaits activation activates it. The entry `auth.sign-in` names the provider or the directory the
@@ -1471,6 +1471,18 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `sso_unavailable`). Requests go through `PublicAddresses` (443, 8443). Detaching (the person's own, or `users.security` on
   the card; step-up) is no block: the next sign-in links again. The secret is masked; audited as `auth.sso-*`. The redirect
   URI is `Email:SiteUrl` + `/api/v1/auth/sso/callback`. `SsoTokens` and its rules: `docs/JWT-CONFORMANCE.md`.
+- **Sign-in through a SAML 2.0 provider** (`Auth/Saml` of Identity; an `IdentityProvider` of the kind `Saml`, set up from pasted metadata or
+  their address, which only fill the form): the rules of the OpenID Connect one (`SsoAccounts`, `SsoLanding`, the same `auth.sso-*`
+  entries and `?sso=`), SP-initiated only. The request goes by HTTP-Redirect, unsigned; the provider's page **posts** the answer to
+  `/api/v1/auth/sso/saml/acs` from another site, so the ceremony has a cookie of its own, `__Host-Http-odc.saml`, **the only
+  `SameSite=None` one**, and the address no antiforgery token: the cookie, `RelayState` and `InResponseTo` stand for it. Never give
+  another cookie `None`, never take an answer nobody asked for. **Every value is read from the signed bytes alone** (`SamlSignatures`:
+  one signature in one place with one reference to the element consumed, exclusive C14N, RSA from 2048 bits or ECDSA from P-256 with
+  SHA-2, the pinned certificates in force; `KeyInfo` decides nothing; what was verified is the canonical text, parsed again):
+  never read the posted document after it, never use `SignedXml` for the check. An assertion counts once (`TwoFactorRedemptions`). The
+  link is the persistent `NameID` or the chosen attribute; in the place of `email_verified` stand the pinned certificates and the
+  provider's domains, so the address must not be the person's to change there. No encrypted assertions, no single logout, no
+  refresh of metadata. `SamlAssertionTests` holds every check.
 - **Sign-in with an organization's directory** (LDAP, `Auth/Ldap` of Identity; an `IdentityProvider` of the kind `Directory`): on the
   usual page, with the address and the **directory's** password, which replaces the password, never the second factor. No account
   is created. Where it connects: only a host of `Authentication:Ldap:AllowedHosts`, the operator's list, asked before every connection
