@@ -148,6 +148,44 @@ test.describe("with a real key", () => {
         });
     }
 
+    test("the cabinet keeps a copy of a signed file only after it verified the signature itself", async ({ page, problems }) => {
+        void problems;
+        await signInPage(page, accounts.admin);
+        const saved = await callApi(page.request, "PUT", "/api/v1/profile/tax-number", { taxNumber: key.taxNumber });
+        expect(saved.status, JSON.stringify(saved.body).replace(/\d{10}/g, "##########")).toBe(204);
+        const name = `copy-${Date.now()}.txt`;
+        await page.goto("/signing");
+        await page
+            .locator('input[type="file"]')
+            .first()
+            .setInputFiles({ name, mimeType: "text/plain", buffer: Buffer.from("Файл, копію якого зберігає кабінет.\n", "utf8") });
+        await expect(page.getByText(name).first()).toBeVisible();
+        const copy = page.getByRole("checkbox", { name: /Зберегти копію/ });
+        for (let step = 0; step < 2 && !(await copy.isVisible()); step++) {
+            await page.getByRole("button", { name: "Далі" }).click();
+        }
+
+        await copy.check();
+        if (await page.getByRole("button", { name: "Далі" }).isVisible()) {
+            await page.getByRole("button", { name: "Далі" }).click();
+        }
+
+        await readKey(page);
+        await page.getByRole("button", { name: "Підписати", exact: true }).click();
+        const statement = page.getByRole("region", { name: "Текст заяви" });
+        const signed = page.getByText("Файл підписано").first();
+        await expect(statement.or(signed)).toBeVisible({ timeout: 180_000 });
+        if (await statement.isVisible()) {
+            await page.getByText("Заяву прочитано, підписую саме її").click();
+            await page.getByRole("button", { name: "Підписати заяву" }).click();
+        }
+
+        await expect(signed).toBeVisible({ timeout: 180_000 });
+        await look(page, "copy-kept");
+        await page.goto("/signing");
+        await expect(page.getByRole("table", { name: "Мої підписані файли" }).getByText(name)).toBeVisible();
+    });
+
     // The second signature of a chain: the account signs first, then a person without an account adds theirs to the
     // signed version. One key serves both, since a person is told from another by the taxpayer number alone; a CMS file
     // takes no second signature of the same key, which only a second person's key could show.
