@@ -53,6 +53,15 @@ internal sealed class CompleteSamlHandler(
     }
 
     /// <summary>
+    /// The name an assertion is used up by: an identifier is the provider's own, of any length.
+    /// </summary>
+    /// <param name="provider">The provider.</param>
+    /// <param name="assertion">The identifier of the assertion.</param>
+    /// <returns>The name.</returns>
+    private static string KeyOf(IdentityProvider provider, string assertion)
+        => "saml:" + Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes($"{provider.Id:N}\n{assertion}")));
+
+    /// <summary>
     /// Checks the answer to the sign-in this browser began.
     /// </summary>
     /// <param name="request">The answer.</param>
@@ -81,13 +90,4 @@ internal sealed class CompleteSamlHandler(
             ? await landing.OpenAsync(provider, identity, ceremony, cancellationToken)
             : landing.Refuse(SsoRefusal.Failed, "replay", ceremony);
     }
-
-    /// <summary>
-    /// The name an assertion is used up by: an identifier is the provider's own, of any length.
-    /// </summary>
-    /// <param name="provider">The provider.</param>
-    /// <param name="assertion">The identifier of the assertion.</param>
-    /// <returns>The name.</returns>
-    private static string KeyOf(IdentityProvider provider, string assertion)
-        => "saml:" + Base64Url.EncodeToString(SHA256.HashData(Encoding.UTF8.GetBytes($"{provider.Id:N}\n{assertion}")));
 }

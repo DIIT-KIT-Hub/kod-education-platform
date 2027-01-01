@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.AspNetCore.WebUtilities;
-using ODC.Modules.Identity.Auth.Dtos;
 using ODC.Modules.Identity.Auth.Saml.Dtos;
 using ODC.Modules.Identity.Auth.Saml.Queries.ReadSamlMetadata;
 using ODC.Modules.Identity.Auth.Sso.Commands.StartSso;

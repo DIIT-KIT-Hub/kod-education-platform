@@ -16,7 +16,7 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261230060815_UnitTypeVersion";
+    public override string LastMigrationId => "20270101234430_SamlSignInProviders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -915,6 +915,26 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("citext")
                     .HasColumnName("name");
 
+                b.Property<string>("SamlCertificates")
+                    .HasMaxLength(32772)
+                    .HasColumnType("character varying(32772)")
+                    .HasColumnName("saml_certificates");
+
+                b.Property<string>("SamlEmailAttribute")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("saml_email_attribute");
+
+                b.Property<string>("SamlSsoUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("saml_sso_url");
+
+                b.Property<string>("SamlSubjectAttribute")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("saml_subject_attribute");
+
                 b.Property<string>("Secret")
                     .IsRequired()
                     .HasMaxLength(2048)
@@ -940,9 +960,9 @@ partial class MasterDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("identity_providers", t =>
                     {
-                        t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
+                        t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL AND saml_sso_url IS NULL AND saml_certificates IS NULL AND saml_subject_attribute IS NULL AND saml_email_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL AND saml_sso_url IS NULL AND saml_certificates IS NULL AND saml_subject_attribute IS NULL AND saml_email_attribute IS NULL) OR (kind = 'Saml' AND base_dn IS NULL AND mail_attribute IS NULL AND saml_sso_url IS NOT NULL AND saml_sso_url LIKE 'https://%' AND saml_certificates IS NOT NULL AND saml_certificates <> '' AND (saml_subject_attribute IS NOT NULL OR saml_email_attribute IS NOT NULL))");
 
-                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
+                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory', 'Saml')");
 
                         t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
 

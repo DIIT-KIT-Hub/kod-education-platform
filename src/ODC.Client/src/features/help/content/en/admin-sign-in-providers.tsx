@@ -9,7 +9,8 @@ export function Content() {
         <>
             <p>
                 A sign-in provider lets people sign in to ODC with their organization's account instead of a password. Any provider with
-                OpenID Connect or SAML 2.0 will do: Microsoft Entra ID, Google Workspace, Keycloak. The ODC authenticator code is still required.
+                OpenID Connect or SAML 2.0 will do: Microsoft Entra ID, Google Workspace, Keycloak. The ODC authenticator code is still
+                required.
             </p>
             <h2>How to add a provider</h2>
             <Steps>
@@ -41,8 +42,8 @@ export function Content() {
                     requirement of signed requests.
                 </li>
                 <li>
-                    Set up what the provider tells about a person: a permanent identifier (a persistent NameID or a separate attribute) and an
-                    attribute with the e-mail address.
+                    Set up what the provider tells about a person: a permanent identifier (a persistent NameID or a separate attribute) and
+                    an attribute with the e-mail address.
                 </li>
                 <li>
                     In ODC, click <Ui>Add a SAML provider</Ui>, paste the provider's metadata or enter their address and click{" "}
@@ -54,13 +55,13 @@ export function Content() {
                 </li>
             </Steps>
             <p>
-                A sign-in begins only on the ODC sign-in page, not in the provider's portal. Signing out of ODC does not end the session at the
-                provider. Before the provider changes its signing certificate, add the new one in ODC beside the old one: the cabinet does not
-                update the metadata by itself.
+                A sign-in begins only on the ODC sign-in page, not in the provider's portal. Signing out of ODC does not end the session at
+                the provider. Before the provider changes its signing certificate, add the new one in ODC beside the old one: the cabinet
+                does not update the metadata by itself.
             </p>
             <Warning title="The organization must control the address">
-                ODC recognizes a person by the e-mail address the provider names. If people can change this attribute themselves, they can sign
-                in to somebody else's account.
+                ODC recognizes a person by the e-mail address the provider names. If people can change this attribute themselves, they can
+                sign in to somebody else's account.
             </Warning>
             <h2>How to add a directory</h2>
             <p>

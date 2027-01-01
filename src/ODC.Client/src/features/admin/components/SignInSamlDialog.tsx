@@ -262,9 +262,7 @@ function SamlForm({ existing, onClose }: SamlFormProps) {
                 error={errors.issuer?.message}
                 required
             >
-                {(ids) => (
-                    <TextInput {...ids} {...register("issuer")} maxLength={maxAddressLength} autoComplete="off" spellCheck={false} />
-                )}
+                {(ids) => <TextInput {...ids} {...register("issuer")} maxLength={maxAddressLength} autoComplete="off" spellCheck={false} />}
             </Field>
             <Field label={t`Адреса входу (SSO URL)`} hint={t`Та, що приймає запити HTTP-Redirect.`} error={errors.ssoUrl?.message} required>
                 {(ids) => (

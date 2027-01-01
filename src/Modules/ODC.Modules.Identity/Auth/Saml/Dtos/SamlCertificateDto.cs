@@ -29,8 +29,8 @@ public sealed record SamlCertificateDto(string Content, string Subject, string T
                     Convert.ToBase64String(certificate.RawData),
                     certificate.Subject,
                     SamlCertificate.ThumbprintOf(certificate),
-                    certificate.NotBefore.ToUniversalTime(),
-                    certificate.NotAfter.ToUniversalTime()));
+                    new DateTimeOffset(certificate.NotBefore.ToUniversalTime()),
+                    new DateTimeOffset(certificate.NotAfter.ToUniversalTime())));
             }
         }
 

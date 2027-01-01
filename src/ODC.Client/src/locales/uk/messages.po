@@ -1348,12 +1348,12 @@ msgctxt "help"
 msgid "Архівування та видалення"
 msgstr "Архівування та видалення"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Атрибут електронної пошти"
 msgstr "Атрибут електронної пошти"
 
-#: src/features/admin/components/SignInSamlDialog.tsx
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Атрибут електронної пошти"
 msgstr "Атрибут електронної пошти"
 
@@ -1366,12 +1366,12 @@ msgctxt "audit-field"
 msgid "Атрибут з електронною поштою"
 msgstr "Атрибут з електронною поштою"
 
-#: src/shared/i18n/auditNames.ts
-msgctxt "audit-field"
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Атрибут незмінного ідентифікатора"
 msgstr "Атрибут незмінного ідентифікатора"
 
-#: src/features/admin/components/SignInSamlDialog.tsx
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Атрибут незмінного ідентифікатора"
 msgstr "Атрибут незмінного ідентифікатора"
 
@@ -13473,8 +13473,8 @@ msgstr "Назад"
 #: src/features/admin/components/SignInProviderDialog.tsx
 #: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
-#: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/admin/pages/UnitsPage.tsx
+#: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/appeals/components/NonWorkingDayDialog.tsx
 #: src/features/appeals/components/TopicDialog.tsx
 #: src/features/appeals/pages/NonWorkingDaysPage.tsx

@@ -356,7 +356,7 @@ public sealed class SamlAssertionTests : IDisposable
     {
         var encrypted = _server.Write(Asked, "subject-1", Email);
         encrypted.DocumentElement!.ReplaceChild(encrypted.CreateElement("saml", "EncryptedAssertion", FakeSamlProvider.Assertion), FakeSamlProvider.AssertionOf(encrypted));
-        _server.Sign(encrypted.DocumentElement!);
+        _server.Sign(encrypted.DocumentElement);
         Refused(encrypted, "encrypted");
 
         var unknown = _server.Write(Asked, "subject-1", Email);
@@ -373,7 +373,7 @@ public sealed class SamlAssertionTests : IDisposable
         _server.Sign(FakeSamlProvider.AssertionOf(answer));
         Assert.NotNull(Check(answer).Identity);
 
-        _server.Sign(answer.DocumentElement!);
+        _server.Sign(answer.DocumentElement);
         Refused(answer, "destination");
     }
 

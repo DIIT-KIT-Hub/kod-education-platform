@@ -42,8 +42,8 @@ public static class ProviderAddress
     /// Reads the entity ID of a SAML provider: a name, usually written as an address or a URN, which nobody connects to. It is
     /// kept as typed: an assertion must name it character by character.
     /// </summary>
-    /// <param name="value">The entity ID.</param>
-    /// <returns>The entity ID.</returns>
+    /// <param name="value">The entity ID as it was typed.</param>
+    /// <returns>The entity ID without the white space around it.</returns>
     /// <exception cref="DomainException">It breaks a rule.</exception>
     public static string NormalizeEntityId(string? value)
     {
@@ -56,8 +56,8 @@ public static class ProviderAddress
     /// <summary>
     /// Reads an address only the browser of a person goes to, never the server: so a name or a port of a private network is fine.
     /// </summary>
-    /// <param name="value">The address.</param>
-    /// <returns>The address.</returns>
+    /// <param name="value">The address as it was typed.</param>
+    /// <returns>The address without the white space around it.</returns>
     /// <exception cref="DomainException">The address breaks a rule.</exception>
     public static string NormalizeBrowserAddress(string? value)
     {
