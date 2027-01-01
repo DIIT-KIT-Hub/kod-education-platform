@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { accounts, callApi } from "./support/accounts";
 import { choose, createDocument, smallPdf } from "./support/documents";
 import { expect, signInPage, test } from "./support/fixtures";
-import { placeOf } from "./support/places";
+import { codeFromMail } from "./support/mail";
 
 /**
  * The flows that need a real signing key, with the providers' real servers behind the relay. They run only when a
@@ -52,6 +52,28 @@ async function readKey(scope: Page | Locator): Promise<void> {
     await expect(scope.getByRole("button", { name: "Інший ключ" })).toBeVisible({ timeout: 120_000 });
 }
 
+/**
+ * Signs the document whose card is open, as the account it waits for.
+ * @param page The page with the card.
+ */
+async function signOnCard(page: Page): Promise<void> {
+    await page.getByRole("button", { name: "Підписати", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Підписання документа" });
+    await expect(dialog.getByText("Цілісність підтверджено")).toBeVisible();
+    await readKey(dialog);
+    await dialog.getByRole("button", { name: "Підписати", exact: true }).click();
+    // The statement about the taxpayer number is signed once per account: a later run finds the number confirmed.
+    const statement = page.getByRole("region", { name: "Текст заяви" });
+    const signed = page.getByText("Документ підписано").first();
+    await expect(statement.or(signed)).toBeVisible({ timeout: 120_000 });
+    if (await statement.isVisible()) {
+        await page.getByText("Заяву прочитано, підписую саме її").click();
+        await page.getByRole("button", { name: "Підписати заяву" }).click();
+    }
+
+    await expect(signed).toBeVisible({ timeout: 240_000 });
+}
+
 test.describe("with a real key", () => {
     test.skip(!key.file || !key.password || !key.taxNumber, "E2E_KEY_FILE, E2E_KEY_PASSWORD and E2E_KEY_TAX_NUMBER name a real key");
     test.setTimeout(300_000);
@@ -80,7 +102,6 @@ test.describe("with a real key", () => {
             .first()
             .click();
         const file = await download;
-        console.log("signed file:", file.suggestedFilename().replace(/\d{10}/g, "##########"));
         const path = await file.path();
         expect(readFileSync(path).length).toBeGreaterThan(1000);
     });
@@ -108,34 +129,94 @@ test.describe("with a real key", () => {
         await file.saveAs("test-results/real-key/signed.pdf");
     });
 
-    test("a signer confirms the taxpayer number and signs a document", async ({ page, problems }) => {
-        void problems;
-        await signInPage(page, accounts.admin);
-        const saved = await callApi(page.request, "PUT", "/api/v1/profile/tax-number", { taxNumber: key.taxNumber });
-        expect(saved.status, JSON.stringify(saved.body).replace(/\d{10}/g, "##########")).toBe(204);
+    for (const [name, format] of [
+        ["inside the PDF", undefined],
+        ["in a CMS file", "CAdES. Дані та підпис зберігаються в CMS-файлі (*.p7s)"],
+        ["in a container", "ASiC-E. Дані та підпис зберігаються в архіві (розширений формат)"],
+    ] as const) {
+        test(`a signer confirms the taxpayer number and signs a document ${name}`, async ({ page, problems }) => {
+            void problems;
+            await signInPage(page, accounts.admin);
+            const saved = await callApi(page.request, "PUT", "/api/v1/profile/tax-number", { taxNumber: key.taxNumber });
+            expect(saved.status, JSON.stringify(saved.body).replace(/\d{10}/g, "##########")).toBe(204);
 
-        const title = `Справжній підпис ${Date.now()}`;
-        await createDocument(page, { title, signers: [accounts.admin], submit: true });
-        // The editor leaves the author on the card of the new document.
-        const card = await placeOf(page);
-        console.log("card:", card);
-        await page.getByRole("button", { name: "Підписати", exact: true }).click();
-        const dialog = page.getByRole("dialog", { name: "Підписання документа" });
-        await expect(dialog.getByText("Цілісність підтверджено")).toBeVisible();
-        await readKey(dialog);
-        await look(page, "document-key-read");
-        await dialog.getByRole("button", { name: "Підписати", exact: true }).click();
-        await look(page, "document-after-sign-click");
-        // The statement about the taxpayer number is signed once per account: a second run finds the number confirmed.
-        const statement = page.getByRole("region", { name: "Текст заяви" });
-        const signed = page.getByText("Документ підписано").first();
-        await expect(statement.or(signed)).toBeVisible({ timeout: 120_000 });
-        if (await statement.isVisible()) {
-            await page.getByText("Заяву прочитано, підписую саме її").click();
-            await page.getByRole("button", { name: "Підписати заяву" }).click();
-        }
+            const title = `Справжній підпис ${Date.now()}`;
+            await createDocument(page, { title, signers: [accounts.admin], submit: true, format });
+            // The editor leaves the author on the card of the new document.
+            await signOnCard(page);
+            await look(page, `document-signed-${name.replaceAll(" ", "-")}`);
+        });
+    }
 
-        await expect(signed).toBeVisible({ timeout: 240_000 });
-        await look(page, "document-signed");
-    });
+    // The second signature of a chain: the account signs first, then a person without an account adds theirs to the
+    // signed version. One key serves both, since a person is told from another by the taxpayer number alone; a CMS file
+    // takes no second signature of the same key, which only a second person's key could show.
+    for (const [name, format] of [
+        ["a PDF", "PAdES"],
+        ["a CMS file", "CAdES"],
+        ["a container", "AsicE"],
+    ] as const) {
+        test(`an invited person signs ${name} after the first signer`, async ({ page, browser, problems }) => {
+            void problems;
+            await signInPage(page, accounts.admin);
+            const saved = await callApi(page.request, "PUT", "/api/v1/profile/tax-number", { taxNumber: key.taxNumber });
+            expect(saved.status, JSON.stringify(saved.body).replace(/\d{10}/g, "##########")).toBe(204);
+            const read = async <T>(path: string) => (await (await page.request.get(path)).json()) as T;
+            const context = await read<{ user: { id: string } }>("/api/v1/auth/context");
+            const type = (await read<{ id: string; name: string }[]>("/api/v1/document-types")).find((item) => item.name === "Наказ");
+            const unit = (await read<{ id: string }[]>("/api/v1/documents/author-units"))[0];
+            const since = Date.now();
+            const email = `invited.${since}@example.com`;
+            const created = await callApi(page.request, "POST", "/api/v1/documents", undefined, {
+                title: `Два підписи ${since}`,
+                typeId: type?.id ?? "",
+                organizationUnitId: unit?.id ?? "",
+                submit: "true",
+                signatureFormat: format,
+                "stages[0].participants[0].role": "Sign",
+                "stages[0].participants[0].userId": context.user.id,
+                "stages[1].participants[0].role": "Sign",
+                "stages[1].participants[0].invitedName": "Запрошений підписант",
+                "stages[1].participants[0].invitedEmail": email,
+                "stages[1].participants[0].invitedTaxNumber": key.taxNumber ?? "",
+                file: { name: "document.pdf", mimeType: "application/pdf", buffer: smallPdf("Two signatures") },
+            });
+            expect(created.status, JSON.stringify(created.body).replace(/\d{10}/g, "##########")).toBeLessThan(300);
+
+            await page.goto(`/documents/${String(created.body?.["id"])}`);
+            await signOnCard(page);
+            await look(page, `chain-first-${format}`);
+
+            // The invitation goes out when the person's stage opens.
+            const code = await codeFromMail(email, since, 120_000, /\b(ORG(?:-[0-9A-Z]{2,})+)\b/);
+            const visitor = await browser.newContext();
+            const visit = await visitor.newPage();
+            await visit.goto("/sign");
+            await visit.getByLabel(/^Код запрошення/).fill(code);
+            await visit.getByRole("button", { name: "Продовжити" }).click();
+            await expect(visit.getByRole("heading", { name: "Підтвердьте особу" })).toBeVisible();
+            await readKey(visit);
+            await visit.getByRole("button", { name: "Підтвердити особу" }).click();
+            await expect(visit.getByRole("region", { name: "Текст заяви" })).toBeVisible({ timeout: 60_000 });
+            await visit.getByText("Заяву прочитано, підписую саме її").click();
+            await visit.getByRole("button", { name: "Підписати заяву" }).click();
+            await expect(visit.getByRole("heading", { name: "Документ на підпис" })).toBeVisible({ timeout: 120_000 });
+            await expect(visit.getByText("Уже підписали")).toBeVisible();
+            await visit.getByRole("button", { name: "Підписати документ" }).click();
+            if (format === "CAdES") {
+                // The library adds no second signature of one key to a CMS file, and the person is told so in plain words.
+                await expect(visit.getByText(/^Цим ключем документ уже підписано/).first()).toBeVisible({ timeout: 60_000 });
+                await visitor.close();
+                return;
+            }
+
+            await expect(visit.getByRole("heading", { name: "Документ підписано" })).toBeVisible({ timeout: 240_000 });
+            await look(visit, `chain-second-${format}`);
+            await visitor.close();
+
+            await page.reload();
+            await expect(page.getByText("Підписано").first()).toBeVisible();
+            await look(page, `chain-card-${format}`);
+        });
+    }
 });

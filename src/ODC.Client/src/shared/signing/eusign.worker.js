@@ -80,6 +80,7 @@ import { readTrustList } from "./trustList";
  * @property {IitMethod} XAdESGetSignerInfo
  * @property {IitMethod} XAdESGetSignLevel
  * @property {IitMethod} CtxGetSignsCount
+ * @property {IitMethod} CtxIsAlreadySigned
  * @property {IitMethod} CtxSignData
  * @property {IitMethod} CtxAppendSign
  * @property {IitMethod} CtxXAdESSignData
@@ -1021,6 +1022,12 @@ const handlers = {
         let signature;
         switch (params.format) {
             case "CAdES":
+                // The library adds no second signature of a signer the file already holds and calls that damaged data
+                // (found with a real key on 2027-01-02): the person is told what is the matter instead.
+                if (previous && library().CtxIsAlreadySigned(privateKey, algorithm, previous)) {
+                    throw new Error(t("Цим ключем документ уже підписано: другий підпис тим самим ключем до цього файлу додати не можна."));
+                }
+
                 library().SetRuntimeParameter(scope.EU_SIGN_TYPE_PARAMETER, required(cades));
                 signature = previous
                     ? library().CtxAppendSign(privateKey, algorithm, detached ? first.data : null, previous, true, false)

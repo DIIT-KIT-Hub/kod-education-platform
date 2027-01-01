@@ -73,12 +73,13 @@ export async function fullNameOf(page: Page, email: string): Promise<string> {
 /**
  * Fills the editor form of a new document and saves it.
  * @param page The signed-in page of the author.
- * @param details The title, the signers' e-mail addresses (in route order), whether to send it to signing and the file.
+ * @param details The title, the signers' e-mail addresses (in route order), whether to send it to signing, the file and
+ * the signature format of the route (the option's text; the usual one of the file's type when left out).
  * @returns The names of the signers in route order.
  */
 export async function createDocument(
     page: Page,
-    details: { title: string; signers: readonly string[]; submit: boolean; parallel?: boolean; content?: Buffer },
+    details: { title: string; signers: readonly string[]; submit: boolean; parallel?: boolean; content?: Buffer; format?: string },
 ): Promise<string[]> {
     await page.goto("/documents/new");
     await expect(page.getByRole("heading", { name: "Новий документ" })).toBeVisible();
@@ -110,6 +111,11 @@ export async function createDocument(
         await page.getByPlaceholder("Прізвище або пошта").fill(email);
         await page.getByRole("button", { name: new RegExp(name) }).click();
         await expect(page.getByRole("list").getByText(name).first()).toBeVisible();
+    }
+
+    if (details.format) {
+        await page.getByText("Формат підпису для всіх підписантів", { exact: true }).click();
+        await choose(page, "Оберіть, у якому форматі підписати документ", details.format);
     }
 
     await page.getByRole("button", { name: details.submit ? "Створити й надіслати на підпис" : "Зберегти чернетку" }).click();

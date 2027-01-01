@@ -26807,6 +26807,10 @@ msgstr "This file will not be imported"
 msgid "Цей час уже минув. Вкажіть пізніший або оберіть «Зараз»."
 msgstr "This time has already passed. Enter a later one or choose “Now”."
 
+#: src/shared/signing/client.ts
+msgid "Цим ключем документ уже підписано: другий підпис тим самим ключем до цього файлу додати не можна."
+msgstr "This key has already signed the document: a second signature with the same key cannot be added to this file."
+
 #: src/features/external/components/Identification.tsx
 msgid "Цим ключем особу не підтверджено"
 msgstr "This key did not confirm your identity"

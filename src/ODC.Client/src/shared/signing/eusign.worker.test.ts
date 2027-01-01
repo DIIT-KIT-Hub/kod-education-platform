@@ -96,6 +96,12 @@ let seen: { container: number[]; key: number[] } = { container: [], key: [] };
 /** Whether the library refuses the password. */
 let wrongPassword = false;
 
+/** Whether the library finds the key's signature in the file a signature is added to. */
+let alreadySigned = false;
+
+/** How many signatures the library was asked to add. */
+let appended = 0;
+
 /** Settings of the library: every setter is taken. */
 const settings: unknown = new Proxy({}, { get: () => () => undefined });
 
@@ -128,6 +134,12 @@ const methods: Record<string, (...args: never[]) => unknown> = {
     },
     CtxGetOwnCertificate: () => ({ GetInfoEx: () => ({ certHashType: 7 }) }),
     CtxEnumOwnCertificates: () => null,
+    CtxGetSignsCount: () => 1,
+    CtxIsAlreadySigned: () => alreadySigned,
+    CtxAppendSign: () => {
+        appended++;
+        return new Uint8Array([48, 1]);
+    },
 };
 
 /** The stand-in for the IIT library: the methods above, settings for every `Create…Settings`, nothing for the rest. */
@@ -187,6 +199,8 @@ beforeEach(() => {
     wrongPassword = false;
     relayAnswer = null;
     sentHeaders = [];
+    alreadySigned = false;
+    appended = 0;
 });
 
 afterAll(() => {
@@ -201,24 +215,29 @@ describe("the signing worker: a request nobody answered", () => {
         [503, 0x0005],
         [429, 0x0041],
         [503, 0x0051],
-    ])("says that the server is busy when the relay answered %i, not that the provider is silent (review R6-E03)", async (status, errorCode) => {
-        relayAnswer = { status, errorCode };
+    ])(
+        "says that the server is busy when the relay answered %i, not that the provider is silent (review R6-E03)",
+        async (status, errorCode) => {
+            relayAnswer = { status, errorCode };
 
-        const answer = await readKey(11, "Key-6.dat", new Uint8Array([1]));
+            const answer = await readKey(11, "Key-6.dat", new Uint8Array([1]));
 
-        expect(answer?.error).toMatchObject({
-            code: errorCode,
-            message: "Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину.",
-        });
-        expect(sentHeaders).toEqual(["X-CSRF-TOKEN: csrf-test-token"]);
-    });
+            expect(answer?.error).toMatchObject({
+                code: errorCode,
+                message: "Сервер зараз обробляє багато запитів підпису. Спробуйте ще раз за хвилину.",
+            });
+            expect(sentHeaders).toEqual(["X-CSRF-TOKEN: csrf-test-token"]);
+        },
+    );
 
     it("still names the provider that is silent, and a wrong password whatever the relay answered", async () => {
         relayAnswer = { status: 504, errorCode: 0x0005 };
         expect((await readKey(12, "Key-6.dat", new Uint8Array([1])))?.error?.message).toMatch(/^Немає зв'язку з сервером надавача/);
 
         relayAnswer = { status: 503, errorCode: 0x0018 };
-        expect((await readKey(13, "Key-6.dat", new Uint8Array([1])))?.error?.message).toBe("Неправильний пароль або пошкоджений файл ключа.");
+        expect((await readKey(13, "Key-6.dat", new Uint8Array([1])))?.error?.message).toBe(
+            "Неправильний пароль або пошкоджений файл ключа.",
+        );
 
         // What one command met says nothing of the next one.
         relayAnswer = { status: 502, errorCode: 0x0005 };
@@ -264,5 +283,48 @@ describe("the signing worker: a key file after it was read", () => {
         expect(answer?.error).toBeUndefined();
         expect(seen).toEqual({ container: [], key: [9, 8, 7, 6] });
         expect(Array.from(file)).toEqual([0, 0, 0, 0]);
+    });
+});
+
+describe("the signing worker: a second signature in a CMS file", () => {
+    /**
+     * Asks the worker to add a signature to a signed version that holds one.
+     * @param id The number of the command.
+     * @returns The answer.
+     */
+    function append(id: number): Promise<WorkerAnswer | undefined> {
+        return command(id, "sign", {
+            format: "CAdES",
+            packaging: "Detached",
+            level: "BES",
+            files: [{ name: "document.txt", data: new Uint8Array([1, 2, 3]).buffer }],
+            previous: { data: new Uint8Array([48, 0]).buffer, signatures: 1 },
+        });
+    }
+
+    beforeAll(() => {
+        // The library's value of the level, which its scripts define.
+        (self as unknown as Record<string, number>).EU_SIGN_TYPE_CADES_BES = 1;
+    });
+
+    it("says that the key already signed the file instead of the library's damaged data", async () => {
+        await readKey(21, "Key-6.dat", new Uint8Array([1]));
+        alreadySigned = true;
+
+        const answer = await append(22);
+
+        expect(answer?.error?.message).toBe(
+            "Цим ключем документ уже підписано: другий підпис тим самим ключем до цього файлу додати не можна.",
+        );
+        expect(appended).toBe(0);
+    });
+
+    it("adds the signature of another key", async () => {
+        await readKey(23, "Key-6.dat", new Uint8Array([1]));
+
+        const answer = await append(24);
+
+        expect(answer?.error).toBeUndefined();
+        expect(appended).toBe(1);
     });
 });
