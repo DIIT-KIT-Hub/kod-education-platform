@@ -26,7 +26,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | розгортання в продакшн: перелік, секрети, systemd, nginx, ключі |
 | [docs/CONTAINERS.md](docs/CONTAINERS.md) | кабінет у контейнері: проба на одній машині й робота на сервері |
 | [docs/STACK.md](docs/STACK.md) | увесь стек у Docker: веб і воркер, RabbitMQ, обробка файлів, Valkey, ClamAV, OpenSearch |
-| [docs/reviews/2026-12-26-stack-live-test.md](docs/reviews/2026-12-26-stack-live-test.md) | тестування стека наживо й тест на проникнення: що ламали, що знайшли й виправили |
+| [docs/reviews/2026-12-26-stack-live-test.md](docs/reviews/2026-12-26-stack-live-test.md) | тестування стека наживо й тест на проникнення власними силами розробників (не незалежний): що ламали, що знайшли й виправили |
 | [docs/OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md) | що ще не перевірено на справжніх службах і ключах, рішення й наступні кроки |
 | [docs/ORGANIZATION-DATABASES.md](docs/ORGANIZATION-DATABASES.md) | бази організацій: ролі, створення, призупинення, міграції, резервні копії |
 | [docs/INCIDENT-RESPONSE.md](docs/INCIDENT-RESPONSE.md) | тривоги й реагування на інциденти: що зупинити, що замінити, що зберегти, кого повідомити |

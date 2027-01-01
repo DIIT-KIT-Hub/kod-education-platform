@@ -12,7 +12,7 @@ the platform `src/ODC.Platform` and seven modules `src/Modules/ODC.Modules.*` in
 (`/media`), the signing relay and the React client (`src/ODC.Client`). Data: a master PostgreSQL database (accounts,
 the registry of organizations, shared catalogs, the cabinet's news, requests to the support, the platform's audit trail, the e-mail queue, personal API keys) and one database per
 organization (structure, members, documents, chats, notifications, webhooks, its audit trail). Private files are encrypted
-on disk, a key per organization. Qualified electronic signatures are made in the browser by the IIT library in a Web
+on disk, a key per organization. Electronic signatures on qualified certificates are made in the browser by the IIT library in a Web
 Worker; the server verifies every signature it stores.
 
 The same program runs as one process or in three roles (`Hosting:Role`): `Auth` signs people in and issues the tokens, `Web` answers
