@@ -458,6 +458,32 @@ public sealed class ContainerSamplesTests
         Assert.Contains(sample, static line => line.StartsWith("    limit_conn odc_large ", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("POST:10000000:", true)]
+    [InlineData("PUT:125829120:", true)]
+    [InlineData("POST:9999999:", false)]
+    [InlineData("POST::", true)]
+    [InlineData("POST::chunked", true)]
+    [InlineData("GET::", false)]
+    [InlineData("DELETE::", false)]
+    [InlineData("DELETE::chunked", true)]
+    [InlineData("DELETE:10000000:", true)]
+    public void A_request_that_usually_has_no_body_is_no_large_one_r16_02(string request, bool isLarge)
+    {
+        // The browser deletes without a body: while ten uploads of an office ran, nobody there could delete a draft.
+        var patterns = Lines(Read("deploy/nginx/odc.conf"))
+            .SkipWhile(static line => !line.EndsWith(" $odc_large {", StringComparison.Ordinal))
+            .Skip(1)
+            .TakeWhile(static line => line != "}")
+            .Select(static line => line.Trim())
+            .Where(static line => line.StartsWith("\"~", StringComparison.Ordinal))
+            .Select(static line => line[2..line.LastIndexOf('"')])
+            .ToList();
+
+        Assert.Equal(3, patterns.Count);
+        Assert.Equal(isLarge, patterns.Exists(pattern => Regex.IsMatch(request, pattern, RegexOptions.None, TimeSpan.FromSeconds(1))));
+    }
+
     /// <summary>
     /// Reads a file of the repository.
     /// </summary>

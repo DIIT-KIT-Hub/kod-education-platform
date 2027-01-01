@@ -19,20 +19,24 @@ internal sealed partial class StorageClaimService(BlobStores stores, StorageClai
         }
 
         // Each trouble is told as it begins, not every two minutes.
-        var isOwn = true;
+        var holder = StorageHolder.Own;
         var isRenewed = true;
         using var timer = new PeriodicTimer(StorageClaim.Renewal, timeProvider);
         do
         {
             try
             {
-                var renewed = await claim.RenewAsync(stoppingToken);
-                if (!renewed && isOwn)
+                var found = await claim.ClaimAsync(stoppingToken);
+                if (found != holder && found == StorageHolder.Foreign)
                 {
                     LogForeign(logger);
                 }
+                else if (found != holder && found == StorageHolder.Unclear)
+                {
+                    LogUnclear(logger);
+                }
 
-                isOwn = renewed;
+                holder = found;
                 isRenewed = true;
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
@@ -54,6 +58,13 @@ internal sealed partial class StorageClaimService(BlobStores stores, StorageClai
     /// <param name="logger">The logger.</param>
     [LoggerMessage(Level = LogLevel.Critical, Message = "Another cabinet works with the same files (cabinet.json in Storage:S3): a file one of them deletes is gone for the other, and this one does not sweep them. Stop one of them and give it a bucket or a prefix of its own")]
     private static partial void LogForeign(ILogger logger);
+
+    /// <summary>
+    /// Logs a mark that may be this cabinet's own.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    [LoggerMessage(Level = LogLevel.Information, Message = "The mark in the object storage (cabinet.json) names another start of this PostgreSQL server: this cabinet wrote it before a restart, or this is a copy of the machine and the cabinet it was copied from still works. Nothing is swept until nobody renewed the mark for ten minutes")]
+    private static partial void LogUnclear(ILogger logger);
 
     /// <summary>
     /// Logs a mark that was not renewed.

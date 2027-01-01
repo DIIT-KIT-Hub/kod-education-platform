@@ -210,4 +210,10 @@ describe("readPagePixels (R6-E04)", () => {
         expect(await pixelsOf("/A Do", " /Resources << /XObject << /A 10 0 R >> >>", picture)).toBe(maxImage);
         expect(await pixelsOf(`BI /W 10 /H 10 /F /DCT ID ${jpeg} EI`, "", "")).toBe(300 * 200);
     });
+
+    it("counts a JPEG by its data also when a zero byte stands in front of it (R16-03)", async () => {
+        const picture = stream(10, "/Type /XObject /Subtype /Image /Width 10 /Height 10 /Filter /DCTDecode", `\u0000${jpeg}`);
+        expect.soft(await pixelsOf("/A Do", " /Resources << /XObject << /A 10 0 R >> >>", picture)).toBe(300 * 200);
+        expect.soft(await pixelsOf(`BI /W 10 /H 10 /F /DCT ID \u0000${jpeg} EI`, "", "")).toBe(300 * 200);
+    });
 });

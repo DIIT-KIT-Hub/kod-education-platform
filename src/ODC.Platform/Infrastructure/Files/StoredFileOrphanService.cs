@@ -154,7 +154,7 @@ internal sealed partial class StoredFileOrphanService(
     /// </summary>
     /// <param name="logger">The logger.</param>
     /// <param name="owner">The organization's code or <c>platform</c>.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The stored files of {Owner} are not swept: another cabinet works with the same object storage, and this one's database does not know its files")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The stored files of {Owner} are not swept: another cabinet works, or may work, with the same object storage (cabinet.json), and this one's database does not know its files")]
     private static partial void LogForeign(ILogger logger, string owner);
 
     /// <summary>

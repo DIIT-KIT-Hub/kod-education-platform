@@ -19789,6 +19789,10 @@ msgstr "The event changed no data of the cabinet."
 msgid "Подобається"
 msgstr "Like"
 
+#: src/shared/exchange/JobView.tsx
+msgid "Подробиці видалено разом із персональними даними."
+msgstr "The details were deleted together with the personal data."
+
 #. placeholder {0}: status.warnAfterHours
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Позначені нижче не мають свіжої вдалої копії: остання спроба не вдалася, копія неповна або старша за {0, plural, one {# годину} few {# години} many {# годин} other {# години}}."

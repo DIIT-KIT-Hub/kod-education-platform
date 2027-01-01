@@ -29,7 +29,8 @@ namespace ODC.Platform.UnitTests.Infrastructure.Tenancy;
 /// organization with the suspended ones (TEN-06), on which the erasure of an account nobody uses rests (DB-13).
 /// </summary>
 /// <param name="database">The test databases of the class: the master on PostgreSQL (the locks are taken there); the
-/// organizations' databases stay in memory, one per organization, as in <see cref="ResilienceTests"/>.</param>
+/// organizations' databases stay in memory, one per organization, as in <see cref="ResilienceTests"/>, unless a test names
+/// one of the server.</param>
 public sealed class PlatformAdministratorsTests(PostgresDatabase database) : IClassFixture<PostgresDatabase>, IDisposable
 {
     /// <summary>
@@ -41,6 +42,11 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
     /// The folder of the record of the erased accounts.
     /// </summary>
     private readonly TemporaryFolder _folder = new();
+
+    /// <summary>
+    /// The database of the working organizations on PostgreSQL, for a test whose statements the memory does not know.
+    /// </summary>
+    private PostgresDatabase? _working;
 
     /// <summary>
     /// Gets the cancellation token of the test.
@@ -335,6 +341,10 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
     {
         // Audit DB-13: the number, the phone, the photo and the address of somebody who left stayed for ever, in the master
         // and in every organization's copy, a suspended one's too.
+        await using var working = new PostgresDatabase();
+        await working.InitializeAsync();
+        working.Reset();
+        _working = working;
         var (a, asleep) = (Ready("A"), Asleep());
         await using var world = await WorldAsync(a, asleep);
         var photo = Guid.CreateVersion7();
@@ -641,8 +651,8 @@ public sealed class PlatformAdministratorsTests(PostgresDatabase database) : ICl
             .AddLogging()
             .AddMemoryCache()
             .AddDbContext<MasterDbContext>(o => database.UseMaster(o))
-            .AddScoped(static provider => provider.GetRequiredService<OrganizationContext>().Require() is { Code: not "FAILS" } organization
-                ? new OrganizationDbContext(new DbContextOptionsBuilder<OrganizationDbContext>().UseInMemoryDatabase(organization.DatabaseName).ReplaceService<IModelCustomizer, InMemoryModel>().Options)
+            .AddScoped(provider => provider.GetRequiredService<OrganizationContext>().Require() is { Code: not "FAILS" } organization
+                ? new OrganizationDbContext(_working?.OrganizationOptions ?? new DbContextOptionsBuilder<OrganizationDbContext>().UseInMemoryDatabase(organization.DatabaseName).ReplaceService<IModelCustomizer, InMemoryModel>().Options)
                 : throw new InvalidOperationException("The database of the organization is down."))
             .AddScoped<OrganizationContext>()
             .AddSingleton(TimeProvider.System)

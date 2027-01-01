@@ -299,8 +299,9 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
         Assert.Equal("2026-11-10+disagreements", await CodeAsync(World.AuthorA, contract));
         Assert.Equal("2026-11-10", await CodeAsync(World.SignerS, contract));
 
-        // Settled meanwhile: the reminder that repeats the unread one takes its mention back.
+        // Settled meanwhile: the next day's reminder mentions nothing (one day brings one reminder, review R9-F01).
         await CompleteAsync(protocol);
+        Pass(TimeSpan.FromDays(1));
         await RemindAsync(contract, end);
         Assert.Equal("2026-11-10", await CodeAsync(World.AuthorA, contract));
     }
@@ -439,7 +440,7 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
     }
 
     /// <summary>
-    /// The code of the one reminder of a contract a person has.
+    /// The code of the newest reminder of a contract a person has.
     /// </summary>
     /// <param name="user">The person.</param>
     /// <param name="contract">The contract.</param>
@@ -447,6 +448,9 @@ public sealed class ContractDisagreementsTests(PostgresDatabase database) : Cont
     private async Task<string?> CodeAsync(User user, Guid contract)
     {
         await using var db = World.OpenContext();
-        return (await db.Set<Notification>().AsNoTracking().SingleAsync(n => n.UserId == user.Id && n.EntityId == contract && n.Kind == NotificationKind.ContractExpiring, Token)).Code;
+        return (await db.Set<Notification>().AsNoTracking()
+            .Where(n => n.UserId == user.Id && n.EntityId == contract && n.Kind == NotificationKind.ContractExpiring)
+            .OrderByDescending(static n => n.CreatedAt)
+            .FirstAsync(Token)).Code;
     }
 }

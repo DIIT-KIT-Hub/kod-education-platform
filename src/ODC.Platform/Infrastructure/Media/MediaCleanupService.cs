@@ -209,7 +209,7 @@ internal sealed partial class MediaCleanupService(
     /// Logs images left alone since another cabinet works with them.
     /// </summary>
     /// <param name="logger">The logger.</param>
-    [LoggerMessage(Level = LogLevel.Error, Message = "The images are not cleaned up: another cabinet works with the same object storage, and this one's database does not know its images")]
+    [LoggerMessage(Level = LogLevel.Error, Message = "The images are not cleaned up: another cabinet works, or may work, with the same object storage (cabinet.json), and this one's database does not know its images")]
     private static partial void LogForeign(ILogger logger);
 
     /// <summary>

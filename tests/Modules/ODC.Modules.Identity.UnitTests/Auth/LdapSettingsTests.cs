@@ -76,6 +76,11 @@ public sealed class LdapSettingsTests
     [InlineData("ldaps://user@dc1.company.example")]
     [InlineData("ldaps://127.0.0.1")]
     [InlineData("ldaps://localhost")]
+    [InlineData("ldaps://")]
+    [InlineData("ldaps://-dc1.company.example")]
+    [InlineData("ldaps://dc1-.company.example")]
+    [InlineData("ldaps://dc_1.company.example")]
+    [InlineData("ldaps://a23456789-123456789-123456789-123456789-123456789-123456789-1234.example")]
     public void Anything_else_is_no_address(string? typed) => Assert.Null(LdapServer.Find(typed));
 
     /// <summary>

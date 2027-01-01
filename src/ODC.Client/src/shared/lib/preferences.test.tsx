@@ -24,7 +24,26 @@ beforeEach(() => {
 afterEach(() => {
     document.documentElement.removeAttribute("data-theme");
     document.documentElement.removeAttribute("data-sidebar");
+    vi.useRealTimers();
     vi.restoreAllMocks();
+});
+
+describe("toggleSidebar", () => {
+    it("lets the menu slide only while it is folded or unfolded (R16-06)", () => {
+        vi.useFakeTimers();
+        const root = document.documentElement;
+        expect(root).not.toHaveAttribute("data-sidebar-moves");
+
+        toggleSidebar();
+        vi.advanceTimersByTime(300);
+        toggleSidebar();
+        vi.advanceTimersByTime(300);
+        expect(root).toHaveAttribute("data-sidebar-moves");
+
+        vi.advanceTimersByTime(100);
+        expect(root).not.toHaveAttribute("data-sidebar-moves");
+        expect(root).toHaveAttribute("data-sidebar", "expanded");
+    });
 });
 
 describe("setTheme", () => {

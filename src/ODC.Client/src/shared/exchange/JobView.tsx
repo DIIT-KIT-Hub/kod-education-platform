@@ -163,7 +163,7 @@ function ExportStage({ job }: ExportStageProps) {
         return (
             <Card title={t`Файла немає`}>
                 <Alert tone="danger" title={t`Не вдалося зробити файл`}>
-                    {job.error}
+                    {job.error || t`Подробиці видалено разом із персональними даними.`}
                 </Alert>
                 <p>{t`Щоб спробувати ще раз, замовте файл знову на тій самій сторінці.`}</p>
                 <div className={layout.cluster}>
@@ -297,7 +297,7 @@ function ImportStage({ job, onAnotherFile }: ImportStageProps) {
         <Card title={t`Імпорт не виконано`}>
             {job.state === "Failed" ? (
                 <Alert tone="danger" title={t`Нічого не імпортовано`}>
-                    {job.error}
+                    {job.error || t`Подробиці видалено разом із персональними даними.`}
                 </Alert>
             ) : (
                 <p>

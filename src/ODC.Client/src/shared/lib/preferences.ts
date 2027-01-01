@@ -31,11 +31,22 @@ export function setTheme(theme: Theme): void {
     rememberTheme(theme);
 }
 
+/** How long the sidebar counts as moving, in milliseconds: longer than its move (--_sidebar-move). */
+const sidebarMove = 400;
+
+/** The end of the move under way. */
+let sidebarStop: ReturnType<typeof setTimeout> | undefined;
+
 /**
- * Collapses or expands the desktop sidebar and remembers the choice.
+ * Collapses or expands the desktop sidebar and remembers the choice. It slides only for this: when the window changes its
+ * size, the text and the widths of the menu change together, and a panel that slid after its content cut the last button of
+ * the menu meanwhile (review R16-06).
  */
 export function toggleSidebar(): void {
     const collapsed = !sidebarCollapsed();
+    clearTimeout(sidebarStop);
+    document.documentElement.setAttribute("data-sidebar-moves", "");
+    sidebarStop = setTimeout(() => document.documentElement.removeAttribute("data-sidebar-moves"), sidebarMove);
     document.documentElement.setAttribute("data-sidebar", collapsed ? "collapsed" : "expanded");
     writePreference("odc-sidebar", collapsed ? "collapsed" : "expanded");
 }

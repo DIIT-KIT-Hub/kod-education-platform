@@ -431,7 +431,8 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
         Assert.True((await LinkAsync(Manager, id, document)).IsSuccess);
         Assert.True((await SignAsync(World.SignerA, document)).IsSuccess);
         await SettleAsync();
-        Assert.Equal(AppealState.Answered, (await CardAsync(Manager, id)).State);
+        var answered = await CardAsync(Manager, id);
+        Assert.Equal((AppealState.Answered, true), (answered.State, answered.Rights.CanClose));
         await using (var db = World.OpenContext())
         {
             _ = await db.Documents.Where(d => d.Id == document).ExecuteUpdateAsync(
@@ -439,6 +440,8 @@ public sealed class AppealWorkTests(PostgresDatabase database) : AppealTestBase(
                 Token);
         }
 
+        // Nor does the card offer what the server refuses (review R16-09).
+        Assert.False((await CardAsync(Manager, id)).Rights.CanClose);
         Assert.False((await CloseAsync(Manager, id, null)).IsSuccess);
     }
 

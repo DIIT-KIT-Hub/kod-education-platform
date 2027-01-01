@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mockApi, problem } from "@/test/server";
 import { makeOrdered } from "@/test/jobs";
 import { api } from "./client";
@@ -28,6 +28,10 @@ const give = (text: string) =>
         bodySerializer: toFormData,
     });
 
+afterEach(() => {
+    vi.useRealTimers();
+});
+
 describe("requestKeys (R12-F08)", () => {
     it("gives every order a key of its own once the former one was answered", async () => {
         const calls = mockApi("post", "/api/v1/case-files/{id}/archive", makeOrdered);
@@ -44,6 +48,20 @@ describe("requestKeys (R12-F08)", () => {
         await order("b");
         await order("b");
         await order("c");
+
+        const [first, second, third] = calls.map((call) => call.headers.get(header));
+        expect(second).toBe(first);
+        expect(third).not.toBe(first);
+    });
+
+    it("forgets the key of an order nobody answered after ten minutes (R16-08)", async () => {
+        vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T10:00:00Z") });
+        const calls = mockApi("post", "/api/v1/case-files/{id}/archive", () => problem(504, "unavailable", "Немає відповіді."));
+        await order("d");
+        vi.setSystemTime(new Date("2027-01-01T10:09:00Z"));
+        await order("d");
+        vi.setSystemTime(new Date("2027-01-01T10:20:00Z"));
+        await order("d");
 
         const [first, second, third] = calls.map((call) => call.headers.get(header));
         expect(second).toBe(first);

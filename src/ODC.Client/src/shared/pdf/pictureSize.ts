@@ -3,18 +3,42 @@ import { decode, entryOf, type PdfBudget, type PdfValue } from "@/shared/signing
 /** The largest side of a JPEG. */
 const largestSide = 65_535;
 
-/** The filters whose data is a picture with a size of its own, also by their short names. */
-const pictureFilters = new Set(["DCTDecode", "DCT", "JPXDecode"]);
+/**
+ * Finds how many pixels data has as a picture of one format.
+ * @param view The data.
+ * @returns The pixels; 0 for data of anything else.
+ */
+type PictureReader = (view: DataView) => number;
+
+/**
+ * The filters whose data is a picture with a size of its own, also by their short names, and what reads it. The name decides,
+ * as in pdf.js: the first bytes may be anything, since whatever stands before the picture is passed over (review R16-03).
+ */
+const pictureFilters = new Map<string, PictureReader>([
+    ["DCTDecode", pixelsOfJpeg],
+    ["DCT", pixelsOfJpeg],
+    ["JPXDecode", pixelsOfJpeg2000],
+]);
+
+/**
+ * Looks at bytes as the readers do.
+ * @param data The bytes.
+ * @returns The view.
+ */
+function viewOf(data: Uint8Array): DataView {
+    return new DataView(data.buffer, data.byteOffset, data.byteLength);
+}
 
 /**
  * Finds how many pixels a JPEG or a JPEG 2000 has by its own data: the entries of the dictionary around it may say less, and
- * the picture is decoded with its own size (review R3-F01).
+ * the picture is decoded with its own size (review R3-F01). For data whose filter is not known: the larger of what the two
+ * formats say.
  * @param data The data.
  * @returns The pixels; 0 for anything else.
  */
 export function pictureSize(data: Uint8Array): number {
-    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    return data[0] === 0 || (data[0] === 0xff && data[1] === 0x4f) ? pixelsOfJpeg2000(view) : pixelsOfJpeg(view);
+    const view = viewOf(data);
+    return Math.max(pixelsOfJpeg(view), pixelsOfJpeg2000(view));
 }
 
 /**
@@ -96,13 +120,14 @@ export async function readPicture(
         const filter = resolve(item);
         return filter?.kind === "name" ? filter.name : "";
     });
-    if (!pictureFilters.has(filters.at(-1) ?? "")) {
+    const read = pictureFilters.get(filters.at(-1) ?? "");
+    if (read === undefined) {
         return 0;
     }
 
     const raw = pdf.subarray(start, start + length);
     if (filters.length === 1) {
-        return pictureSize(raw);
+        return read(viewOf(raw));
     }
 
     const around = filters[0] ?? "";
@@ -112,12 +137,12 @@ export async function readPicture(
 
     if (around === "ASCIIHexDecode" || around === "ASCII85Decode") {
         budget.decoded(length);
-        return pictureSize(around === "ASCIIHexDecode" ? fromHex(raw) : fromAscii85(raw));
+        return read(viewOf(around === "ASCIIHexDecode" ? fromHex(raw) : fromAscii85(raw)));
     }
 
     try {
         const outer: PdfValue = { kind: "dictionary", entries: new Map([["Filter", { kind: "name", name: around }]]) };
-        return pictureSize(await decode(pdf, start, length, outer, budget));
+        return read(viewOf(await decode(pdf, start, length, outer, budget)));
     } catch {
         return "unknown";
     }

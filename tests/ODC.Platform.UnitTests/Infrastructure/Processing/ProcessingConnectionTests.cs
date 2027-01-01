@@ -55,7 +55,15 @@ public sealed class ProcessingConnectionTests : IDisposable
     {
         await using var server = await StartAsync(_authority, "localhost", PinnedAuthority.ServerUsage);
 
-        Assert.True(await ProcessingFixture.Client(Options(server)).IsAliveAsync(Token));
+        // The check waits three seconds at most, which a busy machine may take for the handshake (review R16-11).
+        var client = ProcessingFixture.Client(Options(server));
+        var isAlive = false;
+        for (var attempt = 0; attempt < 10 && !isAlive; attempt++)
+        {
+            isAlive = await client.IsAliveAsync(Token);
+        }
+
+        Assert.True(isAlive);
     }
 
     [Fact]

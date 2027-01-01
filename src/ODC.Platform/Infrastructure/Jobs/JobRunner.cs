@@ -69,9 +69,10 @@ internal sealed partial class JobRunner(
     private static readonly TimeSpan SettleLimit = TimeSpan.FromMinutes(1);
 
     /// <summary>
-    /// How long one query of a job may take: as long as the databases let their application roles (nobody waits for the answer).
+    /// How long one query of a job may take: a little longer than the two minutes the databases let their application roles
+    /// (nobody waits for the answer), so it is always the database that ends a slow one and says why (review R16-04).
     /// </summary>
-    private static readonly TimeSpan QueryLimit = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan QueryLimit = TimeSpan.FromMinutes(2) + TimeSpan.FromSeconds(15);
 
     /// <summary>
     /// The attempt is not this worker's any more: nothing is saved.
@@ -191,6 +192,12 @@ internal sealed partial class JobRunner(
     /// </summary>
     /// <returns>The message.</returns>
     private static string WaitedText() => Texts.T("Потрібна служба не відповідала протягом доби. Замовте ще раз.");
+
+    /// <summary>
+    /// The message of a job whose turn did not come for a day: no service refused it, the queue stood (review R16-07).
+    /// </summary>
+    /// <returns>The message.</returns>
+    private static string QueuedText() => Texts.T("Завдання не дочекалося своєї черги протягом доби. Замовте його ще раз.");
 
     /// <summary>
     /// The message of a job ordered by another version.
@@ -453,7 +460,8 @@ internal sealed partial class JobRunner(
 
         if (IsOver(job))
         {
-            return Failure(WaitedText());
+            // The claim counted this attempt; one put off before waited for a service.
+            return Failure(job.Attempts <= 1 && job.Postponed == 0 ? QueuedText() : WaitedText());
         }
 
         if (confirmation is not null && !string.Equals(confirmation.Stamp, order.Stamp, StringComparison.Ordinal))

@@ -3,6 +3,7 @@ using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Dtos;
 using ODC.Modules.Documents.Appeals.Persistence;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -45,7 +46,9 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             cancellationToken);
         var units = await names.GetUnitsAsync([appeal.RegistrationUnitId, appeal.ResponsibleUnitId], cancellationToken);
         var topics = await names.GetTopicsAsync(appeal.TopicId is { } id ? [id] : [], cancellationToken);
-        var documents = await GetDocumentsAsync(appeal.Files.Select(static f => f.DocumentId).Append(appeal.AnswerDocumentId ?? Guid.Empty), cancellationToken);
+        var answer = appeal.AnswerDocumentId;
+        var documents = await GetDocumentsAsync(appeal.Files.Select(static f => f.DocumentId).Append(answer ?? Guid.Empty), cancellationToken);
+        var answered = answer is { } answerId ? documents.GetValueOrDefault(answerId) : null;
         return new AppealDto(
             appeal.Id,
             appeal.Index,
@@ -93,11 +96,11 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             appeal.FinishBy,
             appeal.ClosedAt,
             appeal.ErasedAt,
-            appeal.AnswerDocumentId is { } answer ? documents.GetValueOrDefault(answer) : null,
+            answered,
             [.. appeal.Files.OrderBy(static f => f.LinkedAt).Select(f => documents.GetValueOrDefault(f.DocumentId)).OfType<AppealDocumentDto>()],
             [.. appeal.Actions.OrderBy(static a => a.At).ThenBy(static a => a.Kind).ThenBy(static a => a.Id).Select(a => new AppealActionDto(a.Id, a.Kind, a.ActorId is { } actor ? AppealNames.NameOf(people, actor) : null, a.At, isShown ? a.Note : null, a.Day))],
             appeal.Revision,
-            RightsOf(reader, appeal, latest, redirectBy, now));
+            RightsOf(reader, appeal, answered?.Status == DocumentStatus.Annulled, latest, redirectBy, now));
     }
 
     /// <summary>
@@ -117,11 +120,12 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
     /// </summary>
     /// <param name="reader">What the user reads.</param>
     /// <param name="appeal">The appeal.</param>
+    /// <param name="isAnswerAnnulled">Whether its answer was annulled since: it is not closed by that one (review R16-09).</param>
     /// <param name="latest">The last day its deadline may be extended to.</param>
     /// <param name="redirectBy">The last day it is sent on in time.</param>
     /// <param name="now">The moment.</param>
     /// <returns>The rights.</returns>
-    private static AppealRightsDto RightsOf(AppealReader reader, Appeal appeal, DateOnly latest, DateOnly redirectBy, DateTimeOffset now)
+    private static AppealRightsDto RightsOf(AppealReader reader, Appeal appeal, bool isAnswerAnnulled, DateOnly latest, DateOnly redirectBy, DateTimeOffset now)
     {
         var manages = reader.Manages(appeal);
         var works = manages && appeal.IsOpen;
@@ -138,7 +142,7 @@ internal sealed class AppealCard(OrganizationDbContext db, AppealDesk desk, Appe
             isPetition && isFree,
             works && isFree ? redirectBy : null,
             appeal.IsOpen && (manages || reader.CarriesOut(appeal)),
-            manages && (appeal.State == AppealState.Answered || (works && isFree)),
+            manages && !isAnswerAnnulled && (appeal.State == AppealState.Answered || (works && isFree)),
             manages && !appeal.IsOpen && !appeal.IsAnonymous && appeal.ErasedAt is null,
             manages && appeal.ErasedAt is null,
             manages && appeal.ClosedAt is not null && appeal.ErasedAt is null && !appeal.IsAnonymous);

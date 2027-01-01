@@ -6,8 +6,24 @@ const keyHeader = "Idempotency-Key";
 /** The header of a request that orders a job, before the key is known. */
 export const orders = { [keyHeader]: "new" } as const;
 
+/**
+ * How long the key of a request nobody answered is kept, in milliseconds. Whoever asks for the same file later wants a fresh
+ * one, not the job of hours ago, whose file may be gone (review R16-08).
+ */
+const keyLifetime = 10 * 60_000;
+
+/**
+ * The key of a request nobody answered.
+ */
+interface UnansweredKey {
+    /** The key. */
+    readonly key: string;
+    /** When it was sent last, in milliseconds. */
+    readonly sentAt: number;
+}
+
 /** The keys of the requests nobody answered yet, by what they ask for. */
-const unanswered = new Map<string, string>();
+const unanswered = new Map<string, UnansweredKey>();
 
 /** What the request with a key asks for. */
 const asked = new WeakMap<Request, string>();
@@ -51,8 +67,15 @@ export const requestKeys: Middleware = {
         }
 
         const what = await describe(request);
-        const key = unanswered.get(what) ?? crypto.randomUUID();
-        unanswered.set(what, key);
+        const sentAt = Date.now();
+        for (const [other, former] of unanswered) {
+            if (sentAt - former.sentAt > keyLifetime) {
+                unanswered.delete(other);
+            }
+        }
+
+        const key = unanswered.get(what)?.key ?? crypto.randomUUID();
+        unanswered.set(what, { key, sentAt });
         request.headers.set(keyHeader, key);
         asked.set(request, what);
         return request;

@@ -37,15 +37,19 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
     internal static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// How far the clocks of a server of the application and of its database may be apart, and how long a server that stops may
-    /// still renew the mark.
-    /// </summary>
-    private static readonly TimeSpan Tolerance = TimeSpan.FromMinutes(1);
-
-    /// <summary>
     /// The JSON of the mark.
     /// </summary>
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// The mark this process wrote last: after a restart of the database alone it is still known as its own.
+    /// </summary>
+    private volatile Mark? _written;
+
+    /// <summary>
+    /// The mark of a server with the same identity that started at another moment, as it was met first.
+    /// </summary>
+    private volatile Mark? _unclear;
 
     /// <summary>
     /// Refuses a restore while a cabinet at work holds the storage.
@@ -77,30 +81,48 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
 
         throw new InvalidOperationException(string.Create(
             CultureInfo.InvariantCulture,
-            $"A cabinet works with the files of {objects.AddressOf(string.Empty)}: it said so at {mark.RenewedAt.UtcDateTime:u} ({MarkerObject}), and the restore would replace them. Nothing was done. For a trial restore set another Storage:S3:Bucket or Storage:S3:Prefix. If this is the cabinet to restore, stop all its servers and run the command again {Lifetime.TotalMinutes:0} minutes later, or add --take-storage when you are sure that no server uses this storage."));
+            $"A cabinet works with the files of {objects.AddressOf(string.Empty)}: it said so at {mark.RenewedAt.UtcDateTime:u} ({MarkerObject}), and the restore would replace them. Nothing was done. When the PostgreSQL server of this very cabinet was restarted a moment ago, run the command again in {(Lifetime + Renewal).TotalMinutes:0} minutes. For a trial restore set another Storage:S3:Bucket or Storage:S3:Prefix. If this is the cabinet to restore, stop all its servers and run the command again {Lifetime.TotalMinutes:0} minutes later, or add --take-storage when you are sure that no server uses this storage."));
     }
 
     /// <summary>
     /// Renews the mark of this installation.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns><see langword="false"/> when another installation renewed its own a moment ago: that one stays.</returns>
-    internal async Task<bool> RenewAsync(CancellationToken cancellationToken)
+    /// <returns><see langword="false"/> when the storage is, or may be, another installation's: its mark stays, and nothing
+    /// is swept.</returns>
+    internal async Task<bool> RenewAsync(CancellationToken cancellationToken) => await ClaimAsync(cancellationToken) == StorageHolder.Own;
+
+    /// <summary>
+    /// Renews the mark of this installation, or tells whose it is.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>Who holds the storage.</returns>
+    internal async Task<StorageHolder> ClaimAsync(CancellationToken cancellationToken)
     {
         if (stores.Objects is not { } objects)
         {
-            return true;
+            return StorageHolder.Own;
         }
 
         var own = await IdentifyAsync(cancellationToken);
         if (await FindAsync(objects, cancellationToken) is { } mark && IsFresh(mark) && !IsOf(mark, own))
         {
-            return false;
+            if (!string.Equals(mark.Installation, own.Installation, StringComparison.Ordinal))
+            {
+                return StorageHolder.Foreign;
+            }
+
+            // Renewed since it was met first: somebody works beside this cabinet.
+            _unclear ??= mark;
+            return mark == _unclear ? StorageHolder.Unclear : StorageHolder.Foreign;
         }
 
-        var renewed = JsonSerializer.SerializeToUtf8Bytes(own with { RenewedAt = timeProvider.GetUtcNow() }, Json);
-        await objects.WriteAsync(MarkerObject, replace: true, async (target, token) => await target.WriteAsync(renewed, token), cancellationToken);
-        return true;
+        var renewed = own with { RenewedAt = timeProvider.GetUtcNow() };
+        var content = JsonSerializer.SerializeToUtf8Bytes(renewed, Json);
+        await objects.WriteAsync(MarkerObject, replace: true, async (target, token) => await target.WriteAsync(content, token), cancellationToken);
+        _written = renewed;
+        _unclear = null;
+        return StorageHolder.Own;
     }
 
     /// <summary>
@@ -138,18 +160,19 @@ public sealed class StorageClaim(BlobStores stores, MasterDatabase master, IServ
     }
 
     /// <summary>
-    /// Whether a mark is this installation's. A copy of the machine — a snapshot, a base backup of the database — has the same
-    /// identifier and the same name of the master, but a database server that started at another moment: a mark that names
-    /// another start and was renewed since this server started is somebody's who works beside it (review R5-F01). After a
-    /// restart of the own server the mark names the former start, but nobody renewed it since; and one of a server this one
-    /// took over from is out of date in ten minutes.
+    /// Whether a mark is surely this installation's. A copy of the machine — a snapshot, a base backup of the database — has
+    /// the same identifier and the same name of the master, but a database server that started at another moment (review
+    /// R5-F01). A fresh mark that names another start is either that of the cabinet this one is a copy of, or this one's own
+    /// from before the machine was restarted, and the moments do not tell which: the database and the cabinet of a copy start
+    /// together, so the mark at hand is older than both (review R16-01). It is left alone until nobody renewed it for
+    /// <see cref="Lifetime"/>. Only the process that wrote it itself knows it after a restart of the database alone.
     /// </summary>
     /// <param name="mark">The mark.</param>
     /// <param name="own">What this installation would write.</param>
     /// <returns>The result.</returns>
-    private static bool IsOf(Mark mark, Mark own)
+    private bool IsOf(Mark mark, Mark own)
         => string.Equals(mark.Installation, own.Installation, StringComparison.Ordinal)
-            && (mark.ServerStartedAt is not { } started || started == own.ServerStartedAt || mark.RenewedAt <= own.ServerStartedAt + Tolerance);
+            && (mark.ServerStartedAt is not { } started || started == own.ServerStartedAt || mark == _written);
 
     /// <summary>
     /// Whether a mark still counts (one of a clock that is ahead does).

@@ -51,7 +51,9 @@ internal static class JobFailures
 
     /// <summary>
     /// Whether a query took longer than it may. Such an attempt counts (review R12-F04): the same query over the same data
-    /// takes as long again, and repeated for a day it would only load the server.
+    /// takes as long again, and repeated for a day it would only load the server. Only the database says so, by the
+    /// <c>statement_timeout</c> of its application roles: a time that ran out on this side may as well be a pool without a free
+    /// connection or a server that does not answer, which pass (review R16-04).
     /// </summary>
     /// <param name="exception">The exception.</param>
     /// <returns>Whether it did.</returns>
@@ -59,7 +61,7 @@ internal static class JobFailures
     {
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled } or NpgsqlException { InnerException: TimeoutException })
+            if (current is PostgresException { SqlState: PostgresErrorCodes.QueryCanceled })
             {
                 return true;
             }

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
+using ODC.Modules.Identity.Auth.Ldap.Domain;
 using ODC.Modules.Identity.Auth.Sso.Domain;
 using ODC.Modules.Identity.Auth.Sso.Services;
 using ODC.Platform.Infrastructure.Telemetry;
@@ -225,6 +226,8 @@ public sealed class SsoTokenTests : IDisposable
     [InlineData("https://login.company.example?tenant=1")]
     [InlineData("https://login.company.example:22")]
     [InlineData("login.company.example")]
+    [InlineData("https://login.company.example/#part")]
+    [InlineData("https://login.company.example/../realms")]
     public void An_issuer_is_an_https_address_of_a_public_name(string issuer)
         => Assert.Throws<DomainException>(() => ProviderAddress.NormalizeIssuer(issuer));
 
@@ -246,6 +249,20 @@ public sealed class SsoTokenTests : IDisposable
         Assert.Throws<DomainException>(() => IdentityProviderDomain.Normalize("a@company.example"));
         Assert.Throws<DomainException>(() => IdentityProviderDomain.Normalize("company"));
         Assert.Throws<DomainException>(() => provider.Set("Пошта", FakeIdentityProvider.Issuer, "id", [], isEnabled: true));
+    }
+
+    [Fact]
+    public void A_provider_keeps_its_kind_and_vouches_only_for_whole_addresses()
+    {
+        string[] domains = ["company.example"];
+        var provider = new IdentityProvider("Пошта", FakeIdentityProvider.Issuer, "id", domains, isEnabled: true);
+        var directory = new IdentityProvider("Каталог", "ldaps://DC1.company.example", "cn=odc", domains, isEnabled: true, new DirectorySettings("dc=company", DirectoryMailAttribute.Mail));
+
+        Assert.Equal(("ldaps://dc1.company.example", "dc=company"), (directory.Issuer, directory.BaseDn));
+        Assert.Throws<DomainException>(() => directory.Set("Каталог", FakeIdentityProvider.Issuer, "id", domains, isEnabled: true));
+        Assert.Throws<DomainException>(() => directory.Set("Каталог", "dc1", "cn=odc", domains, isEnabled: true, new DirectorySettings("dc=company", DirectoryMailAttribute.Mail)));
+        Assert.Throws<DomainException>(() => provider.Set("Пошта", FakeIdentityProvider.Issuer, "id", [.. Enumerable.Range(0, IdentityProvider.MaxDomains + 1).Select(static n => $"d{n}.example")], isEnabled: true));
+        Assert.All(new[] { null, string.Empty, "company.example", "@company.example", "a@" }, address => Assert.False(provider.VouchesFor(address)));
     }
 
     /// <summary>

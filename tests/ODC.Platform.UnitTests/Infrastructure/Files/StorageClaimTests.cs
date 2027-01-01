@@ -1,6 +1,8 @@
+using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using ODC.Platform.Infrastructure.Files;
@@ -41,6 +43,11 @@ public sealed class StorageClaimTests : IClassFixture<PostgresDatabase>, IDispos
     private readonly ServiceProvider _services;
 
     /// <summary>
+    /// Restarts the database server as the cabinets see it.
+    /// </summary>
+    private readonly Restarts _restarts = new();
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="StorageClaimTests"/> class.
     /// </summary>
     /// <param name="database">The databases.</param>
@@ -49,7 +56,7 @@ public sealed class StorageClaimTests : IClassFixture<PostgresDatabase>, IDispos
         ArgumentNullException.ThrowIfNull(database);
         database.RequireServer();
         _objects = _storage.Open(Path.Combine(_folder.Path, "spool"));
-        _services = new ServiceCollection().AddDbContext<MasterDbContext>(options => database.UseMaster(options)).BuildServiceProvider();
+        _services = new ServiceCollection().AddDbContext<MasterDbContext>(options => database.UseMaster(options).AddInterceptors(_restarts)).BuildServiceProvider();
     }
 
     /// <summary>
@@ -161,6 +168,61 @@ public sealed class StorageClaimTests : IClassFixture<PostgresDatabase>, IDispos
         Assert.True(await Cabinet("odc").RenewAsync(Token));
     }
 
+    [Fact]
+    public async Task A_copy_that_starts_with_its_database_leaves_the_storage_to_the_cabinet_at_work_r16_01()
+    {
+        // A snapshot of the machine boots: the database and the cabinet start together, so the mark at hand is older than both.
+        var working = Cabinet("odc");
+        Assert.True(await working.RenewAsync(Token));
+        _clock.Advance(TimeSpan.FromSeconds(40));
+        _restarts.After = TimeSpan.FromDays(30);
+        var copy = Cabinet("odc");
+
+        Assert.Equal(StorageHolder.Unclear, await copy.ClaimAsync(Token));
+        Assert.False(await copy.RenewAsync(Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => copy.EnsureFreeAsync(ownIsAllowed: true, take: false, Token));
+
+        // The cabinet at work finds its own mark as it left it and renews it: the copy sees whose it is.
+        _restarts.After = TimeSpan.Zero;
+        _clock.Advance(StorageClaim.Renewal);
+        Assert.Equal(StorageHolder.Own, await working.ClaimAsync(Token));
+        _restarts.After = TimeSpan.FromDays(30);
+        Assert.Equal(StorageHolder.Foreign, await copy.ClaimAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_cabinet_that_was_restarted_with_its_database_waits_until_nobody_renews_the_mark()
+    {
+        Assert.True(await Cabinet("odc").RenewAsync(Token));
+        _restarts.After = TimeSpan.FromMinutes(1);
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        var restarted = Cabinet("odc");
+
+        for (var waited = TimeSpan.FromMinutes(1); waited < StorageClaim.Lifetime; waited += StorageClaim.Renewal)
+        {
+            Assert.Equal(StorageHolder.Unclear, await restarted.ClaimAsync(Token));
+            _clock.Advance(StorageClaim.Renewal);
+        }
+
+        Assert.Equal(StorageHolder.Own, await restarted.ClaimAsync(Token));
+        Assert.True(await Cabinet("odc").RenewAsync(Token));
+    }
+
+    [Fact]
+    public async Task A_cabinet_at_work_knows_its_own_mark_after_a_restart_of_the_database_alone()
+    {
+        var cabinet = Cabinet("odc");
+        Assert.True(await cabinet.RenewAsync(Token));
+
+        _restarts.After = TimeSpan.FromMinutes(1);
+        _clock.Advance(StorageClaim.Renewal);
+
+        Assert.Equal(StorageHolder.Own, await cabinet.ClaimAsync(Token));
+
+        // The mark names the new start now, so every other process of this cabinet takes it for its own.
+        Assert.Equal(StorageHolder.Own, await Cabinet("odc").ClaimAsync(Token));
+    }
+
     /// <summary>
     /// The settings of a master database.
     /// </summary>
@@ -176,4 +238,30 @@ public sealed class StorageClaimTests : IClassFixture<PostgresDatabase>, IDispos
     /// <returns>The mark.</returns>
     private StorageClaim Cabinet(string database)
         => new(new BlobStores(new FolderBlobStore(Path.Combine(_folder.Path, "files")), _objects), Master(database), _services.GetRequiredService<IServiceScopeFactory>(), _clock);
+
+    /// <summary>
+    /// Has the database server tell a later start than its real one.
+    /// </summary>
+    private sealed class Restarts : DbCommandInterceptor
+    {
+        /// <summary>
+        /// Gets or sets how long after its real start the server started as it says.
+        /// </summary>
+        public TimeSpan After { get; set; }
+
+        /// <inheritdoc />
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+            command.CommandText = command.CommandText.Replace(
+                "pg_postmaster_start_time()",
+                string.Create(System.Globalization.CultureInfo.InvariantCulture, $"(pg_postmaster_start_time() + interval '{(long)After.TotalSeconds} seconds')"),
+                StringComparison.Ordinal);
+            return ValueTask.FromResult(result);
+        }
+    }
 }

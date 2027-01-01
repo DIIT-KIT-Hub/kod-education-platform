@@ -13,6 +13,7 @@
   "В організації зараз забагато незавершених завдань імпорту й експорту. Спробуйте трохи пізніше.": "The organization has too many unfinished imports and exports now. Try again a little later.",
   "Не вдалося виконати через помилку в кабінеті. Спробуйте ще раз. Якщо помилка повториться, зверніться до адміністратора.": "This failed because of an error in the cabinet. Try again. If it happens again, contact your administrator.",
   "Потрібна служба не відповідала протягом доби. Замовте ще раз.": "A service this needs did not answer for a day. Ask for it again.",
+  "Завдання не дочекалося своєї черги протягом доби. Замовте його ще раз.": "The turn of this task did not come for a day. Ask for it again.",
   "Виконання тривало задовго. Звузьте відбір або розділіть файл на частини.": "This took too long. Narrow the filters or split the file into parts.",
   "На сервері закінчується місце для файлів. Спробуйте пізніше.": "The server is running out of space for files. Try again later.",
   "Ваші права змінилися, поки готували файл. Підготуйте його ще раз.": "Your permissions changed while the file was being made. Make it again.",

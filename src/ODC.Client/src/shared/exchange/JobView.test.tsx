@@ -95,6 +95,15 @@ describe("an export", () => {
         expect(screen.queryByRole("navigation", { name: "Хід експорту" })).not.toBeInTheDocument();
     });
 
+    it("says that the reason is gone with the personal data (R16-10)", () => {
+        const { unmount } = show(makeJob({ state: "Failed", canDownload: false, error: null }));
+        expect(screen.getByText("Подробиці видалено разом із персональними даними.")).toBeInTheDocument();
+        unmount();
+
+        show(makeImport({ state: "Failed", canCancel: false, canConfirm: false, report: null, error: "" }));
+        expect(screen.getByText("Подробиці видалено разом із персональними даними.")).toBeInTheDocument();
+    });
+
     it.each([
         ["Cancelled", /^Експорт скасовано\. Щоб почати знову/],
         ["Expired", /^Файл більше не доступний/],

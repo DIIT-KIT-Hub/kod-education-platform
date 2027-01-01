@@ -171,6 +171,7 @@ public sealed class PostgresServer : IAsyncLifetime
             + "DELETE FROM document_types WHERE NOT is_built_in;"
             + "UPDATE document_types SET description = NULL, is_active = TRUE, number_template = translate('(yyyy)/(n)', '()', chr(123) || chr(125)), has_own_numbers = FALSE, default_route_id = NULL, fields = '[]' "
             + "WHERE NOT is_active OR has_own_numbers OR description IS NOT NULL OR number_template <> translate('(yyyy)/(n)', '()', chr(123) || chr(125)) OR default_route_id IS NOT NULL OR fields <> '[]';"
+            + "UPDATE document_types SET is_contract = (code = 'Contract') WHERE is_contract <> (code = 'Contract');"
             + "UPDATE document_types AS t SET sort_order = v.sort_order FROM (VALUES ('Order', 10), ('Directive', 20), ('Memo', 30), ('Application', 40), ('Report', 50), "
             + "('Minutes', 60), ('Contract', 70), ('Certificate', 80), ('Regulation', 90), ('Letter', 100), ('Act', 110), ('Other', 990)) AS v (code, sort_order) "
             + "WHERE t.code = v.code AND t.sort_order <> v.sort_order;";

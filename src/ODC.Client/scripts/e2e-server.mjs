@@ -210,6 +210,9 @@ const environment = {
     // (tests/ODC.IntegrationTests), and no spec depends on them.
     RateLimits__Account: "600",
     RateLimits__AnonymousAccount: "600",
+    // A walk over every page as one administrator asks some 600 times in half a minute, where a person is let ask 400 times
+    // a minute (RateLimits:Api): the live connection met 429 and the console told of it (review R16-06).
+    RateLimits__Api: "6000",
     // The trust list shipped with the release, never downloaded (review R7-X03): a list IIT publishes with a CA
     // certificate or a server the shipped copy lacks waits for the operator's approval, and /health/ready answers
     // "Degraded" meanwhile, so the smoke test's "200 Healthy" depended on the publisher's site. RefreshInterval 0 is the

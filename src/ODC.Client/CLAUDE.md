@@ -389,7 +389,8 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   user's card as the sidebar, and a dot on it tells of unread chats and new files, which the folded menu hides. So nothing of the shell
   stands at the bottom of the window: pages, toasts and scroll paddings leave no room for a bar.
 - **The desktop sidebar and its icon rail are one layout** (`AppShell.module.css`; `toggleSidebar` only switches
-  `data-sidebar` on `<html>`): the rail is the same accordion without labels, so collapsing moves no icon and switches
+  `data-sidebar` on `<html>`, with `data-sidebar-moves` beside it for the time of the move: a window that changes its size slides nothing,
+  review R16-06): the rail is the same accordion without labels, so collapsing moves no icon and switches
   nothing at the end. Everything moves by CSS transitions of one token (`--_sidebar-move`): the width of the contained
   panel, the shell's padding (the page is laid out along the way, its right edge stays), the indent of the open section,
   the user card. A new element of the sidebar keeps its icon centred at 2.125rem in both states, hides its label by

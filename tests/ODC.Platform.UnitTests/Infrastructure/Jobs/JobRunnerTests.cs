@@ -708,7 +708,7 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
     {
         using var world = new JobWorld(database);
         await world.OrderExportAsync(world.People.HrA);
-        world.Script.Export = static (_, _) => throw new NpgsqlException("Exception while reading from stream", new TimeoutException());
+        world.Script.Export = static (_, _) => throw new PostgresException("canceling statement due to statement timeout", "ERROR", "ERROR", PostgresErrorCodes.QueryCanceled);
 
         var job = await world.RunNextAsync(JobLane.Exports);
         for (var attempt = 1; attempt < BackgroundJob.MaxAttempts && job.State == JobState.Queued; attempt++)
@@ -718,6 +718,32 @@ public sealed class JobRunnerTests(PostgresDatabase database) : IClassFixture<Po
         }
 
         Assert.Equal(JobState.Failed, job.State);
+    }
+
+    [Fact]
+    public async Task A_pool_without_a_free_connection_is_no_slow_query_r16_04()
+    {
+        await using var master = new ODC.Platform.Infrastructure.Persistence.Contexts.MasterDbContext(database.MasterOptions);
+        var settings = new NpgsqlConnectionStringBuilder(Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetConnectionString(master.Database)) { MaxPoolSize = 1, Timeout = 1 };
+        await using var source = NpgsqlDataSource.Create(settings.ConnectionString);
+        await using var only = await source.OpenConnectionAsync(Token);
+
+        var exception = await Assert.ThrowsAnyAsync<NpgsqlException>(async () => await source.OpenConnectionAsync(Token));
+
+        Assert.False(JobFailures.TimedOut(exception));
+        Assert.True(JobFailures.IsPassing(exception), $"{exception.Message} <- {exception.InnerException?.GetType().Name}");
+    }
+
+    [Fact]
+    public async Task A_job_whose_turn_did_not_come_for_a_day_says_so()
+    {
+        // Review R16-07: no service refused it, the queue stood over the weekend.
+        using var world = new JobWorld(database);
+        await AgeAsync(world, await world.OrderExportAsync(world.People.HrA), TimeSpan.FromHours(25));
+
+        var job = await world.RunNextAsync(JobLane.Exports);
+
+        Assert.Equal((JobState.Failed, "Завдання не дочекалося своєї черги протягом доби. Замовте його ще раз."), (job.State, job.Error));
     }
 
     [Theory]

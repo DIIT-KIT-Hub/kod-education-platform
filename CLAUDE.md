@@ -850,7 +850,9 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   PostgreSQL server's identifier and the master's name, and the time) every 2 minutes; while it is younger than 10, `restore platform`
   is refused, and `restore CODE` when the mark is another installation's, unless `--take-storage`. A clone of the machine has the same
   digest, so the mark names the start of the PostgreSQL server too, and every sweep of stored files asks it first: under another's mark it
-  deletes nothing (review R5-F01; what remains: `docs/ORGANIZATION-DATABASES.md`). `StorageCopy` (command
+  deletes nothing (review R5-F01). A fresh mark of another start is never written over (`StorageHolder.Unclear`): renewed meanwhile it is
+  foreign, left alone for 10 minutes it is free; only a process that wrote that very mark goes on after a restart of PostgreSQL alone
+  (review R16-01; what remains: `docs/ORGANIZATION-DATABASES.md`). `StorageCopy` (command
   `storage copy`) copies every file to the other store and changes no setting: run it with every server stopped.
 - **Migrator**: every start (`DatabaseInitializer.PrepareOrganizationsAsync`, `Organizations:MigrationParallelism` at
   once; several servers take turns through a PostgreSQL advisory lock held for the whole start; each organization under
@@ -1137,7 +1139,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   `Security/RetryAfter`; audit RATE-11), and a load of the client waits that long when it is at most 10 s; the proxy's
   own 429 is the same problem JSON with `Retry-After` (`deploy/nginx/odc.conf`, `ContainerSamplesTests`), its
   own 413 the problem with `bad_request` like the application's, at most ten large bodies of one address at once (`odc_large`: 10 MB and
-  more, or of no declared length; review R4-F01), and while the application
+  more, or of no declared length, which a `DELETE` of a browser is not; reviews R4-F01, R16-02), and while the application
   does not answer at all the proxy says 503 `unavailable` with `Retry-After: 15` itself, a page for a person
   and the problem for a program, instead of nginx's 502 and 504 (security test W4A-01). Strict CSP
   (`SecurityHeadersMiddleware`, one

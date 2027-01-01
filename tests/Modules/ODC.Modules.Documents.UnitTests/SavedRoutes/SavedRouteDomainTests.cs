@@ -110,6 +110,38 @@ public sealed class SavedRouteDomainTests
     }
 
     /// <summary>
+    /// A saved route asks somebody for something and holds neither the data of people without accounts nor, when it is personal,
+    /// conditions; one that asks about a field names the type the field is of.
+    /// </summary>
+    [Fact]
+    public void WhatBelongsToOneDocumentIsNotSaved()
+    {
+        var signer = RouteOf.Stage((Guid.NewGuid(), ParticipantRole.Sign));
+        var guest = new RouteParticipant(Guid.Empty, ParticipantRole.Sign, Invitee: new Invitee("Олена Бондар", "olena@example.com", "1234567899", null));
+        var byUnit = signer with { Conditions = [new StageCondition(StageConditions.UnitField, StageConditionOperator.In, [Guid.NewGuid().ToString()], string.Empty, [])] };
+        var byField = signer with { Conditions = [new StageCondition("urgent", StageConditionOperator.IsTrue, [], string.Empty, [])] };
+        var route = Route();
+
+        Assert.Throws<DomainException>(() => route.SetStages([RouteOf.Stage((Guid.NewGuid(), ParticipantRole.Inform))]));
+        Assert.Throws<DomainException>(() => route.SetStages([new RouteStage([guest])]));
+        Assert.Equal(SavedRoute.OnlySharedMessage(), Assert.Throws<DomainException>(() => route.SetStages([byUnit])).Message);
+        route.WriteFor(Guid.NewGuid());
+        Assert.Null(route.ForTypeId);
+
+        route.Share(isShared: true, Guid.NewGuid());
+        route.SetStages([byUnit]);
+        Assert.Equal(SavedRoute.NeedsTypeMessage(), Assert.Throws<DomainException>(() => route.SetStages([byField])).Message);
+        route.WriteFor(Guid.NewGuid());
+        route.SetStages([byField]);
+
+        // The same route again keeps its rows.
+        var kept = Assert.Single(route.Signers);
+        route.SetStages([byField]);
+        Assert.Same(kept, Assert.Single(route.Signers));
+        Assert.Single(route.ConditionalStages);
+    }
+
+    /// <summary>
     /// A personal route.
     /// </summary>
     /// <returns>The route.</returns>

@@ -19789,6 +19789,10 @@ msgstr "Подія нічого не змінила в даних кабінет
 msgid "Подобається"
 msgstr "Подобається"
 
+#: src/shared/exchange/JobView.tsx
+msgid "Подробиці видалено разом із персональними даними."
+msgstr "Подробиці видалено разом із персональними даними."
+
 #. placeholder {0}: status.warnAfterHours
 #: src/features/admin/pages/BackupsPage.tsx
 msgid "Позначені нижче не мають свіжої вдалої копії: остання спроба не вдалася, копія неповна або старша за {0, plural, one {# годину} few {# години} many {# годин} other {# години}}."
