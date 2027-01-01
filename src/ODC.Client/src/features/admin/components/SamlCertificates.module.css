@@ -1,0 +1,19 @@
+.certificates {
+    display: grid;
+    gap: var(--ds-space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A subject and a thumbprint are long words: they break anywhere instead of widening the dialog. */
+.subject {
+    overflow-wrap: anywhere;
+}
+
+.thumbprint {
+    font-family: var(--ds-font-mono);
+    font-size: var(--ds-fs-sm);
+    overflow-wrap: anywhere;
+    user-select: all;
+}

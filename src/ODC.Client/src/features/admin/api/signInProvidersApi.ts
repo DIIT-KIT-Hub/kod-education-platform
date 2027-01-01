@@ -1,7 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/shared/api/client";
 import { unwrap } from "@/shared/api/problem";
-import type { CheckSignInDirectoryRequestDto, SignInProviderRequestDto, UpdateSignInProviderRequestDto } from "@/shared/api/schema";
+import type {
+    CheckSignInDirectoryRequestDto,
+    SamlMetadataRequestDto,
+    SignInProviderRequestDto,
+    UpdateSignInProviderRequestDto,
+} from "@/shared/api/schema";
 import { adminKeys } from "./adminApi";
 
 /**
@@ -33,6 +38,7 @@ export const signInProvidersApi = {
         unwrap(api.PUT("/api/v1/sign-in-providers/{id}", { params: { path: { id } }, body })),
     remove: (id: string) => unwrap(api.DELETE("/api/v1/sign-in-providers/{id}", { params: { path: { id } } })),
     checkDirectory: (body: CheckSignInDirectoryRequestDto) => unwrap(api.POST("/api/v1/sign-in-providers/directory-check", { body })),
+    readMetadata: (body: SamlMetadataRequestDto) => unwrap(api.POST("/api/v1/sign-in-providers/saml-metadata", { body })),
     unlink: (id: string, provider: string) =>
         unwrap(api.DELETE("/api/v1/users/{id}/sign-in-links/{provider}", { params: { path: { id, provider } } })),
 };

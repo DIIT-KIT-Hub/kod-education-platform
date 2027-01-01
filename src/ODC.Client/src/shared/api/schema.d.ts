@@ -3601,6 +3601,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/sso/saml/metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/samlmetadata+xml": string;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sso/saml/acs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/x-www-form-urlencoded": {
+                        SAMLResponse?: string;
+                        RelayState?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sign-in-providers": {
         parameters: {
             query?: never;
@@ -3745,6 +3820,45 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign-in-providers/saml-metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SamlMetadataRequestDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SamlMetadataDto"];
+                    };
                 };
             };
         };
@@ -22504,7 +22618,7 @@ export interface components {
          * @description How a provider proves who a person is.
          * @enum {unknown}
          */
-        IdentityProviderKind: "OpenIdConnect" | "Directory";
+        IdentityProviderKind: "OpenIdConnect" | "Directory" | "Saml";
         /** Format: binary */
         IFormFile: Blob;
         IFormFileCollection: components["schemas"]["IFormFile"][];
@@ -26508,6 +26622,74 @@ export interface components {
             /** @description Gets or sets the conditions of the stage: all of them must be met for a document to go along it (none: it always does). */
             conditions?: components["schemas"]["StageConditionInputDto"][];
         };
+        /** @description A certificate whose key may sign a provider's answers. */
+        SamlCertificateDto: {
+            /** @description The certificate itself (base64), as a change of the provider names it. */
+            content: string;
+            /** @description Whom it was issued to. */
+            subject: string;
+            /** @description The SHA-256 of the certificate, to compare it with the provider's page. */
+            thumbprint: string;
+            /**
+             * Format: date-time
+             * @description Since when it is in force.
+             */
+            notBefore: string;
+            /**
+             * Format: date-time
+             * @description Until when it is in force; afterwards nothing signed with it is accepted.
+             */
+            notAfter: string;
+        };
+        /** @description What the metadata of a provider say, for the form of its settings; nothing is saved. */
+        SamlMetadataDto: {
+            /** @description The provider's entity ID. */
+            entityId: string;
+            /** @description The address the browser takes the request to. */
+            ssoUrl: string;
+            /** @description The certificates the provider signs with. */
+            certificates: components["schemas"]["SamlCertificateDto"][];
+            /** @description Whether the provider asks for signed requests, which the cabinet does not send. */
+            wantsSignedRequests: boolean;
+        };
+        /** @description Body of `POST /api/v1/sign-in-providers/saml-metadata`: the document itself, or its address. */
+        SamlMetadataRequestDto: {
+            /** @description The document. */
+            metadata: null | string;
+            /** @description Its address (HTTPS, a public name), read once when no document is given. */
+            address: null | string;
+        };
+        /** @description What a SAML 2.0 provider is told of the cabinet, the same for every provider. */
+        SamlServiceDto: {
+            /** @description The cabinet's entity ID (the audience of every assertion). */
+            entityId: string;
+            /** @description The address the provider answers to with HTTP-POST (Assertion Consumer Service). */
+            acsUrl: string;
+            /** @description The address of the cabinet's metadata. */
+            metadataUrl: string;
+        };
+        /** @description What a SAML 2.0 provider has besides. */
+        SamlSettingsDto: {
+            /** @description The address the browser takes the request to. */
+            ssoUrl: string;
+            /** @description The certificates whose keys may sign the provider's answers. */
+            certificates: components["schemas"]["SamlCertificateDto"][];
+            /** @description The attribute with the identifier of a person, or nothing for the persistent `NameID`. */
+            subjectAttribute: null | string;
+            /** @description The attribute with the e-mail address, or nothing for the `NameID`. */
+            emailAttribute: null | string;
+        };
+        /** @description What is set up for a SAML 2.0 provider besides its entity ID, its name and its domains. */
+        SamlSettingsRequestDto: {
+            /** @description The address the browser takes the request to (the HTTP-Redirect binding). */
+            ssoUrl: string;
+            /** @description The certificates whose keys may sign the provider's answers, as base64 or PEM. */
+            certificates: string[];
+            /** @description The attribute with the identifier of a person that never changes (left out: the persistent `NameID`). */
+            subjectAttribute: null | string;
+            /** @description The attribute with the e-mail address (left out: the `NameID` of the format `emailAddress`). */
+            emailAttribute: null | string;
+        };
         /** @description A saved route. */
         SavedRouteDto: {
             /**
@@ -27211,9 +27393,9 @@ export interface components {
             id: string;
             /** @description The name on the button of the sign-in page. */
             name: string;
-            /** @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS). */
+            /** @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a SAML provider its entity ID. */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory its service account. */
+            /** @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML provider. */
             clientId: string;
             /** @description The e-mail domains, in the alphabetical order. */
             domains: string[];
@@ -27234,6 +27416,7 @@ export interface components {
             /** @description The entry of a directory under which the people are looked for. */
             baseDn: null | string;
             mailAttribute: null | components["schemas"]["DirectoryMailAttribute"];
+            saml: null | components["schemas"]["SamlSettingsDto"];
             /** @description The revision a change of the provider names. */
             revision: string;
         };
@@ -27243,11 +27426,11 @@ export interface components {
             name: string;
             /**
              * @description The issuer, exactly as the provider names it; of a directory its address: `ldaps://host`, or
-             *                 `ldap://host` with StartTLS.
+             *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account. */
-            clientId: string;
+            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
+            clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
              *                 issuer or the client identifier changes).
@@ -27261,10 +27444,11 @@ export interface components {
             /** @description The entry of a directory under which the people are looked for. */
             baseDn?: null | string;
             mailAttribute?: null | components["schemas"]["DirectoryMailAttribute"];
+            saml?: null | components["schemas"]["SamlSettingsRequestDto"];
         };
         /** @description The providers of the cabinet and what is needed to set one up. */
         SignInProvidersDto: {
-            /** @description The address to register at every provider. */
+            /** @description The address to register at every provider of OpenID Connect. */
             redirectUri: string;
             /**
              * Format: int32
@@ -27275,6 +27459,7 @@ export interface components {
             items: components["schemas"]["SignInProviderDto"][];
             /** @description The directories the operator lets the server connect to; without any, directories are off. */
             directoryHosts: string[];
+            saml: components["schemas"]["SamlServiceDto"];
         };
         /**
          * @description The step of a sign-in that follows a correct password.
@@ -28321,11 +28506,11 @@ export interface components {
             name: string;
             /**
              * @description The issuer, exactly as the provider names it; of a directory its address: `ldaps://host`, or
-             *                 `ldap://host` with StartTLS.
+             *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account. */
-            clientId: string;
+            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
+            clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
              *                 issuer or the client identifier changes).
@@ -28339,6 +28524,7 @@ export interface components {
             /** @description The entry of a directory under which the people are looked for. */
             baseDn?: null | string;
             mailAttribute?: null | components["schemas"]["DirectoryMailAttribute"];
+            saml?: null | components["schemas"]["SamlSettingsRequestDto"];
         };
         /** @description Updates an organization or a unit. */
         UpdateUnitRequestDto: {
@@ -29455,6 +29641,12 @@ export type RouteParticipantInputDto = components['schemas']['RouteParticipantIn
 export type RouteSourceKind = components['schemas']['RouteSourceKind'];
 export type RouteStageEditDto = components['schemas']['RouteStageEditDto'];
 export type RouteStageInputDto = components['schemas']['RouteStageInputDto'];
+export type SamlCertificateDto = components['schemas']['SamlCertificateDto'];
+export type SamlMetadataDto = components['schemas']['SamlMetadataDto'];
+export type SamlMetadataRequestDto = components['schemas']['SamlMetadataRequestDto'];
+export type SamlServiceDto = components['schemas']['SamlServiceDto'];
+export type SamlSettingsDto = components['schemas']['SamlSettingsDto'];
+export type SamlSettingsRequestDto = components['schemas']['SamlSettingsRequestDto'];
 export type SavedRouteDto = components['schemas']['SavedRouteDto'];
 export type SavedRouteParticipantDto = components['schemas']['SavedRouteParticipantDto'];
 export type SavedRouteRequestDto = components['schemas']['SavedRouteRequestDto'];

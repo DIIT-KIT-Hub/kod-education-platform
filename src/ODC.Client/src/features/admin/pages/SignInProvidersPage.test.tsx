@@ -21,6 +21,7 @@ const provider: Schemas["SignInProviderDto"] = {
     kind: "OpenIdConnect",
     baseDn: null,
     mailAttribute: null,
+    saml: null,
     revision: "1",
 };
 
@@ -37,6 +38,27 @@ const directory: Schemas["SignInProviderDto"] = {
     mailAttribute: "Mail",
 };
 
+/** A certificate of the tests. */
+const certificate: Schemas["SamlCertificateDto"] = {
+    content: "QUJD",
+    subject: "CN=Provider",
+    thumbprint: "AA11BB22",
+    notBefore: "2026-01-01T00:00:00Z",
+    notAfter: "2099-01-01T00:00:00Z",
+};
+
+/** A SAML provider of the tests. */
+const samlProvider: Schemas["SignInProviderDto"] = {
+    ...provider,
+    id: "00000000-0000-7000-8000-000000000903",
+    name: "Фонд",
+    issuer: "https://saml.idp.example/metadata",
+    clientId: "",
+    domains: ["fund.example"],
+    kind: "Saml",
+    saml: { ssoUrl: "https://saml.idp.example/sso", certificates: [certificate], subjectAttribute: null, emailAttribute: "mail" },
+};
+
 /**
  * Renders the page.
  * @param items The providers.
@@ -50,6 +72,11 @@ function renderProviders(items: readonly Schemas["SignInProviderDto"][] = [provi
         limit,
         items: [...items],
         directoryHosts,
+        saml: {
+            entityId: "https://odc.example.com/api/v1/auth/sso/saml/metadata",
+            acsUrl: "https://odc.example.com/api/v1/auth/sso/saml/acs",
+            metadataUrl: "https://odc.example.com/api/v1/auth/sso/saml/metadata",
+        },
     });
     return renderPage(<SignInProvidersPage />, { path: "/admin/sign-in-providers" });
 }
@@ -244,6 +271,68 @@ describe("SignInProvidersPage", () => {
         await user.click(within(openDialog()).getByRole("button", { name: "Зберегти" }));
 
         await waitFor(() => expect(calls[0]?.body).toMatchObject({ name: "Каталог!", revision: "1" }));
+    });
+
+    it("fills a SAML provider from its metadata and adds it", async () => {
+        const reads = mockApi("post", "/api/v1/sign-in-providers/saml-metadata", {
+            entityId: samlProvider.issuer,
+            ssoUrl: "https://saml.idp.example/sso",
+            certificates: [certificate],
+            wantsSignedRequests: true,
+        });
+        const calls = mockApi("post", "/api/v1/sign-in-providers", { id: samlProvider.id });
+        const { user } = renderProviders([]);
+
+        await user.click(await screen.findByRole("button", { name: "Додати провайдера SAML" }));
+        const dialog = openDialog();
+        await user.type(within(dialog).getByLabelText(/^Адреса метаданих/), "https://saml.idp.example/metadata.xml");
+        await user.click(within(dialog).getByRole("button", { name: "Заповнити з метаданих" }));
+
+        await findToast(/Поля заповнено з метаданих/);
+        expect(reads[0]?.body).toEqual({ metadata: null, address: "https://saml.idp.example/metadata.xml" });
+        expect(within(dialog).getByLabelText(/^Ідентифікатор провайдера/)).toHaveValue(samlProvider.issuer);
+        expect(within(dialog).getByText("AA11BB22")).toBeInTheDocument();
+        expect(within(dialog).getByText("Провайдер просить підписані запити")).toBeInTheDocument();
+
+        await user.type(within(dialog).getByLabelText(/^Назва/), "Фонд");
+        await user.type(within(dialog).getByLabelText(/^Домени електронної пошти/), "fund.example");
+        await user.click(within(dialog).getByRole("button", { name: "Додати провайдера SAML" }));
+        expect(await within(dialog).findByText("Вкажіть цей атрибут або атрибут незмінного ідентифікатора.")).toBeInTheDocument();
+        expect(calls).toHaveLength(0);
+
+        await user.type(within(dialog).getByLabelText(/^Атрибут електронної пошти/), "mail");
+        await user.click(within(dialog).getByRole("button", { name: "Додати провайдера SAML" }));
+        await findToast("Провайдера входу збережено");
+        expect(calls[0]?.body).toEqual({
+            kind: "Saml",
+            name: "Фонд",
+            issuer: samlProvider.issuer,
+            clientId: null,
+            clientSecret: null,
+            domains: ["fund.example"],
+            isEnabled: true,
+            saml: {
+                ssoUrl: "https://saml.idp.example/sso",
+                certificates: ["QUJD"],
+                subjectAttribute: null,
+                emailAttribute: "mail",
+            },
+        });
+    });
+
+    it("shows a SAML provider with its certificate, and what to register there", async () => {
+        const calls = mockApi("put", "/api/v1/sign-in-providers/{id}", 204);
+        const { user } = renderProviders([samlProvider]);
+
+        expect(await screen.findByText("AA11BB22")).toBeInTheDocument();
+        expect(screen.getByText("https://odc.example.com/api/v1/auth/sso/saml/acs")).toBeInTheDocument();
+
+        await user.click(screen.getByRole("button", { name: "Змінити провайдера «Фонд»" }));
+        await user.type(within(openDialog()).getByLabelText(/^Назва/), "!");
+        await user.click(within(openDialog()).getByRole("button", { name: "Зберегти" }));
+        await waitFor(() =>
+            expect(calls[0]?.body).toMatchObject({ kind: "Saml", name: "Фонд!", revision: "1", saml: { certificates: ["QUJD"] } }),
+        );
     });
 
     it("shows ten providers at a time", async () => {

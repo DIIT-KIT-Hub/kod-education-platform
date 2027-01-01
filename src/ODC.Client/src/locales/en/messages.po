@@ -470,6 +470,10 @@ msgstr "ECDSA or RSA"
 msgid "ECDSA та RSA"
 msgstr "ECDSA and RSA"
 
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Entity ID (Audience)"
+msgstr "Entity ID (Audience)"
+
 #: src/features/admin/pages/AuditEventPage.tsx
 msgid "IP-адреса"
 msgstr "IP address"
@@ -555,6 +559,10 @@ msgstr "The PDF is encrypted, so no time-stamp can be added to the copy."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF."
 msgstr "PDF, DOCX, XLSX, ODT and more · up to 25 MB. Choose a PDF for PAdES."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "PEM або Base64, між сертифікатами порожній рядок. Перед заміною сертифіката в провайдера додайте сюди новий поруч зі старим."
+msgstr "PEM or Base64, with an empty line between certificates. Before the provider replaces its certificate, add the new one here beside the old one."
 
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 #: src/features/profile/components/AuthenticatorCard.tsx
@@ -858,9 +866,23 @@ msgstr "Address of the browser at the push service"
 msgid "Адреса веде до закритої мережі"
 msgstr "The address leads to a private network"
 
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Адреса відповіді (ACS URL)"
+msgstr "Reply address (ACS URL)"
+
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Адреса відправника"
 msgstr "The sender's address"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Адреса входу (SSO URL)"
+msgstr "Sign-in address (SSO URL)"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Адреса входу SAML"
+msgstr "SAML sign-in address"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -870,6 +892,14 @@ msgstr "Applicant's address"
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Адреса й контакти під назвою організації. Код ЄДРПОУ кабінет бере з картки організації."
 msgstr "The address and contacts under the organization's name. The cabinet takes the EDRPOU code from the organization's card."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Адреса метаданих"
+msgstr "Metadata address"
+
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Адреса метаданих КОД"
+msgstr "Address of the ODC metadata"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -1318,6 +1348,15 @@ msgctxt "help"
 msgid "Архівування та видалення"
 msgstr "Archiving and deleting"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Атрибут електронної пошти"
+msgstr "E-mail attribute"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Атрибут електронної пошти"
+msgstr "E-mail attribute"
+
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 msgid "Атрибут з електронною поштою"
 msgstr "Attribute with the email address"
@@ -1326,6 +1365,15 @@ msgstr "Attribute with the email address"
 msgctxt "audit-field"
 msgid "Атрибут з електронною поштою"
 msgstr "Attribute with the email address"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Атрибут незмінного ідентифікатора"
+msgstr "Permanent identifier attribute"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Атрибут незмінного ідентифікатора"
+msgstr "Permanent identifier attribute"
 
 #: src/shared/i18n/display.ts
 msgid "Аудит"
@@ -3845,12 +3893,21 @@ msgstr "Enter an address that begins with https:// and has a domain name, withou
 msgid "Вкажіть адресу, що починається з https:// і містить доменне ім'я. IP-адреси та внутрішні імена не підходять."
 msgstr "Enter an address that begins with https:// and has a domain name. IP addresses and internal names are not accepted."
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Вкажіть адресу, що починається з https://."
+msgstr "Enter an address that begins with https://."
+
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Вкажіть анонс."
 msgstr "Enter a summary."
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Вкажіть від 1 до {maxCertificates} сертифікатів."
+msgstr "Enter 1 to {maxCertificates} certificates."
+
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Вкажіть від 1 до {maxDomains} доменів, наприклад company.ua."
 msgstr "Enter 1 to {maxDomains} domains, for example company.ua."
 
@@ -3909,9 +3966,13 @@ msgstr "Enter a title."
 msgid "Вкажіть ідентифікатор клієнта."
 msgstr "Enter the client identifier."
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Вкажіть ідентифікатор провайдера."
+msgstr "Enter the provider identifier."
+
 #: src/features/admin/pages/SignInProvidersPage.tsx
-msgid "Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів."
-msgstr "Enter it in the provider's settings (redirect URI). It is the same for every provider."
+msgid "Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів OpenID Connect."
+msgstr "Enter it in the provider's settings (redirect URI). It is the same for every OpenID Connect provider."
 
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Вкажіть ім'я заявника або позначте, що звернення без підпису."
@@ -3929,6 +3990,10 @@ msgstr "Enter the first name."
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 msgid "Вкажіть індекс справи."
 msgstr "Enter the index of the file."
+
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Вкажіть їх у провайдера або дайте йому адресу метаданих."
+msgstr "Enter them at the provider or give it the address of the metadata."
 
 #: src/features/documents/components/ResolutionDialog.tsx
 #: src/features/documents/components/ResolutionDueDialog.tsx
@@ -4002,6 +4067,7 @@ msgstr "Enter the name of the topic."
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
@@ -4136,6 +4202,10 @@ msgstr "Enter the amount as a number."
 #: src/features/tickets/pages/NewTicketPage.tsx
 msgid "Вкажіть тему."
 msgstr "Enter the subject."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Вкажіть цей атрибут або атрибут незмінного ідентифікатора."
+msgstr "Enter this attribute or the permanent identifier attribute."
 
 #: src/features/appeals/components/TopicDialog.tsx
 msgid "Вкажіть ціле число від 0 до {maxSortOrder}."
@@ -4381,6 +4451,10 @@ msgstr "Wow"
 msgctxt "contract-disagreements"
 msgid "Врегульовано"
 msgstr "Settled"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Вставте весь документ або вкажіть нижче його адресу."
+msgstr "Paste the whole document or enter its address below."
 
 #: src/features/integrations/components/ScimTab.tsx
 msgid "Вставте токен і адресу SCIM у налаштування системи організації."
@@ -4783,6 +4857,10 @@ msgstr "Data changed"
 msgid "Дані кабінету"
 msgstr "Cabinet data"
 
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Дані КОД для провайдера SAML"
+msgstr "ODC data for a SAML provider"
+
 #: src/shared/exchange/JobView.tsx
 msgid "Дані у файлі — на мить, коли його зробили."
 msgstr "The data in the file is as of the moment it was made."
@@ -5093,6 +5171,10 @@ msgstr "Valid until"
 #: src/features/documents/components/ExternalInvitation.tsx
 msgid "діє до {until}"
 msgstr "valid until {until}"
+
+#: src/features/admin/components/SamlCertificates.tsx
+msgid "Діє до {until}"
+msgstr "Valid until {until}"
 
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
@@ -5906,6 +5988,11 @@ msgstr "Add position"
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Додати провайдера"
 msgstr "Add a provider"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Додати провайдера SAML"
+msgstr "Add a SAML provider"
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -6881,6 +6968,7 @@ msgstr "Domain of a sign-in provider"
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Домени електронної пошти"
 msgstr "Email domains"
@@ -8577,9 +8665,17 @@ msgstr "Plan a full closure?"
 msgid "Заплатити чи щось установити"
 msgstr "To pay or to install anything"
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Заповнити з метаданих"
+msgstr "Fill in from metadata"
+
 #: src/shared/contracts/ContractCard.tsx
 msgid "Заповнити умови"
 msgstr "Fill in terms"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Заповніть поля з метаданих провайдера або введіть їх самі."
+msgstr "Fill in the fields from the provider's metadata or enter them yourself."
 
 #: src/features/documents/components/TemplateFieldsPanel.tsx
 msgid "Заповніть поля шаблону"
@@ -8866,6 +8962,7 @@ msgstr "I have read the statement and am signing exactly this text"
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
@@ -9693,6 +9790,10 @@ msgstr "Change the assignment"
 msgid "Змінити провайдера «{name}»"
 msgstr "Edit the provider “{name}”"
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Змінити провайдера SAML"
+msgstr "Change the SAML provider"
+
 #: src/features/admin/components/SignInProviderDialog.tsx
 msgid "Змінити провайдера входу"
 msgstr "Edit the sign-in provider"
@@ -10163,6 +10264,11 @@ msgstr "Client identifier"
 msgid "Ідентифікатор об'єкта"
 msgstr "Object identifier"
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Ідентифікатор провайдера (entity ID)"
+msgstr "Provider identifier (entity ID)"
+
 #: src/features/admin/components/PlanSummary.tsx
 msgid "Із {from} до {until} кабінет буде закрито."
 msgstr "From {from} until {until} the cabinet will be closed."
@@ -10216,6 +10322,7 @@ msgid "Її буде записано в акті, який побачать у�
 msgstr "It will be written in the act, which all parties will see."
 
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Її видно на кнопці сторінки входу."
 msgstr "It is shown on the button of the sign-in page."
 
@@ -11494,6 +11601,10 @@ msgstr "Code sent to {0}"
 msgid "Код надіслано. Перевірте пошту."
 msgstr "The code is sent. Check your email."
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "КОД надсилає запити без підпису. Вимкніть цю вимогу в провайдера, інакше він відмовить у вході."
+msgstr "ODC sends requests without a signature. Turn this requirement off at the provider, or it will refuse the sign-in."
+
 #: src/features/auth/components/MailboxCode.tsx
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Код неправильний."
@@ -11574,6 +11685,7 @@ msgid "Кожен з нового рядка. Люди з адресами в ц
 msgstr "One per line. People with addresses in these domains will sign in only with the directory's password."
 
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Кожен з нового рядка. Через провайдера увійдуть лише люди з адресами в цих доменах."
 msgstr "Each on a new line. Only people with addresses in these domains can sign in through the provider."
 
@@ -12575,6 +12687,10 @@ msgstr "People can read, download and verify documents, but cannot change anythi
 msgid "Люди не повинні мати змоги самі змінювати його в каталозі."
 msgstr "People must not be able to change it in the directory themselves."
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Люди не повинні мати змоги самі змінювати його в провайдера. Порожнє поле: адреса в NameID."
+msgstr "People must not be able to change it at the provider themselves. Empty: the address in NameID."
+
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Люди організації"
 msgstr "People of the organization"
@@ -12804,6 +12920,10 @@ msgstr "Menu"
 msgctxt "help"
 msgid "Меню, мова й тема, таблиці, дати та підтвердження дій."
 msgstr "The menu, language and theme, tables, dates and confirmations."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Метадані провайдера (XML)"
+msgstr "Provider metadata (XML)"
 
 #: src/features/external/pages/SignPage.tsx
 msgid "Минув час очікування або запрошення більше не діє. Введіть код ще раз; якщо він не підходить, зверніться до відправника."
@@ -13351,9 +13471,10 @@ msgstr "Back"
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/admin/pages/RoleEditorPage.tsx
-#: src/features/admin/pages/UnitsPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
+#: src/features/admin/pages/UnitsPage.tsx
 #: src/features/appeals/components/NonWorkingDayDialog.tsx
 #: src/features/appeals/components/TopicDialog.tsx
 #: src/features/appeals/pages/NonWorkingDaysPage.tsx
@@ -14272,6 +14393,7 @@ msgid "Не вдалося зберегти позначку. Спробуйте
 msgstr "Could not save the mark. Try again."
 
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Не вдалося зберегти провайдера. Спробуйте ще раз."
 msgstr "Could not save the provider. Try again."
 
@@ -14567,6 +14689,10 @@ msgstr "Could not read the organization's database. See the server log for detai
 #: src/shared/signing/client.ts
 msgid "Не вдалося прочитати будову останньої підписаної версії PDF, тож не можна перевірити, що в ній нічого не змінено після підписів. Підписання зупинено."
 msgstr "The structure of the latest signed version of the PDF could not be read, so it cannot be checked that nothing was changed in it after the signatures. Signing has been stopped."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Не вдалося прочитати метадані. Спробуйте ще раз."
+msgstr "Could not read the metadata. Try again."
 
 #: src/features/documents/components/TextStatus.tsx
 msgid "Не вдалося прочитати текст файлу"
@@ -15496,6 +15622,10 @@ msgstr "Application's new database password"
 #: src/features/admin/pages/UnitsPage.tsx
 msgid "Новий підрозділ"
 msgstr "New unit"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Новий провайдер SAML"
+msgstr "New SAML provider"
 
 #: src/features/admin/components/SignInProviderDialog.tsx
 msgid "Новий провайдер входу"
@@ -18258,8 +18388,8 @@ msgid "Підзаголовок"
 msgstr "Subheading"
 
 #: src/features/admin/pages/SignInProvidersPage.tsx
-msgid "Підійде будь-який провайдер з OpenID Connect: Microsoft Entra ID, Google Workspace, Keycloak."
-msgstr "Any provider with OpenID Connect will do: Microsoft Entra ID, Google Workspace, Keycloak."
+msgid "Підійде будь-який провайдер з OpenID Connect або SAML 2.0: Microsoft Entra ID, Google Workspace, Keycloak."
+msgstr "Any provider with OpenID Connect or SAML 2.0 will do: Microsoft Entra ID, Google Workspace, Keycloak."
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Підказка авторові під час вибору виду."
@@ -20077,6 +20207,10 @@ msgstr "Fields in the template"
 msgid "Поля для бланка"
 msgstr "Fields for the letterhead"
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Поля заповнено з метаданих. Звірте відбитки сертифікатів із провайдером"
+msgstr "The fields are filled in from the metadata. Compare the certificate thumbprints with the provider"
+
 #: src/features/documents/components/DocumentTemplates.tsx
 msgid "Поля, які можна вставити в шаблон"
 msgstr "Fields you can put into a template"
@@ -20279,6 +20413,10 @@ msgstr "Comparison"
 #: src/features/documents/components/DocumentChecks.tsx
 msgid "Порівняння з договором"
 msgstr "Comparison with the contract"
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Порожнє поле: постійний (persistent) NameID. Якщо змінити цей атрибут, зв'язки з обліковими записами зникнуть."
+msgstr "Empty: the persistent NameID. If you change this attribute, the links with accounts disappear."
 
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Порожні рядки не друкуються."
@@ -21340,6 +21478,10 @@ msgstr "Sign-in provider"
 msgid "Провайдер входу зараз не відповідає. Спробуйте пізніше або увійдіть із паролем."
 msgstr "The sign-in provider is not responding. Try again later or sign in with your password."
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Провайдер просить підписані запити"
+msgstr "The provider asks for signed requests"
+
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Провайдера входу видалено"
 msgstr "Sign-in provider deleted"
@@ -21355,6 +21497,7 @@ msgid "Провайдера входу додано"
 msgstr "Sign-in provider added"
 
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Провайдера входу збережено"
 msgstr "Sign-in provider saved"
 
@@ -21364,6 +21507,7 @@ msgid "Провайдера входу змінено"
 msgstr "Sign-in provider changed"
 
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Провайдера входу змінено в іншому місці"
 msgstr "The sign-in provider was changed elsewhere"
 
@@ -22760,6 +22904,16 @@ msgstr "Certificate: {certificateIssuer}, No. {certificateSerialNumber}"
 msgid "Сертифікати"
 msgstr "Certificates"
 
+#: src/features/admin/components/SignInSamlDialog.tsx
+#: src/features/admin/pages/SignInProvidersPage.tsx
+msgid "Сертифікати підпису"
+msgstr "Signing certificates"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Сертифікати підпису SAML"
+msgstr "SAML signing certificates"
+
 #: src/features/documents/lib/typeSigns.ts
 msgctxt "type-sign"
 msgid "Сильно свідчить за цей вид"
@@ -22888,6 +23042,7 @@ msgstr "Canceled."
 #: src/features/admin/components/OrganizationActions.tsx
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/appeals/components/AssignDialog.tsx
 #: src/features/appeals/components/CloseDialog.tsx
 #: src/features/appeals/components/ExtendDialog.tsx
@@ -23072,6 +23227,7 @@ msgstr "Files copied: {copied}"
 msgid "Скопійовано справ: {copied}. Пропущено: {skipped}, бо вони вже є або їхній підрозділ неактивний."
 msgstr "Files copied: {copied}. Skipped: {skipped}, because they already exist or their unit is inactive."
 
+#: src/features/admin/pages/SignInProvidersPage.tsx
 #: src/features/auth/components/AuthenticatorEnrollment.tsx
 #: src/features/integrations/components/SecretDialog.tsx
 #: src/features/profile/components/AuthenticatorCard.tsx
@@ -23104,6 +23260,10 @@ msgstr "Copy it from the provider's settings exactly, with the slash at the end 
 #: src/features/integrations/components/ApiKeysTab.tsx
 msgid "Скопіюйте його в налаштування програми."
 msgstr "Copy it into the settings of the program."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Скопіюйте його точно, зі скісною рискою в кінці, якщо вона там є."
+msgstr "Copy it exactly, with the slash at the end if there is one."
 
 #: src/shared/contracts/contractTerms.ts
 msgctxt "contract-state"
@@ -24112,6 +24272,10 @@ msgstr "API key expired"
 msgid "Строк дії минув"
 msgstr "Expired"
 
+#: src/features/admin/components/SamlCertificates.tsx
+msgid "Строк дії минув {until}"
+msgstr "Expired on {until}"
+
 #: src/features/documents/components/ImportedSignatures.tsx
 #: src/features/documents/components/PaperImportedSignatures.tsx
 #: src/features/documents/pages/DocumentProtocolPage.tsx
@@ -24512,6 +24676,10 @@ msgstr "Due today"
 #: src/features/integrations/components/WebhookDialog.tsx
 msgid "Сюди кабінет надсилатиме події."
 msgstr "The cabinet will send the events here."
+
+#: src/features/admin/components/SignInSamlDialog.tsx
+msgid "Та, що приймає запити HTTP-Redirect."
+msgstr "The one that takes HTTP-Redirect requests."
 
 #: src/features/documents/components/DocumentTextEditor.tsx
 #: src/features/news/components/RichTextEditor.tsx
@@ -25437,6 +25605,7 @@ msgstr "Active filters"
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 #: src/features/admin/pages/SignInProvidersPage.tsx
 #: src/features/integrations/components/WebhookDialog.tsx
 #: src/features/integrations/components/WebhooksTab.tsx
@@ -28540,6 +28709,7 @@ msgid "Які сповіщення показати"
 msgstr "Which notifications to show"
 
 #: src/features/admin/components/SignInProviderDialog.tsx
+#: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Якщо вимкнути, кнопка зникне зі сторінки входу, а зв'язки з обліковими записами лишаться."
 msgstr "If you turn it off, the button disappears from the sign-in page, but the links to accounts stay."
 

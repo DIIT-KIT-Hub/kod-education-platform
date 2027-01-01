@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FolderTree, LogIn, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { FileKey, FolderTree, LogIn, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { describeError } from "@/shared/api/problem";
 import type { SignInProviderDto } from "@/shared/api/schema";
 import { formatDate, formatNumber } from "@/shared/i18n/format";
@@ -20,13 +20,15 @@ import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { signInProvidersApi, signInProvidersQuery } from "@/features/admin/api/signInProvidersApi";
 import { PagedItems } from "@/shared/ui/PagedItems";
+import { SamlCertificates } from "@/features/admin/components/SamlCertificates";
 import { SignInDirectoryDialog } from "@/features/admin/components/SignInDirectoryDialog";
 import { SignInProviderDialog } from "@/features/admin/components/SignInProviderDialog";
+import { SignInSamlDialog } from "@/features/admin/components/SignInSamlDialog";
 import styles from "./SignInProvidersPage.module.css";
 
 /**
- * The organizations' own sign-in providers and directories for a platform administrator: the address to register at a
- * provider, a card per provider and the forms.
+ * The organizations' own sign-in providers and directories for a platform administrator: what to register at a provider, a card
+ * per provider and the forms.
  * @returns The page.
  */
 export function SignInProvidersPage() {
@@ -34,6 +36,7 @@ export function SignInProvidersPage() {
     const providers = useQuery(signInProvidersQuery);
     const hub = useAdminCrumbs();
     const [edited, setEdited] = useState<SignInProviderDto | "new" | null>(null);
+    const [saml, setSaml] = useState<SignInProviderDto | "new" | null>(null);
     const [directory, setDirectory] = useState<SignInProviderDto | "new" | null>(null);
     const hosts = providers.data?.directoryHosts ?? [];
     const items = providers.data?.items ?? [];
@@ -44,6 +47,9 @@ export function SignInProvidersPage() {
             <Button icon={Plus} disabled={full} onClick={() => setEdited("new")}>
                 {t`Додати провайдера`}
             </Button>
+            <Button variant="secondary" icon={FileKey} disabled={full} onClick={() => setSaml("new")}>
+                {t`Додати провайдера SAML`}
+            </Button>
             {hosts.length > 0 && (
                 <Button variant="secondary" icon={FolderTree} disabled={full} onClick={() => setDirectory("new")}>
                     {t`Додати каталог`}
@@ -51,6 +57,20 @@ export function SignInProvidersPage() {
             )}
         </>
     );
+
+    /**
+     * Opens the form of the provider's kind.
+     * @param provider The provider.
+     */
+    function edit(provider: SignInProviderDto): void {
+        if (provider.kind === "Directory") {
+            setDirectory(provider);
+        } else if (provider.kind === "Saml") {
+            setSaml(provider);
+        } else {
+            setEdited(provider);
+        }
+    }
 
     return (
         <>
@@ -74,7 +94,7 @@ export function SignInProvidersPage() {
                             <EmptyState
                                 icon={LogIn}
                                 title={t`Провайдерів ще немає`}
-                                text={t`Підійде будь-який провайдер з OpenID Connect: Microsoft Entra ID, Google Workspace, Keycloak.`}
+                                text={t`Підійде будь-який провайдер з OpenID Connect або SAML 2.0: Microsoft Entra ID, Google Workspace, Keycloak.`}
                             >
                                 {add}
                             </EmptyState>
@@ -85,12 +105,7 @@ export function SignInProvidersPage() {
                                 <ul className={styles.providers}>
                                     {shown.map((provider) => (
                                         <li key={provider.id}>
-                                            <ProviderCard
-                                                provider={provider}
-                                                onEdit={() =>
-                                                    provider.kind === "Directory" ? setDirectory(provider) : setEdited(provider)
-                                                }
-                                            />
+                                            <ProviderCard provider={provider} onEdit={() => edit(provider)} />
                                         </li>
                                     ))}
                                 </ul>
@@ -99,12 +114,21 @@ export function SignInProvidersPage() {
                     )}
                     <Card
                         title={t`Адреса повернення`}
-                        subtitle={t`Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів.`}
+                        subtitle={t`Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів OpenID Connect.`}
                     >
                         <div>
                             <span className={styles.address}>{providers.data.redirectUri}</span>
                             <CopyButton value={providers.data.redirectUri}>{t`Скопіювати адресу`}</CopyButton>
                         </div>
+                    </Card>
+                    <Card title={t`Дані КОД для провайдера SAML`} subtitle={t`Вкажіть їх у провайдера або дайте йому адресу метаданих.`}>
+                        <DescriptionList
+                            items={[
+                                [t`Entity ID (Audience)`, <ServiceAddress key="entity" value={providers.data.saml.entityId} />],
+                                [t`Адреса відповіді (ACS URL)`, <ServiceAddress key="acs" value={providers.data.saml.acsUrl} />],
+                                [t`Адреса метаданих КОД`, <ServiceAddress key="metadata" value={providers.data.saml.metadataUrl} />],
+                            ]}
+                        />
                     </Card>
                     {hosts.length === 0 && (
                         <p
@@ -114,9 +138,54 @@ export function SignInProvidersPage() {
                 </div>
             )}
             <SignInProviderDialog provider={edited} onClose={() => setEdited(null)} />
+            <SignInSamlDialog provider={saml} onClose={() => setSaml(null)} />
             <SignInDirectoryDialog directory={directory} hosts={hosts} onClose={() => setDirectory(null)} />
         </>
     );
+}
+
+/**
+ * An address of the cabinet to give to a provider.
+ * @param props The address.
+ * @returns The address with a button that copies it.
+ */
+function ServiceAddress({ value }: { readonly value: string }) {
+    const { t } = useLingui();
+    return (
+        <>
+            <span className={styles.address}>{value}</span>
+            <CopyButton value={value}>{t`Скопіювати`}</CopyButton>
+        </>
+    );
+}
+
+/**
+ * What a card shows of a provider besides what every kind has.
+ * @param provider The provider.
+ * @returns The terms and their values.
+ */
+function useProviderDetails(provider: SignInProviderDto): readonly (readonly [string, ReactNode])[] {
+    const { t } = useLingui();
+    if (provider.kind === "Directory") {
+        return [
+            [t`Сервер каталогу`, provider.issuer],
+            [t`Службовий обліковий запис (DN)`, provider.clientId],
+            [t`Де шукати людей (базовий DN)`, provider.baseDn],
+        ];
+    }
+
+    if (provider.kind === "Saml") {
+        return [
+            [t`Ідентифікатор провайдера (entity ID)`, provider.issuer],
+            [t`Адреса входу (SSO URL)`, provider.saml?.ssoUrl],
+            [t`Сертифікати підпису`, <SamlCertificates key="certificates" certificates={provider.saml?.certificates ?? []} />],
+        ];
+    }
+
+    return [
+        [t`Адреса провайдера (issuer)`, provider.issuer],
+        [t`Ідентифікатор клієнта`, provider.clientId],
+    ];
 }
 
 /**
@@ -128,6 +197,7 @@ function ProviderCard({ provider, onEdit }: { readonly provider: SignInProviderD
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const name = insideQuotes(provider.name);
+    const details = useProviderDetails(provider);
     const remove = useMutation({
         mutationFn: () => signInProvidersApi.remove(provider.id),
         onSuccess: async () => {
@@ -163,16 +233,7 @@ function ProviderCard({ provider, onEdit }: { readonly provider: SignInProviderD
                 </div>
                 <DescriptionList
                     items={[
-                        ...(provider.kind === "Directory"
-                            ? ([
-                                  [t`Сервер каталогу`, provider.issuer],
-                                  [t`Службовий обліковий запис (DN)`, provider.clientId],
-                                  [t`Де шукати людей (базовий DN)`, provider.baseDn ?? ""],
-                              ] as const)
-                            : ([
-                                  [t`Адреса провайдера (issuer)`, provider.issuer],
-                                  [t`Ідентифікатор клієнта`, provider.clientId],
-                              ] as const)),
+                        ...details,
                         [t`Домени електронної пошти`, provider.domains.join(", ")],
                         [t`Пов'язаних облікових записів`, formatNumber(provider.linkedAccounts)],
                         [t`Додано`, formatDate(provider.createdAt)],
