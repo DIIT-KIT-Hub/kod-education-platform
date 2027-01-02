@@ -66,7 +66,6 @@ public sealed class DocumentRefusalRulesTests
         Refuses("Оберіть формат", () => document.SetSignatureProfile((SignatureFormat)99, SignaturePackaging.Enveloped, "B-LT"));
         Refuses("Оберіть рівень", () => document.SetSignatureProfile(SignatureFormat.CAdES, SignaturePackaging.Enveloped, "B-LT"));
         Refuses("Оберіть розміщення", () => document.SetSignatureProfile(SignatureFormat.CAdES, (SignaturePackaging)99, "XL"));
-        Refuses("у ЄС", () => document.SetSignatureProfile(SignatureFormat.AsicE, SignaturePackaging.Enveloped, "B-T", international: true));
     }
 
     [Fact]

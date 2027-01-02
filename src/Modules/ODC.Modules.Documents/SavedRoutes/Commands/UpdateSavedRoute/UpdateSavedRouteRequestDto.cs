@@ -14,7 +14,6 @@ namespace ODC.Modules.Documents.SavedRoutes.Commands.UpdateSavedRoute;
 /// <param name="SignaturePackaging">The packaging, CAdES only (none: enveloped).</param>
 /// <param name="SignatureLevel">The signature level (none: the default of the format).</param>
 /// <param name="Stages">The stages in order.</param>
-/// <param name="SignatureInternational">Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA).</param>
 /// <param name="Revision">The revision of the route the change was made from.</param>
 /// <param name="ForTypeId">The type of documents a base route is written for (none: any).</param>
 public sealed record UpdateSavedRouteRequestDto(
@@ -24,6 +23,5 @@ public sealed record UpdateSavedRouteRequestDto(
     SignaturePackaging? SignaturePackaging,
     string? SignatureLevel,
     IReadOnlyList<RouteStageInputDto> Stages,
-    bool? SignatureInternational,
     [Display(Name = "Версія запису")][Required] string? Revision,
-    Guid? ForTypeId = null) : SavedRouteRequestDto(Name, IsShared, SignatureFormat, SignaturePackaging, SignatureLevel, Stages, SignatureInternational, ForTypeId);
+    Guid? ForTypeId = null) : SavedRouteRequestDto(Name, IsShared, SignatureFormat, SignaturePackaging, SignatureLevel, Stages, ForTypeId);

@@ -1,5 +1,3 @@
-using ODC.SharedKernel.Localization;
-
 namespace ODC.Modules.Documents.Documents.Domain;
 
 /// <summary>
@@ -102,44 +100,11 @@ public static class SignatureChain
     public static readonly IReadOnlyList<string> BaselineLevels = [BaselineArchive, BaselineLongTerm, BaselineTimeStamp, BaselineBasic];
 
     /// <summary>
-    /// The levels of a route for recipients in the EU, the highest first: only those that carry the data for long-term
-    /// validation, since a foreign recipient has no other source of it.
-    /// </summary>
-    public static readonly IReadOnlyList<string> InternationalLevels = [BaselineArchive, BaselineLongTerm];
-
-    /// <summary>
-    /// The format of a route whose author chose none: PAdES keeps a PDF a PDF, any other file gets CAdES, or ASiC-E (with
-    /// XAdES inside) on a route for recipients in the EU.
+    /// The format of a route whose author chose none: PAdES keeps a PDF a PDF, any other file gets CAdES.
     /// </summary>
     /// <param name="pdf">Whether the document is a PDF.</param>
-    /// <param name="international">Whether the route is for recipients in the EU.</param>
     /// <returns>The format.</returns>
-    public static SignatureFormat DefaultFormat(bool pdf, bool international = false)
-    {
-        if (pdf)
-        {
-            return SignatureFormat.PAdES;
-        }
-
-        return international ? SignatureFormat.AsicE : SignatureFormat.CAdES;
-    }
-
-    /// <summary>
-    /// Whether a route for recipients in the EU may ask for such a signature: PAdES, or XAdES inside an ASiC-E container, with
-    /// the data for long-term validation.
-    /// </summary>
-    /// <param name="format">The signature format.</param>
-    /// <param name="level">The level.</param>
-    /// <returns>Whether it may.</returns>
-    public static bool IsInternational(SignatureFormat format, string? level)
-        => format is SignatureFormat.PAdES or SignatureFormat.AsicE && level is not null && InternationalLevels.Contains(level, StringComparer.Ordinal);
-
-    /// <summary>
-    /// The words that refuse another signature on a route for recipients in the EU.
-    /// </summary>
-    /// <returns>The message.</returns>
-    public static string NotInternationalMessage()
-        => Texts.T("Для отримувачів у ЄС оберіть формат PAdES (лише для PDF) або ASiC-E з підписом XAdES і рівень B-LT чи B-LTA.");
+    public static SignatureFormat DefaultFormat(bool pdf) => pdf ? SignatureFormat.PAdES : SignatureFormat.CAdES;
 
     /// <summary>
     /// The levels a signature of the format may have: CAdES its own, XAdES and PAdES the baseline ones, an ASiC

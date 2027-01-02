@@ -8,7 +8,6 @@
   "Оригінал": "Original",
   "Дата документа": "Document date",
   "Цей документ не імпортовано.": "This document was not imported.",
-  "Звіту про перевірку за списками довіри ЄС немає: цю перевірку не виконано.": "There is no report on the check by the EU trusted lists: that check was not made.",
   "За день можна імпортувати не більше {0} файлів. Спробуйте завтра.": "You can import at most {0} files a day. Try again tomorrow.",
   "Цей файл уже імпортовано в організації.": "This file has already been imported in the organization.",
   "Сервер зараз перевіряє багато файлів. Спробуйте ще раз за хвилину.": "The server is checking many files now. Try again in a minute.",

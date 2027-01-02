@@ -117,7 +117,6 @@ src/
                         → app (маршрути, захист сторінок, оболонка).
 services/processing     Служба обробки файлів: власне рішення ODC.Processing.slnx, без бази й ключів кабінету.
 services/gateway        Шлюз сповіщень: один тримає токен бота Telegram; власне рішення ODC.Gateway.slnx, без бази.
-services/validation     Перевірка імпортованих документів за списками довіри ЄС (EU DSS, Java, Maven): без бази й ключів кабінету.
 tests/
 ├─ Modules/ODC.Modules.<Модуль>.UnitTests  Тести модуля: доменні правила, сценарії через увесь конвеєр (на PostgreSQL).
 ├─ ODC.Platform.UnitTests Платформа: конвеєр, доменні події, outbox, JWT, пошта, файли, бази організацій.

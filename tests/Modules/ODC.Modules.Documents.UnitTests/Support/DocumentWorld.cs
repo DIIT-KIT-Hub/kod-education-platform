@@ -42,7 +42,6 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Infrastructure.Text;
-using ODC.Platform.Infrastructure.Validation;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Access;
@@ -223,18 +222,10 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>Gets the scripted signature inspector.</summary>
     public ScriptedSignatureVerifier Verifier { get; } = new();
 
-    /// <summary>Gets the scripted verifier of signatures made with a certificate issued in the EU.</summary>
-    public ScriptedEuropeanSignatureVerifier EuropeanSignatures => field ??= new ScriptedEuropeanSignatureVerifier(Verifier);
-
     /// <summary>
     /// Gets the inspection of files signed outside the cabinet.
     /// </summary>
     public ScriptedInspector Inspector { get; } = new();
-
-    /// <summary>
-    /// Gets the check by the trusted lists of the EU (none configured until a test turns it on).
-    /// </summary>
-    public ScriptedEuropeanValidator European { get; } = new();
 
     /// <summary>
     /// Gets the settings of the import, read when a session is built.
@@ -443,9 +434,6 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
         services.AddSingleton<ISignatureVerifier>(Verifier);
         services.AddSingleton<ISignatureInspector>(Inspector);
-        services.AddSingleton<IEuropeanValidator>(European);
-        services.AddSingleton<IEuropeanSignatureVerifier>(EuropeanSignatures);
-        services.AddSingleton(Options.Create(new EuropeanValidationOptions()));
         services.AddSingleton(Options.Create(Import));
         services.AddSingleton(DataProtection);
         services.AddSingleton(Options.Create(Signing));

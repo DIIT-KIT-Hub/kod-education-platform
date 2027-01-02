@@ -98,7 +98,6 @@ internal sealed class DocumentConfiguration :
             .HasForeignKey(static d => d.TemplateId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.Property(static d => d.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength).HasDefaultValue(SignatureChain.DefaultLevelOf(SignatureFormat.CAdES));
-        builder.Property(static d => d.SignatureInternational).HasDefaultValue(false);
 
         // PostgreSQL "xmin" system column as the optimistic concurrency token.
         builder.Property<uint>("Version").IsRowVersion();
@@ -238,7 +237,6 @@ internal sealed class DocumentConfiguration :
         builder.Property(static v => v.Fields).HasJsonList();
         builder.Property(static v => v.ConditionalStages).HasJsonList();
         builder.Property(static v => v.SignatureLevel).HasMaxLength(SignatureChain.LevelMaxLength);
-        builder.Property(static v => v.SignatureInternational).HasDefaultValue(false);
         ConfigureFile(builder.ComplexProperty(static v => v.File));
 
         builder.HasOne(static v => v.OrganizationUnit)

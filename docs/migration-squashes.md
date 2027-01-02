@@ -94,6 +94,7 @@ request і кожен push у захищені гілки) судить **пер
 
 | Дата | Зміна | Перехід: SHA-256 попереднього списку → нового | Чому |
 | --- | --- | --- | --- |
+| 2027-01-02 | прибрано дві міграції функцій для ЄС, доданих того самого дня (`KOD/full-refactoring`) | `7664c7e730be1199a9984f539bb0c603617bbdb3cf0c034a3fc424703fa0c8f5` → `1fcff7c98818bf07c0b38779b95eeb9133e3ab5c1c6808e709f62ead91638065` | До першого випуску, на прохання власника: усе, що стосується ЄС, вирізано, тож дві міграції, які прожили кілька годин, не лишаються в історії |
 | 2026-12-26 | зведення після дванадцяти знахідок і перед наповненням демо-кабінету (`KOD/full-refactoring`) | `cefed0d464e6e72b2037442f543d44c82ef334544e472de0ba246e6dd541862a` → `be7853954fabe9920d1fc1ecf00f535ca43ba338c3555c8c0a453937ba786254` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і шістнадцяти міграцій, доданих за три дні |
 | 2026-12-24 | зведення разом із прив'язкою входів до пристрою й ключем підпису в HSM (`KOD/full-refactoring`) | `ba7b1618dc152f61db08c4926ee84a7c4a0635642380d0b2dd7ad17d5a43f5dc` → `69c80a872548b7c728e4d334b89ce3c944f8a4725b628f52938fd84a0045581e` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і міграції зі стовпцями прив'язки |
 | 2026-12-23 | зведення разом із переходом на PostgreSQL 19 (`KOD/full-refactoring`) | `594b7103ca976a3e59c6b0d494754f9bfa0cc926816578bcc523589c4320ef45` → `ba7b1618dc152f61db08c4926ee84a7c4a0635642380d0b2dd7ad17d5a43f5dc` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість 8 міграцій (дві `InitialCreate`, `AuditChain`, `SecurityAudit` і `PostgresPractices` у кожній базі) |
@@ -113,6 +114,48 @@ request і кожен push у захищені гілки) судить **пер
 
 Раніші зведення (2026-10-27 `2e71d84a`, 2026-12-06 `2c7ad338`, 2026-12-07 `41b1b3a5`) були до появи цієї перевірки,
 теж до першого випуску; бази розробки тоді видаляли й створювали знову.
+
+### 2027-01-02
+
+Попередній список (останній стан до зміни):
+
+```
+# The migrations of both databases in the order they run, one "<context>|<migration id>" per line (MigrationListTests).
+# A migration that was released is never removed, renamed or reordered: databases and backups already carry its id.
+# A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.ArchitectureTests -c <configuration> --no-build -- --filter-class ODC.ArchitectureTests.MigrationHistory.MigrationListTests
+# After the migrations were squashed on purpose (databases and backups made before cannot be migrated or restored,
+# docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
+Master|20261226184455_InitialCreate
+Master|20261227172202_MaintenanceWindows
+Master|20261229125918_DeviceOfSignIn
+Master|20261229193707_BackgroundJobs
+Master|20261230060815_UnitTypeVersion
+Master|20270101234430_SamlSignInProviders
+Organization|20261226184746_InitialCreate
+Organization|20261226230828_AppealTermsTypeSignsLongTermCopies
+Organization|20261229193701_BackgroundJobs
+Organization|20261230060808_AbsenceNotifications
+Organization|20261230100853_ExportLanes
+Organization|20261231101902_JobRequestSeal
+Organization|20270102020039_LongTermCopiesOfXadesAndAsic
+Organization|20270102034416_EuropeanChecksOfImportedDocuments
+Organization|20270102091945_EuropeanInvitedSigners
+```
+
+Новий список — той самий без двох останніх записів (`Organization|20270102034416_EuropeanChecksOfImportedDocuments`,
+`Organization|20270102091945_EuropeanInvitedSigners`) і з новим записом наприкінці:
+`Organization|20270102104638_DropInternationalSignatureProfile`. Це не зведення в одну `InitialCreate`, а зняття двох
+міграцій: власник вирішив прибрати з кабінету все, що стосується ЄС (перевірку імпортованих документів за довірчими
+списками ЄС, підписанта із сертифікатом, виданим у ЄС, і профіль підпису «Для ЄС»). Обидві міграції з'явилися
+02.01.2027 і прожили на гілці розробки кілька годин; остання збірка з ними — `96b7b5db`. Нова міграція прибирає три
+стовпці `signature_international` (`documents`, `document_sent_versions`, `saved_routes`), які були в `InitialCreate`,
+тож бази з попередніми міграціями до `LongTermCopiesOfXadesAndAsic` включно оновлюються самі.
+
+База, яка встигла застосувати одну зі знятих міграцій (лише бази розробки й перевірок того дня), новою версією не
+оновлюється: її видаляють і створюють заново. Щоб перенести таку базу вручну, треба виконати те, що роблять `Down` обох
+міграцій у коміті `96b7b5db` (таблиця `document_import_reports`, стовпці `european_*` імпортованих підписів, стовпець
+`european_identifier` запрошених підписантів і попередні обмеження значень), і видалити два їхні рядки з
+`__EFMigrationsHistory`.
 
 ### 2026-12-26
 

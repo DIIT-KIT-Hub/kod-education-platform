@@ -196,7 +196,7 @@ public sealed class OutdatedFormTests(OdcApplication app)
                 ["requiresSignedResolutions"] = false,
             },
             "registration-journals" => new() { ["code"] = code, ["name"] = name, ["flow"] = "Internal", ["isActive"] = true },
-            "saved-routes" => new() { ["name"] = name, ["isShared"] = false, ["signatureInternational"] = false, ["stages"] = new[] { new { participants = new[] { new { userId = me, role = "Sign" } } } } },
+            "saved-routes" => new() { ["name"] = name, ["isShared"] = false, ["stages"] = new[] { new { participants = new[] { new { userId = me, role = "Sign" } } } } },
             "signer-groups" => new() { ["name"] = name, ["memberIds"] = new[] { me } },
             "integrations/webhooks" => new() { ["name"] = name, ["url"] = "https://hooks.example.test/odc", ["events"] = new[] { "document.signed" }, ["isActive"] = false },
             _ => new() { ["name"] = name, ["issuer"] = "https://login.example.com", ["clientId"] = code, ["clientSecret"] = "secret", ["domains"] = new[] { $"{mark}.example.com" }, ["isEnabled"] = false },

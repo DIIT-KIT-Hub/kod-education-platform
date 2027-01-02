@@ -166,8 +166,8 @@ internal sealed class RegisterIncomingDocumentHandler(
         document.MarkIncoming();
         document.FillIn(DocumentFields.Read(type.Fields, request.Fields), request.Tags ?? []);
         document.SetCounterparties(facts.CorrespondentId is { } correspondent ? [correspondent] : []);
-        var format = SignatureChain.DefaultFormat(file.IsPdf, international: false);
-        document.SetSignatureProfile(format, SignatureChain.DefaultPackaging, SignatureChain.DefaultLevelOf(format), international: false);
+        var format = SignatureChain.DefaultFormat(file.IsPdf);
+        document.SetSignatureProfile(format, SignatureChain.DefaultPackaging, SignatureChain.DefaultLevelOf(format));
         return document;
     }
 

@@ -11,8 +11,7 @@ namespace ODC.Modules.Documents.Documents.Import.Services;
 /// <param name="Sha256">Its SHA-256.</param>
 /// <param name="Container">What it holds.</param>
 /// <param name="Contents">Its documents with the types the cabinet serves them as.</param>
-/// <param name="Source">The bytes that were inspected, with the original sent beside them.</param>
-internal sealed record ImportDraft(FileUpload Upload, string Sha256, InspectedContainer Container, IReadOnlyList<ImportContent> Contents, SignedContainer Source)
+internal sealed record ImportDraft(FileUpload Upload, string Sha256, InspectedContainer Container, IReadOnlyList<ImportContent> Contents)
 {
     /// <summary>
     /// Gets how many bytes it takes in the storage: the received file and every document that is another file.

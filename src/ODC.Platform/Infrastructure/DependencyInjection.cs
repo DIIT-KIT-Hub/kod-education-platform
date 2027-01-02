@@ -38,7 +38,6 @@ using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Infrastructure.Tenancy.Registry;
 using ODC.Platform.Infrastructure.Tenancy.Routing;
 using ODC.Platform.Infrastructure.Text;
-using ODC.Platform.Infrastructure.Validation;
 using ODC.Platform.Messaging;
 using ODC.Platform.Modules;
 using ODC.Platform.Shared.Auditing;
@@ -261,7 +260,6 @@ public static class DependencyInjection
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             services.AddProcessing(configuration);
             services.AddGateway(configuration);
-            services.AddEuropeanValidation(configuration);
             services.AddReporting();
             services.AddSingleton<VipsImageProcessor>();
             services.AddSingleton<RemoteImageProcessor>();

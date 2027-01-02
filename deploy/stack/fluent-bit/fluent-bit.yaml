@@ -140,23 +140,6 @@ pipeline:
           storage.type: filesystem
           storage.pause_on_chunks_overlimit: on
 
-        # Only with compose.validation.yaml: without it the folder does not exist and nothing is read.
-        - name: tail
-          alias: validation
-          tag: app.validation
-          path: /var/log/odc/validation/*.log
-          parser: odc_clef
-          db: /var/lib/fluent-bit/validation.db
-          db.locking: true
-          db.compare_filename: true
-          read_from_head: on
-          refresh_interval: 10
-          buffer_chunk_size: 64k
-          buffer_max_size: 1M
-          skip_long_lines: on
-          storage.type: filesystem
-          storage.pause_on_chunks_overlimit: on
-
         # The log driver `fluentd` of Docker, for the containers proxy, rabbitmq, valkey and clamd, each with its name as
         # the tag. The prefix keeps whoever reaches this port from writing as a process of the cabinet; odc.lua drops
         # every other tag, and the error log of nginx.

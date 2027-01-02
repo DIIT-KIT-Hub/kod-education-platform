@@ -62,11 +62,6 @@ services:
       DOTNET_gcServer: "0"
     mem_limit: 128m
 
-  validation:
-    environment:
-      Validation__Concurrent: "1"
-    mem_limit: 1280m
-
   rabbitmq:
     mem_limit: 384m
 

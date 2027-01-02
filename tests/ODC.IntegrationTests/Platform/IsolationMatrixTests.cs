@@ -1168,7 +1168,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/non-working-days/{id}") => Json(new NonWorkingDayRequestDto(DateOnly.FromDateTime(DateTime.UtcNow), Taken)),
             ("PUT", "/api/v1/counterparties/{id}") => Json(new UpdateCounterpartyRequestDto(CounterpartyKind.Individual, Taken, null, null, null, null, null, "1")),
             ("PUT", "/api/v1/counterparties/{id}/status") => Json(new CounterpartyStatusRequestDto(false)),
-            ("PUT", "/api/v1/saved-routes/{id}") => Json(new UpdateSavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)], false, "1")),
+            ("PUT", "/api/v1/saved-routes/{id}") => Json(new UpdateSavedRouteRequestDto(Taken, false, null, null, null, [SignedBy(fund.EmployeeId)], "1")),
             ("PUT", "/api/v1/signer-groups/{id}") => Json(new UpdateSignerGroupRequestDto(Taken, [fund.EmployeeId], "1")),
             ("POST", "/api/v1/members/{memberId}/absences") => Json(new AbsenceRequestDto(fund.EmployeeId, DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1), DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2), Taken)),
             ("POST", "/api/v1/documents/{id}/signatures") => Form(
@@ -1348,7 +1348,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var employeeId = employee.Context!.User!.Id;
         var document = await DocumentRegistry.SubmitAsync(head, SecretDocument, SecretDocument, employeeId);
         var resolution = await head.PostAsync<CreatedIdDto>($"/api/v1/documents/{document}/resolutions", new ResolutionRequestDto(SecretDocument, null, true, [LedBy(employeeId)]));
-        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)], false));
+        var savedRoute = await head.PostAsync<CreatedIdDto>("/api/v1/saved-routes", new SavedRouteRequestDto($"Маршрут фонду {Guid.NewGuid():N}", true, null, null, null, [SignedBy(employeeId)]));
         var documentType = await head.PostAsync<CreatedIdDto>("/api/v1/document-types", new DocumentTypeRequestDto($"F{Guid.NewGuid():N}"[..12], $"Вид фонду {Guid.NewGuid():N}", null, 500, true, null, false, null, null, false, false));
         var journal = await head.PostAsync<CreatedIdDto>("/api/v1/registration-journals", new CreateRegistrationJournalRequestDto($"J{Guid.NewGuid():N}"[..12], $"Журнал фонду {Guid.NewGuid():N}", DocumentFlow.Incoming));
         using var templated = await head.SendFormAsync(HttpMethod.Post, "/api/v1/document-templates", [("Name", $"Шаблон фонду {Guid.NewGuid():N}"), ("TypeId", documentType.Id.ToString())], new UploadedFile("file", "template.docx", TestFiles.Docx("{{title}}"), "application/octet-stream"));

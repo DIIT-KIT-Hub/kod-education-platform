@@ -250,13 +250,11 @@ internal sealed partial class DocumentDestruction(
 
                 db.DestroyedDocumentLinks.AddRange(await ReadLinksAsync(ids, ct));
                 var containers = await db.DocumentImports.Where(i => ids.Contains(i.DocumentId)).Select(static i => i.Container.StorageKey).ToListAsync(ct);
-                var imports = db.DocumentImports;
-                var reports = await db.EuropeanReports.Where(r => imports.Any(i => i.Id == r.ImportId && ids.Contains(i.DocumentId))).Select(static r => r.File.StorageKey).ToListAsync(ct);
 
                 // The long-term copies go with the signatures they were made of, both versions of each; their rows cascade.
                 var copies = await db.LongTermCopies.Where(c => ids.Contains(c.DocumentId)).Select(static c => new { c.StorageKey, c.PreviousStorageKey }).ToListAsync(ct);
                 var copied = copies.SelectMany(static c => new[] { c.StorageKey, c.PreviousStorageKey }).OfType<string>();
-                var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Concat(containers).Concat(reports).Concat(copied).Distinct(StringComparer.Ordinal).ToList();
+                var keys = package.Documents.SelectMany(DestroyedFiles.KeysOf).Concat(containers).Concat(copied).Distinct(StringComparer.Ordinal).ToList();
                 var known = await db.DestroyedFiles.Where(f => keys.Contains(f.StorageKey)).Select(static f => f.StorageKey).ToListAsync(ct);
                 db.DestroyedFiles.AddRange(keys.Except(known, StringComparer.Ordinal).Select(key => new DestroyedFile(actId, caseFileId, key)));
 

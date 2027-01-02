@@ -30,24 +30,6 @@ export function importedFileUrl(id: string): string {
 }
 
 /**
- * The address of the PDF report about an imported document by the trusted lists of the EU.
- * @param id The document.
- * @returns The address.
- */
-export function europeanPdfReportUrl(id: string): string {
-    return apiUrl(`/api/v1/documents/${id}/import/european-reports/pdf`);
-}
-
-/**
- * The address of the ETSI validation report (XML) about an imported document by the trusted lists of the EU.
- * @param id The document.
- * @returns The address.
- */
-export function europeanEtsiReportUrl(id: string): string {
-    return apiUrl(`/api/v1/documents/${id}/import/european-reports/etsi`);
-}
-
-/**
  * What an import registers its documents with.
  */
 export interface ImportTarget {

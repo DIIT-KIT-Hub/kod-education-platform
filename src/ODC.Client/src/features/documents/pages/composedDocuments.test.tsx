@@ -83,7 +83,7 @@ function draft(changes: Partial<Schemas["DocumentEditModelDto"]> = {}): Schemas[
         counterparties: [],
         status: "Draft",
         unit,
-        signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false },
+        signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
         stages: inTurn({
             person: { id: "u-1", fullName: "Ірина Коваль", email: "u-1@example.com", position: "Директор", photoId: null },
             role: "Sign" as const,
@@ -304,7 +304,7 @@ describe("a document made from a template", () => {
     it("says why a .docx is not shown and offers it to download", async () => {
         const file = { ...draft().file, fileName: "Про відпустку.docx", isPdf: false };
         renderExisting(() =>
-            draft({ file, signature: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false } }),
+            draft({ file, signature: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" } }),
         );
 
         expect(await screen.findByText("Файл сформовано у форматі DOCX")).toBeInTheDocument();

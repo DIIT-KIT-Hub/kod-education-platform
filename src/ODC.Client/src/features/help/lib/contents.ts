@@ -300,12 +300,6 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.create"],
             },
             {
-                id: "documents-international",
-                title: msg({ message: "Документи для отримувачів у ЄС", context: "help" }),
-                summary: msg({ message: "Як підписати документ, щоб підпис прочитали європейські програми.", context: "help" }),
-                permissions: ["documents.create"],
-            },
-            {
                 id: "documents-addressees",
                 title: msg({ message: "Посади та групи в маршруті", context: "help" }),
                 summary: msg({ message: "Як адресувати етап посаді або групі, щоб діяв будь-хто з неї.", context: "help" }),

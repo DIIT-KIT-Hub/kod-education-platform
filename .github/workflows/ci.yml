@@ -203,11 +203,6 @@ jobs:
       - name: Tests of the notification gateway (TRX)
         if: ${{ !cancelled() && steps.build_gateway.outcome == 'success' }}
         run: dotnet test services/gateway/tests/ODC.Gateway.Tests -c Release --no-build --results-directory TestResults/gateway --report-trx
-      # The European validation service is built by Maven with the JDK 21 of the machine; its tests ask nobody, neither the trusted
-      # lists nor an authority. Its packages have no list of vulnerable ones here: Dependabot reads the pom.
-      - name: Build and tests of the European validation service (Maven)
-        if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
-        run: JAVA_HOME="$JAVA_HOME_21_X64" mvn -B -C -ntp -s services/validation/settings.xml -f services/validation/pom.xml verify
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).
       - name: Failed tests (annotations)
         if: failure()

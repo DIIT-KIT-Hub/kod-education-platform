@@ -91,7 +91,6 @@ internal sealed class PrintSignatureSheetHandler(
             .Add(Texts.T("Дата реєстрації"), document.RegisteredOn is { } day ? ReportValues.Day(day) : null)
             .Add(isCreation ? Texts.T("Створено") : Texts.T("Дата реєстрації"), ReportValues.Moment(document.CreatedAt))
             .Add(Texts.T("Статус"), DocumentNames.Of(document.Status))
-            .Add(Texts.T("Профіль"), document.Signature.International ? Texts.T("для ЄС") : null)
             .AddFile(document.File)
             .Items;
     }

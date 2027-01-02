@@ -345,11 +345,6 @@ export function RouteField({ stages, onChange, noteOf, invites = false, conditio
                                                                 {t`Без облікового запису · підписує за запрошенням`}
                                                             </span>
                                                         )}
-                                                        {invitee?.europeanIdentifier && (
-                                                            <span className={[layout.textSm, layout.muted].join(" ")}>
-                                                                {t`Ключ, виданий у ЄС: ${invitee.europeanIdentifier}`}
-                                                            </span>
-                                                        )}
                                                         {noteOf?.(member)}
                                                     </span>
                                                     <Button

@@ -64,7 +64,6 @@ function makeProtocol(overrides: Partial<Schemas["DocumentVerificationDto"]> = {
         preparedAt: "2026-11-05T08:00:00Z",
         annexes: [],
         mainDocumentNumber: null,
-        international: false,
         importedSignatures: null,
         annulledAt: null,
         annulmentActNumber: null,
@@ -129,14 +128,6 @@ describe("DocumentProtocolPage", () => {
         expect(protocol.getByText("Отримано")).toBeInTheDocument();
         expect(protocol.queryByText("Отримано й перевірено")).not.toBeInTheDocument();
         expect(protocol.getByText("Джерело часу не збережено")).toBeInTheDocument();
-    });
-
-    it("names the profile of a document for recipients in the EU", async () => {
-        mockApi("get", "/api/v1/documents/{id}/verification", makeProtocol({ international: true }));
-        renderProtocol();
-
-        const protocol = within(await screen.findByRole("article", { name: "Протокол перевірки" }));
-        expect(protocol.getByText("для ЄС")).toBeInTheDocument();
     });
 
     it("keeps annulled signatures apart", async () => {

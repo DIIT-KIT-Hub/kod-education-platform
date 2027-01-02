@@ -16,15 +16,12 @@ namespace ODC.Modules.Documents.Documents.Import.Commands.RecheckImport;
 
 /// <summary>
 /// Handles <see cref="RecheckImportCommand"/>: the kept file is inspected like a new one. When it cannot be checked now, the
-/// verdicts stay as they were; so do an earlier conclusion by the trusted lists of the EU and its reports when that check cannot be
-/// made.
+/// verdicts stay as they were.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="imports">Finds the import.</param>
 /// <param name="desk">The document rules.</param>
 /// <param name="importer">Inspects the file.</param>
-/// <param name="european">Has signatures checked by the trusted lists of the EU.</param>
-/// <param name="files">The clean-up of the files.</param>
 /// <param name="storage">The private storage.</param>
 /// <param name="audit">The audit trail.</param>
 /// <param name="timeProvider">The clock.</param>
@@ -33,8 +30,6 @@ internal sealed class RecheckImportHandler(
     DocumentImports imports,
     DocumentService desk,
     SignedDocumentImporter importer,
-    EuropeanChecks european,
-    DocumentFiles files,
     IFileStorage storage,
     IAuditLogger audit,
     TimeProvider timeProvider) : IRequestHandler<RecheckImportCommand, Result>
@@ -66,29 +61,15 @@ internal sealed class RecheckImportHandler(
             return inspected.Error;
         }
 
-        var check = await european.CheckAsync(container, inspected.Value.Signatures, cancellationToken);
-        var stored = new List<string>();
-        IReadOnlyList<string> former = [];
-        try
+        return await DomainErrors.RunGuardedAsync(async () =>
         {
-            return await DomainErrors.RunGuardedAsync(async () =>
-            {
-                var reports = await european.StoreAsync(check, stored, cancellationToken);
-                var before = SignedDocumentImporter.Count(import.Signatures.Select(static s => s.Verdict));
-                import.Record(inspected.Value.Signatures, now);
-                var replaced = check.ApplyTo(import, reports, now);
-                var after = SignedDocumentImporter.Count(import.Signatures.Select(static s => s.Verdict));
-                audit.Add(AuditActions.DocumentImportRechecked, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {before} → {after}{EuropeanChecks.Describe(import)}");
-                await db.SaveChangesAsync(cancellationToken);
-                former = replaced;
-                return Result.Success();
-            });
-        }
-        finally
-        {
-            // What no row names goes: the reports replaced, or the new ones of a save that failed. The rows are asked first.
-            await files.DeleteUnnamedAsync([.. former, .. stored]);
-        }
+            var before = SignedDocumentImporter.Count(import.Signatures.Select(static s => s.Verdict));
+            import.Record(inspected.Value.Signatures, now);
+            var after = SignedDocumentImporter.Count(import.Signatures.Select(static s => s.Verdict));
+            audit.Add(AuditActions.DocumentImportRechecked, nameof(Document), document.Id.ToString(), $"{document.RegistrationNumber}: {before} → {after}");
+            await db.SaveChangesAsync(cancellationToken);
+            return Result.Success();
+        });
     }
 
     /// <summary>

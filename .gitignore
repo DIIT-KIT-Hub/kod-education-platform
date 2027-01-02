@@ -4,7 +4,6 @@ obj/
 artifacts/
 publish/
 TestResults/
-/services/validation/target/
 *.binlog
 
 # IDEs

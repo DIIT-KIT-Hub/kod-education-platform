@@ -36,11 +36,6 @@ export interface SignatureChoiceProps {
     readonly packagingError?: string | null;
     /** The chosen level (for ASiC it also decides the signature inside). */
     readonly level: SignLevel;
-    /**
-     * Whether the document goes to recipients in the EU: only the levels they can validate are offered, and a container holds
-     * XAdES without a choice.
-     */
-    readonly international?: boolean;
     /** Whether the recommended format is marked and advised (signing files); a route has its own advice. */
     readonly recommend?: boolean;
     /**
@@ -75,7 +70,6 @@ export function SignatureChoice({
     packaging,
     packagingError,
     level,
-    international = false,
     recommend = true,
     summary,
     onFormatChange,
@@ -109,7 +103,7 @@ export function SignatureChoice({
                     )}
                 </Field>
             )}
-            {isContainer(format) && !international && (
+            {isContainer(format) && (
                 <Field label={t`Формат підпису в контейнері`}>
                     {(control) => (
                         <Select
@@ -127,7 +121,7 @@ export function SignatureChoice({
                         {...control}
                         value={level}
                         onChange={(value) => onLevelChange(value as SignLevel)}
-                        options={levelsOf(format, level, international).map((item) => ({ value: item.id, label: t(item.title) }))}
+                        options={levelsOf(format, level).map((item) => ({ value: item.id, label: t(item.title) }))}
                     />
                 )}
             </Field>

@@ -725,7 +725,6 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                             <DescriptionList
                                 items={[
                                     [t`Підпис`, isSigned && !isImported ? signatureText : null],
-                                    [t`Профіль`, isSigned && document.signature.international ? t`для ЄС` : null],
                                     [
                                         "SHA-256",
                                         <span key="hash" className={[layout.mono, styles.hash].join(" ")}>

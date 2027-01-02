@@ -80,12 +80,6 @@ internal sealed class AddSignatureHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
         var command = request;
-        if (command.KeyMedia == KeyMediaType.External)
-        {
-            // Only a person invited with a certificate issued in the EU brings a file signed elsewhere.
-            return Error.Validation(Texts.T("Підпишіть документ у кабінеті: файл, підписаний в іншій програмі, тут не приймається."));
-        }
-
         if (currentUser.Id is not { } me)
         {
             return Error.Unauthorized();
@@ -160,7 +154,6 @@ internal sealed class AddSignatureHandler(
 
         // The file the signature is verified against: the document may get another one while the check runs.
         var signedFile = document.File;
-        var international = document.SignatureInternational;
 
         // The new file must be the previous version plus exactly one signature (the chain rules themselves are
         // enforced by Document.AddSignature, again after any reload).
@@ -198,7 +191,6 @@ internal sealed class AddSignatureHandler(
                 now,
                 step.IsSeal ? string.Empty : owner.Value,
                 Level: document.SignatureLevel,
-                International: international,
                 SealOf: step.IsSeal ? owner.Value : null),
             cancellationToken);
         if (!verified.IsSuccess)
@@ -252,12 +244,6 @@ internal sealed class AddSignatureHandler(
                     if (await CheckAgainAsync(document, me, signedFile, cancellationToken) is { } refusal)
                     {
                         return refusal;
-                    }
-
-                    // The author may have sent it anew for recipients in the EU: the algorithm was not asked for that.
-                    if (document.SignatureInternational && !international)
-                    {
-                        return Error.Conflict(Texts.T("Поки Ви підписували, автор змінив вимоги до підпису. Підпишіть ще раз."), DocumentChangedCode);
                     }
 
                     // The absence may have ended, or the absent signer come to the document themselves.

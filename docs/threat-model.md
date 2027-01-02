@@ -18,7 +18,6 @@ Worker; the server verifies every signature it stores.
 The same program runs as one process or in three roles (`Hosting:Role`): `Auth` signs people in and issues the tokens, `Web` answers
 the other requests, `Worker` does the background work ([ADR 0010](adr/0010-authentication-server.md)). Around it may stand, each only when it is configured, RabbitMQ, a processing service that opens strangers' images,
 .docx files and tables to import and recognizes the text of scans (`services/processing`, a program of its own), a notification gateway that alone holds the bot's token and speaks to Telegram (`services/gateway`, [ADR 0013](adr/0013-notification-gateway.md)),
-a validation service that checks imported documents by the trusted lists of the EU (`services/validation`, EU DSS on Java, [ADR 0014](adr/0014-european-validation-service.md)),
 Valkey, ClamAV and OpenSearch
 ([ADR 0009](adr/0009-services-around-the-monolith.md)). `deploy/stack` runs them all in Docker on one machine
 ([STACK.md](STACK.md)); what this document says of networks and containers is of that stack.
@@ -39,7 +38,7 @@ Valkey, ClamAV and OpenSearch
 | Cases, acts of destruction, legal holds, records of destroyed documents | what may be destroyed, by whose decision, and the proof of what was |
 | Secrets of identity providers, the bot's token, the VAPID key, the S3 access key, the passwords of Redis or Valkey | the first signs the cabinet in to a provider; the bot's writes to the connected chats (with `Gateway:Url` only the notification gateway holds it, in a file); the VAPID key's loss ends every browser's subscription; the S3 key deletes or withholds the files, as ciphertext |
 | The broker's accounts `odc_auth`, `odc_web` and `odc_worker` | they send and take pointers to outbox messages and wake-up signals: no data, but the order in which work is done |
-| The private authority of the stack and the keys it signed | the client key of the web process or of the worker opens the processing service, the worker's the notification gateway too, and the web process's the validation service and the back channel of the authentication server; the authority's key would make any service or client of the stack |
+| The private authority of the stack and the keys it signed | the client key of the web process or of the worker opens the processing service, the worker's the notification gateway too, and the web process's the back channel of the authentication server; the authority's key would make any service or client of the stack |
 | The logs in OpenSearch and the passwords of `odc_reader` and `odc_ingest` | who did what, when and from which address (`UserId`, `ClientIp`, user agents): personal data, though without the contents of documents |
 | Accounts: password hashes, authenticator keys, recovery codes, passkeys (public keys only), refresh token families | taking over an account |
 | Personal API keys (`api_keys`; the secret itself is only with its owner's program) | whoever holds one reads and changes documents in its owner's name, without a second factor, until it ends |
@@ -109,7 +108,7 @@ Valkey, ClamAV and OpenSearch
   `grant-administrator`, `anonymize-account`, `storage`, `maintenance`); holds the production secrets and the proxy's switch.
 - **A taken-over web process** beside an authentication server — it opens strangers' PDFs and signatures and calls the providers; it
   holds the accounts of the databases, but no key that signs tokens.
-- **A taken-over service of the stack** — the processing service, the notification gateway, the validation service, the scanner, the broker, Valkey or the log store under the control
+- **A taken-over service of the stack** — the processing service, the notification gateway, the scanner, the broker, Valkey or the log store under the control
   of an attacker, most likely through a hostile file.
 - **External attacker** — on the network, with a malicious page in the same browser, or with a stolen password.
 - **Malicious insider** — a legitimate user of one organization who tries to reach another one or more rights.
@@ -144,7 +143,6 @@ The stack puts a boundary between every two of its parts, a network per pair; a 
 
 ```
  internet ─443─▶ proxy ──edge──▶ web ──proc (TLS, client certificate)──▶ processing ◀── worker (scans)     files of strangers, no secrets
-                                  │ ───valid (TLS, client certificate)──▶ validation ──egress-validation (80, 443)──▶ trusted lists of the EU, OCSP, CRL     files of strangers, no secrets
                                   │ ───scan (no TLS)──▶ clamd                           files of strangers, no secrets
                                   │ ───bus (TLS, an account each)──▶ RabbitMQ ◀── worker     pointers and signals, no data
                                   │ ───live (TLS, an account each)──▶ Valkey ◀─── worker     live messages, nothing stored
@@ -153,7 +151,7 @@ The stack puts a boundary between every two of its parts, a network per pair; a 
           proxy ──edge──▶ auth ──egress-auth──▶ identity providers, directories, Have I Been Pwned
                                   │ ───bus, live──▶ RabbitMQ, Valkey (an account of its own)
                                 worker ──gate (TLS, client certificate)──▶ gateway ──egress-gateway (443)──▶ Telegram     the bot's token, nothing else
- log files of auth, web, worker, processing, gateway, validation ──read-only──▶ Fluent Bit ──logs (TLS)──▶ OpenSearch ◀── Dashboards (127.0.0.1)
+ log files of auth, web, worker, processing, gateway ──read-only──▶ Fluent Bit ──logs (TLS)──▶ OpenSearch ◀── Dashboards (127.0.0.1)
 ```
 
 **The secrets are split between the three processes**: the token-signing key is the authentication server's alone, the password of the
@@ -162,7 +160,7 @@ and every process an account of its own of the broker and of Valkey. All three h
 Protection keys. **The split therefore does not protect the data from a takeover of any of them**: it takes the forging of access tokens
 away from the web process and the worker, the mail account from the other two, passwords and codes in transit from the process that
 opens strangers' files, and keeps the worker out of reach of requests. What does shrink a takeover
-is the processing service, which holds nothing, the validation service, which holds nothing either but has a way out, and the gateway, which holds the bot's token alone.
+is the processing service, which holds nothing, and the gateway, which holds the bot's token alone.
 
 ## Threats and mitigations
 
@@ -460,9 +458,6 @@ at the departure (`NotificationOffboarding`); the limits "at most N" are counted
 | A file that never ends holds the processing service | limits of size, pixels, time (20 s an image, 40 s a conversion) and of work at once; the refusal is 503 `processing_unavailable` with `Retry-After`, and documents and signatures go on | `ImagesEndpointTests`, `DocxToPdfEndpointTests` |
 | A hostile template asks another site, or reads files (LibreOffice) | templates only from `documents.types`; a folder and a profile per conversion, a deadline, few at once; in the stack no way out of the network | — |
 | A hostile file exhausts the text extraction | XML without DTD, limits of unpacked size, the bounded PDF reader, two files at once per server; a failure is a state of that file | — |
-| An imported file attacks the validation service, or has it call an address inside the network (EU DSS reads strangers' PDF, CMS, XML and follows the addresses in certificates) | a process without a database, a key of the cabinet or a way to another container; the cabinet's own checks and the malware scan come first; XML without DTD or external entities, limits of size, time and validations at once; only public addresses on ports 80 and 443, checked after the name was resolved and at every redirect. **Residual**: a taken-over service reads the files under way and has a way out to send them; the authorities learn that somebody checks a certificate | `PublicAddressesTest`, `ValidationServerTest` (Java), `StackSamplesTests` |
-| A false conclusion by the EU lists makes a signature look accepted (a taken-over service, a forged trusted list) | the lists count only under the certificates of the Official Journal; the conclusion is shown as the report's, beside the cabinet's own verdict, and for an imported document no route, signature or right depends on it; the service is believed only under the pinned authority's certificate | `EuropeanCheckTests`, `EuropeanValidatorTests` |
-| A person signs a route as an invited signer from the EU with a certificate no trusted list of the EU knows (`Documents:External:European:Enabled`, off by default; [ADR 0015](adr/0015-signers-with-eu-certificates.md)) | only on a route signed for the EU and only for a person the author named by the identifier of their certificate; the cabinet's own verifier reads and checks the file (the document or the statement it issued, one new signer, the structure of a PDF, the mathematics, the level, the time, the qualified statements, the identifier) and takes from the service only the trust: every conclusion about the very certificate it found must be `TOTAL_PASSED` and `QESig`, every time-stamp of a service `PASSED` and `QTSA`; no answer accepts nothing (503). **Residual**: whoever takes the validation service over and holds a certificate of any issuer with the right identifier signs as that invited person; a signature accepted stays accepted when a later release of DSS or a later list would conclude otherwise (the words of the tool at that moment are in the audit trail) | `EuropeanSignatureVerifierTests`, `EuropeanSignerTests` |
 | The object storage is read, changed or emptied by whoever holds its key | every object is encrypted with AES-256-GCM bound to its name before it leaves the server. **Residual**: sizes, times and identifiers show, files may be deleted or withheld, and an older ciphertext of the same name put back | `BlobStoreTests` |
 ### Operations
 

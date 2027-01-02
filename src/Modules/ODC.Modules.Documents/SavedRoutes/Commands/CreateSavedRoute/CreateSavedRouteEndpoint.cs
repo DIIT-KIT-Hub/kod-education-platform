@@ -28,6 +28,6 @@ internal sealed class CreateSavedRouteEndpoint : IEndpoint
         IRequestHandler<CreateSavedRouteCommand, Result<Guid>> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(
-            new CreateSavedRouteCommand(body.Name, body.IsShared!.Value, new SignatureChoiceDto(body.SignatureFormat, body.SignaturePackaging, body.SignatureLevel, body.SignatureInternational!.Value), RouteStageInputDto.Read(body.Stages), body.ForTypeId),
+            new CreateSavedRouteCommand(body.Name, body.IsShared!.Value, new SignatureChoiceDto(body.SignatureFormat, body.SignaturePackaging, body.SignatureLevel), RouteStageInputDto.Read(body.Stages), body.ForTypeId),
             cancellationToken)).ToCreated(static id => $"{ApiRoutes.Root}/saved-routes/{id}");
 }

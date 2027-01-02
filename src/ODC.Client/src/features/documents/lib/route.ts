@@ -16,8 +16,7 @@ export const maxParticipants = 50;
 export const maxInvited = 10;
 
 /**
- * A person without an account whom the author invites to sign: a key that carries one of the numbers, or the identifier of a
- * certificate issued in the EU, proves who they are.
+ * A person without an account whom the author invites to sign: a key that carries one of the numbers proves who they are.
  */
 export type Invitee = Omit<InviteeEditDto, "id">;
 
@@ -79,22 +78,12 @@ export function addresseeMember(addressee: RouteAddresseeDto, role: ParticipantR
  * @returns The member of a route.
  */
 export function invitedMember(invitee: Invitee, id = `invited:${invitee.email.toLowerCase()}`): RouteMember {
-    const { name, email, taxNumber, edrpou, europeanIdentifier } = invitee;
+    const { name, email, taxNumber, edrpou } = invitee;
     return {
         person: { id, fullName: name, email, position: null, photoId: null },
-        invitee: { name, email, taxNumber, edrpou, europeanIdentifier },
+        invitee: { name, email, taxNumber, edrpou },
         role: "Sign",
     };
-}
-
-/**
- * Tells whether somebody on the route signs with a key issued in the EU: the server takes them only on a route whose
- * signature is for recipients in the EU.
- * @param stages The stages.
- * @returns Whether there is such a person.
- */
-export function hasEuropeanInvitee(stages: RouteStages): boolean {
-    return stages.some((stage) => stage.some(({ invitee }) => Boolean(invitee?.europeanIdentifier)));
 }
 
 /**
@@ -232,7 +221,6 @@ function participantBody({ person, addressee, invitee, role }: RouteMember): Rou
             invitedEmail: invitee.email,
             invitedTaxNumber: invitee.taxNumber ?? undefined,
             invitedEdrpou: invitee.edrpou ?? undefined,
-            invitedEuropeanIdentifier: invitee.europeanIdentifier ?? undefined,
             role,
         };
     }

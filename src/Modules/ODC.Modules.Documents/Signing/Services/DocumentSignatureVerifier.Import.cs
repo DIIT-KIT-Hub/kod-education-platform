@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -402,21 +401,7 @@ internal sealed partial class DocumentSignatureVerifier
             proven ?? found.SigningTime,
             proven is null ? claimed : ImportTimeSource.TimeStamp,
             verdict,
-            reason)
-        {
-            ValueSha256 = ValueDigestOf(found),
-        };
-    }
-
-    /// <summary>
-    /// The digest of a signature's value, by which another tool names the same signature.
-    /// </summary>
-    /// <param name="found">The signature.</param>
-    /// <returns>The SHA-256, or <see langword="null"/> when the value was not read.</returns>
-    private static string? ValueDigestOf(Found found)
-    {
-        var value = found.Xml?.Signature.Value ?? found.Value;
-        return value.IsEmpty ? null : Convert.ToHexStringLower(SHA256.HashData(value.Span));
+            reason);
     }
 
     /// <summary>

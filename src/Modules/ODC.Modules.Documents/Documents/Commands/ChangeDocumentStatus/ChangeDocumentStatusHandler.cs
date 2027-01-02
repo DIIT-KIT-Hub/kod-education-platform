@@ -145,11 +145,6 @@ internal sealed class ChangeDocumentStatusHandler(
             return null;
         }
 
-        if (externalInvitations.CheckEuropean(document.InvitedSigners.Any(static s => s.IsEuropean), document.SignatureInternational) is { } european)
-        {
-            return european;
-        }
-
         if (await externalInvitations.CheckSendingAsync(document.InvitedSigners.Count(static s => s.Status != SignerStatus.Signed), cancellationToken) is { } uninvited)
         {
             return uninvited;

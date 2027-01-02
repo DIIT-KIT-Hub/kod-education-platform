@@ -16,8 +16,6 @@ function makeExternal(invitation: Partial<Schemas["ExternalInvitationDto"]> = {}
         email: "anna@example.com",
         taxNumber: "1234567899",
         edrpou: null,
-        isEuropean: false,
-        europeanIdentifier: null,
         invitation: {
             id: "inv-1",
             state: "Pending",
@@ -46,14 +44,6 @@ describe("ExternalInvitation", () => {
         expect(await screen.findByText("anna@example.com · РНОКПП 1234567899")).toBeInTheDocument();
         expect(screen.getByText("Запрошено")).toBeInTheDocument();
         expect(screen.getByText(/діє до 20\.12\.2026/)).toBeInTheDocument();
-    });
-
-    it("says that a person with a certificate issued in the EU signs in a program of their own", async () => {
-        renderInvitation({ ...makeExternal(), taxNumber: null, isEuropean: true, europeanIdentifier: "PNOEE-38001085718" });
-
-        expect(await screen.findByText("Без облікового запису · підписує у власній програмі ключем, виданим у ЄС")).toBeInTheDocument();
-        expect(screen.getByText("anna@example.com · ідентифікатор із сертифіката PNOEE-38001085718")).toBeInTheDocument();
-        expect(screen.queryByText("Без облікового запису · підписує за запрошенням")).not.toBeInTheDocument();
     });
 
     it("shows other readers the state alone", async () => {

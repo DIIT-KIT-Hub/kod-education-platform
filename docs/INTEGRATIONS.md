@@ -134,9 +134,9 @@ for (let page = 1; ; page++) {
 
 ### Прапорці збереженого маршруту
 
-**Несумісна зміна.** `POST /api/v1/saved-routes` і `PUT /api/v1/saved-routes/{id}` вимагають полів `isShared` і
-`signatureInternational` зі значенням `true` або `false`. Без них — 400 `validation`: раніше пропущене поле мовчки означало
-`false`, тож зміна маршруту могла зробити базовий маршрут особистим.
+**Несумісна зміна.** `POST /api/v1/saved-routes` і `PUT /api/v1/saved-routes/{id}` вимагають поля `isShared` зі значенням
+`true` або `false`. Без нього — 400 `validation`: раніше пропущене поле мовчки означало `false`, тож зміна маршруту могла
+зробити базовий маршрут особистим.
 
 **Несумісна зміна.** `PUT /api/v1/saved-routes/{id}` вимагає ще й `revision` — версії маршруту, яку дає
 `GET /api/v1/saved-routes`. Без неї — 400 `validation`; якщо маршрут відтоді змінили — 409 `concurrency`, нічого не збережено.

@@ -11,7 +11,6 @@ import {
     FakeSigningClient,
     formatChoice,
     formatsOffered,
-    makeKeyCertificates,
     makeKeyOwner,
     optionsOf,
     resetSigning,
@@ -65,7 +64,7 @@ function makeSession(overrides: Partial<Schemas["SigningSessionDto"]> = {}): Sch
     return {
         baseSignatureId: null,
         baseSha256: null,
-        profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
+        profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         signatureCount: 0,
         turnExpiresAt: "2026-12-01T10:10:00Z",
         seal: null,
@@ -596,7 +595,7 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/documents/{id}/signing-session",
-                makeSession({ profile: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false } }),
+                makeSession({ profile: { format: "PAdES", packaging: "Enveloped", level: "B-LT" } }),
             );
             mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
@@ -632,7 +631,7 @@ describe("SigningWizard", () => {
             mockApi(
                 "post",
                 "/api/v1/documents/{id}/signing-session",
-                makeSession({ profile: { format: "AsicE", packaging: "Enveloped", level: "B-LTA", international: false } }),
+                makeSession({ profile: { format: "AsicE", packaging: "Enveloped", level: "B-LTA" } }),
             );
             const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
             const { user } = renderPage(<Host target={await documentTarget()} />);
@@ -660,37 +659,6 @@ describe("SigningWizard", () => {
             expect(form.get("level")).toBe("B-LTA");
             // The algorithm never goes to the server.
             expect(form.get("algorithm")).toBeNull();
-        });
-
-        it("stops before signing for recipients in the EU when the key has only a national algorithm", async () => {
-            mockApi("get", "/api/v1/documents/{id}/file", () => file("order.pdf", documentText));
-            const profile = { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: true } as const;
-            mockApi("post", "/api/v1/documents/{id}/signing-session", makeSession({ profile }));
-            const uploads = mockApi("post", "/api/v1/documents/{id}/signatures", json({}));
-            const national = makeKeyCertificates();
-            signing.owner = { ...makeKeyOwner(), certificates: national };
-            const { user } = renderPage(<Host target={await documentTarget()} />);
-            expect(await screen.findByText("Цілісність підтверджено")).toBeInTheDocument();
-            expect(panel("Параметри підпису")).toHaveTextContent("PAdES-B-LT · ECDSA або RSA");
-            // The hash of a national key is nothing to choose here.
-            expect(screen.queryByRole("combobox", { name: "Алгоритм підпису" })).not.toBeInTheDocument();
-
-            await readKey(user);
-            expect(screen.getByText("Цей ключ не підходить для отримувачів у ЄС")).toBeInTheDocument();
-            expect(screen.getByRole("button", { name: "Підписати" })).toBeDisabled();
-            expect(signingCommands()).not.toContain("sign");
-
-            // A key that also holds an ECDSA certificate signs, and with that one alone.
-            const suitable = national.map((item) => ({ ...item, keyType: "ECDSA" as const, serial: `EC${item.serial}` }));
-            signing.owner = { ...makeKeyOwner(), certificates: [...national, ...suitable] };
-            await user.click(screen.getByRole("button", { name: "Інший ключ" }));
-            await readKey(user);
-            expect(screen.queryByText("Цей ключ не підходить для отримувачів у ЄС")).not.toBeInTheDocument();
-            await user.click(screen.getByRole("button", { name: "Підписати" }));
-
-            expect(await screen.findByText("Документ підписано")).toBeInTheDocument();
-            expect(signCall()).toMatchObject({ format: "PAdES", level: "B-LT", international: true });
-            expect(uploads).toHaveLength(1);
         });
 
         it("checks the file, takes the turn, reads the key and uploads the signature, all in one step", async () => {
@@ -921,7 +889,7 @@ describe("SigningWizard", () => {
             const session = makeSession({
                 baseSignatureId: "s1",
                 baseSha256: (await hashOf(signedText)).toUpperCase(),
-                profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false },
+                profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
                 signatureCount: 1,
             });
             mockApi("post", "/api/v1/documents/{id}/signing-session", session);
@@ -948,7 +916,7 @@ describe("SigningWizard", () => {
                 "post",
                 "/api/v1/documents/{id}/signing-session",
                 makeSession({
-                    profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false },
+                    profile: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" },
                     signatureCount: 0,
                 }),
             );
@@ -979,7 +947,7 @@ describe("SigningWizard", () => {
                 makeSession({
                     baseSignatureId: "s1",
                     baseSha256: await hashOf(signedText),
-                    profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false },
+                    profile: { format: "CAdES", packaging: "Enveloped", level: "XL-CSK" },
                     signatureCount: 1,
                 }),
             );
@@ -1020,7 +988,7 @@ describe("SigningWizard", () => {
             const later = makeSession({
                 baseSignatureId: "s2",
                 baseSha256: await hashOf(signedText),
-                profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
+                profile: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
                 signatureCount: 1,
             });
             let granted = 0;

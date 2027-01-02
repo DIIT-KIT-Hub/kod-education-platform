@@ -21,11 +21,6 @@ public sealed class DocumentImport : Entity
     private readonly List<ImportedSignature> _signatures = [];
 
     /// <summary>
-    /// The reports of the check by the trusted lists of the EU.
-    /// </summary>
-    private readonly List<EuropeanReport> _europeanReports = [];
-
-    /// <summary>
     /// Initializes a new instance of the <see cref="DocumentImport"/> class.
     /// </summary>
     /// <param name="documentId">The document.</param>
@@ -106,11 +101,6 @@ public sealed class DocumentImport : Entity
     public IReadOnlyCollection<ImportedSignature> Signatures => _signatures;
 
     /// <summary>
-    /// Gets the reports of the last check by the trusted lists of the EU that was made, both or none.
-    /// </summary>
-    public IReadOnlyCollection<EuropeanReport> EuropeanReports => _europeanReports;
-
-    /// <summary>
     /// Records what a check of the file found, in place of what the check before found.
     /// </summary>
     /// <param name="findings">The signatures in the order of the file.</param>
@@ -136,60 +126,5 @@ public sealed class DocumentImport : Entity
         }
 
         CheckedAt = moment;
-    }
-
-    /// <summary>
-    /// Records the check by the trusted lists of the EU, after <see cref="Record"/>. One that was not made this time leaves an
-    /// earlier conclusion with its reports as they are.
-    /// </summary>
-    /// <param name="check">The check.</param>
-    /// <param name="reports">Its reports: both when it was made, else none.</param>
-    /// <returns>The storage keys of the reports that are no longer named.</returns>
-    internal IReadOnlyList<string> RecordEuropean(EuropeanCheck check, IReadOnlyList<EuropeanReport> reports)
-    {
-        ArgumentNullException.ThrowIfNull(check);
-        ArgumentNullException.ThrowIfNull(reports);
-        foreach (var signature in _signatures)
-        {
-            if (!check.Signatures.TryGetValue(signature.Order, out var findings))
-            {
-                signature.RecordEuropean(null, null);
-            }
-            else if (findings is not null)
-            {
-                signature.RecordEuropean(EuropeanCheckState.Made, findings);
-            }
-            else if (check.IsMade || signature.EuropeanCheck != EuropeanCheckState.Made)
-            {
-                signature.RecordEuropean(EuropeanCheckState.NotMade, null);
-            }
-        }
-
-        var isKept = _signatures.Exists(static s => s.EuropeanCheck == EuropeanCheckState.Made);
-        if (isKept && reports.Count == 0)
-        {
-            return [];
-        }
-
-        var former = _europeanReports.ConvertAll(static r => r.File.StorageKey);
-        if (!isKept)
-        {
-            _europeanReports.Clear();
-            return former;
-        }
-
-        foreach (var report in reports)
-        {
-            if (_europeanReports.Find(r => r.Kind == report.Kind) is { } known)
-            {
-                known.Replace(report);
-            }
-            else
-            {
-                _europeanReports.Add(report);
-            }
-        }
-
-        return former;
     }
 }

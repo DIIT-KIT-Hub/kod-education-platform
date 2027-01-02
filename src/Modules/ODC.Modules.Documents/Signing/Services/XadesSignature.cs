@@ -216,11 +216,6 @@ internal sealed partial class XadesSignature
     public IReadOnlyList<Reference> References { get; }
 
     /// <summary>
-    /// Gets the signature's value, decoded.
-    /// </summary>
-    public ReadOnlyMemory<byte> Value => _value;
-
-    /// <summary>
     /// Gets the signer's certificate: the one whose digest the signed properties name, else the only end-entity
     /// certificate the signature carries; <see langword="null"/> when there is none.
     /// </summary>

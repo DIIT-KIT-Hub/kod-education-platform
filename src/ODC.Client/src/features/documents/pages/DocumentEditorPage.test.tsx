@@ -47,7 +47,7 @@ const rejected: Schemas["DocumentEditModelDto"] = {
     counterparties: [],
     status: "Rejected",
     unit,
-    signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false },
+    signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
     stages: inTurn(
         { person: person("u-1", "Ірина Коваль"), role: "Sign" as const, addressee: null, invitee: null },
         { person: person("u-2", "Петро Шевчук"), role: "Sign" as const, addressee: null, invitee: null },
@@ -341,64 +341,6 @@ describe("DocumentEditorPage", () => {
         expect(form.get("signatureLevel")).toBe("T");
     });
 
-    it("narrows the signature for recipients in the EU, promises no recognition there and sends the choice", async () => {
-        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
-        const page = renderNew();
-        await screen.findByRole("heading", { name: "Новий документ" });
-        await page.user.upload(fileInput(), new File(["PK"], "Grafik.docx"));
-        await openSignature(page);
-
-        await page.user.click(screen.getByRole("checkbox", { name: /^Для отримувачів у ЄС/ }));
-        expect(screen.getByText(/Кабінет цього не обіцяє/)).toBeInTheDocument();
-        expect(await formatsOffered(page.user)).toEqual(["ASiC-E"]);
-        expect(screen.queryByRole("combobox", { name: "Формат підпису в контейнері" })).not.toBeInTheDocument();
-        expect(await optionsOf(page.user, "Рівень підпису")).toEqual(xadesLevels.slice(0, 2));
-        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
-
-        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
-        const form = created[0]?.body as FormData;
-        expect(form.get("signatureFormat")).toBe("AsicE");
-        expect(form.get("signatureLevel")).toBe("B-LT");
-        expect(form.get("signatureInternational")).toBe("true");
-    });
-
-    it("offers the signature for recipients in the EU when a person with a key issued there is on the route", async () => {
-        mockApi("get", "/api/v1/external-signing/info", {
-            siteUrl: "https://odc.example",
-            senderDomain: "odc.example",
-            externalSigning: true,
-            publicSigning: false,
-            europeanSigners: true,
-        });
-        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
-        const page = renderNew();
-        await screen.findByRole("heading", { name: "Новий документ" });
-        await page.user.upload(fileInput(), new File(["%PDF"], "Dohovir.pdf", { type: "application/pdf" }));
-        await page.user.click(screen.getByRole("button", { name: "Запросити зовнішнього підписанта" }));
-        await page.user.type(await screen.findByRole("textbox", { name: /Прізвище, ім'я/ }), "Мельник Анна");
-        await page.user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "anna@example.com");
-        await page.user.click(await screen.findByRole("radio", { name: /Ключ видано в ЄС/ }));
-        await page.user.type(screen.getByRole("textbox", { name: /Ідентифікатор із сертифіката/ }), "PNOEE-38001085718");
-        await page.user.click(screen.getByRole("button", { name: "Додати до маршруту" }));
-
-        expect(await screen.findByText("Оберіть підпис для отримувачів у ЄС")).toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Обрати підпис для отримувачів у ЄС" }));
-        expect(screen.queryByText("Оберіть підпис для отримувачів у ЄС")).not.toBeInTheDocument();
-        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
-
-        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
-        expect((created[0]?.body as FormData).get("signatureInternational")).toBe("true");
-    });
-
-    it("warns that the choice of the EU annuls the signatures already made", async () => {
-        const page = renderExisting(rejected);
-        await screen.findByRole("heading", { name: "Редагування документа" });
-        await openSignature(page);
-        await page.user.click(screen.getByRole("checkbox", { name: /^Для отримувачів у ЄС/ }));
-
-        expect(screen.getByText(/Наявні підписи зроблено без вимоги для отримувачів у ЄС/)).toBeInTheDocument();
-    });
-
     it("sends the level of the signature inside an ASiC container", async () => {
         const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
         const page = renderNew();
@@ -446,7 +388,7 @@ describe("DocumentEditorPage", () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
         const page = renderExisting({
             ...rejected,
-            signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK", international: false },
+            signature: { format: "AsicS", packaging: "Enveloped", level: "XL-CSK" },
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
@@ -471,7 +413,7 @@ describe("DocumentEditorPage", () => {
         const updated = mockApi("put", "/api/v1/documents/{id}", 204);
         const page = renderExisting({
             ...rejected,
-            signature: { format: "XAdES", packaging: "Detached", level: "B-LT", international: false },
+            signature: { format: "XAdES", packaging: "Detached", level: "B-LT" },
             file: {
                 fileName: "nakaz.docx",
                 contentType: "application/octet-stream",
@@ -510,7 +452,7 @@ describe("DocumentEditorPage", () => {
     it("warns that another signature inside an ASiC container annuls the signatures, another level does not", async () => {
         const page = renderExisting({
             ...rejected,
-            signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false },
+            signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
         await openSignature(page);
@@ -543,7 +485,7 @@ describe("DocumentEditorPage", () => {
     it("warns that a route of separate signatures loses only those of the people taken off", async () => {
         const page = renderExisting({
             ...rejected,
-            signature: { format: "XAdES", packaging: "Detached", level: "B-LT", international: false },
+            signature: { format: "XAdES", packaging: "Detached", level: "B-LT" },
             signedBy: ["u-1", "u-2"],
         });
         await screen.findByRole("heading", { name: "Редагування документа" });
@@ -681,7 +623,7 @@ describe("DocumentEditorPage", () => {
     it("unfolds the settings of the signature when the chosen type does not suit a new file", async () => {
         const page = renderExisting({
             ...rejected,
-            signature: { format: "XAdES", packaging: "Enveloped", level: "B-LT", international: false },
+            signature: { format: "XAdES", packaging: "Enveloped", level: "B-LT" },
             signedBy: [],
             file: { fileName: "nakaz.xml", contentType: "application/xml", size: 2048, sha256: "aa", isPdf: false, isTextTruncated: false },
         });
@@ -828,7 +770,7 @@ const orders = makeRoute({
     id: "r-1",
     name: "Кадрові накази",
     stages: inTurn(makeRouteMember("u-1", "Коваль Ірина"), makeRouteMember("u-2", "Шевчук Петро"), makeRouteMember("u-3", "Бондар Олег")),
-    signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false },
+    signature: { format: "AsicE", packaging: "Enveloped", level: "B-LT" },
 });
 
 /** The committee of the whole organization; one of its people was blocked. */
@@ -959,7 +901,6 @@ describe("saved routes in the editor", () => {
             signatureFormat: null,
             signaturePackaging: null,
             signatureLevel: null,
-            signatureInternational: false,
             stages: [{ participants: [{ userId: "u-1", role: "Sign" }] }],
         });
         expect(await screen.findByRole("group", { name: "Обраний маршрут" })).toHaveTextContent("Накази");

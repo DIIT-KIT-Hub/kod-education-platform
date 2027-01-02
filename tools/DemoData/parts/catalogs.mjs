@@ -111,7 +111,6 @@ async function writeSharedRoutes(world, organization, keeper) {
             signatureFormat: null,
             signaturePackaging: null,
             signatureLevel: null,
-            signatureInternational: false,
             ...route.signature,
             stages: route.stages(),
             forTypeId: route.forType ? types.get(route.forType).id : null,
@@ -183,7 +182,7 @@ async function writePersonalRoutes(world, organization, count) {
         const browser = (await world.as(author.email)).in(organization);
         const known = new Set((await browser.get('/api/v1/saved-routes')).filter(r => !r.isShared).map(r => r.name));
         for (const { name, stages } of routes.filter(r => !known.has(r.name))) {
-            made += await unlessTaken(world, name, () => browser.post('/api/v1/saved-routes', { name, isShared: false, signatureInternational: false, stages })) ? 1 : 0;
+            made += await unlessTaken(world, name, () => browser.post('/api/v1/saved-routes', { name, isShared: false, stages })) ? 1 : 0;
         }
     });
     world.log(`  ${organization}: ${made} personal routes of ${count} authors`);

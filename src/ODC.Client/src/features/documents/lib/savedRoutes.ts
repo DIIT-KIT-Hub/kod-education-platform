@@ -1,6 +1,6 @@
 import type { SavedRouteDto, SavedRouteParticipantDto, SignatureProfileDto } from "@/shared/api/schema";
 import { matchesWords } from "@/shared/lib/pagedList";
-import { asLevel, defaultRouteFormat, effectivePackaging, routeFormats } from "@/shared/signing/formats";
+import { asLevel, effectivePackaging, routeFormats } from "@/shared/signing/formats";
 import { addresseeMember, sameStages, type RouteMember, type RouteStages } from "./route";
 
 /** The longest name of a saved route (matches SavedRoute.NameMaxLength). */
@@ -69,22 +69,18 @@ export function missingOf(route: SavedRouteDto): SavedRouteParticipantDto[] {
 
 /**
  * The signature a route makes with a file: the saved choice where the file allows it, else the one of its type (a PDF
- * stays a PDF, anything else gets CAdES, for recipients in the EU ASiC-E).
+ * stays a PDF, anything else gets CAdES).
  * @param saved The saved choice, or null.
  * @param pdf Whether the document is a PDF.
  * @returns The signature.
  */
 export function signatureFor(saved: SignatureProfileDto | null, pdf: boolean): SignatureProfileDto {
-    const international = Boolean(saved?.international);
-    if (saved && routeFormats(pdf, null, international).includes(saved.format)) {
+    if (saved && routeFormats(pdf).includes(saved.format)) {
         return saved;
     }
 
-    const format = defaultRouteFormat(pdf, international);
-    const packaging = effectivePackaging(format, "Enveloped");
-    return international
-        ? { format, packaging, level: asLevel(format, saved?.level, true), international }
-        : { format, packaging, level: asLevel(format, null), international: false };
+    const format = pdf ? "PAdES" : "CAdES";
+    return { format, packaging: effectivePackaging(format, "Enveloped"), level: asLevel(format, null) };
 }
 
 /**
@@ -94,12 +90,7 @@ export function signatureFor(saved: SignatureProfileDto | null, pdf: boolean): S
  * @returns True for equal ones.
  */
 export function sameSignature(one: SignatureProfileDto, other: SignatureProfileDto): boolean {
-    return (
-        one.format === other.format &&
-        one.packaging === other.packaging &&
-        one.level === other.level &&
-        Boolean(one.international) === Boolean(other.international)
-    );
+    return one.format === other.format && one.packaging === other.packaging && one.level === other.level;
 }
 
 /**

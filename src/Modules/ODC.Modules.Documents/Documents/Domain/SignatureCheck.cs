@@ -19,12 +19,4 @@ public enum SignatureCheck
     /// verify —, and the card shows it as not verified.
     /// </summary>
     Library = 2,
-
-    /// <summary>
-    /// The server, with the trust in the certificate's issuer and in the time-stamping services taken from the trusted lists
-    /// of the EU: the signature matches the document's bytes and the signer's key (ECDSA or RSA with SHA-2, by .NET), and the
-    /// validation tool EU DSS concluded by those lists that it is a qualified electronic signature. The Ukrainian trust list
-    /// was not asked: it does not know the issuer.
-    /// </summary>
-    European = 3,
 }

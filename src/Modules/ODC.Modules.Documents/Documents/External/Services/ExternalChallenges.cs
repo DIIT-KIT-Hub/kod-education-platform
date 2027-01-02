@@ -5,7 +5,6 @@ using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Signing.Services;
-using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Email;
 using ODC.SharedKernel.Localization;
 using ODC.SharedKernel.Results;
@@ -58,80 +57,6 @@ internal sealed class ExternalChallenges(IDataProtectionProvider dataProtection,
     public static TimeSpan Lifetime { get; } = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// Gets how long a statement may be signed in a program of the person's own: it is downloaded, signed there and brought back.
-    /// </summary>
-    public static TimeSpan EuropeanLifetime { get; } = TimeSpan.FromMinutes(30);
-
-    /// <summary>
-    /// How long a statement may be signed.
-    /// </summary>
-    /// <param name="challenge">The statement.</param>
-    /// <returns>The time from its issue.</returns>
-    public static TimeSpan LifetimeOf(ExternalChallenge challenge)
-    {
-        ArgumentNullException.ThrowIfNull(challenge);
-        return challenge.Format is null ? Lifetime : EuropeanLifetime;
-    }
-
-    /// <summary>
-    /// The lines of the statement a person with a certificate issued in the EU signs: in English, then in Ukrainian, the same
-    /// facts in both. Fixed texts, whatever the language of the page: the statement is evidence both sides must be able to read.
-    /// </summary>
-    /// <param name="challenge">The statement.</param>
-    /// <returns>The lines; an empty one parts the two languages.</returns>
-    public static List<string> EuropeanLinesOf(ExternalChallenge challenge)
-    {
-        ArgumentNullException.ThrowIfNull(challenge);
-        var at = challenge.IssuedAt.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-        var invitation = challenge.InvitationId.ToString("D", CultureInfo.InvariantCulture);
-        return
-        [
-            "Statement of the person invited to sign a document",
-            $"Cabinet: Organizational Documents Cabinet (ODC), {challenge.SiteUrl}",
-            $"Organization that sent the invitation: {challenge.Organization}",
-            $"Invitation: {invitation}",
-            "I confirm that this invitation was sent to me and that the key this statement is signed with is mine.",
-            $"One-time code: {challenge.Nonce}",
-            $"Time (UTC): {at}",
-            "With this signature I only confirm who I am; I sign no document with it.",
-            string.Empty,
-            "Заява особи, яку запросили підписати документ",
-            $"Кабінет: {TaxNumberChallenges.CabinetName}, {challenge.SiteUrl}",
-            $"Організація, яка надіслала запрошення: {challenge.Organization}",
-            $"Запрошення: {invitation}",
-            "Я підтверджую, що це запрошення надіслано мені, а ключ, яким підписано цю заяву, належить мені.",
-            $"Одноразовий код: {challenge.Nonce}",
-            $"Час (UTC): {at}",
-            "Цим підписом я підтверджую лише свою особу і не підписую жодного документа.",
-        ];
-    }
-
-    /// <summary>
-    /// The statement as a text file: what is signed into an ASiC-E container.
-    /// </summary>
-    /// <param name="challenge">The statement.</param>
-    /// <returns>UTF-8 with <c>\n</c> between the lines; the same bytes for the same statement.</returns>
-    public static byte[] EuropeanDataOf(ExternalChallenge challenge) => Encoding.UTF8.GetBytes(string.Join('\n', EuropeanLinesOf(challenge)));
-
-    /// <summary>
-    /// The statement as a sheet: what the report service makes the PDF of that is signed in PAdES.
-    /// </summary>
-    /// <param name="challenge">The statement.</param>
-    /// <returns>The sheet.</returns>
-    public static ReportPaper EuropeanPaperOf(ExternalChallenge challenge)
-    {
-        var lines = EuropeanLinesOf(challenge);
-        var second = lines.IndexOf(string.Empty) + 1;
-        List<ReportBlock> blocks =
-        [
-            .. lines.Take(second - 1).Skip(1).Select(static line => new ReportText(line)),
-            new ReportHeading(lines[second]),
-            .. lines.Skip(second + 1).Select(static line => new ReportText(line)),
-        ];
-        return new ReportPaper(lines[0], null, blocks);
-    }
-
-    /// <summary>
     /// The refusal of a token that proves nothing.
     /// </summary>
     /// <returns>The error.</returns>
@@ -170,33 +95,15 @@ internal sealed class ExternalChallenges(IDataProtectionProvider dataProtection,
     /// <returns>The token and what the statement is made of.</returns>
     public (string Token, ExternalChallenge Challenge) Issue(Guid invitationId, string organization)
     {
-        var challenge = Begin(invitationId, organization);
-        return (Seal(challenge), challenge);
-    }
-
-    /// <summary>
-    /// Begins a statement that is not sealed yet: one signed as a file gets the file's format, length and digest first.
-    /// </summary>
-    /// <param name="invitationId">The invitation.</param>
-    /// <param name="organization">The organization that invites.</param>
-    /// <returns>The statement.</returns>
-    public ExternalChallenge Begin(Guid invitationId, string organization)
-    {
         ArgumentNullException.ThrowIfNull(organization);
 
         // Whole seconds, as the statement writes them; a name in one line, so that it adds no line of its own.
         var issuedAt = DateTimeOffset.FromUnixTimeSeconds(time.GetUtcNow().ToUnixTimeSeconds());
         var name = string.Concat(organization.Select(static c => char.IsControl(c) ? ' ' : c));
         var nonce = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(NonceLength));
-        return new ExternalChallenge(invitationId, name, email.Value.SiteUrl.TrimEnd('/'), nonce, issuedAt);
+        var challenge = new ExternalChallenge(invitationId, name, email.Value.SiteUrl.TrimEnd('/'), nonce, issuedAt);
+        return (_protector.Protect(JsonSerializer.Serialize(challenge)), challenge);
     }
-
-    /// <summary>
-    /// Seals a statement: the token the page sends back with the signature.
-    /// </summary>
-    /// <param name="challenge">The statement.</param>
-    /// <returns>The token.</returns>
-    public string Seal(ExternalChallenge challenge) => _protector.Protect(JsonSerializer.Serialize(challenge));
 
     /// <summary>
     /// Reads a token.
@@ -214,7 +121,7 @@ internal sealed class ExternalChallenges(IDataProtectionProvider dataProtection,
         {
             var challenge = JsonSerializer.Deserialize<ExternalChallenge>(_protector.Unprotect(token));
             var now = time.GetUtcNow();
-            return challenge is not null && challenge.IssuedAt <= now + ClockSkew && now < challenge.IssuedAt + LifetimeOf(challenge) ? challenge : null;
+            return challenge is not null && challenge.IssuedAt <= now + ClockSkew && now < challenge.IssuedAt + Lifetime ? challenge : null;
         }
         catch (Exception exception) when (exception is CryptographicException or JsonException)
         {

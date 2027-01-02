@@ -39,11 +39,6 @@ internal sealed class ResendInvitationHandler(OrganizationDbContext db, Authored
                 ErrorType.TooManyRequests) { RetryAfter = TimeSpan.FromHours(1) };
         }
 
-        if (invitations.CheckEuropean(document.FindInvited(invitation.InvitedSignerId)?.IsEuropean == true, document.SignatureInternational) is { } closed)
-        {
-            return closed;
-        }
-
         if (await invitations.CheckSendingAsync(1, cancellationToken) is { } refused)
         {
             return refused;

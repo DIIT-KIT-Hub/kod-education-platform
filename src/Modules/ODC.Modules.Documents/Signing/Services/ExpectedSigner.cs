@@ -8,9 +8,4 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <param name="Edrpou">The code of the organization (ЄДРПОУ) the certificate must carry, or <see langword="null"/>.</param>
 /// <param name="Issuer">The issuer of the certificate the person proved who they are with, or <see langword="null"/> before it.</param>
 /// <param name="SerialNumber">The serial number of that certificate.</param>
-/// <param name="EuropeanIdentifier">
-/// The identifier a certificate issued in the EU must carry (<see cref="Documents.Domain.EuropeanIdentifier"/>), or <see langword="null"/>.
-/// Neither number is named then, and the certificate need not be the very one of the proof: a provider of remote signatures
-/// issues a new one for every signature, to the same person.
-/// </param>
-internal sealed record ExpectedSigner(string? TaxNumber, string? Edrpou, string? Issuer = null, string? SerialNumber = null, string? EuropeanIdentifier = null);
+internal sealed record ExpectedSigner(string? TaxNumber, string? Edrpou, string? Issuer = null, string? SerialNumber = null);

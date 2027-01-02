@@ -61,7 +61,7 @@ internal sealed class CreateSavedRouteHandler(OrganizationDbContext db, ICurrent
 
                 route.WriteFor(request.ForTypeId);
                 route.SetStages(conditional.Value);
-                route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level, request.Signature.International == true);
+                route.SetSignature(request.Signature.Format, request.Signature.Packaging, request.Signature.Level);
                 if (await routes.CheckAsync(route, joins: true, ct) is { } refused)
                 {
                     return refused;

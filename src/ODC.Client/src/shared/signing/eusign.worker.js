@@ -507,17 +507,15 @@ function algorithmFor(choice) {
 
 /**
  * Picks the signing certificate of the key and the matching signing algorithm.
- * @param {boolean} [international] Whether only an RSA or ECDSA certificate will do (a document for recipients in the EU).
  * @returns {{info: any, algorithm: number}} The certificate info and algorithm.
  */
-function resolveSigningCertificate(international = false) {
+function resolveSigningCertificate() {
     /** @type {[number, number | null][]} */
-    const known = [
+    const candidates = [
         [scope.EU_CERT_KEY_TYPE_DSTU4145, null],
         [scope.EU_CERT_KEY_TYPE_RSA, scope.EU_CTX_SIGN_RSA_WITH_SHA],
         [scope.EU_CERT_KEY_TYPE_ECDSA, scope.EU_CTX_SIGN_ECDSA_WITH_SHA],
     ];
-    const candidates = international ? known.filter(([, algorithm]) => algorithm !== null) : known;
 
     for (const [keyType, algorithm] of candidates) {
         try {
@@ -972,10 +970,10 @@ const handlers = {
 
     /**
      * Signs data with the loaded key.
-     * @param {{format: string, packaging: string, level: string, algorithm?: string, files: WorkerFile[], previous?: {data: ArrayBuffer, signatures: number} | null, international?: boolean}} params
+     * @param {{format: string, packaging: string, level: string, algorithm?: string, files: WorkerFile[], previous?: {data: ArrayBuffer, signatures: number} | null}} params
      * The parameters (level: for ASiC also the signature inside, CAdES or XAdES; algorithm: of a DSTU 4145 key,
      * `DSTU7564` or `GOST34311`; previous: the signed version to add the signature to and the number of signatures
-     * it must hold; international: sign with an RSA or ECDSA certificate or not at all).
+     * it must hold).
      * @returns {Promise<{signature: Uint8Array, signedAt: string}>} The signature.
      */
     async sign(params) {
@@ -1002,7 +1000,7 @@ const handlers = {
             }
         }
         const detached = params.packaging === "Detached";
-        const algorithm = params.international ? resolveSigningCertificate(true).algorithm : algorithmFor(params.algorithm);
+        const algorithm = algorithmFor(params.algorithm);
         const cades = levelOf(cadesLevels(), params.level);
         const xades = levelOf(xadesLevels(), params.level);
         const pades = levelOf(padesLevels(), params.level);

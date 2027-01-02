@@ -90,9 +90,9 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | --- | --- |
   | `Documents/` `Register`, `History`, `Views`, `Comments`, `Deadlines`, `Links`, `Verification` | what stands around a document |
   | `Documents/Packages` | a document with annexes moves as one: through `DocumentPackage` |
-  | `Documents/External` | a person without an account signs by an invitation; only `ExternalSurface` is open to them; one with a certificate issued in the EU signs in a program of their own (`IEuropeanSignatureVerifier`) |
+  | `Documents/External` | a person without an account signs by an invitation; only `ExternalSurface` is open to them |
   | `Documents/Seals` | the organization's seal, a step of its own role |
-  | `Documents/Import` | files signed elsewhere, with verdicts of their own, and what a report by the EU trusted lists concluded |
+  | `Documents/Import` | files signed elsewhere, with verdicts of their own |
   | `Documents/Contracts`, `Counterparties` | a contract's terms and reminders; records of the other side |
   | `Documents/Reassignment`, `Substitution`, `SignerGroups` | who acts instead of whom: `RouteActing` |
   | `Documents/Search` | the texts of files, by their SHA-256, within `DocumentVisibility` |

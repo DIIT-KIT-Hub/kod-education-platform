@@ -3622,7 +3622,9 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/samlmetadata+xml": string;
+                    };
                 };
             };
         };
@@ -3650,16 +3652,10 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody: {
+            requestBody?: {
                 content: {
-                    "multipart/form-data": {
-                        SAMLResponse?: string;
-                    } & {
-                        RelayState?: string;
-                    };
                     "application/x-www-form-urlencoded": {
                         SAMLResponse?: string;
-                    } & {
                         RelayState?: string;
                     };
                 };
@@ -10466,76 +10462,6 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/documents/{id}/import/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documents/{id}/import/european-reports/etsi": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/documents/{id}/import/european-reports/pdf": {
         parameters: {
             query?: never;
             header?: never;
@@ -20611,11 +20537,6 @@ export interface components {
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: B-LT). */
             signatureLevel?: null | string;
-            /**
-             * @description Gets or sets a value indicating whether the document goes to recipients in the EU (none: no): PAdES or ASiC-E at B-LT or
-             *     B-LTA, signed with ECDSA or RSA keys only.
-             */
-            signatureInternational?: null | boolean;
             /** @description Gets or sets the stages of the route in order. */
             stages?: components["schemas"]["RouteStageInputDto"][];
             /** @description Gets or sets a value indicating whether to send the document for signing immediately. */
@@ -21615,7 +21536,6 @@ export interface components {
             canRecheck: boolean;
             /** @description The signatures in the order of the file. */
             signatures: components["schemas"]["ImportedSignatureDto"][];
-            europeanReports: null | components["schemas"]["EuropeanReportsDto"];
         };
         /** @description A link of a document as its card shows it. */
         DocumentLinkDto: {
@@ -22410,11 +22330,6 @@ export interface components {
             /** @description The registration number of the document this one is an annex of, if it is one. */
             mainDocumentNumber: null | string;
             /**
-             * @description Whether the route is for recipients in the EU.
-             * @default false
-             */
-            international: boolean;
-            /**
              * @description What the last check found in the signatures of a document signed outside the cabinet; `null` for a
              *                 document made here.
              */
@@ -22504,57 +22419,6 @@ export interface components {
             /** @description The code as it was typed or pasted. */
             code: string;
         };
-        /**
-         * @description The check of an imported signature by the trusted lists of the EU: what the report of a tool outside the cabinet concluded, in
-         *     its own terms. It is not a verdict of the cabinet.
-         */
-        EuropeanCheckDto: {
-            /** @description Whether the check was made. */
-            state: components["schemas"]["EuropeanCheckState"];
-            /** @description The main indication of ETSI EN 319 102-1, as the report names it. */
-            indication: null | string;
-            /** @description Its sub-indication. */
-            subIndication: null | string;
-            /** @description What the report calls the qualification. */
-            qualification: null | string;
-            /** @description The format with the level. */
-            level: null | string;
-            /**
-             * Format: date-time
-             * @description The signing time the report gives.
-             */
-            signedAt: null | string;
-            timeSource: null | components["schemas"]["ImportTimeSource"];
-        };
-        /**
-         * @description What became of the check of an imported signature by the trusted lists of the EU, which a tool outside the cabinet makes.
-         *     Only a signature whose issuer the Ukrainian list does not name is checked so; the others have none of these.
-         * @enum {unknown}
-         */
-        EuropeanCheckState: "NotMade" | "Made";
-        /** @description The two reports of a check by the trusted lists of the EU. */
-        EuropeanReportsDto: {
-            /**
-             * Format: date-time
-             * @description When the file was checked.
-             */
-            madeAt: string;
-            /**
-             * Format: date-time
-             * @description When the trusted lists used were fetched.
-             */
-            listsAt: string;
-            /**
-             * Format: int64
-             * @description The size of the validation report by ETSI TS 119 102-2 (XML), in bytes.
-             */
-            etsiSize: number;
-            /**
-             * Format: int64
-             * @description The size of the PDF report, in bytes.
-             */
-            pdfSize: number;
-        };
         /** @enum {unknown} */
         EvidenceDigest: "Sha256" | "Sha384" | "Sha512";
         /** @enum {unknown} */
@@ -22591,11 +22455,6 @@ export interface components {
              * @description Until when it may be signed.
              */
             expiresAt: string;
-            format: null | components["schemas"]["SignatureFormat"];
-            /** @description The name the statement is saved under, for such a person. */
-            fileName: null | string;
-            /** @description The content type of that file. */
-            contentType: null | string;
         };
         /**
          * @description The document as the invited person sees it: what they need to decide, and nothing of the other participants but how many
@@ -22652,8 +22511,6 @@ export interface components {
              * @description Until when the signed document may be downloaded here.
              */
             availableUntil: null | string;
-            /** @description Whether the person signs in a program of their own with a key issued in the EU. */
-            european: boolean;
         };
         /** @description The invitation of a person without an account, as the card shows it. */
         ExternalInvitationDto: {
@@ -22696,10 +22553,6 @@ export interface components {
             /** @description The organization's code their key must carry, for the author. */
             edrpou: null | string;
             invitation: null | components["schemas"]["ExternalInvitationDto"];
-            /** @description Whether they sign in a program of their own, with a certificate issued in the EU. */
-            isEuropean: boolean;
-            /** @description The identifier their certificate must carry, for the author. */
-            europeanIdentifier: null | string;
         };
         /** @description Where the visit of this browser stands. */
         ExternalSessionDto: {
@@ -22725,11 +22578,6 @@ export interface components {
             needsTaxNumber: boolean;
             /** @description Whether it must carry the code of an organization the author named. */
             needsEdrpou: boolean;
-            /**
-             * @description Whether the person signs in a program of their own with a key issued in the EU: the statement and the document are
-             *     downloaded, signed there and brought back, and the certificate must carry the identifier the author named.
-             */
-            european: boolean;
         };
         /** @description Body of `PUT /api/v1/documents/{id}/case-file`. */
         FileDocumentRequestDto: {
@@ -22870,7 +22718,6 @@ export interface components {
             verdict: components["schemas"]["ImportVerdict"];
             /** @description Why it is not simply valid. */
             reason: components["schemas"]["ImportReason"];
-            european?: null | components["schemas"]["EuropeanCheckDto"];
         };
         /** @description One document of an import as the form sends it: `Items[0].File`, `Items[0].Title`. */
         ImportItemInputDto: {
@@ -22931,7 +22778,7 @@ export interface components {
             problems: components["schemas"]["ImportProblem"][];
             /**
              * @description What else the import did or left to the person who ordered it, a sentence each in their language: whom it
-             *                 wrote to, for one. They name nobody.
+             *     wrote to, for one. They name nobody.
              */
             notes?: null | string[];
         };
@@ -23099,8 +22946,6 @@ export interface components {
             taxNumber: null | string;
             /** @description The organization's code their certificate must carry, if one is named. */
             edrpou: null | string;
-            /** @description The identifier a certificate issued in the EU must carry, when the person signs with such a key in a program of their own. */
-            europeanIdentifier: null | string;
         };
         /**
          * @description Which way the data of a job goes.
@@ -23224,7 +23069,7 @@ export interface components {
          * @description Storage type of the private key used for signing.
          * @enum {unknown}
          */
-        KeyMediaType: "File" | "Cloud" | "External";
+        KeyMediaType: "File" | "Cloud";
         /** @description A change of the interface language. */
         LanguageRequestDto: {
             /** @description The language code (`uk`, `en`). */
@@ -26737,11 +26582,6 @@ export interface components {
             invitedTaxNumber?: null | string;
             /** @description Gets or sets the code of the organization (ЄДРПОУ) their certificate must carry. */
             invitedEdrpou?: null | string;
-            /**
-             * @description Gets or sets the identifier (`serialNumber` of the subject) their certificate issued in the EU must carry: such a
-             *     person signs in a program of their own, and neither number above is named.
-             */
-            invitedEuropeanIdentifier?: null | string;
         };
         /** @enum {unknown} */
         RouteSourceKind: "Person" | "Position" | "Group";
@@ -26835,15 +26675,9 @@ export interface components {
             ssoUrl: string;
             /** @description The certificates whose keys may sign the provider's answers, as base64 or PEM. */
             certificates: string[];
-            /**
-             * @description The attribute with the identifier of a person that never changes (left out: the persistent
-             *                 `NameID`).
-             */
+            /** @description The attribute with the identifier of a person that never changes (left out: the persistent `NameID`). */
             subjectAttribute: null | string;
-            /**
-             * @description The attribute with the e-mail address (left out: the `NameID` of the format
-             *                 `emailAddress`).
-             */
+            /** @description The attribute with the e-mail address (left out: the `NameID` of the format `emailAddress`). */
             emailAttribute: null | string;
         };
         /** @description A saved route. */
@@ -26918,8 +26752,6 @@ export interface components {
             signatureLevel: null | string;
             /** @description The stages in order. */
             stages: components["schemas"]["RouteStageInputDto"][];
-            /** @description Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA). */
-            signatureInternational: null | boolean;
             /**
              * Format: uuid
              * @description The type of documents a base route is written for (none: any): the conditions of its stages may ask of its own fields
@@ -27240,7 +27072,7 @@ export interface components {
          *     default) never reads as verified.
          * @enum {unknown}
          */
-        SignatureCheck: "Server" | "Library" | "European";
+        SignatureCheck: "Server" | "Library";
         /** @description What the cabinet keeps of a signature and of its check. */
         SignatureEvidenceDto: {
             /**
@@ -27312,11 +27144,6 @@ export interface components {
             packaging: components["schemas"]["SignaturePackaging"];
             /** @description The signature level (B-B, B-T, B-LT or B-LTA). */
             level: string;
-            /**
-             * @description Whether the route is for recipients in the EU: only an ECDSA or RSA key signs.
-             * @default false
-             */
-            international: boolean;
         };
         /** @description Multipart form of `POST /api/v1/documents/{id}/signatures`: a signature created in the browser by the IIT library. */
         SignatureUploadFormDto: {
@@ -27502,8 +27329,6 @@ export interface components {
             externalSigning: boolean;
             /** @description Whether anybody may sign a file of their own here without an account. */
             publicSigning: boolean;
-            /** @description Whether a person with a key issued in the EU may be invited to sign. */
-            europeanSigners: boolean;
         };
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {
@@ -27551,15 +27376,9 @@ export interface components {
             id: string;
             /** @description The name on the button of the sign-in page. */
             name: string;
-            /**
-             * @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a
-             *                 SAML provider its entity ID.
-             */
+            /** @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a SAML provider its entity ID. */
             issuer: string;
-            /**
-             * @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML
-             *                 provider.
-             */
+            /** @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML provider. */
             clientId: string;
             /** @description The e-mail domains, in the alphabetical order. */
             domains: string[];
@@ -27593,10 +27412,7 @@ export interface components {
              *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /**
-             * @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider
-             *                 nothing.
-             */
+            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
             clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
@@ -27626,7 +27442,6 @@ export interface components {
             items: components["schemas"]["SignInProviderDto"][];
             /** @description The directories the operator lets the server connect to; without any, directories are off. */
             directoryHosts: string[];
-            /** @description What every provider of SAML 2.0 is told of the cabinet. */
             saml: components["schemas"]["SamlServiceDto"];
         };
         /**
@@ -28498,11 +28313,6 @@ export interface components {
             signaturePackaging?: null | components["schemas"]["SignaturePackaging"];
             /** @description Gets or sets the signature level (none: kept). */
             signatureLevel?: null | string;
-            /**
-             * @description Gets or sets a value indicating whether the document goes to recipients in the EU (none: kept): PAdES or ASiC-E at B-LT or
-             *     B-LTA, signed with ECDSA or RSA keys only.
-             */
-            signatureInternational?: null | boolean;
             /** @description Gets or sets the stages of the route in order. */
             stages?: components["schemas"]["RouteStageInputDto"][];
             /** @description Gets or sets a value indicating whether to send the document for signing after saving. */
@@ -28648,8 +28458,6 @@ export interface components {
             signatureLevel: null | string;
             /** @description The stages in order. */
             stages: components["schemas"]["RouteStageInputDto"][];
-            /** @description Whether the documents go to recipients in the EU (then the format is named: PAdES or ASiC-E, at B-LT or B-LTA). */
-            signatureInternational: null | boolean;
             /**
              * Format: uuid
              * @description The type of documents a base route is written for (none: any): the conditions of its stages may ask of its own fields
@@ -28677,10 +28485,7 @@ export interface components {
              *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /**
-             * @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider
-             *                 nothing.
-             */
+            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
             clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
@@ -29601,9 +29406,6 @@ export type DocumentViewsDto = components['schemas']['DocumentViewsDto'];
 export type DuplicateRegistrationDto = components['schemas']['DuplicateRegistrationDto'];
 export type EmailConfirmationDto = components['schemas']['EmailConfirmationDto'];
 export type EnterInvitationCodeRequestDto = components['schemas']['EnterInvitationCodeRequestDto'];
-export type EuropeanCheckDto = components['schemas']['EuropeanCheckDto'];
-export type EuropeanCheckState = components['schemas']['EuropeanCheckState'];
-export type EuropeanReportsDto = components['schemas']['EuropeanReportsDto'];
 export type EvidenceDigest = components['schemas']['EvidenceDigest'];
 export type EvidenceFailure = components['schemas']['EvidenceFailure'];
 export type EvidenceProblem = components['schemas']['EvidenceProblem'];

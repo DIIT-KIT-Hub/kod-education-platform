@@ -30,6 +30,6 @@ internal sealed class UpdateSavedRouteEndpoint : IEndpoint
         IRequestHandler<UpdateSavedRouteCommand, Result> handler,
         CancellationToken cancellationToken)
         => (await handler.HandleAsync(
-            new UpdateSavedRouteCommand(id, body.Name, body.IsShared!.Value, new SignatureChoiceDto(body.SignatureFormat, body.SignaturePackaging, body.SignatureLevel, body.SignatureInternational!.Value), RouteStageInputDto.Read(body.Stages), body.ForTypeId, body.Revision),
+            new UpdateSavedRouteCommand(id, body.Name, body.IsShared!.Value, new SignatureChoiceDto(body.SignatureFormat, body.SignaturePackaging, body.SignatureLevel), RouteStageInputDto.Read(body.Stages), body.ForTypeId, body.Revision),
             cancellationToken)).ToNoContent();
 }

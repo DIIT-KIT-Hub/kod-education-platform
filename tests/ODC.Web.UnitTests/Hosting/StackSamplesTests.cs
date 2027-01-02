@@ -4,7 +4,7 @@ namespace ODC.Web.UnitTests.Hosting;
 
 /// <summary>
 /// The compose files of <c>deploy/stack</c>, the cabinet split into an authentication server, a web process, a worker, the
-/// processing service, the notification gateway and the European validation service: what each container may reach, hold and write. They are read as text by their indentation, two spaces a level; nothing is built
+/// processing service and the notification gateway: what each container may reach, hold and write. They are read as text by their indentation, two spaces a level; nothing is built
 /// or run here.
 /// </summary>
 public sealed partial class StackSamplesTests
@@ -20,11 +20,6 @@ public sealed partial class StackSamplesTests
     private const string Gateway = "compose.gateway.yaml";
 
     /// <summary>
-    /// The file that tells the cabinet of the European validation service.
-    /// </summary>
-    private const string Validation = "compose.validation.yaml";
-
-    /// <summary>
     /// The servers for tests alone.
     /// </summary>
     private const string Companions = "compose.companions.yaml";
@@ -32,12 +27,12 @@ public sealed partial class StackSamplesTests
     /// <summary>
     /// The files a deployment for people may take.
     /// </summary>
-    private static readonly string[] Production = [Main, Gateway, Validation, "compose.scan.yaml", "compose.logs.yaml", "compose.small.yaml"];
+    private static readonly string[] Production = [Main, Gateway, "compose.scan.yaml", "compose.logs.yaml", "compose.small.yaml"];
 
     /// <summary>
     /// The images built from this repository, which no registry has: every other image is pinned.
     /// </summary>
-    private static readonly string[] BuiltHere = ["${ODC_IMAGE:-odc:stack}", "${ODC_PROCESSING_IMAGE:-odc-processing:stack}", "${ODC_GATEWAY_IMAGE:-odc-gateway:stack}", "${ODC_VALIDATION_IMAGE:-odc-validation:stack}"];
+    private static readonly string[] BuiltHere = ["${ODC_IMAGE:-odc:stack}", "${ODC_PROCESSING_IMAGE:-odc-processing:stack}", "${ODC_GATEWAY_IMAGE:-odc-gateway:stack}"];
 
     /// <summary>
     /// The ports that may be published: the site, and two for this machine alone.
@@ -63,11 +58,10 @@ public sealed partial class StackSamplesTests
         ["db"] = [],
         ["migrate"] = [],
         ["auth"] = ["edge", "bus", "live", "auth-link", "egress-auth"],
-        ["web"] = ["edge", "bus", "live", "proc", "valid", "scan", "auth-link", "egress-web"],
+        ["web"] = ["edge", "bus", "live", "proc", "scan", "auth-link", "egress-web"],
         ["worker"] = ["bus", "live", "proc", "gate", "egress-worker"],
         ["processing"] = ["proc"],
         ["gateway"] = ["gate", "egress-gateway"],
-        ["validation"] = ["valid", "egress-validation"],
         ["rabbitmq"] = ["bus"],
         ["valkey"] = ["live"],
         ["clamd"] = ["scan"],
@@ -263,27 +257,6 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
-    public void The_validation_service_is_told_to_the_cabinet_only_with_its_profile()
-    {
-        var service = Services(Main)["validation"];
-        var web = Services(Validation)["web"];
-
-        Assert.Contains("    profiles: [validation]", service);
-        Assert.DoesNotContain("Validation__Url", Read(Main), StringComparison.Ordinal);
-        Assert.Contains("      Validation__Url: https://validation:8443", web);
-        Assert.Contains("      Validation__CertificateAuthorityPath: /etc/odc/ca.crt", web);
-        Assert.Contains("      validation: { condition: service_started }", web);
-
-        // One client, one network with it, no secret but its key and nothing of the cabinet: it opens strangers' files and has a way out.
-        Assert.Equal(["      Tls__AllowedClients__0: odc-web"], service.Where(static line => line.Contains("AllowedClients", StringComparison.Ordinal)));
-        Assert.Equal(["validation", "web"], Networks.Where(static s => s.Value.Contains("valid", StringComparer.Ordinal)).Select(static s => s.Key).Order(StringComparer.Ordinal));
-        Assert.Equal(["validation_key"], service.Where(static line => KeyOrToken().IsMatch(line)).Select(static line => line.Trim()["- source: ".Length..]));
-        Assert.DoesNotContain("odc-data", Settings(service), StringComparison.Ordinal);
-        Assert.DoesNotContain("db-socket", Settings(service), StringComparison.Ordinal);
-        Assert.Contains("leaf validation \"$cabinet\" validation serverAuth DNS:validation\n", Read("stack-setup.sh"), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Every_state_has_the_file_of_the_token_and_an_earlier_one_moves()
     {
         var setup = Read("stack-setup.sh");
@@ -350,10 +323,10 @@ public sealed partial class StackSamplesTests
         // only publishes a port, a companion's — is found by the project's label and lets nothing leave its bridge
         // (security test of 2026-12-28, W4A-06: "edge" and "egress-forward" had no rule, and without address translation a
         // packet of theirs still left the machine).
-        string[] withPorts = ["egress-auth", "egress-web", "egress-worker", "egress-gateway", "egress-validation", "egress-av"];
+        string[] withPorts = ["egress-auth", "egress-web", "egress-worker", "egress-gateway", "egress-av"];
         Assert.All(withPorts, way => Assert.Contains($"allow {way} \"$", script, StringComparison.Ordinal));
         Assert.All(ways.Except(withPorts), way => Assert.DoesNotContain($"allow {way} ", script, StringComparison.Ordinal));
-        Assert.Contains("\"${project}_egress-auth\" | \"${project}_egress-web\" | \"${project}_egress-worker\" | \"${project}_egress-gateway\" | \"${project}_egress-validation\" | \"${project}_egress-av\") return 0 ;;", script, StringComparison.Ordinal);
+        Assert.Contains("\"${project}_egress-auth\" | \"${project}_egress-web\" | \"${project}_egress-worker\" | \"${project}_egress-gateway\" | \"${project}_egress-av\") return 0 ;;", script, StringComparison.Ordinal);
         Assert.Contains("        if has_ports \"$network\" || is_internal \"$network\"; then\n            continue\n", script.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Contains("iptables -w -A \"$into\" -i \"$bridge\" ! -o \"$bridge\" -j REJECT --reject-with icmp-admin-prohibited", script, StringComparison.Ordinal);
         Assert.Contains("docker network inspect --format '{{.Internal}}' \"$1\"", script, StringComparison.Ordinal);
@@ -370,7 +343,7 @@ public sealed partial class StackSamplesTests
         // Review round 14 (R8-E05): the unit of systemd read .env and the script did not, so an "apply" by hand took the
         // exceptions of the operator away and the check said that all was well.
         var script = Read("stack-egress.sh");
-        string[] names = ["COMPOSE_PROJECT_NAME", "ODC_EGRESS_AUTH_PORTS", "ODC_EGRESS_WEB_PORTS", "ODC_EGRESS_WORKER_PORTS", "ODC_EGRESS_GATEWAY_PORTS", "ODC_EGRESS_VALIDATION_PORTS", "ODC_EGRESS_AV_PORTS", "ODC_EGRESS_PRIVATE"];
+        string[] names = ["COMPOSE_PROJECT_NAME", "ODC_EGRESS_AUTH_PORTS", "ODC_EGRESS_WEB_PORTS", "ODC_EGRESS_WORKER_PORTS", "ODC_EGRESS_GATEWAY_PORTS", "ODC_EGRESS_AV_PORTS", "ODC_EGRESS_PRIVATE"];
 
         Assert.Contains("\"$here/.env\"", script, StringComparison.Ordinal);
         Assert.All(names, name => Assert.Contains($"=\"$(setting {name})\"\n", script, StringComparison.Ordinal));
@@ -380,7 +353,7 @@ public sealed partial class StackSamplesTests
         // The check compares what is in force with the same settings.
         var check = script[script.IndexOf("check() {", StringComparison.Ordinal)..script.IndexOf("allow() {", StringComparison.Ordinal)];
         Assert.All(
-            ["egress-auth \"$auth_ports\"", "egress-web \"$web_ports\"", "egress-worker \"$worker_ports\"", "egress-gateway \"$gateway_ports\"", "egress-validation \"$validation_ports\"", "egress-av \"$av_ports\""],
+            ["egress-auth \"$auth_ports\"", "egress-web \"$web_ports\"", "egress-worker \"$worker_ports\"", "egress-gateway \"$gateway_ports\"", "egress-av \"$av_ports\""],
             way => Assert.Contains($"! as_set {way}", check, StringComparison.Ordinal));
     }
 
@@ -505,7 +478,6 @@ public sealed partial class StackSamplesTests
     [InlineData(Main)]
     [InlineData("compose.logs.yaml")]
     [InlineData(Gateway)]
-    [InlineData(Validation)]
     [InlineData("compose.scan.yaml")]
     [InlineData("compose.small.yaml")]
     [InlineData("compose.companions.yaml")]
@@ -690,7 +662,6 @@ public sealed partial class StackSamplesTests
     [Theory]
     [InlineData(Main)]
     [InlineData(Gateway)]
-    [InlineData(Validation)]
     [InlineData("compose.scan.yaml")]
     [InlineData("compose.logs.yaml")]
     [InlineData("compose.small.yaml")]

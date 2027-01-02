@@ -92,58 +92,6 @@ describe("InviteSigner", () => {
         expect(sent).toEqual([]);
     });
 
-    it("says nothing of keys issued in the EU while the operator did not turn them on", async () => {
-        const { user } = renderField();
-        await user.click(await screen.findByRole("button", { name: "Запросити зовнішнього підписанта" }));
-        const dialog = within(await screen.findByRole("dialog"));
-
-        expect(dialog.getByRole("textbox", { name: /РНОКПП/ })).toBeInTheDocument();
-        expect(dialog.queryByRole("radio")).not.toBeInTheDocument();
-    });
-
-    it("invites a person with a key issued in the EU by the identifier of their certificate", async () => {
-        mockApi("get", "/api/v1/external-signing/info", {
-            siteUrl: "https://odc.example",
-            senderDomain: "odc.example",
-            externalSigning: true,
-            publicSigning: false,
-            europeanSigners: true,
-        });
-        const { user } = renderField();
-        await user.click(await screen.findByRole("button", { name: "Запросити зовнішнього підписанта" }));
-        const dialog = within(await screen.findByRole("dialog"));
-        await user.type(dialog.getByRole("textbox", { name: /Прізвище, ім'я/ }), "Мельник Анна");
-        await user.type(dialog.getByRole("textbox", { name: /Електронна пошта/ }), "anna@example.com");
-        // What was typed for the other kind of key is not sent, wrong as it is.
-        await user.type(dialog.getByRole("textbox", { name: /РНОКПП/ }), "123");
-        await user.click(await dialog.findByRole("radio", { name: /Ключ видано в ЄС/ }));
-        expect(dialog.queryByRole("textbox", { name: /РНОКПП/ })).not.toBeInTheDocument();
-
-        await user.click(dialog.getByRole("button", { name: "Додати до маршруту" }));
-        expect(await dialog.findByText("Вкажіть ідентифікатор: за ним кабінет упізнає ключ цієї людини.")).toBeInTheDocument();
-
-        const identifier = dialog.getByRole("textbox", { name: /Ідентифікатор із сертифіката/ });
-        await user.type(identifier, "PNOEE_38001085718");
-        expect(await dialog.findByText(/^Ідентифікатор має від 2 до 64 символів/)).toBeInTheDocument();
-        await user.clear(identifier);
-        await user.type(identifier, " PNOEE-38001085718 ");
-        await user.click(dialog.getByRole("button", { name: "Додати до маршруту" }));
-
-        expect(await screen.findByText("Ключ, виданий у ЄС: PNOEE-38001085718")).toBeInTheDocument();
-        expect(sent).toEqual([
-            {
-                participants: [
-                    {
-                        invitedName: "Мельник Анна",
-                        invitedEmail: "anna@example.com",
-                        invitedEuropeanIdentifier: "PNOEE-38001085718",
-                        role: "Sign",
-                    },
-                ],
-            },
-        ]);
-    });
-
     it("says that the operator switched the invitations off", async () => {
         mockApi("get", "/api/v1/external-signing/info", { siteUrl: "https://odc.example", senderDomain: null, externalSigning: false });
         const { user } = renderField();
@@ -159,13 +107,7 @@ describe("InviteSigner", () => {
 
         renderField([
             Array.from({ length: maxInvited }, (_, index) =>
-                invitedMember({
-                    name: `Особа ${index}`,
-                    email: `p${index}@example.com`,
-                    taxNumber: null,
-                    edrpou: "12345678",
-                    europeanIdentifier: null,
-                }),
+                invitedMember({ name: `Особа ${index}`, email: `p${index}@example.com`, taxNumber: null, edrpou: "12345678" }),
             ),
         ]);
         expect(screen.queryByRole("button", { name: "Запросити зовнішнього підписанта" })).not.toBeInTheDocument();

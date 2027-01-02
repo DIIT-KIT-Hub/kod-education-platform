@@ -8,7 +8,7 @@
 #   docker compose up --detach --wait
 #
 # Profiles: none — proxy, auth, web, worker, migrate, processing, db, rabbitmq, valkey; "gateway" with compose.gateway.yaml —
-# gateway, which alone speaks to Telegram; "validation" with compose.validation.yaml — validation, EU DSS for imported documents; "scan" with compose.scan.yaml — clamd, freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
+# gateway, which alone speaks to Telegram; "scan" with compose.scan.yaml — clamd, freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
 # operator's commands: docker compose run --rm migrate COMMAND.
 #
 # Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. The stack ran on
@@ -342,7 +342,6 @@ services:
       bus:
       live:
       proc:
-      valid:
       scan:
       auth-link:
       # The way out: trust service providers and the publisher of the trust list. "edge" has none, so the
@@ -514,55 +513,6 @@ services:
     mem_limit: 256m
     cpus: 1
     pids_limit: 128
-    ulimits: { core: 0 }
-    restart: unless-stopped
-
-  # Checks imported documents by the trusted lists of the EU for the web process (services/validation, EU DSS on Java). It opens
-  # strangers' files and has a way out — to the lists and to the authorities the certificates name —, so it holds no secret but
-  # its own key, and no database, no data of the cabinet and no way to another container. Only a client with the certificate
-  # odc-web is answered. Off unless asked for: the profile "validation" together with compose.validation.yaml.
-  # verify: has not run yet; the memory is an estimate.
-  validation:
-    <<: *hardening
-    profiles: [validation]
-    image: ${ODC_VALIDATION_IMAGE:-odc-validation:stack}
-    pull_policy: never
-    platform: linux/amd64
-    build:
-      context: ../..
-      dockerfile: services/validation/Dockerfile
-    user: "1654:1654"
-    environment:
-      Tls__CertificatePath: /etc/odc/tls.crt
-      Tls__KeyPath: /etc/odc/tls.key
-      Tls__ClientAuthorityPath: /etc/odc/ca.crt
-      # The web process alone imports documents.
-      Tls__AllowedClients__0: odc-web
-      Lists__Folder: /var/cache/odc/lists
-      Logs__FilePath: /var/log/odc/validation-.log
-    secrets:
-      - source: validation_key
-        target: /etc/odc/tls.key
-    configs:
-      - source: stack_ca
-        target: /etc/odc/ca.crt
-      - source: validation_certificate
-        target: /etc/odc/tls.crt
-    healthcheck:
-      # As for processing: only whether the port is open. The web process's own readiness check asks whether the lists are current.
-      test: ["CMD", "/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
-      interval: 15s
-      timeout: 5s
-      retries: 4
-      start_period: 60s
-    tmpfs: ["/tmp:mode=1777,nosuid,nodev,size=256m"]
-    volumes:
-      - validation-lists:/var/cache/odc/lists
-      - logs-validation:/var/log/odc
-    networks: [valid, egress-validation]
-    mem_limit: 2g
-    cpus: 2
-    pids_limit: 256
     ulimits: { core: 0 }
     restart: unless-stopped
 
@@ -928,8 +878,6 @@ networks:
   proc: { internal: true }
   # The worker and the gateway alone.
   gate: { internal: true }
-  # The web process and the validation service alone.
-  valid: { internal: true }
   # The web process and clamd. Files go to it without encryption, so it is named by its address, which is fixed: while clamd
   # is stopped Docker's DNS server would pass its name to the resolver of the machine (review R8-E02).
   scan:
@@ -953,7 +901,6 @@ networks:
   egress-web:
   egress-worker:
   egress-gateway:
-  egress-validation:
   egress-av:
   # Only so that the port on 127.0.0.1 is published: without address translation it leads nowhere.
   egress-dashboards:
@@ -970,9 +917,6 @@ volumes:
   logs-worker:
   logs-processing:
   logs-gateway:
-  logs-validation:
-  # The trusted lists of the EU, fetched again when it is empty.
-  validation-lists:
   logs-operator:
   rabbitmq-data:
   clamav-definitions:
@@ -1001,7 +945,6 @@ secrets:
   smtp_password: { file: "${ODC_STATE:-./state}/secrets/worker/Email__Password" }
   processing_key: { file: "${ODC_STATE:-./state}/tls/processing.key" }
   gateway_key: { file: "${ODC_STATE:-./state}/tls/gateway.key" }
-  validation_key: { file: "${ODC_STATE:-./state}/tls/validation.key" }
   telegram_token: { file: "${ODC_STATE:-./state}/secrets/gateway/telegram_token" }
   rabbitmq_key: { file: "${ODC_STATE:-./state}/tls/rabbitmq.key" }
   rabbitmq_definitions: { file: "${ODC_STATE:-./state}/rabbitmq/definitions.json" }
@@ -1027,7 +970,6 @@ configs:
   worker_client_certificate: { file: "${ODC_STATE:-./state}/tls/worker.crt" }
   processing_certificate: { file: "${ODC_STATE:-./state}/tls/processing.crt" }
   gateway_certificate: { file: "${ODC_STATE:-./state}/tls/gateway.crt" }
-  validation_certificate: { file: "${ODC_STATE:-./state}/tls/validation.crt" }
   rabbitmq_certificate: { file: "${ODC_STATE:-./state}/tls/rabbitmq.crt" }
   valkey_certificate: { file: "${ODC_STATE:-./state}/tls/valkey.crt" }
   opensearch_certificate: { file: "${ODC_STATE:-./state}/tls/opensearch.crt" }

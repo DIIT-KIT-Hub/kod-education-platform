@@ -49,7 +49,6 @@ public sealed class SentVersion : Entity
         SignatureFormat = document.SignatureFormat;
         SignaturePackaging = document.SignaturePackaging;
         SignatureLevel = document.SignatureLevel;
-        SignatureInternational = document.SignatureInternational;
         File = document.File;
         var addresses = document.Addresses.ToDictionary(static a => a.Id, static a => a.Name);
         _signers.AddRange(document.Signers.Select(s => new SentVersionSigner(Id, s, s.AddressId is { } address ? addresses.GetValueOrDefault(address) : null)));
@@ -140,11 +139,6 @@ public sealed class SentVersion : Entity
     /// Gets the signature level of the route.
     /// </summary>
     public string SignatureLevel { get; private set; }
-
-    /// <summary>
-    /// Gets a value indicating whether the document was sent for recipients in the EU.
-    /// </summary>
-    public bool SignatureInternational { get; private set; }
 
     /// <summary>
     /// Gets the document file.

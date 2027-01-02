@@ -53,7 +53,6 @@ import type { SignFormat, SignLevel, SignPackaging } from "@/shared/signing/clie
 import {
     asLevel,
     breaksChain,
-    defaultRouteFormat,
     effectivePackaging,
     isXmlFile,
     packagingProblem,
@@ -100,7 +99,6 @@ import { CaptureStatus } from "@/features/documents/components/CaptureStatus";
 import { ComposedFile } from "@/features/documents/components/ComposedFile";
 import { DocumentSourceField } from "@/features/documents/components/DocumentSourceField";
 import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
-import { InternationalSignature } from "@/features/documents/components/InternationalSignature";
 import { ProtocolNotice } from "@/features/documents/components/ProtocolNotice";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
@@ -136,7 +134,6 @@ import {
     conditionsOf,
     conditionStage,
     hasConditions,
-    hasEuropeanInvitee,
     hasSigner,
     membersOf,
     placeOf,
@@ -278,8 +275,6 @@ interface RouteBefore {
     readonly packaging: SignPackaging;
     /** The chosen level. */
     readonly level: string | null;
-    /** Whether the document goes to recipients in the EU. */
-    readonly international: boolean;
     /** The saved route chosen earlier, if any. */
     readonly routeId: string | null;
 }
@@ -362,7 +357,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             format: signature?.format ?? null,
             packaging: signature?.packaging ?? "Enveloped",
             level: signature?.level ?? null,
-            international: signature?.international ?? false,
             typeId: existing?.type.id ?? type?.id ?? "",
             fields: Object.fromEntries((existing?.fields ?? []).map(({ key, value }) => [key, value])),
             tags: existing?.tags ?? [],
@@ -389,8 +383,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const [packaging, setPackaging] = useState<SignPackaging>(start.packaging);
     // The level as chosen (or stored); it is read against the format below, so one that does not fit takes the format's default.
     const [chosenLevel, setLevel] = useState<string | null>(start.level);
-    // For recipients in the EU: it narrows the formats and the levels below.
-    const [international, setInternational] = useState(start.international);
 
     // A unit the author no longer belongs to stays available for the document that already has it.
     const unitOptions = existing && !units.some((unit) => unit.id === existing.unit.id) ? [existing.unit, ...units] : units;
@@ -468,10 +460,10 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     // silently signed detached.
     const xml = file ? isXmlFile(file.name, file.type) : existing ? isXmlFile(existing.file.fileName, existing.file.contentType) : false;
     // A route an earlier version set to XAdES or ASiC-S keeps that format on offer.
-    const offered = routeFormats(pdf, existing?.signature.format, international);
-    const format: SignFormat = chosenFormat && offered.includes(chosenFormat) ? chosenFormat : defaultRouteFormat(pdf, international);
-    const level: SignLevel = asLevel(format, chosenLevel, international);
-    const signature: SignatureProfileDto = { format, packaging: effectivePackaging(format, packaging), level, international };
+    const offered = routeFormats(pdf, existing?.signature.format);
+    const format: SignFormat = chosenFormat && offered.includes(chosenFormat) ? chosenFormat : pdf ? "PAdES" : "CAdES";
+    const level: SignLevel = asLevel(format, chosenLevel);
+    const signature: SignatureProfileDto = { format, packaging: effectivePackaging(format, packaging), level };
     const packagingIssue = packagingProblem(format, signature.packaging, file || existing ? 1 : 0, xml);
     // A route deleted meanwhile leaves the form as it is, on its own.
     const appliedRoute = savedRoutes.find((route) => route.id === applied?.routeId) ?? null;
@@ -480,12 +472,11 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     const followed = appliedRoute !== null && followsRoute(appliedRoute, lasting, signature, pdf);
     const canKeepRoute = asksSomebody(lasting);
     // Another format, packaging or (ASiC) signature inside cannot continue the signatures already made: the whole
-    // chain is annulled, and so it is when the document begins to go to the EU. Another level of the same kind keeps them.
+    // chain is annulled. Another level of the same kind keeps them.
     const reformatted =
         existing !== null &&
         existing.signedBy.length > 0 &&
-        breaksChain(existing.signature, { format, packaging: signature.packaging, level, international });
-    const beginsAbroad = international && !existing?.signature.international;
+        breaksChain(existing.signature, { format, packaging: signature.packaging, level });
 
     const signedBy = new Set(existing?.signedBy ?? []);
     const signerIds = people.filter((member) => usesKey(member.role)).map(placeOf);
@@ -503,7 +494,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         chosenFormat !== start.format ||
         packaging !== start.packaging ||
         chosenLevel !== start.level ||
-        international !== start.international ||
         fieldValues !== start.fields ||
         tags !== start.tags ||
         counterparties !== start.counterparties;
@@ -596,7 +586,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         setFormat(route?.signature?.format ?? null);
         setPackaging(route?.signature?.packaging ?? "Enveloped");
         setLevel(route?.signature?.level ?? null);
-        setInternational(route?.signature?.international ?? false);
         setApplied(route ? { routeId: route.id, before: null, turn: 0 } : null);
         if (route) {
             // The route may be out of sight: say what happened to it.
@@ -612,7 +601,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
     function applyRoute(route: SavedRouteDto): void {
         setApplied({
             routeId: route.id,
-            before: { stages, format: chosenFormat, packaging, level: chosenLevel, international, routeId: applied?.routeId ?? null },
+            before: { stages, format: chosenFormat, packaging, level: chosenLevel, routeId: applied?.routeId ?? null },
             turn: (applied?.turn ?? 0) + 1,
         });
         setStages(stagesOf(route));
@@ -620,7 +609,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
             setFormat(route.signature?.format ?? null);
             setPackaging(route.signature?.packaging ?? "Enveloped");
             setLevel(route.signature?.level ?? null);
-            setInternational(route.signature?.international ?? false);
         }
     }
 
@@ -637,7 +625,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
         setFormat(before.format);
         setPackaging(before.packaging);
         setLevel(before.level);
-        setInternational(before.international);
         setApplied(before.routeId ? { routeId: before.routeId, before: null, turn: applied.turn + 1 } : null);
         // The pressed button is gone with its line.
         requestAnimationFrame(() => routeCard.current?.querySelector("button")?.focus());
@@ -1452,16 +1439,14 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                         <Disclosure
                             icon={Signature}
                             title={t`Формат підпису для всіх підписантів`}
-                            hint={international ? `${signatureName(format, level)} · ${t`для ЄС`}` : signatureName(format, level)}
+                            hint={signatureName(format, level)}
                             open={packagingIssue !== null || reformatted}
                         >
                             <div className={layout.stack}>
                                 <p
                                     className={[layout.textSm, layout.muted].join(" ")}
                                 >{t`Усі підписи створюють в одному форматі: наприкінці маршруту один файл міститиме документ із підписами всіх підписантів. Алгоритм підпису кожен обирає під час підписання.`}</p>
-                                <InternationalSignature checked={international} onChange={setInternational} />
                                 <SignatureChoice
-                                    international={international}
                                     offered={offered}
                                     format={format}
                                     packaging={signature.packaging}
@@ -1475,9 +1460,7 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                 <p className={[layout.textSm, layout.muted].join(" ")}>{formatHint(format)}</p>
                                 {reformatted && (
                                     <Alert tone="danger" icon={TriangleAlert} title={t`Підписи буде анульовано`}>
-                                        {beginsAbroad
-                                            ? t`Наявні підписи зроблено без вимоги для отримувачів у ЄС. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`
-                                            : t`Наявні підписи зроблено в іншому форматі або іншого типу, тому нові до них додати не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
+                                        {t`Наявні підписи зроблено в іншому форматі або іншого типу, тому нові до них додати не можна. Після збереження їх буде анульовано (вони лишаться в картці), а всі підписанти підписуватимуть знову.`}
                                     </Alert>
                                 )}
                             </div>
@@ -1535,16 +1518,6 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                     </Button>
                                 )}
                             </div>
-                        )}
-                        {hasEuropeanInvitee(stages) && !international && (
-                            <Alert tone="danger" icon={TriangleAlert} title={t`Оберіть підпис для отримувачів у ЄС`}>
-                                <p>
-                                    {t`У маршруті є людина з ключем, виданим у ЄС. Вона зможе підписати, лише якщо підпис усього документа призначено для отримувачів у ЄС (PAdES або ASiC-E).`}
-                                </p>
-                                <Button variant="secondary" onClick={() => setInternational(true)}>
-                                    {t`Обрати підпис для отримувачів у ЄС`}
-                                </Button>
-                            </Alert>
                         )}
                         {/* Where the signer was taken off, not at the top of the page. */}
                         {chainBroken && !file && !reformatted && (

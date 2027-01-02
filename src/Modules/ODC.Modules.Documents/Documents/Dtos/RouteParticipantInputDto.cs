@@ -70,14 +70,6 @@ public sealed class RouteParticipantInputDto
     public string? InvitedEdrpou { get; set; }
 
     /// <summary>
-    /// Gets or sets the identifier (<c>serialNumber</c> of the subject) their certificate issued in the EU must carry: such a
-    /// person signs in a program of their own, and neither number above is named.
-    /// </summary>
-    [Display(Name = "Ідентифікатор із сертифіката")]
-    [MaxLength(EuropeanIdentifier.MaxLength)]
-    public string? InvitedEuropeanIdentifier { get; set; }
-
-    /// <summary>
     /// Reads the place. A position or a group without all it needs is refused by the domain, and a person left out by the
     /// check of the participants.
     /// </summary>
@@ -88,7 +80,7 @@ public sealed class RouteParticipantInputDto
     {
         if (InvitedName is not null || InvitedEmail is not null)
         {
-            return new RouteParticipant(Guid.Empty, Role!.Value, Invitee: Invitee.Read(InvitedName, InvitedEmail, InvitedTaxNumber, InvitedEdrpou, InvitedEuropeanIdentifier));
+            return new RouteParticipant(Guid.Empty, Role!.Value, Invitee: Invitee.Read(InvitedName, InvitedEmail, InvitedTaxNumber, InvitedEdrpou));
         }
 
         return SourceKind is { } kind and not RouteSourceKind.Person

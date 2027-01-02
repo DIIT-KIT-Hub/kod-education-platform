@@ -9,8 +9,8 @@ code.
 Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — read the one of the project you touch:
 `src/ODC.Web` (the host and the guide to the server's code: vertical slices, mediator, domain events),
 `src/ODC.Platform`, `src/ODC.SharedKernel`, `src/Modules` (the modules and their contracts), `src/ODC.Client`,
-`tests/` (the guide all test projects share) and every project in it, `services/processing`, `services/gateway` and `services/validation` (each a
-process of its own with a solution of its own; the last one is Java, built by Maven). The architecture and its decisions: `docs/ARCHITECTURE.md`,
+`tests/` (the guide all test projects share) and every project in it, `services/processing` and `services/gateway` (each a
+process of its own with a solution of its own). The architecture and its decisions: `docs/ARCHITECTURE.md`,
 `docs/adr/`.
 
 Naming: the solution is `OrganizationalDocumentsCabinet.slnx` (the English expansion of the logo), projects are `ODC.*`
@@ -48,8 +48,6 @@ dotnet test services/processing/tests/ODC.Processing.Tests -c Lead --no-build
 # So has the notification gateway.
 dotnet build services/gateway/ODC.Gateway.slnx -c Lead
 dotnet test services/gateway/tests/ODC.Gateway.Tests -c Lead --no-build
-# The European validation service is Java 21 (Maven 3.9+).
-mvn -B -s services/validation/settings.xml -f services/validation/pom.xml verify
 # RealBrokerTests (tests/ODC.Platform.UnitTests) need a real RabbitMQ: ODC_TEST_BROKER holds the AMQP address of a
 # virtual host of the tests alone, never the cabinet's; without it they are skipped (tests/CLAUDE.md).
 
@@ -147,7 +145,7 @@ coverage runs with `.github/coverage/coverage.settings.xml`, dynamic instrumenta
 assemblies the tests read, review R7-B02), with a RabbitMQ service beside the database for `RealBrokerTests` (the very
 image of `deploy/stack/compose.yaml`, pinned by digest, which `workflows.test.mjs` holds equal; a user and a virtual
 host of the tests alone, named in `ODC_TEST_BROKER`), builds `services/processing/ODC.Processing.slnx` and `services/gateway/ODC.Gateway.slnx` and runs their
-tests, and `services/validation` by Maven with the JDK 21 of the machine (without coverage; their lines are gates of `workflow-rules.mjs`; the job installs Tesseract with the Ukrainian and
+tests (without coverage; their lines are gates of `workflow-rules.mjs`; the job installs Tesseract with the Ukrainian and
 English data, Poppler's tools and the Liberation fonts for them), and lists
 vulnerable NuGet packages (of the cabinet's solution and of both services'), before the tests (the job has 90
 minutes, the unit tests 60 of them: review R7-E01) — the integration tests, the coverage gate and the package list run after failed steps too,
@@ -247,7 +245,6 @@ src/ODC.Client          React SPA at / (see "React client").
 services/processing     The processing service: images, .docx files, scans and tables in a process of its own (its
                         own solution).
 services/gateway        The notification gateway: alone holds the bot's token and speaks to Telegram (its own solution).
-services/validation     The European validation service: EU DSS (Java) for imported documents, a process of its own.
 deploy/container        The cabinet in one container for a trial (its image is the stack's too); deploy/stack: the
                         Compose stack of web, worker, processing, PostgreSQL, RabbitMQ, Valkey, nginx, scanner and logs.
 tests/Modules/ODC.Modules.<Module>.UnitTests   A module's domain rules and slices through the real pipeline (PostgreSQL).
@@ -391,13 +388,6 @@ One process that does everything is the default and stays supported; everything 
   the start, and the bot's number is then `Notifications:Telegram:BotId` (a separate web process needs it with `BotName` too). One that does not answer pauses the channel and
   degrades the readiness (`gateway`); Telegram itself degrades nothing. Never log an address or an exception of Telegram: the token is
   in it. Another messenger ends there, its webhooks too.
-- **The European validation service** (`services/validation`, its own guide there, ADR 0014; `Validation:*`, off without `Validation:Url`): EU DSS
-  on Java, asked by the web process alone (`IEuropeanValidator` → `RemoteEuropeanValidator`, port 8443, mutual TLS, **HTTP/1.1**) and only for an
-  imported document with a signature whose issuer the cabinet does not know: `POST /v1/validations`, `GET /health/live`, `GET /health/ready`. Trust
-  comes from the trusted lists of the EU alone, checked against the certificates of the Official Journal. **Its conclusion about an imported document is the report's,
-  never the cabinet's**: shown in DSS's own terms beside the cabinet's verdict, which it does not change (the one thing that rests on an answer is the trust in an invited signer's certificate issued in the EU, off by default: ADR 0015, "Security invariants"); no text may say
-  "recognized", "valid in the EU" or "qualified" in the cabinet's own name. One that does not answer or has no current lists refuses
-  no import: the check is marked as not made, and the readiness is degraded (`validation`).
 - **The backplane** (Valkey or Redis, `Realtime:Redis:*`; "Real time" below) carries the live messages: what the worker
   sends to a person reaches the browsers connected to a web process. While it is not connected, `/api/v1/live/negotiate`
   answers 503 `realtime_unavailable` with `Retry-After` (`LiveBackplaneMiddleware`) and the pages try again.
@@ -410,7 +400,7 @@ One process that does everything is the default and stays supported; everything 
 - **The stack** (`deploy/stack/compose.yaml`, held by `StackSamplesTests`): the web process takes requests only on its
   address in the proxy's network and on the loopback, the worker's health only on the loopback, so a container taken
   over in another network cannot send requests past the proxy and its limits. The processing service admits `odc-web` and
-  `odc-worker`, the gateway (the profile `gateway` with `compose.gateway.yaml`, off by default) `odc-worker` alone, the validation service (the profile `validation` with `compose.validation.yaml`, off by default) `odc-web` alone. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
+  `odc-worker`, the gateway (the profile `gateway` with `compose.gateway.yaml`, off by default) `odc-worker` alone. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
   several networks, and Docker answers a name with an address of any of them (found live: the renewals were refused). A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
   of the containers' ways out and closes the machine itself to every network of the project, the internal ones too (the
   gateway of each is an address of the machine: security test S11-01). A network that is not internal and has no ports of
@@ -1603,7 +1593,7 @@ packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and th
 is three days old (pnpm `minimumReleaseAge` with `trustPolicy: no-downgrade`, NuGet `minPublishAgeHours`, Dependabot
 `cooldown`). `nuget.config` clears every other source and maps all packages to nuget.org (`NuGetConfigTests`, audit
 OPS-06). Dependabot proposes the images of the Dockerfiles and the Compose files too (`deploy/container`,
-`deploy/stack`, `services/processing`, `services/gateway`, `services/validation`, whose Maven packages it proposes too); one `ci.yml` also names is changed there by hand in the same pull request, or
+`deploy/stack`, `services/processing`, `services/gateway`); one `ci.yml` also names is changed there by hand in the same pull request, or
 the tests of the workflows fail. Restores write `packages.lock.json` (commit
 them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists; a major
 version that needs a newer SDK than the installed one (a .NET release candidate) waits for that SDK.
@@ -2542,27 +2532,10 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   409 `organization_code_required`, `seal_other_organization`. The keeper's taxpayer number is not compared. A personal key never
   passes as a seal nor the reverse; moving the document to another organization annuls its seals. The journal of uses names a
   document's title only to whoever may open it.
-- **A signer with a certificate issued in the EU** (`Documents/External`, `Documents:External:European:Enabled`, off; needs `Enabled` and `Validation:Url`;
-  ADR 0015): an invited signer the author named by `EuropeanIdentifier` — the subject's `serialNumber` of the certificate, exactly one, compared without case —
-  instead of a taxpayer number, only on a route for the EU (400 `european_profile_required`, `european_signers_off`: `ExternalInvitations.CheckEuropean` on
-  every path that sends a document or a letter). They sign **outside the cabinet**, in a program of their own: the statement (a PDF of the report service for
-  PAdES, `statement.txt` for ASiC-E; 30 minutes) and the document are downloaded, signed and uploaded (`KeyMediaType.External`, refused for anybody else).
-  `IEuropeanSignatureVerifier` runs the cabinet's own `DocumentSignatureVerifier` with `EuropeanTrust` in the place of the Ukrainian trust list and
-  `NoNationalSignatures`: **every check stays the cabinet's, and only the trust is the tool's** — a certificate the verifier found is trusted when every
-  conclusion of EU DSS about it in that very file is `TOTAL_PASSED` and `QESig`, a time-stamping service by `PASSED` and `QTSA`; never widen that.
-  No answer accepts nothing and counts nothing against the person (503 `european_validation_unavailable`); any other conclusion is 400
-  `european_signature_not_confirmed` in the tool's words. The certificate of the document need not be that of the proof (a provider of remote signatures
-  issues one per signature): the identifier names the person. Kept as `SignatureCheck.European`, the tool's words in the audit entry, no report stored.
-  **No text may call such a signature recognized, valid in the EU or qualified in the cabinet's own name.** Not tried with a real key of the EU.
-- **The profile for the EU** (`SignatureInternational`): PAdES or ASiC-E with XAdES at B-LT or B-LTA, signed by ECDSA or RSA with
-  SHA-2 alone (400 `signature_algorithm_international`, before the IIT library is asked). Turning it on annuls the signatures made; null in an
-  update keeps the choice. **No text may say that the signature is recognized or qualified in the EU.**
 - **Imported documents** (`Documents/Import`, `documents.import`; `DocumentOrigin.Imported`): checked by the verifier's own readers with
   verdicts of their own (`ImportVerdict`), stored `Signed` without a route, never sent, signed, changed or deleted, only archived;
   the received file stays byte for byte and enters a database once (409 `document_already_imported`). **Never show such a signature
-  as one the cabinet accepted.** With `Validation:Url` a signature of an unknown issuer (`ImportReason.UnknownIssuer`) is checked by the trusted lists of the EU
-  too (`EuropeanChecks`; "Processes and services"): the conclusion (`EuropeanCheck`) stands beside the verdict and changes nothing, the two reports (ETSI
-  XML, PDF; `document_import_reports`) are downloaded by whoever sees the document. A failed recheck keeps the earlier conclusion. The type's own fields and the counterparties are checked as at a creation; a trial asks for no
+  as one the cabinet accepted.** The type's own fields and the counterparties are checked as at a creation; a trial asks for no
   required field yet. Limits: `Documents:Import:*` (500 files a day, 120 MB a request), 20 files, 100 signatures each.
 - **Conditional stages** (`StageConditions`, `RouteConditions`; `conditional_stages`, jsonb): a stage of a shared route has at most
   3 conditions, all of which must hold: `$unit` (it or any above it), `$type`, `$amount` (a contract's, in UAH) or a number, choice or

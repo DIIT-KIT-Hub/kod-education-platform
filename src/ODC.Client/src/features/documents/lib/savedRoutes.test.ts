@@ -4,8 +4,8 @@ import { inTurn, makeRoute, makeRouteMember } from "@/features/documents/testing
 import { findRoutes, followsRoute, missingOf, quickOf, routeNamed, signatureFor, signatureToSave, stagesOf } from "./savedRoutes";
 import { changeRole, limitOf, membersOf } from "./route";
 
-const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false };
-const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT", international: false };
+const pades: SignatureProfileDto = { format: "PAdES", packaging: "Enveloped", level: "B-LT" };
+const container: SignatureProfileDto = { format: "AsicE", packaging: "Enveloped", level: "B-LT" };
 
 describe("saved routes", () => {
     it("parts those who may take part from those who may not, and drops a stage left empty", () => {
@@ -49,7 +49,7 @@ describe("saved routes", () => {
     it("signs a file in the saved format where the file allows it, else by its type", () => {
         expect(signatureFor(container, false)).toBe(container);
         expect(signatureFor(pades, true)).toBe(pades);
-        expect(signatureFor(pades, false)).toEqual({ format: "CAdES", packaging: "Enveloped", level: "XL-CSK", international: false });
+        expect(signatureFor(pades, false)).toEqual({ format: "CAdES", packaging: "Enveloped", level: "XL-CSK" });
         expect(signatureFor(null, true)).toEqual(pades);
     });
 
@@ -57,22 +57,10 @@ describe("saved routes", () => {
         expect(signatureToSave(pades, true, null)).toBeNull();
         expect(signatureToSave(container, true, null)).toEqual(container);
         // A format only an older document keeps is never saved.
-        expect(signatureToSave({ format: "XAdES", packaging: "Detached", level: "B-LT", international: false }, true, null)).toBeNull();
+        expect(signatureToSave({ format: "XAdES", packaging: "Detached", level: "B-LT" }, true, null)).toBeNull();
         // A route for PDFs used for another file does not lose its format.
         const route = makeRoute({ signature: pades });
         expect(signatureToSave(signatureFor(pades, false), false, route)).toEqual(pades);
-    });
-
-    it("keeps a route for recipients in the EU one for files of any type", () => {
-        const abroad: SignatureProfileDto = { ...pades, level: "B-LTA", international: true };
-        expect(signatureFor(abroad, true)).toBe(abroad);
-        expect(signatureFor(abroad, false)).toEqual({ format: "AsicE", packaging: "Enveloped", level: "B-LTA", international: true });
-        // The format is the usual one of a PDF, but the choice is not.
-        expect(signatureToSave({ ...pades, international: true }, true, null)).toEqual({ ...pades, international: true });
-
-        const route = makeRoute({ signature: { ...pades, international: true } });
-        expect(followsRoute(route, stagesOf(route), { ...pades, international: true }, true)).toBe(true);
-        expect(followsRoute(route, stagesOf(route), pades, true)).toBe(false);
     });
 
     it("notices every difference between a form and its route", () => {

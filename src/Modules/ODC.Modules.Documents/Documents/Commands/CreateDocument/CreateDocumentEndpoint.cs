@@ -44,7 +44,7 @@ internal sealed class CreateDocumentEndpoint : IEndpoint
                 form.TypeId,
                 form.OrganizationUnitId,
                 RouteStageInputDto.Read(form.Stages),
-                new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel, form.SignatureInternational),
+                new SignatureChoiceDto(form.SignatureFormat, form.SignaturePackaging, form.SignatureLevel),
                 form.Submit,
                 file is null ? null : new FileUpload(content!, file.FileName, file.ContentType, file.Length),
                 DocumentFieldInputDto.Read(form.Fields),

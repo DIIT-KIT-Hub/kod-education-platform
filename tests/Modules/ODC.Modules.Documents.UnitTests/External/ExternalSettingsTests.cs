@@ -1,7 +1,5 @@
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Documents.External.Options;
-using ODC.Platform.Infrastructure.Validation;
 
 namespace ODC.Modules.Documents.UnitTests.External;
 
@@ -19,27 +17,11 @@ public sealed class ExternalSettingsTests
     {
         IHostEnvironment host = new WebEnvironment(AppContext.BaseDirectory) { EnvironmentName = environment };
 
-        var result = new ExternalSigningSettings(host, Options.Create(new EuropeanValidationOptions())).Validate(null, new ExternalSigningOptions { Enabled = enabled, SenderDomainVerified = verified });
+        var result = new ExternalSigningSettings(host).Validate(null, new ExternalSigningOptions { Enabled = enabled, SenderDomainVerified = verified });
 
         Assert.Equal(accepted, result.Succeeded);
     }
 
-    [Theory]
-    [InlineData(true, "https://validation.test:8443", true)]
-    [InlineData(true, "", false)]
-    [InlineData(false, "https://validation.test:8443", false)]
-    public void Signers_from_the_EU_need_the_invitations_and_the_validation_service(bool enabled, string url, bool accepted)
-    {
-        IHostEnvironment host = new WebEnvironment(AppContext.BaseDirectory) { EnvironmentName = "Development" };
-        var options = new ExternalSigningOptions { Enabled = enabled, European = new EuropeanSignersOptions { Enabled = true } };
-
-        Assert.Equal(accepted, new ExternalSigningSettings(host, Options.Create(new EuropeanValidationOptions { Url = url })).Validate(null, options).Succeeded);
-    }
-
     [Fact]
-    public void It_is_off_until_somebody_switches_it_on()
-    {
-        Assert.False(new ExternalSigningOptions().Enabled);
-        Assert.False(new ExternalSigningOptions().European.Enabled);
-    }
+    public void It_is_off_until_somebody_switches_it_on() => Assert.False(new ExternalSigningOptions().Enabled);
 }

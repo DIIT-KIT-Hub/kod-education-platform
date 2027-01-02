@@ -27,7 +27,7 @@ function draft(): Schemas["DocumentEditModelDto"] {
         counterparties: [],
         status: "Draft",
         unit,
-        signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: false },
+        signature: { format: "PAdES", packaging: "Enveloped", level: "B-LT" },
         stages: inTurn({
             person: { id: "u-1", fullName: "Ірина Коваль", email: "u-1@example.com", position: "Директор", photoId: null },
             role: "Sign" as const,

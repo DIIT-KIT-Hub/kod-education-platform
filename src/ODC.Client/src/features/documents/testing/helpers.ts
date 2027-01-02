@@ -295,7 +295,7 @@ export function makeAnnex(id: string, changes: Partial<Schemas["AnnexDto"]> = {}
         },
         fields: [],
         status: "InSigning",
-        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         signedCount: 0,
         signersCount: 2,
         canSign: true,

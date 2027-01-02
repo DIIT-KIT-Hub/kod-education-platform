@@ -30,8 +30,6 @@ namespace ODC.Modules.Documents.Documents.External.Commands.AddExternalSignature
 /// <param name="files">Removes the file of a signature that was not saved.</param>
 /// <param name="scan">Scans the signature.</param>
 /// <param name="verifier">Verifies the signature.</param>
-/// <param name="europeanVerifier">Verifies one made with a certificate issued in the EU, in a program of the person's own.</param>
-/// <param name="invitations">Says whether such a person may still sign.</param>
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="addressing">Finds who holds the places of the stage that opens.</param>
 /// <param name="packages">Writes the audit entry.</param>
@@ -45,8 +43,6 @@ internal sealed class AddExternalSignatureHandler(
     DocumentFiles files,
     UploadScan scan,
     ISignatureVerifier verifier,
-    IEuropeanSignatureVerifier europeanVerifier,
-    ExternalInvitations invitations,
     DocumentSignatureChecks checks,
     RouteAddressing addressing,
     DocumentPackages packages,
@@ -81,17 +77,6 @@ internal sealed class AddExternalSignatureHandler(
             return refused;
         }
 
-        var european = invited.Signer.IsEuropean;
-        if (invitations.CheckEuropean(european, document.SignatureInternational) is { } off)
-        {
-            return off;
-        }
-
-        if (!european && request.KeyMedia == KeyMediaType.External)
-        {
-            return Error.Validation(Texts.T("Підпишіть документ на цій сторінці: файл, підписаний в іншій програмі, приймається лише від підписанта із сертифікатом, виданим у ЄС."));
-        }
-
         if (!document.IsSignedWith(request.Format, request.Packaging, request.Level))
         {
             return Error.Validation(Texts.T("Підпишіть документ у форматі, з розміщенням і рівнем підпису, які задав автор маршруту."));
@@ -122,7 +107,6 @@ internal sealed class AddExternalSignatureHandler(
 
         // The document may get another file while the check runs.
         var signedFile = document.File;
-        var international = document.SignatureInternational;
         var signed = new byte[request.Signature.Length];
         await request.Signature.Content.ReadExactlyAsync(signed, cancellationToken);
         var now = time.GetUtcNow();
@@ -132,38 +116,19 @@ internal sealed class AddExternalSignatureHandler(
             earliest = submitted;
         }
 
-        // Whoever signs in a program of their own takes the file away: the time of such a signature is bounded by the sending
-        // alone, and the page keeps the turn meanwhile.
-        if (european && document.SubmittedAt is { } sent)
-        {
-            earliest = sent;
-        }
-
-        var evidence = new SignatureEvidence(
-            request.Format,
-            await ReadAsync(signedFile, cancellationToken),
-            signed,
-            previous,
-            earliest - AllowedClockSkew,
-            now + AllowedClockSkew,
-            now,
-            string.Empty,
-            Level: document.SignatureLevel,
-            International: international,
-            Invited: ExpectedOf(invited));
-        string? conclusion = null;
-        Result<VerifiedSignature> verified;
-        if (european)
-        {
-            var abroad = await europeanVerifier.VerifyAsync(evidence, cancellationToken);
-            verified = abroad.IsSuccess ? abroad.Value.Signature : abroad.Error;
-            conclusion = abroad.IsSuccess ? abroad.Value.Describe() : null;
-        }
-        else
-        {
-            verified = await verifier.VerifyAsync(evidence, cancellationToken);
-        }
-
+        var verified = await verifier.VerifyAsync(
+            new SignatureEvidence(
+                request.Format,
+                await ReadAsync(signedFile, cancellationToken),
+                signed,
+                previous,
+                earliest - AllowedClockSkew,
+                now + AllowedClockSkew,
+                now,
+                string.Empty,
+                Level: document.SignatureLevel,
+                Invited: ExpectedOf(invited)),
+            cancellationToken);
         if (!verified.IsSuccess)
         {
             return verified.Error;
@@ -180,7 +145,7 @@ internal sealed class AddExternalSignatureHandler(
                 {
                     try
                     {
-                        return await AttachAsync(invited, request, verified.Value, conclusion, signedFile, blob, now, cancellationToken);
+                        return await AttachAsync(invited, request, verified.Value, signedFile, blob, now, cancellationToken);
                     }
                     catch (DbUpdateConcurrencyException) when (attempt < DocumentService.MaxSaveAttempts)
                     {
@@ -196,7 +161,7 @@ internal sealed class AddExternalSignatureHandler(
                     }
 
                     invited = again.Value;
-                    if (CheckAgain(invited, signedFile, international, verified.Value.Certificate) is { } changed)
+                    if (CheckAgain(invited, signedFile, verified.Value.Certificate) is { } changed)
                     {
                         return changed;
                     }
@@ -220,38 +185,24 @@ internal sealed class AddExternalSignatureHandler(
     /// <param name="invited">The invitation.</param>
     /// <returns>The numbers and the certificate of the proof (an empty serial number, which none has, without one).</returns>
     private static ExpectedSigner ExpectedOf(ExternalCase invited)
-        => invited.Signer.IsEuropean
-            ? new ExpectedSigner(null, null, EuropeanIdentifier: invited.Signer.EuropeanIdentifier)
-            : new ExpectedSigner(invited.Signer.TaxNumber, invited.Signer.Edrpou, invited.Invitation.CertificateIssuer, invited.Invitation.CertificateSerialNumber ?? string.Empty);
+        => new(invited.Signer.TaxNumber, invited.Signer.Edrpou, invited.Invitation.CertificateIssuer, invited.Invitation.CertificateSerialNumber ?? string.Empty);
 
     /// <summary>
     /// What a change made meanwhile means for the verified signature.
     /// </summary>
     /// <param name="invited">The invitation, read again.</param>
     /// <param name="signedFile">The file it was verified against.</param>
-    /// <param name="international">Whether an algorithm read in the EU was asked for then.</param>
     /// <param name="certificate">The certificate of the signature.</param>
     /// <returns>The refusal, or <see langword="null"/> when it still stands.</returns>
-    private static Error? CheckAgain(ExternalCase invited, StoredFile signedFile, bool international, SignerCertificate certificate)
+    private static Error? CheckAgain(ExternalCase invited, StoredFile signedFile, SignerCertificate certificate)
     {
         var document = invited.Document;
-
-        // A certificate issued in the EU need not be the one of the proof: its identifier, which the signature was verified
-        // by, names the person.
-        var isProven = invited.Signer.IsEuropean || invited.Invitation.IsProvenWith(certificate.IssuerName, certificate.SerialNumber);
-        if (!document.IsAwaiting(invited.Signer.Id, ParticipantRole.Sign) || !isProven)
+        if (!document.IsAwaiting(invited.Signer.Id, ParticipantRole.Sign) || !invited.Invitation.IsProvenWith(certificate.IssuerName, certificate.SerialNumber))
         {
             return Error.Conflict(Texts.T("Документ зараз не очікує Вашого підпису."));
         }
 
-        if (!document.IsFile(signedFile.Sha256))
-        {
-            return Error.Conflict(Document.FileChangedMessage(), AddSignatureHandler.DocumentChangedCode);
-        }
-
-        return document.SignatureInternational && !international
-            ? Error.Conflict(Texts.T("Поки Ви підписували, автор змінив вимоги до підпису. Підпишіть ще раз."), AddSignatureHandler.DocumentChangedCode)
-            : null;
+        return document.IsFile(signedFile.Sha256) ? null : Error.Conflict(Document.FileChangedMessage(), AddSignatureHandler.DocumentChangedCode);
     }
 
     /// <summary>
@@ -260,24 +211,22 @@ internal sealed class AddExternalSignatureHandler(
     /// <param name="invited">The invitation.</param>
     /// <param name="request">What the browser said of the signature.</param>
     /// <param name="verified">What the server found in it.</param>
-    /// <param name="conclusion">What the European validation tool concluded, for a certificate issued in the EU.</param>
     /// <param name="signedFile">The file it was verified against.</param>
     /// <param name="blob">The stored signature.</param>
     /// <param name="now">The moment of the submission.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The identifier of the signature.</returns>
-    private async Task<Guid> AttachAsync(ExternalCase invited, AddExternalSignatureCommand request, VerifiedSignature verified, string? conclusion, StoredFile signedFile, StoredBlob blob, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<Guid> AttachAsync(ExternalCase invited, AddExternalSignatureCommand request, VerifiedSignature verified, StoredFile signedFile, StoredBlob blob, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var (certificate, signedAt, check, level, _) = verified;
         var document = invited.Document;
         var signer = invited.Signer;
         var file = new StoredFile(SignedFileName.For(signedFile.FileName, request.Format), DocumentService.GetSignatureContentType(request.Format), blob.Size, blob.Sha256, blob.StorageKey);
-        var media = signer.IsEuropean ? KeyMediaType.External : request.KeyMedia;
-        var signature = document.AddSignature(signer.Id, request.Format, request.Packaging, level, media, file, certificate, signedAt, now, request.BaseSignatureId, check, signedFile.Sha256);
+        var signature = document.AddSignature(signer.Id, request.Format, request.Packaging, level, request.KeyMedia, file, certificate, signedAt, now, request.BaseSignatureId, check, signedFile.Sha256);
         invited.Package.AfterSignature(signer.Id, now);
         invited.Invitation.End(ExternalInvitationState.Signed, now);
         _ = await addressing.OpenAsync(invited.Package, now, cancellationToken);
-        var details = $"{document.NumberInTrail}: {signer.Name}, {request.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}" + (conclusion is null ? string.Empty : $"; {conclusion}");
+        var details = $"{document.NumberInTrail}: {signer.Name}, {request.Format} {level}, {certificate.IssuerName}, № {certificate.SerialNumber}, {check}";
         packages.Record(AuditActions.ExternalSigned, invited.Package, document, details);
         await registration.SaveAsync(invited.Package, cancellationToken);
         return signature.Id;

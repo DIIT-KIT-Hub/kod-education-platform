@@ -376,7 +376,6 @@ export const annulmentReasonNames: Record<AnnulmentReason, MessageDescriptor> = 
 export const signatureCheckNames: Record<SignatureCheck, MessageDescriptor> = {
     Server: msg`Перевірено сервером: підпис, документ і кваліфікований сертифікат`,
     Library: msg`Не перевірено сервером: прийнято без криптографічної перевірки`,
-    European: msg`Видавця сертифіката перевірено за списками довіри ЄС засобом EU DSS`,
 };
 
 /**

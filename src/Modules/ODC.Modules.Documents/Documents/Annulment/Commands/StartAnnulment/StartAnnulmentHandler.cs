@@ -113,12 +113,6 @@ internal sealed class StartAnnulmentHandler(
             return Error.Validation(Texts.T("Укажіть причину анулювання."));
         }
 
-        // The act takes the signature of the original, so a party with a certificate issued in the EU signs it the same way.
-        if (invitations.CheckEuropean(parties.Any(static p => p.Invitee?.EuropeanIdentifier is not null), original.SignatureInternational) is { } european)
-        {
-            return european;
-        }
-
         if (await invitations.CheckSendingAsync(parties.Count(static p => p.Invitee is not null), cancellationToken) is { } uninvited)
         {
             return uninvited;
@@ -159,14 +153,12 @@ internal sealed class StartAnnulmentHandler(
         act.MakeAnnulmentOf(original, reason);
         act.FollowType(flow);
         act.SetRoute([new RouteStage(parties)], moment);
-        var international = original.SignatureInternational;
         var isKept = original.SignatureFormat != SignatureFormat.PAdES && SignatureChain.IsCumulative(original.SignatureFormat);
-        var format = isKept ? original.SignatureFormat : SignatureChain.DefaultFormat(file.IsPdf, international);
+        var format = isKept ? original.SignatureFormat : SignatureChain.DefaultFormat(file.IsPdf);
         act.SetSignatureProfile(
             format,
             isKept ? original.SignaturePackaging : SignatureChain.DefaultPackaging,
-            isKept ? original.SignatureLevel : SignatureChain.DefaultLevelOf(format),
-            international);
+            isKept ? original.SignatureLevel : SignatureChain.DefaultLevelOf(format));
         act.Submit(moment);
         return act;
     }

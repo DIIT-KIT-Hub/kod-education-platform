@@ -345,7 +345,6 @@ export class SigningClient {
      * @param files The files.
      * @param previous The signed version to add the signature to (a document already signed in a cumulative format)
      * and the number of signatures it must hold.
-     * @param international Whether only an ECDSA or RSA certificate of the key may sign (recipients in the EU).
      * @returns The signature.
      */
     sign(
@@ -355,9 +354,8 @@ export class SigningClient {
         algorithm: SignAlgorithm,
         files: readonly SignFile[],
         previous: { readonly data: ArrayBuffer; readonly signatures: number } | null,
-        international = false,
     ): Promise<SignResult> {
-        return this.call("sign", { format, packaging, level, algorithm, files, previous, international });
+        return this.call("sign", { format, packaging, level, algorithm, files, previous });
     }
 
     /**

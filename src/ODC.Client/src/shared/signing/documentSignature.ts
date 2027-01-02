@@ -93,8 +93,8 @@ export interface SignatureUpload {
     readonly packaging: SignPackaging;
     /** The level. */
     readonly level: SignLevel;
-    /** Where the key was: a file read in the browser, or a program of the signer's own that signed outside the cabinet. */
-    readonly keyMedia: "File" | "External";
+    /** Where the key was: only file keys are supported. */
+    readonly keyMedia: "File";
     /** The signature. */
     readonly signature: File;
     /** The signed version it was added to, or null for a signature of the document alone. */
@@ -194,7 +194,6 @@ export async function signAtDesk(
         const { format } = session.profile;
         const packaging = effectivePackaging(format, session.profile.packaging);
         const level = asLevel(format, session.profile.level);
-        const international = Boolean(session.profile.international);
         if (!sameSignature(session.profile, target.signature)) {
             throw new DocumentNotSigned(
                 i18n._(msg`Формат підпису змінили після того, як Ви переглянули перелік. Відкрийте документ і підпишіть його окремо.`),
@@ -218,7 +217,6 @@ export async function signAtDesk(
             algorithm,
             [{ name: target.fileName, data }],
             previous && isCumulative(format) ? { data: previous, signatures: session.signatureCount } : null,
-            international,
         );
         goOn();
         await desk.upload({
@@ -238,15 +236,10 @@ export async function signAtDesk(
  * Tells whether two signatures of a route are the same.
  * @param one The first.
  * @param other The second.
- * @returns Whether the format, the packaging, the level and the recipients agree.
+ * @returns Whether the format, the packaging and the level agree.
  */
 function sameSignature(one: SignatureProfileDto, other: SignatureProfileDto): boolean {
-    return (
-        one.format === other.format &&
-        one.packaging === other.packaging &&
-        one.level === other.level &&
-        Boolean(one.international) === Boolean(other.international)
-    );
+    return one.format === other.format && one.packaging === other.packaging && one.level === other.level;
 }
 
 /**

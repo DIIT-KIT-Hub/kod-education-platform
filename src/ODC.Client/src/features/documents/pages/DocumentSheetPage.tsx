@@ -121,7 +121,6 @@ function Sheet({ document, code, annexes, imported }: SheetProps) {
                         formatDateTime(document.createdAt),
                     ],
                     [t`Статус`, t(documentStatusNames[document.status])],
-                    [t`Профіль`, document.signature.international ? t`для ЄС` : null],
                     [t`Файл`, document.file.fileName],
                     [t`Розмір файлу`, formatFileSize(document.file.size)],
                     ["SHA-256", document.file.sha256, true],

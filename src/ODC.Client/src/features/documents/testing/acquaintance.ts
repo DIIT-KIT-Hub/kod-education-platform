@@ -18,7 +18,7 @@ export function makeCompletedDocument(changes: Partial<Schemas["DocumentDetailsD
         fields: [],
         tags: [],
         counterparties: [],
-        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK", international: false },
+        signature: { format: "CAdES", packaging: "Detached", level: "XL-CSK" },
         status: "Signed",
         archivedFrom: null,
         author: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),

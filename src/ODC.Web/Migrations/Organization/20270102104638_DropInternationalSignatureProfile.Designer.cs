@@ -14,8 +14,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Organization;
 
 [DbContext(typeof(OrganizationDbContext))]
-[Migration("20270102091945_EuropeanInvitedSigners")]
-partial class _20270102091945_EuropeanInvitedSigners
+[Migration("20270102104638_DropInternationalSignatureProfile")]
+partial class _20270102104638_DropInternationalSignatureProfile
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -3345,7 +3345,7 @@ partial class _20270102091945_EuropeanInvitedSigners
 
                 b.ToTable("annulled_signatures", t =>
                     {
-                        t.HasCheckConstraint("ck_annulled_signatures_check", "\"check\" IN ('Server', 'Library', 'European')");
+                        t.HasCheckConstraint("ck_annulled_signatures_check", "\"check\" IN ('Server', 'Library')");
 
                         t.HasCheckConstraint("ck_annulled_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
@@ -3501,12 +3501,6 @@ partial class _20270102091945_EuropeanInvitedSigners
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("signature_format");
-
-                b.Property<bool>("SignatureInternational")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
-                    .HasDefaultValue(false)
-                    .HasColumnName("signature_international");
 
                 b.Property<string>("SignatureLevel")
                     .IsRequired()
@@ -4018,11 +4012,11 @@ partial class _20270102091945_EuropeanInvitedSigners
 
                 b.ToTable("document_signatures", t =>
                     {
-                        t.HasCheckConstraint("ck_document_signatures_check", "\"check\" IN ('Server', 'Library', 'European')");
+                        t.HasCheckConstraint("ck_document_signatures_check", "\"check\" IN ('Server', 'Library')");
 
                         t.HasCheckConstraint("ck_document_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
-                        t.HasCheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud', 'External')");
+                        t.HasCheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud')");
 
                         t.HasCheckConstraint("ck_document_signatures_kind", "\"kind\" IN ('Signature', 'Seal')");
 
@@ -4202,11 +4196,6 @@ partial class _20270102091945_EuropeanInvitedSigners
                     .HasColumnType("character varying(256)")
                     .HasColumnName("email");
 
-                b.Property<string>("EuropeanIdentifier")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("european_identifier");
-
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(300)
@@ -4252,9 +4241,7 @@ partial class _20270102091945_EuropeanInvitedSigners
 
                         t.HasCheckConstraint("ck_document_invited_signers_edrpou", "edrpou ~ '^[0-9]{8}$'");
 
-                        t.HasCheckConstraint("ck_document_invited_signers_european_identifier", "european_identifier ~ '^[A-Za-z0-9 ''()+,./:=?-]{2,64}$'");
-
-                        t.HasCheckConstraint("ck_document_invited_signers_identity", "CASE WHEN european_identifier IS NULL THEN tax_number IS NOT NULL OR edrpou IS NOT NULL ELSE tax_number IS NULL AND edrpou IS NULL END");
+                        t.HasCheckConstraint("ck_document_invited_signers_identity", "tax_number IS NOT NULL OR edrpou IS NOT NULL");
 
                         t.HasCheckConstraint("ck_document_invited_signers_stage", "stage >= 1");
 
@@ -4302,12 +4289,6 @@ partial class _20270102091945_EuropeanInvitedSigners
                     .HasMaxLength(32)
                     .HasColumnType("character varying(32)")
                     .HasColumnName("signature_format");
-
-                b.Property<bool>("SignatureInternational")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
-                    .HasDefaultValue(false)
-                    .HasColumnName("signature_international");
 
                 b.Property<string>("SignatureLevel")
                     .IsRequired()
@@ -4883,116 +4864,11 @@ partial class _20270102091945_EuropeanInvitedSigners
                     });
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.EuropeanReport", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("uuid")
-                    .HasColumnName("id");
-
-                b.Property<Guid>("ImportId")
-                    .HasColumnType("uuid")
-                    .HasColumnName("import_id");
-
-                b.Property<string>("Kind")
-                    .IsRequired()
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("kind");
-
-                b.Property<DateTimeOffset>("ListsAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("lists_at");
-
-                b.Property<DateTimeOffset>("MadeAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("made_at");
-
-                b.ComplexProperty(typeof(Dictionary<string, object>), "File", "ODC.Modules.Documents.Documents.Import.Domain.EuropeanReport.File#StoredFile", b1 =>
-                    {
-                        b1.IsRequired();
-
-                        b1.Property<string>("ContentType")
-                            .IsRequired()
-                            .HasMaxLength(128)
-                            .HasColumnType("character varying(128)")
-                            .HasColumnName("file_content_type");
-
-                        b1.Property<string>("FileName")
-                            .IsRequired()
-                            .HasMaxLength(255)
-                            .HasColumnType("character varying(255)")
-                            .HasColumnName("file_name");
-
-                        b1.Property<string>("Sha256")
-                            .IsRequired()
-                            .HasMaxLength(64)
-                            .HasColumnType("character(64)")
-                            .HasColumnName("file_sha256")
-                            .IsFixedLength();
-
-                        b1.Property<long>("Size")
-                            .HasColumnType("bigint")
-                            .HasColumnName("file_size");
-
-                        b1.Property<string>("StorageKey")
-                            .IsRequired()
-                            .HasMaxLength(512)
-                            .HasColumnType("character varying(512)")
-                            .HasColumnName("file_storage_key");
-                    });
-
-                b.HasKey("Id")
-                    .HasName("pk_document_import_reports");
-
-                b.HasIndex("ImportId", "Kind")
-                    .IsUnique()
-                    .HasDatabaseName("ix_document_import_reports_import_id_kind");
-
-                b.ToTable("document_import_reports", t =>
-                    {
-                        t.HasCheckConstraint("ck_document_import_reports_kind", "\"kind\" IN ('Etsi', 'Pdf')");
-                    });
-            });
-
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.ImportedSignature", b =>
             {
                 b.Property<Guid>("Id")
                     .HasColumnType("uuid")
                     .HasColumnName("id");
-
-                b.Property<string>("EuropeanCheck")
-                    .HasMaxLength(16)
-                    .HasColumnType("character varying(16)")
-                    .HasColumnName("european_check");
-
-                b.Property<string>("EuropeanIndication")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("european_indication");
-
-                b.Property<string>("EuropeanLevel")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("european_level");
-
-                b.Property<string>("EuropeanQualification")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("european_qualification");
-
-                b.Property<DateTimeOffset?>("EuropeanSignedAt")
-                    .HasColumnType("timestamp with time zone")
-                    .HasColumnName("european_signed_at");
-
-                b.Property<string>("EuropeanSubIndication")
-                    .HasMaxLength(64)
-                    .HasColumnType("character varying(64)")
-                    .HasColumnName("european_sub_indication");
-
-                b.Property<string>("EuropeanTimeSource")
-                    .HasMaxLength(32)
-                    .HasColumnType("character varying(32)")
-                    .HasColumnName("european_time_source");
 
                 b.Property<Guid>("ImportId")
                     .HasColumnType("uuid")
@@ -5083,12 +4959,6 @@ partial class _20270102091945_EuropeanInvitedSigners
 
                 b.ToTable("document_imported_signatures", t =>
                     {
-                        t.HasCheckConstraint("ck_document_imported_signatures_european", "(european_check IS NOT DISTINCT FROM 'Made') = (european_indication IS NOT NULL)");
-
-                        t.HasCheckConstraint("ck_document_imported_signatures_european_check", "\"european_check\" IN ('NotMade', 'Made')");
-
-                        t.HasCheckConstraint("ck_document_imported_signatures_european_time_source", "\"european_time_source\" IN ('None', 'TimeStamp', 'SignatureAttribute')");
-
                         t.HasCheckConstraint("ck_document_imported_signatures_order", "\"order\" BETWEEN 1 AND 100");
 
                         t.HasCheckConstraint("ck_document_imported_signatures_reason", "\"reason\" IN ('None', 'NotInForce', 'UnknownIssuer', 'Revoked', 'StatusUnknown', 'NotConfirmed', 'NotQualified', 'NotForSigning', 'ChangedLater', 'DoesNotMatch')");
@@ -6302,12 +6172,6 @@ partial class _20270102091945_EuropeanInvitedSigners
                     .HasColumnType("character varying(32)")
                     .HasColumnName("signature_format");
 
-                b.Property<bool>("SignatureInternational")
-                    .ValueGeneratedOnAdd()
-                    .HasColumnType("boolean")
-                    .HasDefaultValue(false)
-                    .HasColumnName("signature_international");
-
                 b.Property<string>("SignatureLevel")
                     .HasMaxLength(8)
                     .HasColumnType("character varying(8)")
@@ -6648,7 +6512,7 @@ partial class _20270102091945_EuropeanInvitedSigners
 
                 b.ToTable("signed_files", t =>
                     {
-                        t.HasCheckConstraint("ck_signed_files_check", "\"check\" IN ('Server', 'Library', 'European')");
+                        t.HasCheckConstraint("ck_signed_files_check", "\"check\" IN ('Server', 'Library')");
 
                         t.HasCheckConstraint("ck_signed_files_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
@@ -9151,16 +9015,6 @@ partial class _20270102091945_EuropeanInvitedSigners
                 b.Navigation("ImportedBy");
             });
 
-        modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.EuropeanReport", b =>
-            {
-                b.HasOne("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", null)
-                    .WithMany("EuropeanReports")
-                    .HasForeignKey("ImportId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_document_import_reports_document_imports_import_id");
-            });
-
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.ImportedSignature", b =>
             {
                 b.HasOne("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", null)
@@ -9708,8 +9562,6 @@ partial class _20270102091945_EuropeanInvitedSigners
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Import.Domain.DocumentImport", b =>
             {
-                b.Navigation("EuropeanReports");
-
                 b.Navigation("Signatures");
             });
 

@@ -29,6 +29,6 @@ internal sealed class GetSigningPageInfoEndpoint : IEndpoint
         var settings = email.Value;
         var sender = settings.IsConfigured ? settings.FromAddress : null;
         var domain = sender is null ? null : sender[(sender.LastIndexOf('@') + 1)..].Trim();
-        return TypedResults.Ok(new SigningPageInfoDto(settings.SiteUrl.TrimEnd('/'), string.IsNullOrEmpty(domain) ? null : domain, options.Value.Enabled, signing.Value.PublicTool.Enabled, options.Value is { Enabled: true, European.Enabled: true }));
+        return TypedResults.Ok(new SigningPageInfoDto(settings.SiteUrl.TrimEnd('/'), string.IsNullOrEmpty(domain) ? null : domain, options.Value.Enabled, signing.Value.PublicTool.Enabled));
     }
 }

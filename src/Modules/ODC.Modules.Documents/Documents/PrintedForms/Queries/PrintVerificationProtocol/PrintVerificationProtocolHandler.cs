@@ -42,7 +42,6 @@ internal sealed class PrintVerificationProtocolHandler(IRequestHandler<GetDocume
         var facts = new ReportFactList()
             .Add(Texts.T("Реєстраційний номер"), protocol.RegistrationNumber)
             .Add(Texts.T("Додаток до документа №"), protocol.MainDocumentNumber)
-            .Add(Texts.T("Профіль"), protocol.International ? Texts.T("для ЄС") : null)
             .AddFile(protocol.File)
             .Items;
         IReadOnlyList<ReportBlock> blocks =

@@ -8,10 +8,8 @@ import { formatDateTime, formatFileSize } from "@/shared/i18n/format";
 import { readCheckedPdf } from "@/shared/pdf/checkedPdf";
 import { previewKind } from "@/shared/preview/fileContent";
 import { FilePreviewDialog } from "@/shared/preview/FilePreviewDialog";
-import { internationalCertificate } from "@/shared/signing/certificates";
 import { SigningCancelledError, SigningError } from "@/shared/signing/client";
 import { DocumentNotSigned } from "@/shared/signing/documentSignature";
-import { InternationalKeyAlert } from "@/shared/signing/InternationalKeyAlert";
 import { KeyPanel, OwnerCard } from "@/shared/signing/KeyPanel";
 import { AlgorithmField } from "@/shared/signing/SignatureChoice";
 import layout from "@/shared/styles/layout.module.css";
@@ -26,7 +24,6 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { externalDocumentQuery, externalFileUrl, externalSignedFileUrl } from "@/features/external/api/externalSigningApi";
 import { endsVisit, signInvited } from "@/features/external/lib/visit";
-import { EuropeanDecision } from "./EuropeanDecision";
 import type { VisitStepProps } from "./Identification";
 import { PublicHeading } from "./PublicPage";
 import { RefusalDialog } from "./RefusalDialog";
@@ -189,16 +186,7 @@ function Content({ document, refreshing, onChanged, ...step }: ContentProps) {
 
             {!signed &&
                 (document.canAct ? (
-                    document.european ? (
-                        <EuropeanDecision
-                            presence={step.presence}
-                            onChanged={onChanged}
-                            onRefused={step.onRefused}
-                            onClosed={step.onClosed}
-                        />
-                    ) : (
-                        <Decision {...step} document={document} onChanged={onChanged} />
-                    )
+                    <Decision {...step} document={document} onChanged={onChanged} />
                 ) : (
                     <Alert tone="outline" icon={Hourglass} title={t`Документ зараз не очікує Вашого підпису`}>
                         <p>{t`Автор міг повернути його на виправлення. Коли знову настане Ваша черга, надійде новий лист.`}</p>
@@ -233,8 +221,6 @@ function Decision({
     const { t } = useLingui();
     const [waiting, setWaiting] = useState(false);
     const [refusing, setRefusing] = useState(false);
-    const international = Boolean(document.signature.international);
-    const unsuitable = owner !== null && international && internationalCertificate(owner) === null;
 
     /**
      * Lets the key go.
@@ -275,8 +261,7 @@ function Decision({
         <Card title={t`Ваш підпис`} subtitle={t`Прочитайте документ, перш ніж підписувати.`}>
             <div className={layout.stack}>
                 {owner ? <OwnerCard owner={owner} busy={busy} onForget={forget} /> : <KeyPanel client={client} onRead={onOwner} />}
-                {unsuitable && <InternationalKeyAlert />}
-                {owner && !international && (
+                {owner && (
                     <Disclosure icon={SlidersHorizontal} title={t`Параметри підпису`}>
                         <AlgorithmField value={algorithm} onChange={onAlgorithm} />
                     </Disclosure>
@@ -288,7 +273,7 @@ function Decision({
                 )}
                 <div className={layout.cluster}>
                     {owner && (
-                        <Button icon={Signature} busy={busy} disabled={unsuitable} onClick={() => void sign()}>
+                        <Button icon={Signature} busy={busy} onClick={() => void sign()}>
                             {t`Підписати документ`}
                         </Button>
                     )}

@@ -18,19 +18,9 @@ public sealed class ProcessingImageTests
         Assert.All(service, static image => Assert.Contains("@sha256:", image, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void The_validation_service_stands_on_pinned_bases_of_its_own()
-    {
-        var bases = Bases("services/validation/Dockerfile");
-
-        Assert.Equal(2, bases.Count);
-        Assert.All(bases, static image => Assert.Matches("^(maven|eclipse-temurin):[^@ ]+@sha256:[0-9a-f]{64}$", image));
-    }
-
     [Theory]
     [InlineData("processing")]
     [InlineData("gateway")]
-    [InlineData("validation")]
     public void The_service_runs_as_nobody_special_and_opens_one_port(string name)
     {
         var lines = File.ReadAllLines(Path.Combine(ServerAssemblies.RepositoryRoot(), "services", name, "Dockerfile"));
@@ -40,7 +30,7 @@ public sealed class ProcessingImageTests
     }
 
     /// <summary>
-    /// The images a file is built from.
+    /// The images of .NET a file is built from.
     /// </summary>
     /// <param name="path">The file, from the root of the repository.</param>
     /// <returns>Their names with their digests.</returns>
@@ -50,6 +40,6 @@ public sealed class ProcessingImageTests
             .. File.ReadLines(Path.Combine(ServerAssemblies.RepositoryRoot(), path))
                 .Where(static line => line.StartsWith("FROM ", StringComparison.Ordinal))
                 .SelectMany(static line => line.Split(' '))
-                .Where(static word => word.Contains(':', StringComparison.Ordinal)),
+                .Where(static word => word.StartsWith("mcr.microsoft.com/", StringComparison.Ordinal)),
         ];
 }

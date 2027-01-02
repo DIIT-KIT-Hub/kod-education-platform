@@ -25,6 +25,6 @@ internal sealed class GetExternalVisitHandler(ExternalDesk desk, OrganizationCon
 
         var stage = ExternalSessions.Of(accessor.HttpContext)?.ProvenAs is null ? ExternalStage.Identification : ExternalStage.Document;
         var signer = found.Value.Signer;
-        return new ExternalVisitDto(stage, organization.Require().Name, signer.TaxNumber is not null, signer.Edrpou is not null, signer.IsEuropean);
+        return new ExternalVisitDto(stage, organization.Require().Name, signer.TaxNumber is not null, signer.Edrpou is not null);
     }
 }

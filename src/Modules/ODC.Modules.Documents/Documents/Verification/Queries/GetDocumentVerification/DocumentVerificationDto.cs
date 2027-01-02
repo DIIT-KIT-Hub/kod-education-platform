@@ -14,7 +14,6 @@ namespace ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerifi
 /// <param name="PreparedAt">The moment the protocol was read.</param>
 /// <param name="Annexes">The annexes the user sees, in their order.</param>
 /// <param name="MainDocumentNumber">The registration number of the document this one is an annex of, if it is one.</param>
-/// <param name="International">Whether the route is for recipients in the EU.</param>
 /// <param name="ImportedSignatures">What the last check found in the signatures of a document signed outside the cabinet; <see langword="null"/> for a
 /// document made here.</param>
 /// <param name="AnnulledAt">Since when the document is annulled by agreement of its parties.</param>
@@ -28,7 +27,6 @@ public sealed record DocumentVerificationDto(
     DateTimeOffset PreparedAt,
     IReadOnlyList<VerificationAnnexDto> Annexes,
     string? MainDocumentNumber,
-    bool International = false,
     IReadOnlyList<ImportedSignatureDto>? ImportedSignatures = null,
     DateTimeOffset? AnnulledAt = null,
     string? AnnulmentActNumber = null);

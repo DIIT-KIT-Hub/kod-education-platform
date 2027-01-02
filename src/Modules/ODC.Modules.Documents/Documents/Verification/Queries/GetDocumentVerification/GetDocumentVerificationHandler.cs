@@ -68,7 +68,6 @@ internal sealed class GetDocumentVerificationHandler(OrganizationDbContext db, D
             time.GetUtcNow(),
             await ListAnnexesAsync(document, imported?.Count ?? 0, cancellationToken),
             await FindMainNumberAsync(document, cancellationToken),
-            sent?.SignatureInternational ?? document.SignatureInternational,
             imported,
             document.AnnulledAt,
             document.AnnulledAt is null ? null : (await annulment.DescribeAsync(document, cancellationToken))?.ActNumber);

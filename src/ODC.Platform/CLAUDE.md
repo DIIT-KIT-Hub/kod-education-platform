@@ -103,9 +103,6 @@ Rules of this project:
   which becomes `ProcessingErrors.Unavailable` (503 `processing_unavailable`). `RemoteImageProcessor` checks every
   rendition (`RenditionCheck`) and logs one it refuses as critical: whoever answers so is not our service. The routes,
   headers and limits are in `src/ODC.Processing.Core/Protocol`, one definition for both sides.
-- **The client of the European validation service** (`Infrastructure/Validation`, off without `Validation:Url`): `IEuropeanValidator` (`RemoteEuropeanValidator`) over
-  the same `ProcessingHandler`, but by HTTP/1.1. Every answer is a result (made, unavailable, could not be made), never an exception, and is checked before
-  it is believed; settings by `EuropeanValidationSettings`, the readiness by `EuropeanValidationHealthCheck`. What DSS concluded is passed on in its own terms.
 - **The client of the notification gateway** (`Infrastructure/Gateway`, off without `Gateway:Url`): `GatewayClient.AskAsync<TRequest, TBody>(route, body, …)`
   over the same `ProcessingHandler`; the status 0 is a gateway that did not answer. It knows no messenger: the records are in
   `src/ODC.Channels.Core/Protocol`, the meaning of an answer in the module Notifications. The settings are checked by

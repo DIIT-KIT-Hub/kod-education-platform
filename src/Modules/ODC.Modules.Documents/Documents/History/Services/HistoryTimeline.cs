@@ -110,7 +110,6 @@ internal static class HistoryTimeline
         nameof(Document.SignatureFormat),
         nameof(Document.SignaturePackaging),
         nameof(Document.SignatureLevel),
-        nameof(Document.SignatureInternational),
     ];
 
     /// <summary>

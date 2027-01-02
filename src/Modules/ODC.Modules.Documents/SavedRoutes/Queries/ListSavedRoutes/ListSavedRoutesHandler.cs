@@ -84,7 +84,7 @@ internal sealed class ListSavedRoutesHandler(
     /// <returns>The signature, or <see langword="null"/>.</returns>
     private static SignatureProfileDto? SignatureOf(SavedRoute route)
         => route is { SignatureFormat: { } format, SignaturePackaging: { } packaging, SignatureLevel: { } level }
-            ? new SignatureProfileDto(format, packaging, level, route.SignatureInternational)
+            ? new SignatureProfileDto(format, packaging, level)
             : null;
 
     /// <summary>

@@ -45,9 +45,6 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <see langword="null"/> for any: the server finds the level in the signature itself (<see cref="SignatureLevels"/>) and
 /// refuses a lower one.
 /// </param>
-/// <param name="International">
-/// Whether the signature must be readable in the EU (the route's choice): one of the national algorithms is refused.
-/// </param>
 /// <param name="Invited">
 /// Whom the certificate must belong to when the signer has no account; <paramref name="TaxNumber"/> counts for nothing then.
 /// </param>
@@ -75,7 +72,6 @@ internal sealed record SignatureEvidence(
     bool Enveloped = false,
     bool AtReceipt = false,
     string? Level = null,
-    bool International = false,
     ExpectedSigner? Invited = null,
     string? SealOf = null,
     NationalContainer? Container = null);

@@ -9,7 +9,6 @@ import { Badge } from "@/shared/ui/Badge";
 import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { Pager } from "@/shared/ui/Pager";
 import { importTimeSourceNames, reasonTexts, verdictTexts } from "@/features/documents/lib/importVerdicts";
-import { EuropeanCheck } from "./EuropeanCheck";
 import styles from "./ImportedSignatures.module.css";
 
 /** How many signatures show at once: a file may hold a hundred. */
@@ -74,7 +73,6 @@ export function ImportedSignatures({ signatures, format }: ImportedSignaturesPro
                                     ],
                                 ]}
                             />
-                            {signature.european && <EuropeanCheck check={signature.european} />}
                         </li>
                     );
                 })}

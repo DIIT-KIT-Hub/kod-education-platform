@@ -6,11 +6,9 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError, describeError } from "@/shared/api/problem";
 import { revealTop } from "@/shared/lib/reveal";
 import { profileKeys, profileQuery } from "@/shared/session/profile";
-import { internationalCertificate } from "@/shared/signing/certificates";
 import { SigningCancelledError, SigningClient, SigningError, type KeyOwner, type SignAlgorithm } from "@/shared/signing/client";
 import { DocumentNotSigned, signDocument, SigningTurn, type DocumentToSign } from "@/shared/signing/documentSignature";
 import { defaultAlgorithm } from "@/shared/signing/formats";
-import { InternationalKeyAlert } from "@/shared/signing/InternationalKeyAlert";
 import { useKeyIdleLimit } from "@/shared/signing/keyIdle";
 import { KeyPanel, OwnerCard } from "@/shared/signing/KeyPanel";
 import { SealNote } from "@/shared/signing/SealNote";
@@ -84,9 +82,6 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
     const reviewed = documents.map((item, index) => ({ item, card: { data: cards[index]?.data, error: cards[index]?.error ?? null } }));
     const allReady =
         reviewed.length > 0 && reviewed.every(({ card }) => (seal ? card.data?.actions.canSeal : card.data?.actions.canSign) === true);
-    // Documents for recipients in the EU need an ECDSA or RSA key: the round does not begin with another one.
-    const abroad = reviewed.filter(({ card }) => card.data?.signature.international === true).length;
-    const keyUnsuitable = owner !== null && abroad > 0 && internationalCertificate(owner) === null;
     // The server gives no turn to an account without a taxpayer number: the strip above the steps says so. The seal is the
     // organization's, so nobody's own number is asked for.
     const numberMissing = !seal && profile.data !== undefined && !profile.data.taxNumber;
@@ -220,7 +215,7 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
                 : [],
         );
         // Every precondition is checked again here instead of trusting the state of the buttons.
-        if (!owner || !agreed || !allReady || numberMissing || keyUnsuitable || chosen.length !== documents.length) {
+        if (!owner || !agreed || !allReady || numberMissing || chosen.length !== documents.length) {
             toast(t`Не всі кроки завершено.`, { tone: "warning" });
             return;
         }
@@ -422,11 +417,10 @@ export function SeveralSigning({ items, fixed, seal = false, onBusyChange, onDon
                                         ) : (
                                             <KeyPanel key={keyRound} client={client} onRead={setOwner} />
                                         )}
-                                        {keyUnsuitable && <InternationalKeyAlert several={abroad < total} />}
-                                        {abroad < total && <AlgorithmField value={algorithm} onChange={setAlgorithm} />}
+                                        <AlgorithmField value={algorithm} onChange={setAlgorithm} />
                                     </div>
                                 ),
-                                complete: owner !== null && !keyUnsuitable,
+                                complete: owner !== null,
                                 // The private key never outlives the step it is needed for.
                                 onLeave: forget,
                             },
