@@ -95,6 +95,7 @@
 | `/documents/{id}/comments/{commentId}` | `PUT`, `DELETE` |
 | `/documents/{id}/composition` | `POST` |
 | `/documents/{id}/deadline` | `PUT` |
+| `/documents/{id}/deal-rooms` | `GET` |
 | `/documents/{id}/edit` | `GET` |
 | `/documents/{id}/external-invitations/{invitationId}` | `DELETE` |
 | `/documents/{id}/external-invitations/{invitationId}/letters` | `POST` |
@@ -344,6 +345,26 @@
 | `/appeals/{id}/shortening` | `POST` |
 | `/non-working-days` | `GET`, `POST` |
 | `/non-working-days/{id}` | `PUT`, `DELETE` |
+
+## Угоди
+
+| Адреса | Методи |
+| --- | --- |
+| `/deal-room-exports` | `POST` |
+| `/deal-rooms` | `GET`, `POST` |
+| `/deal-rooms/everywhere` | `GET` |
+| `/deal-rooms/{id}` | `GET`, `PUT` |
+| `/deal-rooms/{id}/document-candidates` | `GET` |
+| `/deal-rooms/{id}/documents` | `GET`, `POST` |
+| `/deal-rooms/{id}/documents/{documentId}` | `PUT`, `DELETE` |
+| `/deal-rooms/{id}/members` | `GET`, `POST` |
+| `/deal-rooms/{id}/members/{userId}` | `PUT`, `DELETE` |
+| `/deal-rooms/{id}/offers` | `GET`, `POST` |
+| `/deal-rooms/{id}/offers/{offerId}/acceptance` | `POST` |
+| `/deal-rooms/{id}/offers/{offerId}/file` | `GET` |
+| `/deal-rooms/{id}/offers/{offerId}/refusal` | `POST` |
+| `/deal-rooms/{id}/state` | `PUT` |
+| `/deal-rooms/{id}/timeline` | `GET` |
 
 ## Підписання запрошеною особою
 

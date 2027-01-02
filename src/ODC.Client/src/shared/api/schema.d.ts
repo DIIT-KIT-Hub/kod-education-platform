@@ -3622,9 +3622,7 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/samlmetadata+xml": string;
-                    };
+                    content?: never;
                 };
             };
         };
@@ -3652,10 +3650,16 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
+                    "multipart/form-data": {
+                        SAMLResponse?: string;
+                    } & {
+                        RelayState?: string;
+                    };
                     "application/x-www-form-urlencoded": {
                         SAMLResponse?: string;
+                    } & {
                         RelayState?: string;
                     };
                 };
@@ -7460,6 +7464,43 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/deal-rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DocumentDealRoomDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -15203,6 +15244,752 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/deal-rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Gets the state filter. */
+                    State?: components["schemas"]["DealRoomState"];
+                    /** @description Gets a value indicating whether only the rooms the user is in are listed. */
+                    IsMine?: boolean;
+                    /** @description Gets the 1-based page number. */
+                    Page?: number;
+                    /** @description Gets the page size (clamped to 1..int PageRequest.MaxPageSize). */
+                    PageSize?: number;
+                    /** @description Gets the free-text search term. */
+                    Search?: string;
+                    /** @description Gets the sort key (grid-specific, unknown keys fall back to the default order). */
+                    SortBy?: string;
+                    /** @description Gets a value indicating whether sorting is descending. */
+                    Descending?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfDealRoomListItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDealRoomRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/everywhere": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomPlaceDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDealRoomRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DealRoomStateRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomMemberDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddDealRoomMembersRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DealRoomMemberRoleRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomDocumentsDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddDealRoomDocumentRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/document-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    search?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomDocumentCandidateDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/documents/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateDealRoomDocumentRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    documentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    page?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomTimelineDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DealRoomOffersDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/offers/{offerId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    offerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/offers/{offerId}/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    offerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AcceptDealRoomOfferRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CreatedIdDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-rooms/{id}/offers/{offerId}/refusal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    offerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DeclineDealRoomOfferRequestDto"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/deal-room-exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DealRoomExportRequestDto"];
+                };
+            };
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notifications/settings": {
         parameters: {
             query?: never;
@@ -17180,6 +17967,23 @@ export interface components {
             /** @description A note, if any. */
             note: null | string;
         };
+        /** @description Body of `POST /api/v1/deal-rooms/{id}/offers/{offerId}/acceptance`. */
+        AcceptDealRoomOfferRequestDto: {
+            /** @description The title of the document. */
+            title: string;
+            /**
+             * Format: uuid
+             * @description Its type.
+             */
+            typeId: null | string;
+            /**
+             * Format: uuid
+             * @description The unit it is written in.
+             */
+            organizationUnitId: null | string;
+            /** @description The own fields of the type. */
+            fields?: null | components["schemas"]["DocumentFieldInputDto"][];
+        };
         /** @description Body of `POST /api/v1/documents/{id}/acknowledgement`. */
         AcknowledgementRequestDto: {
             /**
@@ -17507,6 +18311,22 @@ export interface components {
             typeId?: null | string;
             /** @description Gets or sets the values of the type's own fields (none with the main document's type: its values). */
             fields?: components["schemas"]["DocumentFieldInputDto"][];
+        };
+        /** @description Body of `POST /api/v1/deal-rooms/{id}/documents`. */
+        AddDealRoomDocumentRequestDto: {
+            /**
+             * Format: uuid
+             * @description The main document; its annexes come with it.
+             */
+            documentId: null | string;
+            /** @description Whether the members see it while it is a draft nobody sent (none: they do not). */
+            showsDraft?: null | boolean;
+        };
+        /** @description Body of `POST /api/v1/deal-rooms/{id}/members`. */
+        AddDealRoomMembersRequestDto: {
+            /** @description The people. */
+            userIds: string[];
+            role?: null | components["schemas"]["DealRoomRole"];
         };
         /** @description An annex of a document. */
         AnnexDto: {
@@ -19374,6 +20194,8 @@ export interface components {
             requests: null | boolean;
             /** @description The person's exports and imports made in the background. */
             exchange: null | boolean;
+            /** @description What happens in the person's deal rooms. */
+            deals: null | boolean;
         };
         /** @description What a channel other than e-mail tells the person of: at once or not at all, since only the e-mails have a digest. */
         ChannelSettingsDto: {
@@ -19393,6 +20215,8 @@ export interface components {
             requests: boolean;
             /** @description The person's exports and imports made in the background. */
             exchange: boolean;
+            /** @description What happens in the person's deal rooms. */
+            deals: boolean;
         };
         /** @description A file or a photo of a chat message. */
         ChatAttachmentDto: {
@@ -19452,6 +20276,13 @@ export interface components {
             lastSequence: number;
             /** @description The role of the current user. */
             myRole: components["schemas"]["ChatMemberRole"];
+            /**
+             * Format: uuid
+             * @description The deal room the chat belongs to: its title and members are changed there.
+             */
+            dealRoomId: null | string;
+            /** @description Whether the chat takes no new messages, since its deal room is closed. */
+            isClosed: boolean;
         };
         /** @enum {unknown} */
         ChatEvent: "Created" | "Renamed" | "MembersAdded" | "MemberRemoved" | "MemberLeft";
@@ -19660,6 +20491,11 @@ export interface components {
             organizationId: string;
             /** @description The code of that organization (the chat opens at `/o/{code}/chats/{id}`). */
             organizationCode: string;
+            /**
+             * Format: uuid
+             * @description The deal room the chat belongs to, if any.
+             */
+            dealRoomId: null | string;
         };
         /** @description Body of `PUT /api/v1/chats/{id}/title`. */
         ChatTitleRequestDto: {
@@ -20503,6 +21339,20 @@ export interface components {
              */
             expiresAt: string;
         };
+        /** @description Body of `POST /api/v1/deal-rooms`. */
+        CreateDealRoomRequestDto: {
+            /** @description The name. */
+            name: string;
+            /** @description What the deal is about. */
+            description?: null | string;
+            /**
+             * Format: uuid
+             * @description The unit that leads the deal (none: that of the user's position).
+             */
+            organizationUnitId?: null | string;
+            /** @description The counterparties of the directory. */
+            counterpartyIds?: null | string[];
+        };
         /** @description The body of a 201 answer: the identifier of the created record (its address is in the `Location` header). */
         CreatedIdDto: {
             /**
@@ -20755,6 +21605,348 @@ export interface components {
              * @description The current stage as the person was shown it (`number` of the stage).
              */
             stage: null | number;
+        };
+        /**
+         * @description What became of a file offered in a deal room.
+         * @enum {unknown}
+         */
+        DealOfferState: "Pending" | "Accepted" | "Declined";
+        /** @description A counterparty of a deal room. */
+        DealRoomCounterpartyDto: {
+            /**
+             * Format: uuid
+             * @description The counterparty.
+             */
+            id: string;
+            /** @description Its name. */
+            name: string;
+        };
+        /** @description A document the user may put into a deal room. */
+        DealRoomDocumentCandidateDto: {
+            /**
+             * Format: uuid
+             * @description The document.
+             */
+            documentId: string;
+            /** @description Its number. */
+            registrationNumber: null | string;
+            /** @description Its title. */
+            title: string;
+            /** @description Where it is in its life. */
+            status: components["schemas"]["DocumentStatus"];
+            /**
+             * Format: date-time
+             * @description When it was created.
+             */
+            createdAt: string;
+        };
+        /** @description A document of a deal room, as the user sees it. */
+        DealRoomDocumentDto: {
+            /**
+             * Format: uuid
+             * @description The document.
+             */
+            documentId: string;
+            /** @description Its number. */
+            registrationNumber: null | string;
+            /** @description Its title. */
+            title: string;
+            /** @description Its type. */
+            type: components["schemas"]["DocumentTypeRefDto"];
+            /** @description Where it is in its life. */
+            status: components["schemas"]["DocumentStatus"];
+            /**
+             * Format: int32
+             * @description How many annexes it has.
+             */
+            annexCount: number;
+            /**
+             * Format: date-time
+             * @description When it was last sent; `null` for a draft.
+             */
+            submittedAt: null | string;
+            awaitedRole: null | components["schemas"]["ParticipantRole"];
+            /** @description Who put it into the room. */
+            addedBy: components["schemas"]["UserRefDto"];
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            addedAt: string;
+            /**
+             * Format: int32
+             * @description Its place in the room.
+             */
+            position: number;
+            /** @description Whether the members see it while it is a draft nobody sent. */
+            showsDraft: boolean;
+            /** @description Whether the user decides that. */
+            canShowDraft: boolean;
+            /** @description Whether the user may take it out of the room. */
+            canRemove: boolean;
+        };
+        /** @description The documents of a deal room the user sees. */
+        DealRoomDocumentsDto: {
+            /** @description The documents in the order of the room. */
+            items: components["schemas"]["DealRoomDocumentDto"][];
+            /**
+             * Format: int32
+             * @description How many more the room holds that the user does not see (drafts of others); told only to whoever changes the room.
+             */
+            hiddenCount: number;
+        };
+        /** @description A deal room. */
+        DealRoomDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /** @description What the deal is about. */
+            description: null | string;
+            /** @description Where it is in its life. */
+            state: components["schemas"]["DealRoomState"];
+            /** @description The unit that leads the deal. */
+            unitName: string;
+            /** @description Who created it. */
+            createdBy: components["schemas"]["UserRefDto"];
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it was closed.
+             */
+            closedAt: null | string;
+            /** @description Its counterparties; none for a guest. */
+            counterparties: components["schemas"]["DealRoomCounterpartyDto"][];
+            /**
+             * Format: uuid
+             * @description Its chat; `null` for whoever is not in the room.
+             */
+            chatId: null | string;
+            myRole: null | components["schemas"]["DealRoomRole"];
+            /**
+             * Format: date-time
+             * @description Since when the user is in it: they are shown nothing that happened before.
+             */
+            joinedAt: null | string;
+            /** @description Whether the user changes the room, its people and its documents. */
+            canLead: boolean;
+            /** @description Whether the user takes part as a guest of the organization. */
+            isGuest: boolean;
+            /** @description The revision a change names; only for whoever may change it. */
+            revision: null | string;
+        };
+        /** @enum {unknown} */
+        DealRoomEventKind: "Created" | "MemberAdded" | "MemberRemoved" | "MemberLeft" | "DocumentAdded" | "DocumentRemoved" | "OfferMade" | "OfferAccepted" | "OfferDeclined" | "OfferExpired" | "Closed" | "Reopened" | "Archived";
+        /** @description Body of `POST /api/v1/deal-room-exports`. */
+        DealRoomExportRequestDto: {
+            /**
+             * Format: uuid
+             * @description The room.
+             */
+            roomId: null | string;
+            format: null | components["schemas"]["ReportFormat"];
+        };
+        /** @description A deal room in a list. */
+        DealRoomListItemDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /** @description Where it is in its life. */
+            state: components["schemas"]["DealRoomState"];
+            myRole: null | components["schemas"]["DealRoomRole"];
+            /**
+             * Format: int32
+             * @description How many people are in it.
+             */
+            memberCount: number;
+            /** @description The names of its counterparties; none for a guest. */
+            counterparties: string[];
+            /**
+             * Format: date-time
+             * @description When it was created.
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When something last happened to it.
+             */
+            activeAt: string;
+        };
+        /** @description A person in a deal room. */
+        DealRoomMemberDto: {
+            /** @description The person. */
+            user: components["schemas"]["UserRefDto"];
+            /** @description Their position, or the organizations of a guest. */
+            position: null | string;
+            /** @description Whether they are from another organization. */
+            isGuest: boolean;
+            /** @description What they do in the room. */
+            role: components["schemas"]["DealRoomRole"];
+            /**
+             * Format: date-time
+             * @description Since when they are in it.
+             */
+            joinedAt: string;
+            /** @description Who let them in. */
+            admittedBy: components["schemas"]["UserRefDto"];
+        };
+        /** @description Body of `PUT /api/v1/deal-rooms/{id}/members/{userId}`. */
+        DealRoomMemberRoleRequestDto: {
+            role: null | components["schemas"]["DealRoomRole"];
+        };
+        /** @description A file offered in a deal room. */
+        DealRoomOfferDto: {
+            /**
+             * Format: uuid
+             * @description The offer.
+             */
+            id: string;
+            /** @description The name of the file. */
+            fileName: string;
+            /**
+             * Format: int64
+             * @description Its size in bytes.
+             */
+            size: number;
+            /** @description What became of it. */
+            state: components["schemas"]["DealOfferState"];
+            /** @description Who offered it. */
+            submittedBy: components["schemas"]["UserRefDto"];
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            submittedAt: string;
+            /**
+             * Format: date-time
+             * @description When it is deleted without a decision; only of one that waits.
+             */
+            expiresAt: null | string;
+            decidedBy: null | components["schemas"]["UserRefDto"];
+            /**
+             * Format: date-time
+             * @description When it was decided.
+             */
+            decidedAt: null | string;
+            /** @description Why it was declined: told to the leads and to the one who offered it. */
+            reason: null | string;
+            /**
+             * Format: uuid
+             * @description The document made of it, when the user may open it.
+             */
+            documentId: null | string;
+            /** @description Whether the user may download the file. */
+            canDownload: boolean;
+            /** @description Whether the user may decline it. */
+            canDecline: boolean;
+            /** @description Whether the user may make a document of it. */
+            canAccept: boolean;
+        };
+        /** @description The files offered in a deal room. */
+        DealRoomOffersDto: {
+            /** @description The files: those that wait first, then the newest decisions. */
+            items: components["schemas"]["DealRoomOfferDto"][];
+            /** @description Whether the user may offer a file now. */
+            canOffer: boolean;
+        };
+        /** @description A deal room the user is in, in any of the organizations they take part in. */
+        DealRoomPlaceDto: {
+            /**
+             * Format: uuid
+             * @description The identifier.
+             */
+            id: string;
+            /** @description The name. */
+            name: string;
+            /** @description Where it is in its life. */
+            state: components["schemas"]["DealRoomState"];
+            /** @description What the user does in it. */
+            myRole: components["schemas"]["DealRoomRole"];
+            /**
+             * Format: int32
+             * @description How many people are in it.
+             */
+            memberCount: number;
+            /**
+             * Format: date-time
+             * @description When something last happened to it.
+             */
+            activeAt: string;
+            /**
+             * Format: uuid
+             * @description The organization the room belongs to.
+             */
+            organizationId: string;
+            /** @description The code of that organization (the room opens at `/o/{code}/deals/{id}`). */
+            organizationCode: string;
+            /** @description The name of that organization. */
+            organizationName: string;
+        };
+        /** @enum {unknown} */
+        DealRoomRole: "Member" | "Lead";
+        /**
+         * @description The life of a deal room. Stored by name.
+         * @enum {unknown}
+         */
+        DealRoomState: "Open" | "Closed" | "Archived";
+        /** @description Body of `PUT /api/v1/deal-rooms/{id}/state`. */
+        DealRoomStateRequestDto: {
+            state: null | components["schemas"]["DealRoomState"];
+            /** @description The revision of the room that was shown. */
+            revision: null | string;
+        };
+        /** @description A page of the timeline of a deal room. */
+        DealRoomTimelineDto: {
+            /** @description The lines, the newest first. */
+            events: components["schemas"]["PagedResultOfDealRoomTimelineItemDto"];
+            /**
+             * Format: date-time
+             * @description The moment the user joined the room, before which they are told nothing; `null` for whoever keeps the deals of its unit without being in it.
+             */
+            since: null | string;
+            /** @description Whether the oldest lines are left out; the file holds them all. */
+            isTruncated: boolean;
+        };
+        /** @description A line of the timeline of a deal room: something that happened to the room, or to one of its documents. */
+        DealRoomTimelineItemDto: {
+            /**
+             * Format: date-time
+             * @description When.
+             */
+            moment: string;
+            kind: null | components["schemas"]["DealRoomEventKind"];
+            documentEvent: null | components["schemas"]["DocumentHistoryEventType"];
+            actor: null | components["schemas"]["UserRefDto"];
+            /** @description The absent participant of the document the actor stood in for. */
+            onBehalfOf: null | string;
+            person: null | components["schemas"]["UserRefDto"];
+            /**
+             * Format: uuid
+             * @description The document, when the user may open it.
+             */
+            documentId: null | string;
+            /** @description Its number. */
+            registrationNumber: null | string;
+            /** @description Its title. */
+            title: null | string;
+            /** @description The name of the offered file. */
+            fileName: null | string;
+        };
+        /** @description Body of `POST /api/v1/deal-rooms/{id}/offers/{offerId}/refusal`. */
+        DeclineDealRoomOfferRequestDto: {
+            /** @description Why the file is declined. */
+            reason: string;
         };
         /**
          * @description When a channel tells a person of a category of notifications.
@@ -21137,6 +22329,27 @@ export interface components {
             comments: components["schemas"]["PagedResultOfDocumentCommentDto"];
             /** @description Whether the current user may add a comment now (the document was sent and is not archived). */
             canWrite: boolean;
+        };
+        /** @description A deal room a document lies in. */
+        DocumentDealRoomDto: {
+            /**
+             * Format: uuid
+             * @description The room.
+             */
+            roomId: string;
+            /** @description Its name. */
+            name: string;
+            /** @description Where it is in its life. */
+            state: components["schemas"]["DealRoomState"];
+            /**
+             * Format: date-time
+             * @description When the document was put there.
+             */
+            addedAt: string;
+            /** @description Whether its members see the document while it is a draft nobody sent. */
+            showsDraft: boolean;
+            /** @description Whether the user may open the room. */
+            canOpen: boolean;
         };
         /** @description Full information about a document. */
         DocumentDetailsDto: {
@@ -22778,7 +23991,7 @@ export interface components {
             problems: components["schemas"]["ImportProblem"][];
             /**
              * @description What else the import did or left to the person who ordered it, a sentence each in their language: whom it
-             *     wrote to, for one. They name nobody.
+             *                 wrote to, for one. They name nobody.
              */
             notes?: null | string[];
         };
@@ -23761,7 +24974,7 @@ export interface components {
             name: string;
         };
         /** @enum {unknown} */
-        NotificationCategory: "DocumentsAction" | "DocumentsProgress" | "Chats" | "News" | "Requests" | "Exchange";
+        NotificationCategory: "DocumentsAction" | "DocumentsProgress" | "Chats" | "News" | "Requests" | "Exchange" | "Deals";
         /** @description A notification for display. */
         NotificationDto: {
             /**
@@ -23813,7 +25026,7 @@ export interface components {
          * @description What a notification tells about. The client builds the translated title from it.
          * @enum {unknown}
          */
-        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled" | "DocumentToAcquaint" | "AcquaintanceOverdue" | "ResolutionAssigned" | "ResolutionReported" | "ResolutionReturned" | "ResolutionDone" | "ResolutionDueSoon" | "ResolutionOverdue" | "ResolutionOverdueForAuthor" | "ResolutionDueMoved" | "DocumentToSeal" | "ContractExpiring" | "ContractNoticeDeadline" | "ContractExpired" | "AbsenceRecorded" | "SubstituteAppointed" | "AppealAssigned" | "AppealDueSoon" | "AppealOverdue" | "AppealToReturn" | "AppealFirstReview" | "AppealExtensionNotice" | "DocumentAnnulled" | "ExportReady" | "ExportFailed" | "ImportReady" | "ImportFinished" | "ImportFailed";
+        NotificationKind: "NewsReply" | "DocumentToSign" | "DocumentSigned" | "DocumentRejected" | "ChatMessage" | "TicketCreated" | "TicketReply" | "TicketStatusChanged" | "TicketAssigned" | "DocumentToApprove" | "DocumentToAcknowledge" | "DocumentForInformation" | "DocumentApproved" | "DocumentComment" | "DocumentDeadlineSoon" | "DocumentOverdue" | "DocumentOverdueForAuthor" | "DocumentDeadlineMoved" | "DocumentTaskDone" | "DocumentStepUnfilled" | "DocumentToAcquaint" | "AcquaintanceOverdue" | "ResolutionAssigned" | "ResolutionReported" | "ResolutionReturned" | "ResolutionDone" | "ResolutionDueSoon" | "ResolutionOverdue" | "ResolutionOverdueForAuthor" | "ResolutionDueMoved" | "DocumentToSeal" | "ContractExpiring" | "ContractNoticeDeadline" | "ContractExpired" | "AbsenceRecorded" | "SubstituteAppointed" | "AppealAssigned" | "AppealDueSoon" | "AppealOverdue" | "AppealToReturn" | "AppealFirstReview" | "AppealExtensionNotice" | "DocumentAnnulled" | "ExportReady" | "ExportFailed" | "ImportReady" | "ImportFinished" | "ImportFailed" | "DealJoined" | "DealDocumentAdded" | "DealOfferMade" | "DealOfferAccepted" | "DealOfferDeclined";
         /** @description How the person is told of notifications outside the cabinet. */
         NotificationSettingsDto: {
             /** @description Whether e-mails about notifications are sent (the master switch). */
@@ -23835,6 +25048,8 @@ export interface components {
             requests: components["schemas"]["DeliveryMode"];
             /** @description The person's exports and imports made in the background. */
             exchange: components["schemas"]["DeliveryMode"];
+            /** @description What happens in the person's deal rooms. */
+            deals: components["schemas"]["DeliveryMode"];
             /** @description Whether the owner proved the address: until then nothing is sent to it. */
             emailConfirmed: boolean;
             /** @description Whether the server sends e-mails. */
@@ -23864,6 +25079,7 @@ export interface components {
             news: null | components["schemas"]["DeliveryMode"];
             requests: null | components["schemas"]["DeliveryMode"];
             exchange: null | components["schemas"]["DeliveryMode"];
+            deals: null | components["schemas"]["DeliveryMode"];
             /**
              * Format: int32
              * @description The revision of the settings that were shown.
@@ -24542,6 +25758,84 @@ export interface components {
         PagedResultOfCounterpartyListItemDto: {
             /** @description The items of the current page. */
             items: components["schemas"]["CounterpartyListItemDto"][];
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description The total number of items matching the query.
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description Gets the total number of pages (at least one).
+             */
+            totalPages?: number;
+            /** @description Gets a value indicating whether a previous page exists. */
+            hasPrevious?: boolean;
+            /** @description Gets a value indicating whether a next page exists. */
+            hasNext?: boolean;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the first item on the page (0 when empty).
+             */
+            firstItemIndex?: number;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the last item on the page.
+             */
+            lastItemIndex?: number;
+        };
+        /** @description A single page of items with the information needed to render pagination. */
+        PagedResultOfDealRoomListItemDto: {
+            /** @description The items of the current page. */
+            items: components["schemas"]["DealRoomListItemDto"][];
+            /**
+             * Format: int32
+             * @description The 1-based page number.
+             */
+            page: number;
+            /**
+             * Format: int32
+             * @description The page size.
+             */
+            pageSize: number;
+            /**
+             * Format: int32
+             * @description The total number of items matching the query.
+             */
+            totalCount: number;
+            /**
+             * Format: int32
+             * @description Gets the total number of pages (at least one).
+             */
+            totalPages?: number;
+            /** @description Gets a value indicating whether a previous page exists. */
+            hasPrevious?: boolean;
+            /** @description Gets a value indicating whether a next page exists. */
+            hasNext?: boolean;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the first item on the page (0 when empty).
+             */
+            firstItemIndex?: number;
+            /**
+             * Format: int32
+             * @description Gets the 1-based index of the last item on the page.
+             */
+            lastItemIndex?: number;
+        };
+        /** @description A single page of items with the information needed to render pagination. */
+        PagedResultOfDealRoomTimelineItemDto: {
+            /** @description The items of the current page. */
+            items: components["schemas"]["DealRoomTimelineItemDto"][];
             /**
              * Format: int32
              * @description The 1-based page number.
@@ -26675,9 +27969,15 @@ export interface components {
             ssoUrl: string;
             /** @description The certificates whose keys may sign the provider's answers, as base64 or PEM. */
             certificates: string[];
-            /** @description The attribute with the identifier of a person that never changes (left out: the persistent `NameID`). */
+            /**
+             * @description The attribute with the identifier of a person that never changes (left out: the persistent
+             *                 `NameID`).
+             */
             subjectAttribute: null | string;
-            /** @description The attribute with the e-mail address (left out: the `NameID` of the format `emailAddress`). */
+            /**
+             * @description The attribute with the e-mail address (left out: the `NameID` of the format
+             *                 `emailAddress`).
+             */
             emailAttribute: null | string;
         };
         /** @description A saved route. */
@@ -27376,9 +28676,15 @@ export interface components {
             id: string;
             /** @description The name on the button of the sign-in page. */
             name: string;
-            /** @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a SAML provider its entity ID. */
+            /**
+             * @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a
+             *                 SAML provider its entity ID.
+             */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML provider. */
+            /**
+             * @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML
+             *                 provider.
+             */
             clientId: string;
             /** @description The e-mail domains, in the alphabetical order. */
             domains: string[];
@@ -27412,7 +28718,10 @@ export interface components {
              *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
+            /**
+             * @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider
+             *                 nothing.
+             */
             clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
@@ -27442,6 +28751,7 @@ export interface components {
             items: components["schemas"]["SignInProviderDto"][];
             /** @description The directories the operator lets the server connect to; without any, directories are off. */
             directoryHosts: string[];
+            /** @description What every provider of SAML 2.0 is told of the cabinet. */
             saml: components["schemas"]["SamlServiceDto"];
         };
         /**
@@ -28277,6 +29587,27 @@ export interface components {
             /** @description The contacts in their order; they replace the former ones as a whole. */
             contacts: null | components["schemas"]["CounterpartyContactInputDto"][];
         };
+        /** @description Body of `PUT /api/v1/deal-rooms/{id}/documents/{documentId}`; what is left out stays as it is. */
+        UpdateDealRoomDocumentRequestDto: {
+            /** @description Whether the members see the document while it is a draft nobody sent. */
+            showsDraft?: null | boolean;
+            /**
+             * Format: int32
+             * @description Its place in the room, from 1; the others make room.
+             */
+            position?: null | number;
+        };
+        /** @description Body of `PUT /api/v1/deal-rooms/{id}`. */
+        UpdateDealRoomRequestDto: {
+            /** @description The name. */
+            name: string;
+            /** @description What the deal is about. */
+            description: null | string;
+            /** @description The counterparties; they replace the former ones. */
+            counterpartyIds: null | string[];
+            /** @description The revision of the room the change was made from. */
+            revision: null | string;
+        };
         /** @description Multipart form that changes a draft or rejected document. Without File the current file is kept. */
         UpdateDocumentFormDto: {
             /**
@@ -28485,7 +29816,10 @@ export interface components {
              *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
+            /**
+             * @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider
+             *                 nothing.
+             */
             clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
@@ -29134,6 +30468,7 @@ export interface components {
 }
 export type AbsenceDto = components['schemas']['AbsenceDto'];
 export type AbsenceRequestDto = components['schemas']['AbsenceRequestDto'];
+export type AcceptDealRoomOfferRequestDto = components['schemas']['AcceptDealRoomOfferRequestDto'];
 export type AcknowledgementRequestDto = components['schemas']['AcknowledgementRequestDto'];
 export type AcquaintanceCountDto = components['schemas']['AcquaintanceCountDto'];
 export type AcquaintanceEntryDto = components['schemas']['AcquaintanceEntryDto'];
@@ -29155,6 +30490,8 @@ export type ActivationVerifiedResponseDto = components['schemas']['ActivationVer
 export type ActiveSessionDto = components['schemas']['ActiveSessionDto'];
 export type ActivityRequestDto = components['schemas']['ActivityRequestDto'];
 export type AddAnnexFormDto = components['schemas']['AddAnnexFormDto'];
+export type AddDealRoomDocumentRequestDto = components['schemas']['AddDealRoomDocumentRequestDto'];
+export type AddDealRoomMembersRequestDto = components['schemas']['AddDealRoomMembersRequestDto'];
 export type AnnexDto = components['schemas']['AnnexDto'];
 export type AnnexOrderRequestDto = components['schemas']['AnnexOrderRequestDto'];
 export type AnnexRevisionDto = components['schemas']['AnnexRevisionDto'];
@@ -29316,6 +30653,7 @@ export type CounterpartyRefDto = components['schemas']['CounterpartyRefDto'];
 export type CounterpartyRequestDto = components['schemas']['CounterpartyRequestDto'];
 export type CounterpartyStatusRequestDto = components['schemas']['CounterpartyStatusRequestDto'];
 export type CreatedApiKeyDto = components['schemas']['CreatedApiKeyDto'];
+export type CreateDealRoomRequestDto = components['schemas']['CreateDealRoomRequestDto'];
 export type CreatedIdDto = components['schemas']['CreatedIdDto'];
 export type CreateDocumentFormDto = components['schemas']['CreateDocumentFormDto'];
 export type CreateDocumentTemplateFormDto = components['schemas']['CreateDocumentTemplateFormDto'];
@@ -29327,6 +30665,26 @@ export type DashboardDocumentDto = components['schemas']['DashboardDocumentDto']
 export type DashboardOrganizationDto = components['schemas']['DashboardOrganizationDto'];
 export type DashboardSummaryDto = components['schemas']['DashboardSummaryDto'];
 export type DeadlineRequestDto = components['schemas']['DeadlineRequestDto'];
+export type DealOfferState = components['schemas']['DealOfferState'];
+export type DealRoomCounterpartyDto = components['schemas']['DealRoomCounterpartyDto'];
+export type DealRoomDocumentCandidateDto = components['schemas']['DealRoomDocumentCandidateDto'];
+export type DealRoomDocumentDto = components['schemas']['DealRoomDocumentDto'];
+export type DealRoomDocumentsDto = components['schemas']['DealRoomDocumentsDto'];
+export type DealRoomDto = components['schemas']['DealRoomDto'];
+export type DealRoomEventKind = components['schemas']['DealRoomEventKind'];
+export type DealRoomExportRequestDto = components['schemas']['DealRoomExportRequestDto'];
+export type DealRoomListItemDto = components['schemas']['DealRoomListItemDto'];
+export type DealRoomMemberDto = components['schemas']['DealRoomMemberDto'];
+export type DealRoomMemberRoleRequestDto = components['schemas']['DealRoomMemberRoleRequestDto'];
+export type DealRoomOfferDto = components['schemas']['DealRoomOfferDto'];
+export type DealRoomOffersDto = components['schemas']['DealRoomOffersDto'];
+export type DealRoomPlaceDto = components['schemas']['DealRoomPlaceDto'];
+export type DealRoomRole = components['schemas']['DealRoomRole'];
+export type DealRoomState = components['schemas']['DealRoomState'];
+export type DealRoomStateRequestDto = components['schemas']['DealRoomStateRequestDto'];
+export type DealRoomTimelineDto = components['schemas']['DealRoomTimelineDto'];
+export type DealRoomTimelineItemDto = components['schemas']['DealRoomTimelineItemDto'];
+export type DeclineDealRoomOfferRequestDto = components['schemas']['DeclineDealRoomOfferRequestDto'];
 export type DeliveryMode = components['schemas']['DeliveryMode'];
 export type DestroyedLinkDto = components['schemas']['DestroyedLinkDto'];
 export type DestructionActCaseDto = components['schemas']['DestructionActCaseDto'];
@@ -29348,6 +30706,7 @@ export type DocumentChecksDto = components['schemas']['DocumentChecksDto'];
 export type DocumentCommentDto = components['schemas']['DocumentCommentDto'];
 export type DocumentCommentRequestDto = components['schemas']['DocumentCommentRequestDto'];
 export type DocumentCommentsDto = components['schemas']['DocumentCommentsDto'];
+export type DocumentDealRoomDto = components['schemas']['DocumentDealRoomDto'];
 export type DocumentDetailsDto = components['schemas']['DocumentDetailsDto'];
 export type DocumentEditModelDto = components['schemas']['DocumentEditModelDto'];
 export type DocumentExportRequestDto = components['schemas']['DocumentExportRequestDto'];
@@ -29516,6 +30875,8 @@ export type PagedResultOfCaseInventoryItemDto = components['schemas']['PagedResu
 export type PagedResultOfContractListItemDto = components['schemas']['PagedResultOfContractListItemDto'];
 export type PagedResultOfControlRemovalDto = components['schemas']['PagedResultOfControlRemovalDto'];
 export type PagedResultOfCounterpartyListItemDto = components['schemas']['PagedResultOfCounterpartyListItemDto'];
+export type PagedResultOfDealRoomListItemDto = components['schemas']['PagedResultOfDealRoomListItemDto'];
+export type PagedResultOfDealRoomTimelineItemDto = components['schemas']['PagedResultOfDealRoomTimelineItemDto'];
 export type PagedResultOfDestructionActListItemDto = components['schemas']['PagedResultOfDestructionActListItemDto'];
 export type PagedResultOfDocumentCommentDto = components['schemas']['PagedResultOfDocumentCommentDto'];
 export type PagedResultOfDocumentListItemDto = components['schemas']['PagedResultOfDocumentListItemDto'];
@@ -29729,6 +31090,8 @@ export type UnsubscribedDto = components['schemas']['UnsubscribedDto'];
 export type UpdateAnnexFormDto = components['schemas']['UpdateAnnexFormDto'];
 export type UpdateCaseFileRequestDto = components['schemas']['UpdateCaseFileRequestDto'];
 export type UpdateCounterpartyRequestDto = components['schemas']['UpdateCounterpartyRequestDto'];
+export type UpdateDealRoomDocumentRequestDto = components['schemas']['UpdateDealRoomDocumentRequestDto'];
+export type UpdateDealRoomRequestDto = components['schemas']['UpdateDealRoomRequestDto'];
 export type UpdateDocumentFormDto = components['schemas']['UpdateDocumentFormDto'];
 export type UpdateDocumentTemplateFormDto = components['schemas']['UpdateDocumentTemplateFormDto'];
 export type UpdateDocumentTypeRequestDto = components['schemas']['UpdateDocumentTypeRequestDto'];
