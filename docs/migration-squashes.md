@@ -94,6 +94,7 @@ request і кожен push у захищені гілки) судить **пер
 
 | Дата | Зміна | Перехід: SHA-256 попереднього списку → нового | Чому |
 | --- | --- | --- | --- |
+| 2027-01-02 | зведення разом із кімнатами угод і читанням сканів частинами (`KOD/full-refactoring`) | `1fcff7c98818bf07c0b38779b95eeb9133e3ab5c1c6808e709f62ead91638065` → `44891fc48310de1d5f04415738ac22335b918667387bdba3e457aed4d2006ef6` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і дванадцяти міграцій, доданих за тиждень |
 | 2027-01-02 | прибрано дві міграції функцій для ЄС, доданих того самого дня (`KOD/full-refactoring`) | `7664c7e730be1199a9984f539bb0c603617bbdb3cf0c034a3fc424703fa0c8f5` → `1fcff7c98818bf07c0b38779b95eeb9133e3ab5c1c6808e709f62ead91638065` | До першого випуску, на прохання власника: усе, що стосується ЄС, вирізано, тож дві міграції, які прожили кілька годин, не лишаються в історії |
 | 2026-12-26 | зведення після дванадцяти знахідок і перед наповненням демо-кабінету (`KOD/full-refactoring`) | `cefed0d464e6e72b2037442f543d44c82ef334544e472de0ba246e6dd541862a` → `be7853954fabe9920d1fc1ecf00f535ca43ba338c3555c8c0a453937ba786254` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і шістнадцяти міграцій, доданих за три дні |
 | 2026-12-24 | зведення разом із прив'язкою входів до пристрою й ключем підпису в HSM (`KOD/full-refactoring`) | `ba7b1618dc152f61db08c4926ee84a7c4a0635642380d0b2dd7ad17d5a43f5dc` → `69c80a872548b7c728e4d334b89ce3c944f8a4725b628f52938fd84a0045581e` | До першого випуску, на прохання власника: одна `InitialCreate` на базу замість `InitialCreate` і міграції зі стовпцями прив'язки |
@@ -114,6 +115,45 @@ request і кожен push у захищені гілки) судить **пер
 
 Раніші зведення (2026-10-27 `2e71d84a`, 2026-12-06 `2c7ad338`, 2026-12-07 `41b1b3a5`) були до появи цієї перевірки,
 теж до першого випуску; бази розробки тоді видаляли й створювали знову.
+
+### 2027-01-02 (зведення)
+
+Попередній список (останній стан до зведення):
+
+```
+# The migrations of both databases in the order they run, one "<context>|<migration id>" per line (MigrationListTests).
+# A migration that was released is never removed, renamed or reordered: databases and backups already carry its id.
+# A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.ArchitectureTests -c <configuration> --no-build -- --filter-class ODC.ArchitectureTests.MigrationHistory.MigrationListTests
+# After the migrations were squashed on purpose (databases and backups made before cannot be migrated or restored,
+# docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
+Master|20261226184455_InitialCreate
+Master|20261227172202_MaintenanceWindows
+Master|20261229125918_DeviceOfSignIn
+Master|20261229193707_BackgroundJobs
+Master|20261230060815_UnitTypeVersion
+Master|20270101234430_SamlSignInProviders
+Organization|20261226184746_InitialCreate
+Organization|20261226230828_AppealTermsTypeSignsLongTermCopies
+Organization|20261229193701_BackgroundJobs
+Organization|20261230060808_AbsenceNotifications
+Organization|20261230100853_ExportLanes
+Organization|20261231101902_JobRequestSeal
+Organization|20270102020039_LongTermCopiesOfXadesAndAsic
+Organization|20270102104638_DropInternationalSignatureProfile
+```
+
+Новий список: `Master|20270102152057_InitialCreate`, `Organization|20270102152257_InitialCreate`. Попередній список
+існував лише на гілці розробки й не був випущений. Остання збірка з ним — `0663e16e`, збірка зведення — наступний
+коміт. Обидві `InitialCreate` згенеровано заново (`dotnet ef migrations add`), а написаний руками SQL тригерів
+журналу й ланцюга перенесено з попередніх `InitialCreate` без змін (пізніші міграції його не змінювали). SQL міграції
+`ExportLanes` не перенесено: він лише розкладав наявні завдання за чергами.
+
+Це зведення змінює й саму схему, тож автоматичного чи ручного переходу заміною історії немає: разом із ним до баз
+організацій додано таблиці кімнат угод (`deal_rooms`, `deal_room_counterparties`, `deal_room_members`,
+`deal_room_documents`, `deal_room_offers`, `deal_room_events`), стовпці `chats.deal_room_id` і `chats.is_closed`,
+стовпець `document_texts.recognized_pages`, нове зведення схожих літер в обчислюваному стовпці
+`document_texts.content` і нові значення в обмеженнях переліків (види й категорії сповіщень). Бази розробки й
+перевірок видаляють і створюють заново; випущених установок немає.
 
 ### 2027-01-02
 

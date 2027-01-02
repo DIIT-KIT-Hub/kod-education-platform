@@ -16,7 +16,7 @@ namespace ODC.Web.Migrations.Organization;
 /// The trail's chain (<c>audit_links</c>, <c>audit_checkpoints</c>, <c>audit_links_quarantine</c>) is held the same way: a link
 /// takes only the next number, and only the owner's role writes the boundary of an archive or an acceptance.
 /// </summary>
-public partial class _20261226184746_InitialCreate : Migration
+public partial class _20270102152257_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -127,6 +127,8 @@ public partial class _20261226184746_InitialCreate : Migration
                 title = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: true),
                 direct_key = table.Column<string>(type: "character varying(65)", maxLength: 65, nullable: true),
                 created_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                deal_room_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "The deal room of the module Documents; no foreign key: the modules know no tables of each other."),
+                is_closed = table.Column<bool>(type: "boolean", nullable: false),
                 last_sequence = table.Column<long>(type: "bigint", nullable: false),
                 last_activity_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
@@ -384,7 +386,7 @@ public partial class _20261226184746_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_storage_reservations", x => x.id);
-                table.CheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+                table.CheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests', 'Jobs')");
                 table.CheckConstraint("ck_storage_reservations_size", "size > 0");
             })
             .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
@@ -454,6 +456,71 @@ public partial class _20261226184746_InitialCreate : Migration
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
             });
+
+        migrationBuilder.CreateTable(
+            name: "background_jobs",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                direction = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                lane = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                kind = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                state = table.Column<string>(type: "character varying(24)", maxLength: 24, nullable: false),
+                format = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                requested_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                language = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false),
+                parameters_version = table.Column<int>(type: "integer", nullable: false),
+                parameters = table.Column<string>(type: "text", nullable: false, comment: "Encrypted with Data Protection; empty once the job ended"),
+                request_key = table.Column<Guid>(type: "uuid", nullable: true),
+                request_seal = table.Column<string>(type: "text", nullable: true, comment: "What the request with this key asked for: a digest sealed with Data Protection"),
+                order_seal = table.Column<string>(type: "text", nullable: false, comment: "Who ordered what, sealed with Data Protection: the row alone runs nothing"),
+                confirmation_seal = table.Column<string>(type: "text", nullable: true),
+                result_seal = table.Column<string>(type: "text", nullable: true),
+                attempts = table.Column<int>(type: "integer", nullable: false),
+                postponed = table.Column<int>(type: "integer", nullable: false),
+                next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                lease_token = table.Column<Guid>(type: "uuid", nullable: true),
+                leased_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                cancel_requested_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                source_storage_key = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                source_name = table.Column<string>(type: "character varying(260)", maxLength: 260, nullable: true),
+                source_size = table.Column<long>(type: "bigint", nullable: true),
+                source_sha256 = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                result_storage_key = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                result_name = table.Column<string>(type: "character varying(260)", maxLength: 260, nullable: true),
+                result_type = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                result_size = table.Column<long>(type: "bigint", nullable: true),
+                report = table.Column<string>(type: "text", nullable: true, comment: "Encrypted with Data Protection: it names people"),
+                problem_count = table.Column<int>(type: "integer", nullable: false),
+                error = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                started_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                finished_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                seen_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_background_jobs", x => x.id);
+                table.CheckConstraint("ck_background_jobs_confirmation", "direction = 'Import' OR (confirmed_at IS NULL AND confirmation_seal IS NULL AND state <> 'AwaitingConfirmation')");
+                table.CheckConstraint("ck_background_jobs_direction", "\"direction\" IN ('Export', 'Import')");
+                table.CheckConstraint("ck_background_jobs_lane", "\"lane\" IN ('Exports', 'Imports', 'LargeExports')");
+                table.CheckConstraint("ck_background_jobs_lanes", "(direction = 'Import') = (lane = 'Imports')");
+                table.CheckConstraint("ck_background_jobs_lease", "(state = 'Running') = (lease_token IS NOT NULL) AND (lease_token IS NULL) = (leased_until IS NULL)");
+                table.CheckConstraint("ck_background_jobs_result", "result_storage_key IS NULL OR (direction = 'Export' AND result_name IS NOT NULL AND result_type IS NOT NULL AND result_size IS NOT NULL)");
+                table.CheckConstraint("ck_background_jobs_source", "source_storage_key IS NULL OR (direction = 'Import' AND source_name IS NOT NULL AND source_size IS NOT NULL AND source_sha256 IS NOT NULL)");
+                table.CheckConstraint("ck_background_jobs_state", "\"state\" IN ('Queued', 'Running', 'AwaitingConfirmation', 'Succeeded', 'Failed', 'Cancelled', 'Expired')");
+                table.ForeignKey(
+                    name: "fk_background_jobs_members_requested_by_id",
+                    column: x => x.requested_by_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            })
+            .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
+            .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
 
         migrationBuilder.CreateTable(
             name: "chat_members",
@@ -678,7 +745,7 @@ public partial class _20261226184746_InitialCreate : Migration
             {
                 table.PrimaryKey("pk_notifications", x => x.id);
                 table.CheckConstraint("ck_notifications_count", "count >= 1");
-                table.CheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'DocumentAnnulled')");
+                table.CheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AbsenceRecorded', 'SubstituteAppointed', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'AppealToReturn', 'AppealFirstReview', 'AppealExtensionNotice', 'DocumentAnnulled', 'ExportReady', 'ExportFailed', 'ImportReady', 'ImportFinished', 'ImportFailed', 'DealJoined', 'DealDocumentAdded', 'DealOfferMade', 'DealOfferAccepted', 'DealOfferDeclined')");
                 table.ForeignKey(
                     name: "fk_notifications_members_actor_id",
                     column: x => x.actor_id,
@@ -726,7 +793,6 @@ public partial class _20261226184746_InitialCreate : Migration
                 signature_format = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 signature_packaging = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
                 signature_level = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: true),
-                signature_international = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                 for_type_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "The type of documents the route is written for; no foreign key: document_types.default_route_id points here already."),
                 conditional_stages = table.Column<string>(type: "jsonb", nullable: false),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
@@ -809,6 +875,41 @@ public partial class _20261226184746_InitialCreate : Migration
                     name: "fk_signed_files_members_owner_id",
                     column: x => x.owner_id,
                     principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "deal_rooms",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                name = table.Column<string>(type: "character varying(120)", maxLength: 120, nullable: false),
+                description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: true),
+                organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
+                created_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                chat_id = table.Column<Guid>(type: "uuid", nullable: false, comment: "The chat of the module Communication; no foreign key: the modules know no tables of each other."),
+                state = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_deal_rooms", x => x.id);
+                table.CheckConstraint("ck_deal_rooms_closed", "(state = 'Open') = (closed_at IS NULL)");
+                table.CheckConstraint("ck_deal_rooms_state", "\"state\" IN ('Open', 'Closed', 'Archived')");
+                table.ForeignKey(
+                    name: "fk_deal_rooms_members_created_by_id",
+                    column: x => x.created_by_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_deal_rooms_organization_units_organization_unit_id",
+                    column: x => x.organization_unit_id,
+                    principalTable: "organization_units",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
             });
@@ -1216,6 +1317,7 @@ public partial class _20261226184746_InitialCreate : Migration
                 letterhead_id = table.Column<Guid>(type: "uuid", nullable: true),
                 letterhead_requisites = table.Column<string>(type: "jsonb", nullable: true),
                 requires_signed_resolutions = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                signs = table.Column<string>(type: "jsonb", nullable: true),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
             },
             constraints: table =>
@@ -1229,6 +1331,7 @@ public partial class _20261226184746_InitialCreate : Migration
                 table.CheckConstraint("ck_document_types_name_length", "char_length(\"name\") <= 100");
                 table.CheckConstraint("ck_document_types_number_template", "position('{n}' in number_template) > 0");
                 table.CheckConstraint("ck_document_types_numbered_at", "\"numbered_at\" IN ('OnCreation', 'OnRegistration')");
+                table.CheckConstraint("ck_document_types_signs", "jsonb_typeof(signs) = 'array'");
                 table.ForeignKey(
                     name: "fk_document_types_letterhead_letterhead_id",
                     column: x => x.letterhead_id,
@@ -1302,6 +1405,67 @@ public partial class _20261226184746_InitialCreate : Migration
                     principalTable: "signed_files",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "deal_room_counterparties",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                room_id = table.Column<Guid>(type: "uuid", nullable: false),
+                counterparty_id = table.Column<Guid>(type: "uuid", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_deal_room_counterparties", x => x.id);
+                table.ForeignKey(
+                    name: "fk_deal_room_counterparties_counterparties_counterparty_id",
+                    column: x => x.counterparty_id,
+                    principalTable: "counterparties",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_deal_room_counterparties_deal_rooms_room_id",
+                    column: x => x.room_id,
+                    principalTable: "deal_rooms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "deal_room_members",
+            columns: table => new
+            {
+                room_id = table.Column<Guid>(type: "uuid", nullable: false),
+                user_id = table.Column<Guid>(type: "uuid", nullable: false),
+                role = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                joined_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                admitted_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                left_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_deal_room_members", x => new { x.room_id, x.user_id });
+                table.CheckConstraint("ck_deal_room_members_left", "left_at IS NULL OR left_at >= joined_at");
+                table.CheckConstraint("ck_deal_room_members_role", "\"role\" IN ('Member', 'Lead')");
+                table.ForeignKey(
+                    name: "fk_deal_room_members_deal_rooms_room_id",
+                    column: x => x.room_id,
+                    principalTable: "deal_rooms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_deal_room_members_members_admitted_by_id",
+                    column: x => x.admitted_by_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_deal_room_members_members_user_id",
+                    column: x => x.user_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -1517,7 +1681,6 @@ public partial class _20261226184746_InitialCreate : Migration
                 signature_format = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 signature_packaging = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 signature_level = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false, defaultValue: "XL-CSK"),
-                signature_international = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                 author_id = table.Column<Guid>(type: "uuid", nullable: false),
                 organization_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
                 archived_from = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
@@ -1762,6 +1925,7 @@ public partial class _20261226184746_InitialCreate : Migration
                 subject = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
                 summary = table.Column<string>(type: "character varying(4000)", maxLength: 4000, nullable: true),
                 topic_id = table.Column<Guid>(type: "uuid", nullable: true),
+                previous_appeal_id = table.Column<Guid>(type: "uuid", nullable: true),
                 registration_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
                 responsible_unit_id = table.Column<Guid>(type: "uuid", nullable: false),
                 executor_id = table.Column<Guid>(type: "uuid", nullable: true),
@@ -1770,11 +1934,23 @@ public partial class _20261226184746_InitialCreate : Migration
                 due_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 state = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
                 informed_on = table.Column<DateOnly>(type: "date", nullable: true),
+                extension_notice_by = table.Column<DateOnly>(type: "date", nullable: true),
+                extension_ground = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                extension_decided_by = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                return_planned = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                return_reason = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                returned_on = table.Column<DateOnly>(type: "date", nullable: true),
                 redirected_to = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
                 redirected_on = table.Column<DateOnly>(type: "date", nullable: true),
+                redirect_informed_on = table.Column<DateOnly>(type: "date", nullable: true),
+                set_aside_reason = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                set_aside_decided_by = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                set_aside_decided_on = table.Column<DateOnly>(type: "date", nullable: true),
+                set_aside_informed_on = table.Column<DateOnly>(type: "date", nullable: true),
                 answer_document_id = table.Column<Guid>(type: "uuid", nullable: true),
                 answered_on = table.Column<DateOnly>(type: "date", nullable: true),
                 fulfilled_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                finish_by = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 outcome = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
                 closed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 erased_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
@@ -1787,16 +1963,27 @@ public partial class _20261226184746_InitialCreate : Migration
             {
                 table.PrimaryKey("pk_appeals", x => x.id);
                 table.CheckConstraint("ck_appeals_applicant", "is_anonymous OR erased_at IS NOT NULL OR applicant_name IS NOT NULL");
-                table.CheckConstraint("ck_appeals_closed", "(state IN ('Redirected', 'NotConsidered', 'Closed')) = (closed_at IS NOT NULL)");
+                table.CheckConstraint("ck_appeals_closed", "(state IN ('Redirected', 'NotConsidered', 'Closed', 'Returned')) = (closed_at IS NOT NULL)");
                 table.CheckConstraint("ck_appeals_erased", "erased_at IS NULL OR (closed_at IS NOT NULL AND applicant_name IS NULL AND applicant_key IS NULL AND applicant_address IS NULL AND applicant_phone IS NULL AND applicant_email IS NULL AND social_category IS NULL AND summary IS NULL)");
+                table.CheckConstraint("ck_appeals_extension_ground", "\"extension_ground\" IN ('LargeVolume', 'SearchInManyData')");
                 table.CheckConstraint("ck_appeals_kind", "\"kind\" IN ('Proposal', 'Statement', 'Complaint', 'InformationRequest')");
-                table.CheckConstraint("ck_appeals_outcome", "\"outcome\" IN ('Satisfied', 'Explained', 'Refused', 'Redirected', 'Other')");
-                table.CheckConstraint("ck_appeals_state", "\"state\" IN ('Registered', 'InWork', 'Extended', 'Redirected', 'Answered', 'NotConsidered', 'Closed')");
+                table.CheckConstraint("ck_appeals_outcome", "\"outcome\" IN ('Satisfied', 'Explained', 'Refused', 'Redirected', 'Other', 'Returned')");
+                table.CheckConstraint("ck_appeals_return_planned", "\"return_planned\" IN ('Improper', 'MissingData')");
+                table.CheckConstraint("ck_appeals_return_reason", "\"return_reason\" IN ('Improper', 'MissingData')");
+                table.CheckConstraint("ck_appeals_returned", "(state = 'Returned') = (returned_on IS NOT NULL AND return_reason IS NOT NULL)");
+                table.CheckConstraint("ck_appeals_set_aside_reason", "\"set_aside_reason\" IN ('Anonymous', 'Repeated', 'LateComplaint')");
+                table.CheckConstraint("ck_appeals_state", "\"state\" IN ('Registered', 'InWork', 'Extended', 'Redirected', 'Answered', 'NotConsidered', 'Closed', 'Returned')");
                 table.CheckConstraint("ck_appeals_way", "\"way\" IN ('InPerson', 'Post', 'Email', 'Phone', 'Electronic', 'Forwarded')");
                 table.ForeignKey(
                     name: "fk_appeals_appeal_topic_topic_id",
                     column: x => x.topic_id,
                     principalTable: "appeal_topics",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_appeals_appeals_previous_appeal_id",
+                    column: x => x.previous_appeal_id,
+                    principalTable: "appeals",
                     principalColumn: "id",
                     onDelete: ReferentialAction.Restrict);
                 table.ForeignKey(
@@ -1944,6 +2131,136 @@ public partial class _20261226184746_InitialCreate : Migration
                     principalTable: "organization_units",
                     principalColumn: "id",
                     onDelete: ReferentialAction.SetNull);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "deal_room_documents",
+            columns: table => new
+            {
+                room_id = table.Column<Guid>(type: "uuid", nullable: false),
+                document_id = table.Column<Guid>(type: "uuid", nullable: false),
+                added_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                added_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                position = table.Column<int>(type: "integer", nullable: false),
+                shows_draft = table.Column<bool>(type: "boolean", nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_deal_room_documents", x => new { x.room_id, x.document_id });
+                table.ForeignKey(
+                    name: "fk_deal_room_documents_deal_rooms_room_id",
+                    column: x => x.room_id,
+                    principalTable: "deal_rooms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_deal_room_documents_document_document_id",
+                    column: x => x.document_id,
+                    principalTable: "documents",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_deal_room_documents_members_added_by_id",
+                    column: x => x.added_by_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "deal_room_events",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                room_id = table.Column<Guid>(type: "uuid", nullable: false),
+                kind = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                moment = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                actor_id = table.Column<Guid>(type: "uuid", nullable: true),
+                person_id = table.Column<Guid>(type: "uuid", nullable: true),
+                document_id = table.Column<Guid>(type: "uuid", nullable: true),
+                subject = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_deal_room_events", x => x.id);
+                table.CheckConstraint("ck_deal_room_events_kind", "\"kind\" IN ('Created', 'MemberAdded', 'MemberRemoved', 'MemberLeft', 'DocumentAdded', 'DocumentRemoved', 'OfferMade', 'OfferAccepted', 'OfferDeclined', 'OfferExpired', 'Closed', 'Reopened', 'Archived')");
+                table.ForeignKey(
+                    name: "fk_deal_room_events_deal_rooms_room_id",
+                    column: x => x.room_id,
+                    principalTable: "deal_rooms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_deal_room_events_document_document_id",
+                    column: x => x.document_id,
+                    principalTable: "documents",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
+                    name: "fk_deal_room_events_members_actor_id",
+                    column: x => x.actor_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_deal_room_events_members_person_id",
+                    column: x => x.person_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+            });
+
+        migrationBuilder.CreateTable(
+            name: "deal_room_offers",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                room_id = table.Column<Guid>(type: "uuid", nullable: false),
+                file_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                content_type = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
+                storage_key = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                size = table.Column<long>(type: "bigint", nullable: false),
+                sha256 = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                state = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                submitted_by_id = table.Column<Guid>(type: "uuid", nullable: false),
+                submitted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                deciding_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                decided_by_id = table.Column<Guid>(type: "uuid", nullable: true),
+                decided_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                reason = table.Column<string>(type: "character varying(1000)", maxLength: 1000, nullable: true),
+                document_id = table.Column<Guid>(type: "uuid", nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_deal_room_offers", x => x.id);
+                table.CheckConstraint("ck_deal_room_offers_file", "(state = 'Pending') = (storage_key IS NOT NULL)");
+                table.CheckConstraint("ck_deal_room_offers_state", "\"state\" IN ('Pending', 'Accepted', 'Declined')");
+                table.ForeignKey(
+                    name: "fk_deal_room_offers_deal_rooms_room_id",
+                    column: x => x.room_id,
+                    principalTable: "deal_rooms",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_deal_room_offers_document_document_id",
+                    column: x => x.document_id,
+                    principalTable: "documents",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.SetNull);
+                table.ForeignKey(
+                    name: "fk_deal_room_offers_members_decided_by_id",
+                    column: x => x.decided_by_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
+                table.ForeignKey(
+                    name: "fk_deal_room_offers_members_submitted_by_id",
+                    column: x => x.submitted_by_id,
+                    principalTable: "members",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Restrict);
             });
 
         migrationBuilder.CreateTable(
@@ -2280,7 +2597,6 @@ public partial class _20261226184746_InitialCreate : Migration
                 signature_format = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 signature_packaging = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 signature_level = table.Column<string>(type: "character varying(8)", maxLength: 8, nullable: false),
-                signature_international = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
                 file_content_type = table.Column<string>(type: "character varying(128)", maxLength: 128, nullable: false),
                 file_name = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
                 file_sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
@@ -2465,7 +2781,8 @@ public partial class _20261226184746_InitialCreate : Migration
                 recognize_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 recognition_attempts = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
                 recognized_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
-                content = table.Column<NpgsqlTsVector>(type: "tsvector", nullable: true, computedColumnSql: "to_tsvector('simple'::regconfig, translate(coalesce(text, ''), '._-–—/\\@:;,+*~&?!=%#<>|^$\"''’‘ʼ`«»“”„()[]{}', '                                          '))", stored: true)
+                recognized_pages = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                content = table.Column<NpgsqlTsVector>(type: "tsvector", nullable: true, computedColumnSql: "to_tsvector('simple'::regconfig, translate(lower(coalesce(text, '')), '._-–—/\\@:;,+*~&?!=%#<>|^$\"''’‘ʼ`«»“”„()[]{}abcehikmoptxyґҐ', '                                          авсенікмортхугг'))", stored: true)
             },
             constraints: table =>
             {
@@ -2783,7 +3100,7 @@ public partial class _20261226184746_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_appeal_actions", x => x.id);
-                table.CheckConstraint("ck_appeal_actions_kind", "\"kind\" IN ('Registered', 'Assigned', 'Extended', 'Redirected', 'AnswerLinked', 'AnswerUnlinked', 'Answered', 'Closed', 'Reopened', 'FileLinked', 'FileUnlinked', 'Erased')");
+                table.CheckConstraint("ck_appeal_actions_kind", "\"kind\" IN ('Registered', 'Assigned', 'Extended', 'Redirected', 'AnswerLinked', 'AnswerUnlinked', 'Answered', 'Closed', 'Reopened', 'FileLinked', 'FileUnlinked', 'Erased', 'ReturnPlanned', 'ReturnUnplanned', 'Returned', 'Shortened', 'SetAside')");
                 table.ForeignKey(
                     name: "fk_appeal_actions_appeals_appeal_id",
                     column: x => x.appeal_id,
@@ -2837,6 +3154,7 @@ public partial class _20261226184746_InitialCreate : Migration
             {
                 id = table.Column<Guid>(type: "uuid", nullable: false),
                 appeal_id = table.Column<Guid>(type: "uuid", nullable: false),
+                subject = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false, defaultValue: "Answer"),
                 due_on = table.Column<DateOnly>(type: "date", nullable: false),
                 day = table.Column<DateOnly>(type: "date", nullable: false),
                 kind = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false)
@@ -2845,6 +3163,7 @@ public partial class _20261226184746_InitialCreate : Migration
             {
                 table.PrimaryKey("pk_appeal_notices", x => x.id);
                 table.CheckConstraint("ck_appeal_notices_kind", "\"kind\" IN ('Ahead', 'DueDay', 'Overdue')");
+                table.CheckConstraint("ck_appeal_notices_subject", "\"subject\" IN ('Answer', 'Return', 'FirstReview', 'ExtensionNotice')");
                 table.ForeignKey(
                     name: "fk_appeal_notices_appeals_appeal_id",
                     column: x => x.appeal_id,
@@ -3053,6 +3372,60 @@ public partial class _20261226184746_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "long_term_copies",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                document_id = table.Column<Guid>(type: "uuid", nullable: false),
+                signature_id = table.Column<Guid>(type: "uuid", nullable: false),
+                source_sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
+                format = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                form = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                storage_key = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: true),
+                size = table.Column<long>(type: "bigint", nullable: true),
+                previous_storage_key = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                previous_sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: true),
+                previous_size = table.Column<long>(type: "bigint", nullable: true),
+                stamp_count = table.Column<int>(type: "integer", nullable: false),
+                first_stamped_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                last_stamped_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                authority = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: true),
+                authority_valid_until = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                renew_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                pending_validation_data = table.Column<byte[]>(type: "bytea", nullable: true),
+                failure = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                failed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                failed_attempts = table.Column<int>(type: "integer", nullable: false),
+                next_attempt_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                damaged_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_long_term_copies", x => x.id);
+                table.CheckConstraint("ck_long_term_copies_attempts", "num_nulls(failure, failed_at, next_attempt_at) IN (0, 3)");
+                table.CheckConstraint("ck_long_term_copies_counts", "stamp_count >= 0 AND failed_attempts >= 0");
+                table.CheckConstraint("ck_long_term_copies_failure", "\"failure\" IN ('AuthorityUnavailable', 'AuthorityNotAllowed', 'AuthorityRefused', 'StampInvalid', 'AuthorityUntrusted', 'StatusUnknown', 'CertificateRevoked', 'DataMissing', 'Lapsed', 'OriginalDamaged', 'Unreadable', 'Encrypted', 'TooLarge', 'LimitReached', 'CheckFailed', 'NotNeeded')");
+                table.CheckConstraint("ck_long_term_copies_file", "num_nulls(storage_key, sha256, size, first_stamped_at, last_stamped_at, authority, authority_valid_until, renew_at) IN (0, 8)");
+                table.CheckConstraint("ck_long_term_copies_form", "\"form\" IN ('PadesDocumentTimeStamp', 'CadesArchiveV3', 'XadesArchiveTimeStamp', 'AsicXadesArchiveTimeStamp', 'AsicCadesArchiveV3')");
+                table.CheckConstraint("ck_long_term_copies_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
+                table.CheckConstraint("ck_long_term_copies_previous", "num_nulls(previous_storage_key, previous_sha256, previous_size) IN (0, 3)");
+                table.ForeignKey(
+                    name: "fk_long_term_copies_document_document_id",
+                    column: x => x.document_id,
+                    principalTable: "documents",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+                table.ForeignKey(
+                    name: "fk_long_term_copies_document_signature_signature_id",
+                    column: x => x.signature_id,
+                    principalTable: "document_signatures",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "document_deadline_notices",
             columns: table => new
             {
@@ -3229,6 +3602,32 @@ public partial class _20261226184746_InitialCreate : Migration
             });
 
         migrationBuilder.CreateTable(
+            name: "long_term_copy_stamps",
+            columns: table => new
+            {
+                copy_id = table.Column<Guid>(type: "uuid", nullable: false),
+                number = table.Column<int>(type: "integer", nullable: false),
+                stamped_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                authority = table.Column<string>(type: "character varying(300)", maxLength: 300, nullable: false),
+                authority_serial = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                digest = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
+                source_sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false),
+                result_sha256 = table.Column<string>(type: "character(64)", fixedLength: true, maxLength: 64, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_long_term_copy_stamps", x => new { x.copy_id, x.number });
+                table.CheckConstraint("ck_long_term_copy_stamps_digest", "\"digest\" IN ('Sha256', 'Sha384', 'Sha512')");
+                table.CheckConstraint("ck_long_term_copy_stamps_number", "number > 0");
+                table.ForeignKey(
+                    name: "fk_long_term_copy_stamps_long_term_copies_copy_id",
+                    column: x => x.copy_id,
+                    principalTable: "long_term_copies",
+                    principalColumn: "id",
+                    onDelete: ReferentialAction.Cascade);
+            });
+
+        migrationBuilder.CreateTable(
             name: "resolution_answers",
             columns: table => new
             {
@@ -3277,21 +3676,21 @@ public partial class _20261226184746_InitialCreate : Migration
 
         migrationBuilder.InsertData(
             table: "document_types",
-            columns: new[] { "id", "code", "default_route_id", "description", "fields", "has_own_numbers", "is_active", "is_built_in", "is_contract", "journal_id", "letterhead_id", "letterhead_requisites", "name", "number_template", "sort_order" },
+            columns: new[] { "id", "code", "default_route_id", "description", "fields", "has_own_numbers", "is_active", "is_built_in", "is_contract", "journal_id", "letterhead_id", "letterhead_requisites", "name", "number_template", "signs", "sort_order" },
             values: new object[,]
             {
-                { new Guid("d0c70000-0000-7000-8000-000000000001"), "Order", null, null, "[]", false, true, true, false, null, null, null, "Наказ", "{yyyy}/{n}", 10 },
-                { new Guid("d0c70000-0000-7000-8000-000000000002"), "Directive", null, null, "[]", false, true, true, false, null, null, null, "Розпорядження", "{yyyy}/{n}", 20 },
-                { new Guid("d0c70000-0000-7000-8000-000000000003"), "Memo", null, null, "[]", false, true, true, false, null, null, null, "Службова записка", "{yyyy}/{n}", 30 },
-                { new Guid("d0c70000-0000-7000-8000-000000000004"), "Application", null, null, "[]", false, true, true, false, null, null, null, "Заява", "{yyyy}/{n}", 40 },
-                { new Guid("d0c70000-0000-7000-8000-000000000005"), "Report", null, null, "[]", false, true, true, false, null, null, null, "Звіт", "{yyyy}/{n}", 50 },
-                { new Guid("d0c70000-0000-7000-8000-000000000006"), "Minutes", null, null, "[]", false, true, true, false, null, null, null, "Протокол", "{yyyy}/{n}", 60 },
-                { new Guid("d0c70000-0000-7000-8000-000000000007"), "Contract", null, null, "[]", false, true, true, true, null, null, null, "Договір", "{yyyy}/{n}", 70 },
-                { new Guid("d0c70000-0000-7000-8000-000000000008"), "Certificate", null, null, "[]", false, true, true, false, null, null, null, "Довідка", "{yyyy}/{n}", 80 },
-                { new Guid("d0c70000-0000-7000-8000-000000000009"), "Regulation", null, null, "[]", false, true, true, false, null, null, null, "Положення / інструкція", "{yyyy}/{n}", 90 },
-                { new Guid("d0c70000-0000-7000-8000-00000000000a"), "Letter", null, null, "[]", false, true, true, false, null, null, null, "Лист", "{yyyy}/{n}", 100 },
-                { new Guid("d0c70000-0000-7000-8000-00000000000b"), "Act", null, null, "[]", false, true, true, false, null, null, null, "Акт", "{yyyy}/{n}", 110 },
-                { new Guid("d0c70000-0000-7000-8000-000000000063"), "Other", null, null, "[]", false, true, true, false, null, null, null, "Інший документ", "{yyyy}/{n}", 990 }
+                { new Guid("d0c70000-0000-7000-8000-000000000001"), "Order", null, null, "[]", false, true, true, false, null, null, null, "Наказ", "{yyyy}/{n}", null, 10 },
+                { new Guid("d0c70000-0000-7000-8000-000000000002"), "Directive", null, null, "[]", false, true, true, false, null, null, null, "Розпорядження", "{yyyy}/{n}", null, 20 },
+                { new Guid("d0c70000-0000-7000-8000-000000000003"), "Memo", null, null, "[]", false, true, true, false, null, null, null, "Службова записка", "{yyyy}/{n}", null, 30 },
+                { new Guid("d0c70000-0000-7000-8000-000000000004"), "Application", null, null, "[]", false, true, true, false, null, null, null, "Заява", "{yyyy}/{n}", null, 40 },
+                { new Guid("d0c70000-0000-7000-8000-000000000005"), "Report", null, null, "[]", false, true, true, false, null, null, null, "Звіт", "{yyyy}/{n}", null, 50 },
+                { new Guid("d0c70000-0000-7000-8000-000000000006"), "Minutes", null, null, "[]", false, true, true, false, null, null, null, "Протокол", "{yyyy}/{n}", null, 60 },
+                { new Guid("d0c70000-0000-7000-8000-000000000007"), "Contract", null, null, "[]", false, true, true, true, null, null, null, "Договір", "{yyyy}/{n}", null, 70 },
+                { new Guid("d0c70000-0000-7000-8000-000000000008"), "Certificate", null, null, "[]", false, true, true, false, null, null, null, "Довідка", "{yyyy}/{n}", null, 80 },
+                { new Guid("d0c70000-0000-7000-8000-000000000009"), "Regulation", null, null, "[]", false, true, true, false, null, null, null, "Положення / інструкція", "{yyyy}/{n}", null, 90 },
+                { new Guid("d0c70000-0000-7000-8000-00000000000a"), "Letter", null, null, "[]", false, true, true, false, null, null, null, "Лист", "{yyyy}/{n}", null, 100 },
+                { new Guid("d0c70000-0000-7000-8000-00000000000b"), "Act", null, null, "[]", false, true, true, false, null, null, null, "Акт", "{yyyy}/{n}", null, 110 },
+                { new Guid("d0c70000-0000-7000-8000-000000000063"), "Other", null, null, "[]", false, true, true, false, null, null, null, "Інший документ", "{yyyy}/{n}", null, 990 }
             });
 
         migrationBuilder.InsertData(
@@ -3422,9 +3821,9 @@ public partial class _20261226184746_InitialCreate : Migration
             column: "linked_by_id");
 
         migrationBuilder.CreateIndex(
-            name: "ix_appeal_notices_appeal_id_due_on_day",
+            name: "ix_appeal_notices_appeal_id_subject_due_on_day",
             table: "appeal_notices",
-            columns: new[] { "appeal_id", "due_on", "day" },
+            columns: new[] { "appeal_id", "subject", "due_on", "day" },
             unique: true);
 
         migrationBuilder.CreateIndex(
@@ -3470,6 +3869,11 @@ public partial class _20261226184746_InitialCreate : Migration
             name: "ix_appeals_journal_id",
             table: "appeals",
             column: "journal_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_appeals_previous_appeal_id",
+            table: "appeals",
+            column: "previous_appeal_id");
 
         migrationBuilder.CreateIndex(
             name: "ix_appeals_registered_by_id",
@@ -3587,6 +3991,38 @@ public partial class _20261226184746_InitialCreate : Migration
             column: "sequence");
 
         migrationBuilder.CreateIndex(
+            name: "ix_background_jobs_due",
+            table: "background_jobs",
+            columns: new[] { "lane", "next_attempt_at", "id" },
+            filter: "state = 'Queued'");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_background_jobs_expiry",
+            table: "background_jobs",
+            column: "expires_at",
+            filter: "expires_at IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_background_jobs_request",
+            table: "background_jobs",
+            columns: new[] { "requested_by_id", "request_key" },
+            unique: true,
+            filter: "request_key IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_background_jobs_requested_by_id_created_at",
+            table: "background_jobs",
+            columns: new[] { "requested_by_id", "created_at" },
+            descending: new[] { false, true });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_background_jobs_running",
+            table: "background_jobs",
+            column: "lane",
+            unique: true,
+            filter: "state = 'Running'");
+
+        migrationBuilder.CreateIndex(
             name: "ix_case_evidence_renew_at",
             table: "case_evidence",
             column: "renew_at");
@@ -3687,6 +4123,13 @@ public partial class _20261226184746_InitialCreate : Migration
             column: "user_id");
 
         migrationBuilder.CreateIndex(
+            name: "ix_chats_deal_room_id",
+            table: "chats",
+            column: "deal_room_id",
+            unique: true,
+            filter: "deal_room_id IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
             name: "ix_chats_direct_key",
             table: "chats",
             column: "direct_key",
@@ -3778,6 +4221,106 @@ public partial class _20261226184746_InitialCreate : Migration
             name: "ix_counterparty_contacts_counterparty_id_order",
             table: "counterparty_contacts",
             columns: new[] { "counterparty_id", "order" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_counterparties_counterparty_id",
+            table: "deal_room_counterparties",
+            column: "counterparty_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_counterparties_room_id_counterparty_id",
+            table: "deal_room_counterparties",
+            columns: new[] { "room_id", "counterparty_id" },
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_documents_added_by_id",
+            table: "deal_room_documents",
+            column: "added_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_documents_document_id",
+            table: "deal_room_documents",
+            column: "document_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_events_actor_id",
+            table: "deal_room_events",
+            column: "actor_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_events_document_id",
+            table: "deal_room_events",
+            column: "document_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_events_person_id",
+            table: "deal_room_events",
+            column: "person_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_events_room_id_moment",
+            table: "deal_room_events",
+            columns: new[] { "room_id", "moment" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_members_admitted_by_id",
+            table: "deal_room_members",
+            column: "admitted_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_members_user_id_room_id",
+            table: "deal_room_members",
+            columns: new[] { "user_id", "room_id" },
+            filter: "left_at IS NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_offers_decided_by_id",
+            table: "deal_room_offers",
+            column: "decided_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_offers_document_id",
+            table: "deal_room_offers",
+            column: "document_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_offers_expires_at",
+            table: "deal_room_offers",
+            column: "expires_at",
+            filter: "state = 'Pending'");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_offers_room_id_state",
+            table: "deal_room_offers",
+            columns: new[] { "room_id", "state" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_offers_storage_key",
+            table: "deal_room_offers",
+            column: "storage_key",
+            unique: true,
+            filter: "storage_key IS NOT NULL");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_room_offers_submitted_by_id",
+            table: "deal_room_offers",
+            column: "submitted_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_rooms_created_by_id",
+            table: "deal_rooms",
+            column: "created_by_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_rooms_organization_unit_id_state",
+            table: "deal_rooms",
+            columns: new[] { "organization_unit_id", "state" });
+
+        migrationBuilder.CreateIndex(
+            name: "ix_deal_rooms_state",
+            table: "deal_rooms",
+            column: "state");
 
         migrationBuilder.CreateIndex(
             name: "ix_destroyed_document_links_destroyed_document_id",
@@ -4384,6 +4927,27 @@ public partial class _20261226184746_InitialCreate : Migration
             unique: true);
 
         migrationBuilder.CreateIndex(
+            name: "ix_long_term_copies_document_id",
+            table: "long_term_copies",
+            column: "document_id");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_long_term_copies_renew_at",
+            table: "long_term_copies",
+            column: "renew_at");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_long_term_copies_signature_id",
+            table: "long_term_copies",
+            column: "signature_id",
+            unique: true);
+
+        migrationBuilder.CreateIndex(
+            name: "ix_long_term_copy_stamps_stamped_at",
+            table: "long_term_copy_stamps",
+            column: "stamped_at");
+
+        migrationBuilder.CreateIndex(
             name: "ix_member_absences_member_id_ends_on_open",
             table: "member_absences",
             columns: new[] { "member_id", "ends_on" },
@@ -4912,6 +5476,9 @@ public partial class _20261226184746_InitialCreate : Migration
             name: "audit_links_quarantine");
 
         migrationBuilder.DropTable(
+            name: "background_jobs");
+
+        migrationBuilder.DropTable(
             name: "case_evidence_files");
 
         migrationBuilder.DropTable(
@@ -4934,6 +5501,21 @@ public partial class _20261226184746_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "counterparty_contacts");
+
+        migrationBuilder.DropTable(
+            name: "deal_room_counterparties");
+
+        migrationBuilder.DropTable(
+            name: "deal_room_documents");
+
+        migrationBuilder.DropTable(
+            name: "deal_room_events");
+
+        migrationBuilder.DropTable(
+            name: "deal_room_members");
+
+        migrationBuilder.DropTable(
+            name: "deal_room_offers");
 
         migrationBuilder.DropTable(
             name: "destroyed_document_links");
@@ -4987,9 +5569,6 @@ public partial class _20261226184746_InitialCreate : Migration
             name: "document_sent_version_tags");
 
         migrationBuilder.DropTable(
-            name: "document_signatures");
-
-        migrationBuilder.DropTable(
             name: "document_tags");
 
         migrationBuilder.DropTable(
@@ -5021,6 +5600,9 @@ public partial class _20261226184746_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "legal_holds");
+
+        migrationBuilder.DropTable(
+            name: "long_term_copy_stamps");
 
         migrationBuilder.DropTable(
             name: "member_absences");
@@ -5098,6 +5680,9 @@ public partial class _20261226184746_InitialCreate : Migration
             name: "contract_terms");
 
         migrationBuilder.DropTable(
+            name: "deal_rooms");
+
+        migrationBuilder.DropTable(
             name: "destroyed_documents");
 
         migrationBuilder.DropTable(
@@ -5114,6 +5699,9 @@ public partial class _20261226184746_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "document_invited_signers");
+
+        migrationBuilder.DropTable(
+            name: "long_term_copies");
 
         migrationBuilder.DropTable(
             name: "notifications");
@@ -5138,6 +5726,9 @@ public partial class _20261226184746_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "chats");
+
+        migrationBuilder.DropTable(
+            name: "document_signatures");
 
         migrationBuilder.DropTable(
             name: "resolutions");

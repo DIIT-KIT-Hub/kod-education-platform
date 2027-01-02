@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102104638_DropInternationalSignatureProfile";
+    public override string LastMigrationId => "20270102152257_InitialCreate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -47,10 +47,19 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("created_by_id");
 
+                b.Property<Guid?>("DealRoomId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("deal_room_id")
+                    .HasComment("The deal room of the module Documents; no foreign key: the modules know no tables of each other.");
+
                 b.Property<string>("DirectKey")
                     .HasMaxLength(65)
                     .HasColumnType("character varying(65)")
                     .HasColumnName("direct_key");
+
+                b.Property<bool>("IsClosed")
+                    .HasColumnType("boolean")
+                    .HasColumnName("is_closed");
 
                 b.Property<string>("Kind")
                     .IsRequired()
@@ -83,6 +92,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasKey("Id")
                     .HasName("pk_chats");
+
+                b.HasIndex("DealRoomId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_chats_deal_room_id")
+                    .HasFilter("deal_room_id IS NOT NULL");
 
                 b.HasIndex("DirectKey")
                     .IsUnique()
@@ -2399,6 +2413,363 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_document_sent_version_counterparties_sent_version_id_counte");
 
                 b.ToTable("document_sent_version_counterparties");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoom", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("ChatId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("chat_id")
+                    .HasComment("The chat of the module Communication; no foreign key: the modules know no tables of each other.");
+
+                b.Property<DateTimeOffset?>("ClosedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("closed_at");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_id");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("description");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(120)
+                    .HasColumnType("character varying(120)")
+                    .HasColumnName("name");
+
+                b.Property<Guid>("OrganizationUnitId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("organization_unit_id");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<DateTimeOffset?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_deal_rooms");
+
+                b.HasIndex("CreatedById")
+                    .HasDatabaseName("ix_deal_rooms_created_by_id");
+
+                b.HasIndex("State")
+                    .HasDatabaseName("ix_deal_rooms_state");
+
+                b.HasIndex("OrganizationUnitId", "State")
+                    .HasDatabaseName("ix_deal_rooms_organization_unit_id_state");
+
+                b.ToTable("deal_rooms", t =>
+                    {
+                        t.HasCheckConstraint("ck_deal_rooms_closed", "(state = 'Open') = (closed_at IS NULL)");
+
+                        t.HasCheckConstraint("ck_deal_rooms_state", "\"state\" IN ('Open', 'Closed', 'Archived')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomCounterparty", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CounterpartyId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("counterparty_id");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("room_id");
+
+                b.HasKey("Id")
+                    .HasName("pk_deal_room_counterparties");
+
+                b.HasIndex("CounterpartyId")
+                    .HasDatabaseName("ix_deal_room_counterparties_counterparty_id");
+
+                b.HasIndex("RoomId", "CounterpartyId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_deal_room_counterparties_room_id_counterparty_id");
+
+                b.ToTable("deal_room_counterparties");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomDocument", b =>
+            {
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("room_id");
+
+                b.Property<Guid>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset>("AddedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("added_at");
+
+                b.Property<Guid>("AddedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("added_by_id");
+
+                b.Property<int>("Position")
+                    .HasColumnType("integer")
+                    .HasColumnName("position");
+
+                b.Property<bool>("ShowsDraft")
+                    .HasColumnType("boolean")
+                    .HasColumnName("shows_draft");
+
+                b.HasKey("RoomId", "DocumentId")
+                    .HasName("pk_deal_room_documents");
+
+                b.HasIndex("AddedById")
+                    .HasDatabaseName("ix_deal_room_documents_added_by_id");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_deal_room_documents_document_id");
+
+                b.ToTable("deal_room_documents");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomEvent", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid?>("ActorId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("actor_id");
+
+                b.Property<Guid?>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("character varying(32)")
+                    .HasColumnName("kind");
+
+                b.Property<DateTimeOffset>("Moment")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("moment");
+
+                b.Property<Guid?>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("room_id");
+
+                b.Property<string>("Subject")
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("subject");
+
+                b.HasKey("Id")
+                    .HasName("pk_deal_room_events");
+
+                b.HasIndex("ActorId")
+                    .HasDatabaseName("ix_deal_room_events_actor_id");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_deal_room_events_document_id");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_deal_room_events_person_id");
+
+                b.HasIndex("RoomId", "Moment")
+                    .HasDatabaseName("ix_deal_room_events_room_id_moment");
+
+                b.ToTable("deal_room_events", t =>
+                    {
+                        t.HasCheckConstraint("ck_deal_room_events_kind", "\"kind\" IN ('Created', 'MemberAdded', 'MemberRemoved', 'MemberLeft', 'DocumentAdded', 'DocumentRemoved', 'OfferMade', 'OfferAccepted', 'OfferDeclined', 'OfferExpired', 'Closed', 'Reopened', 'Archived')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomMember", b =>
+            {
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("room_id");
+
+                b.Property<Guid>("UserId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("user_id");
+
+                b.Property<Guid>("AdmittedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("admitted_by_id");
+
+                b.Property<DateTimeOffset>("JoinedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("joined_at");
+
+                b.Property<DateTimeOffset?>("LeftAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("left_at");
+
+                b.Property<string>("Role")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("role");
+
+                b.HasKey("RoomId", "UserId")
+                    .HasName("pk_deal_room_members");
+
+                b.HasIndex("AdmittedById")
+                    .HasDatabaseName("ix_deal_room_members_admitted_by_id");
+
+                b.HasIndex("UserId", "RoomId")
+                    .HasDatabaseName("ix_deal_room_members_user_id_room_id")
+                    .HasFilter("left_at IS NULL");
+
+                b.ToTable("deal_room_members", t =>
+                    {
+                        t.HasCheckConstraint("ck_deal_room_members_left", "left_at IS NULL OR left_at >= joined_at");
+
+                        t.HasCheckConstraint("ck_deal_room_members_role", "\"role\" IN ('Member', 'Lead')");
+                    });
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomOffer", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<string>("ContentType")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)")
+                    .HasColumnName("content_type");
+
+                b.Property<DateTimeOffset?>("DecidedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("decided_at");
+
+                b.Property<Guid?>("DecidedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("decided_by_id");
+
+                b.Property<DateTimeOffset?>("DecidingUntil")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("deciding_until");
+
+                b.Property<Guid?>("DocumentId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("document_id");
+
+                b.Property<DateTimeOffset>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("expires_at");
+
+                b.Property<string>("FileName")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("character varying(255)")
+                    .HasColumnName("file_name");
+
+                b.Property<string>("Reason")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)")
+                    .HasColumnName("reason");
+
+                b.Property<Guid>("RoomId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("room_id");
+
+                b.Property<string>("Sha256")
+                    .IsRequired()
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("sha256");
+
+                b.Property<long>("Size")
+                    .HasColumnType("bigint")
+                    .HasColumnName("size");
+
+                b.Property<string>("State")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)")
+                    .HasColumnName("state");
+
+                b.Property<string>("StorageKey")
+                    .HasMaxLength(512)
+                    .HasColumnType("character varying(512)")
+                    .HasColumnName("storage_key");
+
+                b.Property<DateTimeOffset>("SubmittedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("submitted_at");
+
+                b.Property<Guid>("SubmittedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submitted_by_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Id")
+                    .HasName("pk_deal_room_offers");
+
+                b.HasIndex("DecidedById")
+                    .HasDatabaseName("ix_deal_room_offers_decided_by_id");
+
+                b.HasIndex("DocumentId")
+                    .HasDatabaseName("ix_deal_room_offers_document_id");
+
+                b.HasIndex("ExpiresAt")
+                    .HasDatabaseName("ix_deal_room_offers_expires_at")
+                    .HasFilter("state = 'Pending'");
+
+                b.HasIndex("StorageKey")
+                    .IsUnique()
+                    .HasDatabaseName("ix_deal_room_offers_storage_key")
+                    .HasFilter("storage_key IS NOT NULL");
+
+                b.HasIndex("SubmittedById")
+                    .HasDatabaseName("ix_deal_room_offers_submitted_by_id");
+
+                b.HasIndex("RoomId", "State")
+                    .HasDatabaseName("ix_deal_room_offers_room_id_state");
+
+                b.ToTable("deal_room_offers", t =>
+                    {
+                        t.HasCheckConstraint("ck_deal_room_offers_file", "(state = 'Pending') = (storage_key IS NOT NULL)");
+
+                        t.HasCheckConstraint("ck_deal_room_offers_state", "\"state\" IN ('Pending', 'Accepted', 'Declined')");
+                    });
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.DocumentTypes.Domain.DocumentType", b =>
@@ -5035,7 +5406,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("tsvector")
                     .HasColumnName("content")
-                    .HasComputedColumnSql("to_tsvector('simple'::regconfig, translate(coalesce(text, ''), '._-–—/\\@:;,+*~&?!=%#<>|^$\"''’‘ʼ`«»“”„()[]{}', '                                          '))", true);
+                    .HasComputedColumnSql("to_tsvector('simple'::regconfig, translate(lower(coalesce(text, '')), '._-–—/\\@:;,+*~&?!=%#<>|^$\"''’‘ʼ`«»“”„()[]{}abcehikmoptxyґҐ', '                                          авсенікмортхугг'))", true);
 
                 b.Property<DateTimeOffset>("ExtractedAt")
                     .HasColumnType("timestamp with time zone")
@@ -5071,6 +5442,12 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("RecognizedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("recognized_at");
+
+                b.Property<int>("RecognizedPages")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(0)
+                    .HasColumnName("recognized_pages");
 
                 b.Property<string>("Source")
                     .IsRequired()
@@ -7114,7 +7491,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_notifications_count", "count >= 1");
 
-                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AbsenceRecorded', 'SubstituteAppointed', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'AppealToReturn', 'AppealFirstReview', 'AppealExtensionNotice', 'DocumentAnnulled', 'ExportReady', 'ExportFailed', 'ImportReady', 'ImportFinished', 'ImportFailed')");
+                        t.HasCheckConstraint("ck_notifications_kind", "\"kind\" IN ('NewsReply', 'DocumentToSign', 'DocumentSigned', 'DocumentRejected', 'ChatMessage', 'TicketCreated', 'TicketReply', 'TicketStatusChanged', 'TicketAssigned', 'DocumentToApprove', 'DocumentToAcknowledge', 'DocumentForInformation', 'DocumentApproved', 'DocumentComment', 'DocumentDeadlineSoon', 'DocumentOverdue', 'DocumentOverdueForAuthor', 'DocumentDeadlineMoved', 'DocumentTaskDone', 'DocumentStepUnfilled', 'DocumentToAcquaint', 'AcquaintanceOverdue', 'ResolutionAssigned', 'ResolutionReported', 'ResolutionReturned', 'ResolutionDone', 'ResolutionDueSoon', 'ResolutionOverdue', 'ResolutionOverdueForAuthor', 'ResolutionDueMoved', 'DocumentToSeal', 'ContractExpiring', 'ContractNoticeDeadline', 'ContractExpired', 'AbsenceRecorded', 'SubstituteAppointed', 'AppealAssigned', 'AppealDueSoon', 'AppealOverdue', 'AppealToReturn', 'AppealFirstReview', 'AppealExtensionNotice', 'DocumentAnnulled', 'ExportReady', 'ExportFailed', 'ImportReady', 'ImportFinished', 'ImportFailed', 'DealJoined', 'DealDocumentAdded', 'DealOfferMade', 'DealOfferAccepted', 'DealOfferDeclined')");
                     });
 
                 b
@@ -8553,6 +8930,159 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Counterparty");
             });
 
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoom", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("CreatedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_rooms_members_created_by_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Organization.OrganizationUnit", null)
+                    .WithMany()
+                    .HasForeignKey("OrganizationUnitId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_rooms_organization_units_organization_unit_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomCounterparty", b =>
+            {
+                b.HasOne("ODC.Modules.Documents.Counterparties.Domain.Counterparty", "Counterparty")
+                    .WithMany()
+                    .HasForeignKey("CounterpartyId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_counterparties_counterparties_counterparty_id");
+
+                b.HasOne("ODC.Modules.Documents.Deals.Domain.DealRoom", null)
+                    .WithMany("Counterparties")
+                    .HasForeignKey("RoomId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_counterparties_deal_rooms_room_id");
+
+                b.Navigation("Counterparty");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomDocument", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", null)
+                    .WithMany()
+                    .HasForeignKey("AddedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_documents_members_added_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_documents_document_document_id");
+
+                b.HasOne("ODC.Modules.Documents.Deals.Domain.DealRoom", null)
+                    .WithMany()
+                    .HasForeignKey("RoomId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_documents_deal_rooms_room_id");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomEvent", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Actor")
+                    .WithMany()
+                    .HasForeignKey("ActorId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_deal_room_events_members_actor_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_deal_room_events_document_document_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "Person")
+                    .WithMany()
+                    .HasForeignKey("PersonId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_deal_room_events_members_person_id");
+
+                b.HasOne("ODC.Modules.Documents.Deals.Domain.DealRoom", null)
+                    .WithMany()
+                    .HasForeignKey("RoomId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_events_deal_rooms_room_id");
+
+                b.Navigation("Actor");
+
+                b.Navigation("Person");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomMember", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "AdmittedBy")
+                    .WithMany()
+                    .HasForeignKey("AdmittedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_members_members_admitted_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Deals.Domain.DealRoom", null)
+                    .WithMany()
+                    .HasForeignKey("RoomId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_members_deal_rooms_room_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_members_members_user_id");
+
+                b.Navigation("AdmittedBy");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoomOffer", b =>
+            {
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "DecidedBy")
+                    .WithMany()
+                    .HasForeignKey("DecidedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .HasConstraintName("fk_deal_room_offers_members_decided_by_id");
+
+                b.HasOne("ODC.Modules.Documents.Documents.Domain.Document", null)
+                    .WithMany()
+                    .HasForeignKey("DocumentId")
+                    .OnDelete(DeleteBehavior.SetNull)
+                    .HasConstraintName("fk_deal_room_offers_document_document_id");
+
+                b.HasOne("ODC.Modules.Documents.Deals.Domain.DealRoom", null)
+                    .WithMany()
+                    .HasForeignKey("RoomId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_offers_deal_rooms_room_id");
+
+                b.HasOne("ODC.Platform.Shared.Domain.Users.Member", "SubmittedBy")
+                    .WithMany()
+                    .HasForeignKey("SubmittedById")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_deal_room_offers_members_submitted_by_id");
+
+                b.Navigation("DecidedBy");
+
+                b.Navigation("SubmittedBy");
+            });
+
         modelBuilder.Entity("ODC.Modules.Documents.DocumentTypes.Domain.DocumentType", b =>
             {
                 b.HasOne("ODC.Modules.Documents.SavedRoutes.Domain.SavedRoute", null)
@@ -9528,6 +10058,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("ODC.Modules.Documents.Counterparties.Domain.Counterparty", b =>
             {
                 b.Navigation("Contacts");
+            });
+
+        modelBuilder.Entity("ODC.Modules.Documents.Deals.Domain.DealRoom", b =>
+            {
+                b.Navigation("Counterparties");
             });
 
         modelBuilder.Entity("ODC.Modules.Documents.Documents.Domain.Document", b =>

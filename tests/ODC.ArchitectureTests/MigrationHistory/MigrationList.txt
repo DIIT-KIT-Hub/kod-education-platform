@@ -3,17 +3,5 @@
 # A new migration is appended: ODC_UPDATE_MIGRATION_LIST=1 dotnet test tests/ODC.ArchitectureTests -c <configuration> --no-build -- --filter-class ODC.ArchitectureTests.MigrationHistory.MigrationListTests
 # After the migrations were squashed on purpose (databases and backups made before cannot be migrated or restored,
 # docs/DEPLOYMENT.md): ODC_UPDATE_MIGRATION_LIST=rewrite with the same command writes this file again from the assembly.
-Master|20261226184455_InitialCreate
-Master|20261227172202_MaintenanceWindows
-Master|20261229125918_DeviceOfSignIn
-Master|20261229193707_BackgroundJobs
-Master|20261230060815_UnitTypeVersion
-Master|20270101234430_SamlSignInProviders
-Organization|20261226184746_InitialCreate
-Organization|20261226230828_AppealTermsTypeSignsLongTermCopies
-Organization|20261229193701_BackgroundJobs
-Organization|20261230060808_AbsenceNotifications
-Organization|20261230100853_ExportLanes
-Organization|20261231101902_JobRequestSeal
-Organization|20270102020039_LongTermCopiesOfXadesAndAsic
-Organization|20270102104638_DropInternationalSignatureProfile
+Master|20270102152057_InitialCreate
+Organization|20270102152257_InitialCreate

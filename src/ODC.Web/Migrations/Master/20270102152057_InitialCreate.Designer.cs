@@ -12,8 +12,8 @@ using ODC.Platform.Infrastructure.Persistence.Contexts;
 namespace ODC.Web.Migrations.Master;
 
 [DbContext(typeof(MasterDbContext))]
-[Migration("20261227172202_MaintenanceWindows")]
-partial class _20261227172202_MaintenanceWindows
+[Migration("20270102152057_InitialCreate")]
+partial class _20270102152057_InitialCreate
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -913,6 +913,26 @@ partial class _20261227172202_MaintenanceWindows
                     .HasColumnType("citext")
                     .HasColumnName("name");
 
+                b.Property<string>("SamlCertificates")
+                    .HasMaxLength(32772)
+                    .HasColumnType("character varying(32772)")
+                    .HasColumnName("saml_certificates");
+
+                b.Property<string>("SamlEmailAttribute")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("saml_email_attribute");
+
+                b.Property<string>("SamlSsoUrl")
+                    .HasMaxLength(500)
+                    .HasColumnType("character varying(500)")
+                    .HasColumnName("saml_sso_url");
+
+                b.Property<string>("SamlSubjectAttribute")
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)")
+                    .HasColumnName("saml_subject_attribute");
+
                 b.Property<string>("Secret")
                     .IsRequired()
                     .HasMaxLength(2048)
@@ -938,9 +958,9 @@ partial class _20261227172202_MaintenanceWindows
 
                 b.ToTable("identity_providers", t =>
                     {
-                        t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
+                        t.HasCheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL AND saml_sso_url IS NULL AND saml_certificates IS NULL AND saml_subject_attribute IS NULL AND saml_email_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL AND saml_sso_url IS NULL AND saml_certificates IS NULL AND saml_subject_attribute IS NULL AND saml_email_attribute IS NULL) OR (kind = 'Saml' AND base_dn IS NULL AND mail_attribute IS NULL AND saml_sso_url IS NOT NULL AND saml_sso_url LIKE 'https://%' AND saml_certificates IS NOT NULL AND saml_certificates <> '' AND (saml_subject_attribute IS NOT NULL OR saml_email_attribute IS NOT NULL))");
 
-                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
+                        t.HasCheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory', 'Saml')");
 
                         t.HasCheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
 
@@ -1245,7 +1265,7 @@ partial class _20261227172202_MaintenanceWindows
 
                 b.ToTable("notification_preferences", t =>
                     {
-                        t.HasCheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests')");
+                        t.HasCheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests', 'Exchange', 'Deals')");
 
                         t.HasCheckConstraint("ck_notification_preferences_email", "\"email\" IN ('Off', 'Immediately', 'Digest')");
 
@@ -1813,7 +1833,7 @@ partial class _20261227172202_MaintenanceWindows
 
                 b.ToTable("storage_reservations", t =>
                     {
-                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+                        t.HasCheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests', 'Jobs')");
 
                         t.HasCheckConstraint("ck_storage_reservations_size", "size > 0");
                     });
@@ -1919,6 +1939,10 @@ partial class _20261227172202_MaintenanceWindows
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("created_at");
+
+                b.Property<DateTimeOffset?>("DeviceSince")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("device_since");
 
                 b.Property<DateTimeOffset>("ExpiresAt")
                     .HasColumnType("timestamp with time zone")
@@ -2593,6 +2617,12 @@ partial class _20261227172202_MaintenanceWindows
                 b.Property<DateTimeOffset?>("UpdatedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("updated_at");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.HasKey("Id")
                     .HasName("pk_unit_types");

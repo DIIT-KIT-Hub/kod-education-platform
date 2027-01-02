@@ -17,7 +17,7 @@ namespace ODC.Web.Migrations.Master;
 /// The trail's chain (<c>audit_links</c>, <c>audit_checkpoints</c>, <c>audit_links_quarantine</c>) is held the same way: a link
 /// takes only the next number, and only the owner's role writes the boundary of an archive or an acceptance.
 /// </summary>
-public partial class _20261226184455_InitialCreate : Migration
+public partial class _20270102152057_InitialCreate : Migration
 {
     /// <inheritdoc />
     protected override void Up(MigrationBuilder migrationBuilder)
@@ -170,6 +170,10 @@ public partial class _20261226184455_InitialCreate : Migration
                 secret = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: false),
                 base_dn = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
                 mail_attribute = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: true),
+                saml_sso_url = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                saml_certificates = table.Column<string>(type: "character varying(32772)", maxLength: 32772, nullable: true),
+                saml_subject_attribute = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
+                saml_email_attribute = table.Column<string>(type: "character varying(256)", maxLength: 256, nullable: true),
                 is_enabled = table.Column<bool>(type: "boolean", nullable: false),
                 xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
@@ -178,8 +182,8 @@ public partial class _20261226184455_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_identity_providers", x => x.id);
-                table.CheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL)");
-                table.CheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory')");
+                table.CheckConstraint("ck_identity_providers_issuer", "(kind = 'OpenIdConnect' AND issuer LIKE 'https://%' AND base_dn IS NULL AND mail_attribute IS NULL AND saml_sso_url IS NULL AND saml_certificates IS NULL AND saml_subject_attribute IS NULL AND saml_email_attribute IS NULL) OR (kind = 'Directory' AND (issuer LIKE 'ldaps://%' OR issuer LIKE 'ldap://%') AND base_dn IS NOT NULL AND mail_attribute IS NOT NULL AND saml_sso_url IS NULL AND saml_certificates IS NULL AND saml_subject_attribute IS NULL AND saml_email_attribute IS NULL) OR (kind = 'Saml' AND base_dn IS NULL AND mail_attribute IS NULL AND saml_sso_url IS NOT NULL AND saml_sso_url LIKE 'https://%' AND saml_certificates IS NOT NULL AND saml_certificates <> '' AND (saml_subject_attribute IS NOT NULL OR saml_email_attribute IS NOT NULL))");
+                table.CheckConstraint("ck_identity_providers_kind", "\"kind\" IN ('OpenIdConnect', 'Directory', 'Saml')");
                 table.CheckConstraint("ck_identity_providers_mail_attribute", "\"mail_attribute\" IN ('Mail', 'UserPrincipalName')");
                 table.CheckConstraint("ck_identity_providers_name_length", "char_length(\"name\") <= 64");
             });
@@ -198,6 +202,37 @@ public partial class _20261226184455_InitialCreate : Migration
             })
             .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
             .Annotation("Npgsql:StorageParameter:autovacuum_vacuum_scale_factor", 0.02);
+
+        migrationBuilder.CreateTable(
+            name: "maintenance_windows",
+            columns: table => new
+            {
+                id = table.Column<Guid>(type: "uuid", nullable: false),
+                mode = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: false),
+                starts_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                ends_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                announced_from = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                ends_automatically = table.Column<bool>(type: "boolean", nullable: false),
+                message_uk = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                message_en = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                created_by_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "users.id; no foreign key: the row outlives the account. Null: the operator's command"),
+                start_noted_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                ended_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
+                ended_by_id = table.Column<Guid>(type: "uuid", nullable: true, comment: "users.id; no foreign key: the row outlives the account. Null: the operator's command or the clock"),
+                outcome = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
+                is_open = table.Column<bool>(type: "boolean", nullable: false),
+                revision = table.Column<int>(type: "integer", nullable: false),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false)
+            },
+            constraints: table =>
+            {
+                table.PrimaryKey("pk_maintenance_windows", x => x.id);
+                table.CheckConstraint("ck_maintenance_windows_ended", "is_open = (ended_at IS NULL) AND is_open = (outcome IS NULL)");
+                table.CheckConstraint("ck_maintenance_windows_mode", "\"mode\" IN ('ReadOnly', 'Full')");
+                table.CheckConstraint("ck_maintenance_windows_outcome", "\"outcome\" IN ('Completed', 'Cancelled')");
+                table.CheckConstraint("ck_maintenance_windows_times", "ends_at > starts_at AND announced_from <= starts_at");
+            });
 
         migrationBuilder.CreateTable(
             name: "media_files",
@@ -323,7 +358,7 @@ public partial class _20261226184455_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_storage_reservations", x => x.id);
-                table.CheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests')");
+                table.CheckConstraint("ck_storage_reservations_area", "\"area\" IN ('Chats', 'Documents', 'Requests', 'Jobs')");
                 table.CheckConstraint("ck_storage_reservations_size", "size > 0");
             })
             .Annotation("Npgsql:StorageParameter:autovacuum_analyze_scale_factor", 0.02)
@@ -400,6 +435,7 @@ public partial class _20261226184455_InitialCreate : Migration
                 icon = table.Column<string>(type: "character varying(32)", maxLength: 32, nullable: false),
                 is_organization = table.Column<bool>(type: "boolean", nullable: false),
                 sort_order = table.Column<int>(type: "integer", nullable: false),
+                xmin = table.Column<uint>(type: "xid", rowVersion: true, nullable: false),
                 created_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 updated_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true)
             },
@@ -701,7 +737,7 @@ public partial class _20261226184455_InitialCreate : Migration
             constraints: table =>
             {
                 table.PrimaryKey("pk_notification_preferences", x => new { x.user_id, x.category });
-                table.CheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests')");
+                table.CheckConstraint("ck_notification_preferences_category", "\"category\" IN ('DocumentsAction', 'DocumentsProgress', 'Chats', 'News', 'Requests', 'Exchange', 'Deals')");
                 table.CheckConstraint("ck_notification_preferences_email", "\"email\" IN ('Off', 'Immediately', 'Digest')");
                 table.CheckConstraint("ck_notification_preferences_push", "\"push\" IN ('Off', 'Immediately', 'Digest')");
                 table.CheckConstraint("ck_notification_preferences_push_at_once", "push <> 'Digest'");
@@ -810,6 +846,7 @@ public partial class _20261226184455_InitialCreate : Migration
                 expires_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
                 ip_address = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
                 user_agent = table.Column<string>(type: "character varying(512)", maxLength: 512, nullable: true),
+                device_since = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 anomaly_reported_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                 bound_key = table.Column<byte[]>(type: "bytea", maxLength: 600, nullable: true),
                 bound_algorithm = table.Column<string>(type: "character varying(16)", maxLength: 16, nullable: true),
@@ -1524,6 +1561,18 @@ public partial class _20261226184455_InitialCreate : Migration
             column: "processed_at");
 
         migrationBuilder.CreateIndex(
+            name: "ix_maintenance_windows_open",
+            table: "maintenance_windows",
+            column: "is_open",
+            unique: true,
+            filter: "is_open");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_maintenance_windows_starts_at_id",
+            table: "maintenance_windows",
+            columns: new[] { "starts_at", "id" });
+
+        migrationBuilder.CreateIndex(
             name: "ix_media_files_news_article_id",
             table: "media_files",
             column: "news_article_id");
@@ -2077,6 +2126,9 @@ public partial class _20261226184455_InitialCreate : Migration
 
         migrationBuilder.DropTable(
             name: "inbox_messages");
+
+        migrationBuilder.DropTable(
+            name: "maintenance_windows");
 
         migrationBuilder.DropTable(
             name: "member_repairs");
