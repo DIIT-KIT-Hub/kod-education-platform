@@ -55,6 +55,7 @@ public sealed partial class ApiReferenceTests : IAsyncDisposable
         ("IncomingDocuments", "Вхідні документи"),
         ("CaseFiles", "Справи та номенклатура"),
         ("Appeals", "Звернення громадян"),
+        ("DealRooms", "Угоди"),
         ("External signing", "Підписання запрошеною особою"),
         ("Signing", "Підпис"),
         ("News", "Новини"),

@@ -42,6 +42,11 @@ internal sealed class RemoveChatMemberHandler(OrganizationDbContext db, ChatServ
                 return Error.Validation(Texts.T("Це можна зробити лише в груповому чаті."));
             }
 
+            if (chat.DealRoomId is not null)
+            {
+                return ChatService.KeptByRoom();
+            }
+
             await room.DeleteChatAsync(chat, [userId], cancellationToken);
             return Result.Success();
         }

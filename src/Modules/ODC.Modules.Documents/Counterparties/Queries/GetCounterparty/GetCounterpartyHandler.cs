@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Counterparties.Services;
+using ODC.Modules.Documents.Deals.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Results;
@@ -33,7 +34,8 @@ internal sealed class GetCounterpartyHandler(OrganizationDbContext db, Counterpa
         var keeps = desk.KeepsDirectory;
         var isUsed = !keeps
             || await db.DocumentCounterparties.AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken)
-            || await db.SentVersionCounterparties.AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken);
+            || await db.SentVersionCounterparties.AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken)
+            || await db.Set<DealRoomCounterparty>().AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken);
         return new CounterpartyDetailsDto(
             counterparty.Id,
             counterparty.Kind,

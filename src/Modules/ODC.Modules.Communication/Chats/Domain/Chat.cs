@@ -71,6 +71,17 @@ public sealed class Chat : AuditableEntity
     public Guid CreatedById { get; private set; }
 
     /// <summary>
+    /// Gets the deal room the chat belongs to (module Documents), or <see langword="null"/> for a chat of its own. The
+    /// composition and the title of such a chat are the room's: nobody changes them in the chat.
+    /// </summary>
+    public Guid? DealRoomId { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the chat takes no new messages, since its deal room is closed.
+    /// </summary>
+    public bool IsClosed { get; private set; }
+
+    /// <summary>
     /// Gets the number of the newest message (0 while there are none).
     /// </summary>
     [AuditIgnore]
@@ -146,6 +157,21 @@ public sealed class Chat : AuditableEntity
     }
 
     /// <summary>
+    /// Creates the chat of a deal room with the person who made the room. Nobody owns such a chat.
+    /// </summary>
+    /// <param name="roomId">The room.</param>
+    /// <param name="creatorId">Who made the room.</param>
+    /// <param name="title">The name of the room.</param>
+    /// <param name="moment">The current moment.</param>
+    /// <returns>The chat.</returns>
+    public static Chat ForRoom(Guid roomId, Guid creatorId, string title, DateTimeOffset moment)
+    {
+        var chat = new Chat(ChatKind.Group, Guard.OptionalText(title, TitleMaxLength, "Назва чату"), null, creatorId, moment) { DealRoomId = roomId };
+        chat._members.Add(new ChatMember(chat.Id, creatorId, ChatMemberRole.Member, moment));
+        return chat;
+    }
+
+    /// <summary>
     /// Finds the membership of a person.
     /// </summary>
     /// <param name="userId">The person.</param>
@@ -206,6 +232,26 @@ public sealed class Chat : AuditableEntity
             _members.OrderBy(static m => m.JoinedAt).First().MakeOwner();
         }
     }
+
+    /// <summary>
+    /// Takes people out of the chat of a deal room, as the room decided.
+    /// </summary>
+    /// <param name="userIds">The people.</param>
+    /// <returns>Those who were in the chat.</returns>
+    public IReadOnlyList<Guid> RemoveFromRoom(IEnumerable<Guid> userIds)
+    {
+        ArgumentNullException.ThrowIfNull(userIds);
+        EnsureGroup();
+        var removed = userIds.Distinct().Where(id => MemberOf(id) is not null).ToList();
+        _members.RemoveAll(m => removed.Contains(m.UserId));
+        return removed;
+    }
+
+    /// <summary>
+    /// Stops or lets on new messages with the deal room of the chat.
+    /// </summary>
+    /// <param name="closed">Whether the room is closed.</param>
+    public void SetClosed(bool closed) => IsClosed = closed;
 
     /// <summary>
     /// Takes the number of a new message.

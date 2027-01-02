@@ -77,6 +77,7 @@ public sealed class CommunicationModule : IModule
         services.AddScoped<IModuleSeed, NewsSeed>();
         services.AddScoped<ChatService>();
         services.AddScoped<ChatAudience>();
+        services.AddScoped<IRoomChats, RoomChats>();
         services.AddSingleton<IChatEvents, LiveChatEvents>();
         services.AddScoped<TicketService>();
         services.AddScoped<CommunicationFacts>();

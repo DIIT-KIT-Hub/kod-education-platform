@@ -29,7 +29,7 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatService room,
         var chat = await db.Chats
             .AsNoTracking()
             .Where(c => c.Id == chatId && c.Members.Any(m => m.UserId == me))
-            .Select(static c => new { c.Id, c.Kind, c.Title, c.LastSequence })
+            .Select(static c => new { c.Id, c.Kind, c.Title, c.LastSequence, c.DealRoomId, c.IsClosed })
             .FirstOrDefaultAsync(cancellationToken);
         if (chat is null)
         {
@@ -59,6 +59,6 @@ internal sealed class GetChatHandler(OrganizationDbContext db, ChatService room,
             .Select(m => new ChatMemberDto(m.Person.ToRef(), m.Role, positions.GetValueOrDefault(m.Person.Id)?.InUnit, m.LastReadSequence, m.IsActive, m.HasLeft))
             .ToList();
         var myRole = members.First(m => m.Person.Id == me).Role;
-        return new ChatDetailsDto(chat.Id, chat.Kind, chat.Title, list, chat.LastSequence, myRole);
+        return new ChatDetailsDto(chat.Id, chat.Kind, chat.Title, list, chat.LastSequence, myRole, chat.DealRoomId, chat.IsClosed);
     }
 }

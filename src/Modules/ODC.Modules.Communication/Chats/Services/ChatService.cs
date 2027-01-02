@@ -111,6 +111,12 @@ internal sealed class ChatService(
     public static Error NotToBeWritten() => Error.Validation(Texts.T("Цій людині не можна написати: обліковий запис заблоковано або чати для неї вимкнено."));
 
     /// <summary>
+    /// The error of a change of a deal room's chat made in the chat: the room decides who is in it and what it is called.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error KeptByRoom() => Error.Validation(Texts.T("Це чат угоди: його назву й склад змінюють у самій угоді."));
+
+    /// <summary>
     /// Whether a save lost the number of its message to another one sent at the same moment: the chat's row changed
     /// meanwhile (<c>xmin</c>), or the other message's row took the number first (PostgreSQL may insert the message
     /// before it checks the chat's version). Numbering the message again resolves both.
@@ -122,15 +128,22 @@ internal sealed class ChatService(
 
     /// <summary>
     /// Refuses new messages in a one-to-one chat whose other person left the organization: it is history only until a
-    /// member opens the conversation with them again.
+    /// member opens the conversation with them again. The chat of a closed deal room takes none either.
     /// </summary>
     /// <param name="chatId">The chat.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The error, or <see langword="null"/> when messages may be sent.</returns>
     public async Task<Error?> CheckOpenAsync(Guid chatId, CancellationToken cancellationToken)
-        => await db.Chats.AnyAsync(c => c.Id == chatId && c.Kind == ChatKind.Direct && db.Set<ChatMember>().Count(m => m.ChatId == c.Id) < 2, cancellationToken)
+    {
+        if (await db.Chats.AnyAsync(c => c.Id == chatId && c.IsClosed, cancellationToken))
+        {
+            return Error.Validation(Texts.T("Угоду закрито, тому писати в її чат не можна. Попереднє листування збережено."));
+        }
+
+        return await db.Chats.AnyAsync(c => c.Id == chatId && c.Kind == ChatKind.Direct && db.Set<ChatMember>().Count(m => m.ChatId == c.Id) < 2, cancellationToken)
             ? Error.Validation(Texts.T("Співрозмовник більше не працює в цій організації, тому написати йому не можна. Попереднє листування збережено."))
             : null;
+    }
 
     /// <summary>
     /// Selects the active accounts that may use chats (role permissions and individual grants, minus denials).
@@ -256,14 +269,16 @@ internal sealed class ChatService(
 
     /// <summary>
     /// Changes a group chat and adds the system note about it, numbering the note again when another message took its
-    /// number first; then tells the members.
+    /// number first; then tells the members. The chat of a deal room is refused (<see cref="KeptByRoom"/>).
     /// </summary>
     /// <param name="chatId">The chat.</param>
     /// <param name="change">Applies the change to the tracked chat and describes it; <see langword="null"/> when nothing changed.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The note, or nothing when nothing changed.</returns>
     public Task<Result<ChatMessageDto?>> UpdateChatAsync(Guid chatId, Func<Chat, Guid, Task<ChatChange?>> change, CancellationToken cancellationToken)
-        => Me is { } me ? UpdateChatAsAsync(chatId, me, change, cancellationToken) : Task.FromResult<Result<ChatMessageDto?>>(NotFound());
+        => Me is { } me
+            ? UpdateChatAsAsync(chatId, me, (chat, actor) => chat.DealRoomId is null ? change(chat, actor) : throw new DomainException(KeptByRoom().Message), cancellationToken)
+            : Task.FromResult<Result<ChatMessageDto?>>(NotFound());
 
     /// <summary>
     /// Changes a group chat on behalf of one of its members (the current user, or a person the organization let go) and

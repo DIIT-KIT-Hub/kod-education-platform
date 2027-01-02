@@ -626,6 +626,45 @@ public static class AuditActions
     /// <summary>Topic of citizens' appeals changed.</summary>
     public const string AppealTopicUpdated = "appeals.topic-updated";
 
+    /// <summary>Deal room created.</summary>
+    public const string DealRoomCreated = "deals.room-created";
+
+    /// <summary>Deal room, or what a person does in it, changed.</summary>
+    public const string DealRoomUpdated = "deals.room-updated";
+
+    /// <summary>Deal room closed.</summary>
+    public const string DealRoomClosed = "deals.room-closed";
+
+    /// <summary>Deal room opened again.</summary>
+    public const string DealRoomReopened = "deals.room-reopened";
+
+    /// <summary>Deal room put into the archive.</summary>
+    public const string DealRoomArchived = "deals.room-archived";
+
+    /// <summary>People let into a deal room (the details give their number).</summary>
+    public const string DealRoomMemberAdded = "deals.member-added";
+
+    /// <summary>Person taken out of a deal room, or left it.</summary>
+    public const string DealRoomMemberRemoved = "deals.member-removed";
+
+    /// <summary>Document added to a deal room.</summary>
+    public const string DealRoomDocumentAdded = "deals.document-added";
+
+    /// <summary>Document taken out of a deal room.</summary>
+    public const string DealRoomDocumentRemoved = "deals.document-removed";
+
+    /// <summary>File offered in a deal room (its name is not told).</summary>
+    public const string DealRoomOfferMade = "deals.offer-made";
+
+    /// <summary>Offered file became a document of the organization.</summary>
+    public const string DealRoomOfferAccepted = "deals.offer-accepted";
+
+    /// <summary>Offered file declined.</summary>
+    public const string DealRoomOfferDeclined = "deals.offer-declined";
+
+    /// <summary>Nobody decided on an offered file in time, and it was deleted.</summary>
+    public const string DealRoomOfferExpired = "deals.offer-expired";
+
     /// <summary>Topic of citizens' appeals deleted.</summary>
     public const string AppealTopicDeleted = "appeals.topic-deleted";
 

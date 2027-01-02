@@ -32,6 +32,11 @@ internal sealed class DeleteChatHandler(OrganizationDbContext db, ChatService ro
             return ChatService.NotFound();
         }
 
+        if (chat.DealRoomId is not null)
+        {
+            return ChatService.KeptByRoom();
+        }
+
         if (chat.Kind == ChatKind.Group && member.Role != ChatMemberRole.Owner)
         {
             return Error.Forbidden(Texts.T("Видалити груповий чат для всіх може лише його власник."));

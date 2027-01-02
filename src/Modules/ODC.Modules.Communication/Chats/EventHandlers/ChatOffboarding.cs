@@ -19,7 +19,7 @@ namespace ODC.Modules.Communication.Chats.EventHandlers;
 /// are theirs again: <see cref="Member.LeftAt"/> is not cleared on a return, so the moment alone could not tell), and
 /// otherwise only the chats they joined up to the departure (<see cref="Member.LeftAt"/>, written in the save that
 /// announced it) go, so the chats a member let them into afterwards as a guest stay. A second delivery finds nothing
-/// left to do.
+/// left to do. The chat of a deal room follows the room, which the module Documents lets the person go from.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="room">The shared chat rules.</param>
@@ -44,7 +44,7 @@ internal sealed class ChatOffboarding(OrganizationDbContext db, ChatService room
             ?? timeProvider.GetUtcNow();
         await LeaveDirectChatsAsync(person, departure, cancellationToken);
         var chats = await db.Chats
-            .Where(c => c.Kind == ChatKind.Group && c.Members.Any(m => m.UserId == person && m.JoinedAt <= departure))
+            .Where(c => c.Kind == ChatKind.Group && c.DealRoomId == null && c.Members.Any(m => m.UserId == person && m.JoinedAt <= departure))
             .Select(static c => c.Id)
             .ToListAsync(cancellationToken);
 

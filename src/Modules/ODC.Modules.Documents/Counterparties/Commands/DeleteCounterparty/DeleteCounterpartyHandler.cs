@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Counterparties.Services;
+using ODC.Modules.Documents.Deals.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.Platform.Shared.Domain.Audit;
@@ -10,7 +11,7 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Counterparties.Commands.DeleteCounterparty;
 
 /// <summary>
-/// Deletes the counterparty unless a document names it, now or as it was last sent.
+/// Deletes the counterparty unless a document names it, now or as it was last sent, or a deal room does.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared rules of the directory.</param>
@@ -27,7 +28,8 @@ internal sealed class DeleteCounterpartyHandler(OrganizationDbContext db, Counte
         }
 
         if (await db.DocumentCounterparties.AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken)
-            || await db.SentVersionCounterparties.AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken))
+            || await db.SentVersionCounterparties.AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken)
+            || await db.Set<DealRoomCounterparty>().AnyAsync(c => c.CounterpartyId == request.Id, cancellationToken))
         {
             return CounterpartyDesk.InUse();
         }

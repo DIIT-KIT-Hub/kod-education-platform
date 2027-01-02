@@ -28,6 +28,10 @@ internal sealed class ChatConfiguration :
         // One one-to-one chat per pair of people, even when both start it at the same moment.
         builder.HasIndex(static c => c.DirectKey).IsUnique().HasFilter("direct_key IS NOT NULL");
 
+        // A deal room has one chat.
+        builder.HasIndex(static c => c.DealRoomId).IsUnique().HasFilter("deal_room_id IS NOT NULL");
+        builder.Property(static c => c.DealRoomId).HasComment("The deal room of the module Documents; no foreign key: the modules know no tables of each other.");
+
         // PostgreSQL "xmin": two messages sent at once cannot take the same number.
         builder.Property<uint>("Version").IsRowVersion();
 

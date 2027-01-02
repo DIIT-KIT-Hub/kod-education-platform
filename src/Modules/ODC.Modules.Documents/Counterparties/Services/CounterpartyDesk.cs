@@ -45,7 +45,7 @@ internal sealed class CounterpartyDesk(OrganizationDbContext db, ICurrentUser cu
     /// The error of a deletion of a counterparty documents name.
     /// </summary>
     /// <returns>The error.</returns>
-    public static Error InUse() => Error.Conflict(Texts.T("Цього контрагента зазначено в документах, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали."), InUseErrorCode);
+    public static Error InUse() => Error.Conflict(Texts.T("Цього контрагента зазначено в документах або угодах, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали."), InUseErrorCode);
 
     /// <summary>
     /// Narrows the directory by its filters. The search reads the names and the public code; a taxpayer number is found by

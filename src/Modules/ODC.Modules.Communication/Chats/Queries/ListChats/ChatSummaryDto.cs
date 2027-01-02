@@ -19,6 +19,7 @@ namespace ODC.Modules.Communication.Chats.Queries.ListChats;
 /// <param name="OrganizationId">The organization the chat lives in (the list gathers the chats of all the user's
 /// organizations).</param>
 /// <param name="OrganizationCode">The code of that organization (the chat opens at <c>/o/{code}/chats/{id}</c>).</param>
+/// <param name="DealRoomId">The deal room the chat belongs to, if any.</param>
 public sealed record ChatSummaryDto(
     Guid Id,
     ChatKind Kind,
@@ -31,4 +32,5 @@ public sealed record ChatSummaryDto(
     long LastReadSequence,
     int UnreadCount,
     Guid OrganizationId,
-    string OrganizationCode);
+    string OrganizationCode,
+    Guid? DealRoomId);

@@ -17,7 +17,7 @@
   "Документ може мати не більше {0} контрагентів.": "A document can have at most {0} counterparties.",
   "Оберіть контрагентів зі списку.": "Choose counterparties from the list.",
   "Контрагента не знайдено.": "Counterparty not found.",
-  "Цього контрагента зазначено в документах, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали.": "Documents name this counterparty, so it cannot be deleted. Make it inactive so that authors do not choose it.",
+  "Цього контрагента зазначено в документах або угодах, тому його не можна видалити. Зробіть його неактивним, щоб автори його не обирали.": "Documents name this counterparty, so it cannot be deleted. Make it inactive so that authors do not choose it.",
   "Контрагент із таким кодом уже є в довіднику.": "A counterparty with this code is already in the directory.",
   "Підтримуються лише файли .xlsx.": "Only .xlsx files are supported.",
   "Вкажіть вид: «Юридична особа», «ФОП» або «Фізична особа».": "Enter the kind: “Юридична особа” (legal entity), “ФОП” (entrepreneur) or “Фізична особа” (person).",

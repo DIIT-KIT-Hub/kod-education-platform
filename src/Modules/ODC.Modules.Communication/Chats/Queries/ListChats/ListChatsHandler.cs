@@ -68,6 +68,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
                     c.Title,
                     c.LastSequence,
                     c.LastActivityAt,
+                    c.DealRoomId,
                     m.LastReadSequence,
                     MemberCount = db.Set<ChatMember>().Count(x => x.ChatId == c.Id && x.LeftAt == null),
                     Unread = db.Set<ChatMessage>().Count(x => x.ChatId == c.Id
@@ -115,6 +116,7 @@ internal sealed class ListChatsHandler(IAcrossOrganizations across, ChatService 
             r.LastReadSequence,
             r.Unread,
             Guid.Empty,
-            string.Empty));
+            string.Empty,
+            r.DealRoomId));
     }
 }

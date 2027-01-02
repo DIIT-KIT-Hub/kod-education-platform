@@ -11,10 +11,14 @@ namespace ODC.Modules.Communication.Chats.Queries.GetChat;
 /// <param name="Members">The members, the owner first, then by name.</param>
 /// <param name="LastSequence">The number of the newest message.</param>
 /// <param name="MyRole">The role of the current user.</param>
+/// <param name="DealRoomId">The deal room the chat belongs to: its title and members are changed there.</param>
+/// <param name="IsClosed">Whether the chat takes no new messages, since its deal room is closed.</param>
 public sealed record ChatDetailsDto(
     Guid Id,
     ChatKind Kind,
     string? Title,
     IReadOnlyList<ChatMemberDto> Members,
     long LastSequence,
-    ChatMemberRole MyRole);
+    ChatMemberRole MyRole,
+    Guid? DealRoomId,
+    bool IsClosed);

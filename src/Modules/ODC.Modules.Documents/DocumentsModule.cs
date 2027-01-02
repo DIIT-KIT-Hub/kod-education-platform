@@ -19,6 +19,9 @@ using ODC.Modules.Documents.Contracts.Services;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Endpoints;
 using ODC.Modules.Documents.Counterparties.Services;
+using ODC.Modules.Documents.Deals.Domain;
+using ODC.Modules.Documents.Deals.Endpoints;
+using ODC.Modules.Documents.Deals.Services;
 using ODC.Modules.Documents.Documents.Annulment.Endpoints;
 using ODC.Modules.Documents.Documents.Annulment.Services;
 using ODC.Modules.Documents.Documents.Capture.Endpoints;
@@ -107,7 +110,7 @@ public sealed class DocumentsModule : IModule
     /// <inheritdoc />
     public ModuleData Data { get; } = new(
         [typeof(TrustApproval), typeof(TaxNumberConfirmation)],
-        [typeof(Appeal), typeof(AppealAction), typeof(AppealFile), typeof(AppealNotice), typeof(AppealTopic), typeof(NonWorkingDay), typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice), typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(ExternalDeadlineNotice), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(Letterhead), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(CaseEvidence), typeof(CaseEvidenceFile), typeof(LongTermCopy), typeof(LongTermCopyStamp), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionControlChange), typeof(ResolutionSignature), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
+        [typeof(Appeal), typeof(AppealAction), typeof(AppealFile), typeof(AppealNotice), typeof(AppealTopic), typeof(NonWorkingDay), typeof(DealRoom), typeof(DealRoomCounterparty), typeof(DealRoomMember), typeof(DealRoomEvent), typeof(ContractTerms), typeof(ContractTermChange), typeof(ContractNotice), typeof(InvitedSigner), typeof(SentVersionInvited), typeof(ExternalInvitation), typeof(ExternalProof), typeof(ExternalDeadlineNotice), typeof(Document), typeof(DocumentSigner), typeof(DocumentRouteAddress), typeof(MemberAbsence), typeof(SignerGroup), typeof(SignerGroupMember), typeof(DocumentSignature), typeof(AnnulledSignature), typeof(DocumentRefusal), typeof(SentVersion), typeof(SentVersionSigner), typeof(SignedFile), typeof(SignedFileOriginal), typeof(SignedFileReservation), typeof(SavedRoute), typeof(SavedRouteSigner), typeof(DocumentView), typeof(DocumentComment), typeof(DocumentVerificationCode), typeof(DocumentDeadlineChange), typeof(DocumentDeadlineNotice), typeof(DocumentType), typeof(DocumentTypeCounter), typeof(DocumentTag), typeof(SentVersionTag), typeof(DocumentLink), typeof(Counterparty), typeof(CounterpartyContact), typeof(DocumentCounterparty), typeof(SentVersionCounterparty), typeof(DocumentText), typeof(DocumentTemplate), typeof(Letterhead), typeof(InstalledDocumentPack), typeof(CaseFile), typeof(LegalHold), typeof(DestructionAct), typeof(DestructionActCase), typeof(DestroyedDocument), typeof(DestroyedDocumentLink), typeof(DestroyedFile), typeof(DocumentIntegrityCheck), typeof(CaseEvidence), typeof(CaseEvidenceFile), typeof(LongTermCopy), typeof(LongTermCopyStamp), typeof(RegistrationJournal), typeof(RegistrationJournalUnit), typeof(RegistrationJournalCounter), typeof(DocumentRegistration), typeof(DocumentImport), typeof(ImportedSignature), typeof(Resolution), typeof(ResolutionAssignee), typeof(ResolutionAnswer), typeof(ResolutionDueChange), typeof(ResolutionControlChange), typeof(ResolutionSignature), typeof(ResolutionNotice), typeof(AcquaintanceRound), typeof(AcquaintanceSource), typeof(AcquaintanceEntry), typeof(AcquaintanceSignature), typeof(AcquaintanceNotice)],
         static builder =>
         {
             builder.Properties<LetterheadKind>().HaveConversion<string>().HaveMaxLength(16);
@@ -156,6 +159,9 @@ public sealed class DocumentsModule : IModule
             builder.Properties<ContractClosure>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<ContractField>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<ContractNoticeKind>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DealRoomState>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DealRoomRole>().HaveConversion<string>().HaveMaxLength(16);
+            builder.Properties<DealRoomEventKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<AppealKind>().HaveConversion<string>().HaveMaxLength(32);
             builder.Properties<AppealWay>().HaveConversion<string>().HaveMaxLength(16);
             builder.Properties<AppealState>().HaveConversion<string>().HaveMaxLength(16);
@@ -330,6 +336,7 @@ public sealed class DocumentsModule : IModule
         services.AddContracts();
         services.AddAnnulment();
         services.AddAppeals();
+        services.AddDealRooms();
     }
 
     /// <inheritdoc />
@@ -368,5 +375,6 @@ public sealed class DocumentsModule : IModule
         endpoints.MapContracts();
         endpoints.MapAnnulment();
         endpoints.MapAppeals();
+        endpoints.MapDealRooms();
     }
 }
