@@ -67,7 +67,7 @@ public sealed class ExternalSigningTests(PostgresDatabase database) : DocumentCa
         await EnterAsync(LetterCode());
 
         // Until the key is shown, nothing of the document is told.
-        Assert.Equal(new ExternalVisitDto(ExternalStage.Identification, World.World.A.Name, true, false), (await Stranger().SendAsync(new GetExternalVisitQuery())).Ok());
+        Assert.Equal(new ExternalVisitDto(ExternalStage.Identification, World.World.A.Name, true, false, false), (await Stranger().SendAsync(new GetExternalVisitQuery())).Ok());
         Assert.Equal(ExternalDesk.UnprovenCode, (await Stranger().SendAsync(new GetExternalDocumentQuery())).Error?.Code);
         Assert.Equal(ExternalDesk.UnprovenCode, (await Stranger().SendAsync(new DownloadExternalFileQuery(ExternalFileKind.Document))).Error?.Code);
         Assert.Equal(ExternalDesk.UnprovenCode, (await Stranger().SendAsync(new BeginExternalTurnCommand())).Error?.Code);

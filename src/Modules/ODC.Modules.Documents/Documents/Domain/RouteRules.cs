@@ -117,7 +117,7 @@ public static class RouteRules
         }
 
         if (invited.DistinctBy(static s => s.Invitee!.Email).Count() != invited.Count
-            || invited.DistinctBy(static s => (s.Invitee!.TaxNumber, s.Invitee.Edrpou)).Count() != invited.Count)
+            || invited.DistinctBy(static s => (s.Invitee!.TaxNumber, s.Invitee.Edrpou, s.Invitee.EuropeanIdentifier?.ToUpperInvariant())).Count() != invited.Count)
         {
             throw new DomainException(Texts.T("Кожного зовнішнього підписанта можна додати лише один раз: у кожного своя адреса пошти й свій ключ."));
         }

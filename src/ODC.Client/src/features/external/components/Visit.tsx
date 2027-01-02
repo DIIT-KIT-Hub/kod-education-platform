@@ -13,6 +13,7 @@ import { toast } from "@/shared/ui/Toast";
 import { externalSigningApi, externalSources, readVisitAgain } from "@/features/external/api/externalSigningApi";
 import { Presence } from "@/features/external/lib/presence";
 import { endsVisit } from "@/features/external/lib/visit";
+import { EuropeanIdentification } from "./EuropeanIdentification";
 import { Identification } from "./Identification";
 import { InvitedDocument } from "./InvitedDocument";
 
@@ -113,6 +114,12 @@ export function Visit({ visit, onEnd }: VisitProps) {
             />
             {proven ? (
                 <InvitedDocument {...step} onRefused={() => onEnd("refused")} />
+            ) : visit.european ? (
+                <EuropeanIdentification
+                    organization={visit.organization}
+                    onProven={() => readVisitAgain(queryClient)}
+                    onClosed={step.onClosed}
+                />
             ) : (
                 <Identification {...step} visit={visit} onProven={() => readVisitAgain(queryClient)} />
             )}

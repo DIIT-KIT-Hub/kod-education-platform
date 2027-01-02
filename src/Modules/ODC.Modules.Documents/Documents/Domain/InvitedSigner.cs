@@ -25,6 +25,7 @@ public sealed class InvitedSigner : Entity
         Email = invitee.Email;
         TaxNumber = invitee.TaxNumber;
         Edrpou = invitee.Edrpou;
+        EuropeanIdentifier = invitee.EuropeanIdentifier;
         MoveTo(step);
     }
 
@@ -63,6 +64,18 @@ public sealed class InvitedSigner : Entity
     /// Gets the organization's code the certificate of their key must carry, if the author named one.
     /// </summary>
     public string? Edrpou { get; private set; }
+
+    /// <summary>
+    /// Gets the identifier the certificate of their key must carry when it was issued in the EU (<see cref="Domain.EuropeanIdentifier"/>):
+    /// they sign in a program of their own, and neither number above is named.
+    /// </summary>
+    [AuditMask]
+    public string? EuropeanIdentifier { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the person signs with a key issued in the EU, in a program of their own.
+    /// </summary>
+    public bool IsEuropean => EuropeanIdentifier is not null;
 
     /// <summary>
     /// Gets the 1-based stage.
@@ -108,7 +121,7 @@ public sealed class InvitedSigner : Entity
     /// <summary>
     /// Gets the person as the author named them.
     /// </summary>
-    internal Invitee Invitee => new(Name, Email, TaxNumber, Edrpou);
+    internal Invitee Invitee => new(Name, Email, TaxNumber, Edrpou, EuropeanIdentifier);
 
     /// <summary>
     /// Gives the person another place on the route.

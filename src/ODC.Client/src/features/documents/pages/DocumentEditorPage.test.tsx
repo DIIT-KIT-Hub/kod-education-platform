@@ -362,6 +362,34 @@ describe("DocumentEditorPage", () => {
         expect(form.get("signatureInternational")).toBe("true");
     });
 
+    it("offers the signature for recipients in the EU when a person with a key issued there is on the route", async () => {
+        mockApi("get", "/api/v1/external-signing/info", {
+            siteUrl: "https://odc.example",
+            senderDomain: "odc.example",
+            externalSigning: true,
+            publicSigning: false,
+            europeanSigners: true,
+        });
+        const created = mockApi("post", "/api/v1/documents", { id: "doc-9" });
+        const page = renderNew();
+        await screen.findByRole("heading", { name: "Новий документ" });
+        await page.user.upload(fileInput(), new File(["%PDF"], "Dohovir.pdf", { type: "application/pdf" }));
+        await page.user.click(screen.getByRole("button", { name: "Запросити зовнішнього підписанта" }));
+        await page.user.type(await screen.findByRole("textbox", { name: /Прізвище, ім'я/ }), "Мельник Анна");
+        await page.user.type(screen.getByRole("textbox", { name: /Електронна пошта/ }), "anna@example.com");
+        await page.user.click(await screen.findByRole("radio", { name: /Ключ видано в ЄС/ }));
+        await page.user.type(screen.getByRole("textbox", { name: /Ідентифікатор із сертифіката/ }), "PNOEE-38001085718");
+        await page.user.click(screen.getByRole("button", { name: "Додати до маршруту" }));
+
+        expect(await screen.findByText("Оберіть підпис для отримувачів у ЄС")).toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Обрати підпис для отримувачів у ЄС" }));
+        expect(screen.queryByText("Оберіть підпис для отримувачів у ЄС")).not.toBeInTheDocument();
+        await page.user.click(screen.getByRole("button", { name: "Зберегти чернетку" }));
+
+        expect(await screen.findByText("Чернетку збережено")).toBeInTheDocument();
+        expect((created[0]?.body as FormData).get("signatureInternational")).toBe("true");
+    });
+
     it("warns that the choice of the EU annuls the signatures already made", async () => {
         const page = renderExisting(rejected);
         await screen.findByRole("heading", { name: "Редагування документа" });

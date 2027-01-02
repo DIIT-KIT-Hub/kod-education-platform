@@ -47,4 +47,9 @@ public sealed class ExternalSigningOptions
     /// </summary>
     [Range(typeof(TimeSpan), "00:00:10", "06:00:00")]
     public TimeSpan Period { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Gets or sets whether a person with a certificate issued in the EU may be invited.
+    /// </summary>
+    public EuropeanSignersOptions European { get; set; } = new();
 }

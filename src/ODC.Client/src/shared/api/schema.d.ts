@@ -22591,6 +22591,11 @@ export interface components {
              * @description Until when it may be signed.
              */
             expiresAt: string;
+            format: null | components["schemas"]["SignatureFormat"];
+            /** @description The name the statement is saved under, for such a person. */
+            fileName: null | string;
+            /** @description The content type of that file. */
+            contentType: null | string;
         };
         /**
          * @description The document as the invited person sees it: what they need to decide, and nothing of the other participants but how many
@@ -22647,6 +22652,8 @@ export interface components {
              * @description Until when the signed document may be downloaded here.
              */
             availableUntil: null | string;
+            /** @description Whether the person signs in a program of their own with a key issued in the EU. */
+            european: boolean;
         };
         /** @description The invitation of a person without an account, as the card shows it. */
         ExternalInvitationDto: {
@@ -22689,6 +22696,10 @@ export interface components {
             /** @description The organization's code their key must carry, for the author. */
             edrpou: null | string;
             invitation: null | components["schemas"]["ExternalInvitationDto"];
+            /** @description Whether they sign in a program of their own, with a certificate issued in the EU. */
+            isEuropean: boolean;
+            /** @description The identifier their certificate must carry, for the author. */
+            europeanIdentifier: null | string;
         };
         /** @description Where the visit of this browser stands. */
         ExternalSessionDto: {
@@ -22714,6 +22725,11 @@ export interface components {
             needsTaxNumber: boolean;
             /** @description Whether it must carry the code of an organization the author named. */
             needsEdrpou: boolean;
+            /**
+             * @description Whether the person signs in a program of their own with a key issued in the EU: the statement and the document are
+             *     downloaded, signed there and brought back, and the certificate must carry the identifier the author named.
+             */
+            european: boolean;
         };
         /** @description Body of `PUT /api/v1/documents/{id}/case-file`. */
         FileDocumentRequestDto: {
@@ -23083,6 +23099,8 @@ export interface components {
             taxNumber: null | string;
             /** @description The organization's code their certificate must carry, if one is named. */
             edrpou: null | string;
+            /** @description The identifier a certificate issued in the EU must carry, when the person signs with such a key in a program of their own. */
+            europeanIdentifier: null | string;
         };
         /**
          * @description Which way the data of a job goes.
@@ -23206,7 +23224,7 @@ export interface components {
          * @description Storage type of the private key used for signing.
          * @enum {unknown}
          */
-        KeyMediaType: "File" | "Cloud";
+        KeyMediaType: "File" | "Cloud" | "External";
         /** @description A change of the interface language. */
         LanguageRequestDto: {
             /** @description The language code (`uk`, `en`). */
@@ -26719,6 +26737,11 @@ export interface components {
             invitedTaxNumber?: null | string;
             /** @description Gets or sets the code of the organization (ЄДРПОУ) their certificate must carry. */
             invitedEdrpou?: null | string;
+            /**
+             * @description Gets or sets the identifier (`serialNumber` of the subject) their certificate issued in the EU must carry: such a
+             *     person signs in a program of their own, and neither number above is named.
+             */
+            invitedEuropeanIdentifier?: null | string;
         };
         /** @enum {unknown} */
         RouteSourceKind: "Person" | "Position" | "Group";
@@ -27217,7 +27240,7 @@ export interface components {
          *     default) never reads as verified.
          * @enum {unknown}
          */
-        SignatureCheck: "Server" | "Library";
+        SignatureCheck: "Server" | "Library" | "European";
         /** @description What the cabinet keeps of a signature and of its check. */
         SignatureEvidenceDto: {
             /**
@@ -27479,6 +27502,8 @@ export interface components {
             externalSigning: boolean;
             /** @description Whether anybody may sign a file of their own here without an account. */
             publicSigning: boolean;
+            /** @description Whether a person with a key issued in the EU may be invited to sign. */
+            europeanSigners: boolean;
         };
         /** @description What a signer needs to add the next signature: the version to add it to and how long the turn is held. */
         SigningSessionDto: {

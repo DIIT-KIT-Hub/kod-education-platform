@@ -19,6 +19,16 @@ public sealed class EuropeanValidatorTests
     private const string Digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
     /// <summary>
+    /// The digest of the signer's certificate.
+    /// </summary>
+    private const string Certificate = "1123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    /// <summary>
+    /// The digest of the certificate of the time-stamping service.
+    /// </summary>
+    private const string StampService = "2123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    /// <summary>
     /// A report in the form of ETSI TS 119 102-2.
     /// </summary>
     private const string Report = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><ValidationReport xmlns=\"http://uri.etsi.org/19102/v1.4.1#\"><a/></ValidationReport>";
@@ -35,7 +45,11 @@ public sealed class EuropeanValidatorTests
 
         Assert.Equal(EuropeanValidationResult.Done, answer.Result);
         var finding = Assert.Single(answer.Validation!.Signatures);
-        Assert.Equal(new EuropeanFinding(Digest, "INDETERMINATE", "TRY_LATER", "QESig", new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero), EuropeanTimeSource.TimeStamp, "PAdES-BASELINE-T"), finding);
+        var at = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new EuropeanFinding(Digest, "INDETERMINATE", "TRY_LATER", "QESig", at, EuropeanTimeSource.TimeStamp, "PAdES-BASELINE-T", Certificate), finding with { Timestamps = null });
+
+        // Whose certificate the tool judged, and what it made of every time-stamp: a signature of a route rests on both.
+        Assert.Equal([new EuropeanTimeStamp("PASSED", StampService, "QTSA", at), new EuropeanTimeStamp("INDETERMINATE")], finding.Timestamps);
         Assert.Equal(Report, Encoding.UTF8.GetString(answer.Validation.EtsiReport));
         Assert.StartsWith("%PDF-", Encoding.ASCII.GetString(answer.Validation.PdfReport), StringComparison.Ordinal);
         Assert.Equal(("https://validation.test:8443/v1/validations", "3", HttpVersion.Version11), (request.Address, request.SignedLength, request.Version));
@@ -44,8 +58,13 @@ public sealed class EuropeanValidatorTests
 
     [Theory]
     [InlineData("\"signatureSha256\":\"" + Digest + "\"", "\"signatureSha256\":\"ABC\"")]
-    [InlineData("\"indication\":\"INDETERMINATE\"", "\"indication\":\"\"")]
-    [InlineData("\"indication\":\"INDETERMINATE\"", "\"indication\":\"дійсний\"")]
+    [InlineData("\"certificateSha256\":\"" + Certificate + "\"", "\"certificateSha256\":\"abc\"")]
+    [InlineData("\"certificateSha256\":\"" + StampService + "\"", "\"certificateSha256\":\"" + Digest + "0\"")]
+    [InlineData("{\"indication\":\"INDETERMINATE\"}", "{\"indication\":\"\"}")]
+    [InlineData("{\"indication\":\"INDETERMINATE\"}", "null")]
+    [InlineData("\"qualification\":\"QTSA\"", "\"qualification\":\"кваліфікована\"")]
+    [InlineData("\"indication\":\"INDETERMINATE\",\"subIndication\"", "\"indication\":\"\",\"subIndication\"")]
+    [InlineData("\"indication\":\"INDETERMINATE\",\"subIndication\"", "\"indication\":\"дійсний\",\"subIndication\"")]
     [InlineData("\"timeSource\":\"TimeStamp\"", "\"timeSource\":\"Guess\"")]
     [InlineData("\"timeSource\":\"TimeStamp\"", "\"timeSource\":1")]
     [InlineData("\"listsAt\":\"2026-11-02T06:00:00Z\",", "")]
@@ -93,8 +112,9 @@ public sealed class EuropeanValidatorTests
     /// <param name="pdf">The PDF report.</param>
     /// <returns>The JSON as the service writes it (<c>JsonTest</c> of the service).</returns>
     private static string Answer(string etsi = Report, string pdf = "%PDF-1.4 report")
-        => "{\"signatures\":[{\"signatureSha256\":\"" + Digest + "\",\"indication\":\"INDETERMINATE\",\"subIndication\":\"TRY_LATER\",\"qualification\":\"QESig\","
-            + "\"signer\":\"Maria Example\",\"issuer\":\"QTSP CA\",\"serialNumber\":\"1a\",\"signingTime\":\"2026-11-01T08:00:00Z\",\"timeSource\":\"TimeStamp\",\"level\":\"PAdES-BASELINE-T\"}],"
+        => "{\"signatures\":[{\"signatureSha256\":\"" + Digest + "\",\"certificateSha256\":\"" + Certificate + "\",\"indication\":\"INDETERMINATE\",\"subIndication\":\"TRY_LATER\",\"qualification\":\"QESig\","
+            + "\"signer\":\"Maria Example\",\"issuer\":\"QTSP CA\",\"serialNumber\":\"1a\",\"signingTime\":\"2026-11-01T08:00:00Z\",\"timeSource\":\"TimeStamp\",\"level\":\"PAdES-BASELINE-T\","
+            + "\"timestamps\":[{\"certificateSha256\":\"" + StampService + "\",\"indication\":\"PASSED\",\"qualification\":\"QTSA\",\"time\":\"2026-11-01T08:00:00Z\"},{\"indication\":\"INDETERMINATE\"}]}],"
             + "\"listsAt\":\"2026-11-02T06:00:00Z\",\"etsiReport\":\"" + Base64(etsi) + "\",\"pdfReport\":\"" + Base64(pdf) + "\"}";
 
     /// <summary>

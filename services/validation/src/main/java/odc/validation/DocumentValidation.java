@@ -3,9 +3,14 @@ package odc.validation;
 import eu.europa.esig.dss.diagnostic.CertificateWrapper;
 import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.diagnostic.SignatureWrapper;
+import eu.europa.esig.dss.diagnostic.TimestampWrapper;
+import eu.europa.esig.dss.diagnostic.jaxb.XmlDigestAlgoAndValue;
+import eu.europa.esig.dss.enumerations.DigestAlgorithm;
+import eu.europa.esig.dss.enumerations.Indication;
 import eu.europa.esig.dss.enumerations.SignatureLevel;
 import eu.europa.esig.dss.enumerations.SignatureQualification;
 import eu.europa.esig.dss.enumerations.SubIndication;
+import eu.europa.esig.dss.enumerations.TimestampQualification;
 import eu.europa.esig.dss.enumerations.TokenExtractionStrategy;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
@@ -147,6 +152,7 @@ final class DocumentValidation implements FileValidation {
             final Date time = isStamped ? proven : simple.getSigningTime(id);
             found.add(new SignatureFinding(
                     sha256(signature.getSignatureValue()),
+                    digestOf(certificate),
                     simple.getIndication(id).name(),
                     subIndication == null ? null : subIndication.name(),
                     qualification == null ? null : qualification.getReadable(),
@@ -155,10 +161,49 @@ final class DocumentValidation implements FileValidation {
                     certificate == null ? null : certificate.getSerialNumber(),
                     time == null ? null : time.toInstant(),
                     timeSource(isStamped, time),
-                    level == null ? null : level.toString()));
+                    level == null ? null : level.toString(),
+                    timestamps(simple, signature)));
         }
 
         return found;
+    }
+
+    private static List<TimestampFinding> timestamps(final SimpleReport simple, final SignatureWrapper signature) {
+        final List<TimestampFinding> found = new ArrayList<>();
+        for (final TimestampWrapper stamp : signature.getTimestampList()) {
+            final Indication indication = simple.getIndication(stamp.getId());
+            final TimestampQualification qualification = simple.getTimestampQualification(stamp.getId());
+            final Date time = stamp.getProductionTime();
+            found.add(new TimestampFinding(
+                    digestOf(stamp.getSigningCertificate()),
+                    indication == null ? Indication.INDETERMINATE.name() : indication.name(),
+                    qualification == null ? null : qualification.getReadable(),
+                    time == null ? null : time.toInstant()));
+        }
+
+        return found;
+    }
+
+    /**
+     * The SHA-256 of a certificate as the diagnostic data names it (the tokens themselves are not kept: the digest is).
+     *
+     * @param certificate the certificate, or {@code null}
+     * @return the digest in lower-case hexadecimal digits, or {@code null} when the data gives none of SHA-256
+     */
+    private static String digestOf(final CertificateWrapper certificate) {
+        if (certificate == null) {
+            return null;
+        }
+
+        final byte[] binaries = certificate.getBinaries();
+        if (binaries != null) {
+            return sha256(binaries);
+        }
+
+        final XmlDigestAlgoAndValue digest = certificate.getDigestAlgoAndValue();
+        return digest == null || digest.getDigestMethod() != DigestAlgorithm.SHA256 || digest.getDigestValue() == null
+                ? null
+                : HexFormat.of().formatHex(digest.getDigestValue());
     }
 
     private static SignatureFinding.TimeSource timeSource(final boolean isStamped, final Date time) {

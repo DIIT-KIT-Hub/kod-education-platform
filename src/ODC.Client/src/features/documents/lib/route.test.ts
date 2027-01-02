@@ -8,6 +8,7 @@ import {
     changeRole,
     conditionsOf,
     conditionStage,
+    hasEuropeanInvitee,
     hasSigner,
     invitedMember,
     limitOf,
@@ -46,12 +47,34 @@ const route: RouteStages = [[member("a"), member("b", "Approve")], [member("c")]
 
 describe("the people without an account", () => {
     /** Such a person. */
-    const invitee = { name: "Мельник Анна", email: "Anna@example.com", taxNumber: null, edrpou: "12345678" };
+    const invitee = { name: "Мельник Анна", email: "Anna@example.com", taxNumber: null, edrpou: "12345678", europeanIdentifier: null };
 
     it("only ever sign", () => {
         const stages: RouteStages = [[invitedMember(invitee)]];
 
         expect(changeRole(stages, "invited:anna@example.com", "Approve")).toEqual(stages);
+    });
+
+    it("go back by the identifier of a certificate issued in the EU, which the route is asked about", () => {
+        const european = { ...invitee, edrpou: null, europeanIdentifier: "PNOEE-38001085718" };
+        const stages = stagesOfDocument([
+            {
+                participants: [{ person: null, addressee: null, invitee: { id: "place-1", ...european }, role: "Sign" }],
+                daysLimit: null,
+                conditions: [],
+            },
+        ]);
+
+        expect(stagesBody(stages)[0]?.participants).toEqual([
+            {
+                invitedName: "Мельник Анна",
+                invitedEmail: "Anna@example.com",
+                invitedEuropeanIdentifier: "PNOEE-38001085718",
+                role: "Sign",
+            },
+        ]);
+        expect(hasEuropeanInvitee(stages)).toBe(true);
+        expect(hasEuropeanInvitee([[invitedMember(invitee)]])).toBe(false);
     });
 
     it("keep the place the server knows and go back to it by what the author typed", () => {

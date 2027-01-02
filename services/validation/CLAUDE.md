@@ -3,8 +3,9 @@
 A process of its own that checks a signed file by the trusted lists of the EU with EU DSS 6.5.2 (the European Commission's
 library, Java, LGPL 2.1) and answers with what DSS concluded and its two reports: the validation report of ETSI TS 119 102-2
 (XML) and the simple report as a PDF. It has no database, no key of the cabinet and no memory of anything but the lists. The cabinet
-uses it only with `Validation:Url`, for imported documents alone (module Documents, `EuropeanChecks` of `Documents/Import`); why it exists and why in Java:
-ADR 0014 (`docs/adr/0014-european-validation-service.md`), how it is deployed: `docs/STACK.md`, `docs/DEPLOYMENT.md`.
+uses it only with `Validation:Url`: for imported documents (module Documents, `EuropeanChecks` of `Documents/Import`) and, when
+`Documents:External:European:Enabled`, for the trust in the certificate of an invited signer from the EU (`EuropeanSignatureVerifier`, ADR 0015); why it
+exists and why in Java: ADR 0014 (`docs/adr/0014-european-validation-service.md`), how it is deployed: `docs/STACK.md`, `docs/DEPLOYMENT.md`.
 
 ```bash
 mvn -B -s services/validation/settings.xml -f services/validation/pom.xml verify      # JDK 21, Maven 3.9+; asks Maven Central alone
@@ -16,7 +17,12 @@ docker build -f services/validation/Dockerfile -t odc-validation:trial .
 
 - **It concludes nothing of its own.** An indication, a sub-indication and a qualification are DSS's words, passed on as they are, and
   no text of this service or of the cabinet turns them into a claim ("recognized", "valid in the EU", "qualified"). The cabinet
-  shows them as the report's conclusion and never takes such a signature for one it accepted.
+  shows them as the report's conclusion and never takes an imported signature for one it accepted.
+- **A signature of a route may rest on an answer** (ADR 0015): the cabinet trusts the certificate it found in the file only when every
+  signature with that `certificateSha256` is `TOTAL_PASSED` and `QESig`, and a time-stamping service only by `PASSED` and `QTSA`. So the
+  digest of a certificate is of the very certificate DSS judged (`DocumentValidation.digestOf`: its bytes, never a name or a key), a
+  signature DSS found no certificate for has none, and a time-stamp DSS did not conclude on is written as `INDETERMINATE`. Never
+  leave a signature or a time-stamp out of the answer: what is missing is not counted against the certificate.
 - **Trust comes from the trusted lists alone** (`TrustedLists`): the list of lists at its fixed address, checked against the
   certificates of the Official Journal (`src/main/resources/anchors/eu-official-journal.txt`), and the national lists it names, each
   checked against the certificates named there. A list with a wrong signature or an overdue next update gives no trust.
@@ -62,16 +68,18 @@ docker build -f services/validation/Dockerfile -t odc-validation:trial .
 ```json
 {
   "signatures": [{
-    "signatureSha256": "…", "indication": "TOTAL_PASSED", "subIndication": "…", "qualification": "QESig",
+    "signatureSha256": "…", "certificateSha256": "…", "indication": "TOTAL_PASSED", "subIndication": "…", "qualification": "QESig",
     "signer": "CN=…", "issuer": "CN=…", "serialNumber": "123", "signingTime": "2027-01-02T03:04:05Z",
-    "timeSource": "TimeStamp | Claimed | None", "level": "PAdES-BASELINE-LT"
+    "timeSource": "TimeStamp | Claimed | None", "level": "PAdES-BASELINE-LT",
+    "timestamps": [{ "certificateSha256": "…", "indication": "PASSED", "qualification": "QTSA", "time": "2027-01-02T03:04:05Z" }]
   }],
   "listsAt": "2027-01-02T00:00:00Z", "etsiReport": "<base64>", "pdfReport": "<base64>"
 }
 ```
 
-What DSS did not find is left out. `signatureSha256` is the digest of the signature's value, by which the cabinet finds its own
-signature. A request may carry `ODC-Trace-Id` (32 lower-case hexadecimal digits). An answer without a result names the reason in
+What DSS did not find is left out; `timestamps` is always there, empty without one. `signatureSha256` is the digest of the signature's value,
+by which the cabinet finds its own signature; `certificateSha256` the SHA-256 of the signer's certificate (of a time-stamp: of its service's),
+lower-case hexadecimal. A request may carry `ODC-Trace-Id` (32 lower-case hexadecimal digits). An answer without a result names the reason in
 `ODC-Outcome`:
 
 | Status | `ODC-Outcome` | What the cabinet makes of it |
@@ -95,7 +103,8 @@ The file's name is never sent. A change of the protocol is deployed on both side
 | `Reports:FontFolder` | `/usr/share/fonts/truetype/liberation` | the fonts of the PDF |
 | `Logs:FilePath`, `RetainedFiles`, `MaxFileMegabytes` | empty (the image: `/var/log/odc/validation-.log`), 14, 50 | CLEF with `Service=validation`; the console always |
 
-**What remains**: whoever takes the service over reads the imported files under way and can answer with false conclusions; no route, signature
-or right in the cabinet depends on them. The service asks authorities about the certificates of a file, so they learn that somebody
+**What remains**: whoever takes the service over reads the files under way and can answer with false conclusions. About an imported document no
+route, signature or right in the cabinet depends on them; with signers from the EU switched on (off by default), a false conclusion together with a
+certificate that carries the right identifier signs a route as that invited person (ADR 0015, `docs/threat-model.md`). The service asks authorities about the certificates of a file, so they learn that somebody
 checks it. The memory of the process is not marked as the .NET services mark theirs (`prctl`): the flags of the image and the
 container's limit of core files stand in its place.

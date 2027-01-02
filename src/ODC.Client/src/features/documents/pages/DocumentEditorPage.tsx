@@ -136,6 +136,7 @@ import {
     conditionsOf,
     conditionStage,
     hasConditions,
+    hasEuropeanInvitee,
     hasSigner,
     membersOf,
     placeOf,
@@ -1534,6 +1535,16 @@ function DocumentForm({ existing, showComposed, units, mainUnitId, types, savedR
                                     </Button>
                                 )}
                             </div>
+                        )}
+                        {hasEuropeanInvitee(stages) && !international && (
+                            <Alert tone="danger" icon={TriangleAlert} title={t`Оберіть підпис для отримувачів у ЄС`}>
+                                <p>
+                                    {t`У маршруті є людина з ключем, виданим у ЄС. Вона зможе підписати, лише якщо підпис усього документа призначено для отримувачів у ЄС (PAdES або ASiC-E).`}
+                                </p>
+                                <Button variant="secondary" onClick={() => setInternational(true)}>
+                                    {t`Обрати підпис для отримувачів у ЄС`}
+                                </Button>
+                            </Alert>
                         )}
                         {/* Where the signer was taken off, not at the top of the page. */}
                         {chainBroken && !file && !reformatted && (

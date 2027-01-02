@@ -394,8 +394,8 @@ One process that does everything is the default and stays supported; everything 
 - **The European validation service** (`services/validation`, its own guide there, ADR 0014; `Validation:*`, off without `Validation:Url`): EU DSS
   on Java, asked by the web process alone (`IEuropeanValidator` → `RemoteEuropeanValidator`, port 8443, mutual TLS, **HTTP/1.1**) and only for an
   imported document with a signature whose issuer the cabinet does not know: `POST /v1/validations`, `GET /health/live`, `GET /health/ready`. Trust
-  comes from the trusted lists of the EU alone, checked against the certificates of the Official Journal. **Its conclusion is the report's,
-  never the cabinet's**: shown in DSS's own terms beside the cabinet's verdict, which it does not change; no text may say
+  comes from the trusted lists of the EU alone, checked against the certificates of the Official Journal. **Its conclusion about an imported document is the report's,
+  never the cabinet's**: shown in DSS's own terms beside the cabinet's verdict, which it does not change (the one thing that rests on an answer is the trust in an invited signer's certificate issued in the EU, off by default: ADR 0015, "Security invariants"); no text may say
   "recognized", "valid in the EU" or "qualified" in the cabinet's own name. One that does not answer or has no current lists refuses
   no import: the check is marked as not made, and the readiness is degraded (`validation`).
 - **The backplane** (Valkey or Redis, `Realtime:Redis:*`; "Real time" below) carries the live messages: what the worker
@@ -2542,6 +2542,18 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   409 `organization_code_required`, `seal_other_organization`. The keeper's taxpayer number is not compared. A personal key never
   passes as a seal nor the reverse; moving the document to another organization annuls its seals. The journal of uses names a
   document's title only to whoever may open it.
+- **A signer with a certificate issued in the EU** (`Documents/External`, `Documents:External:European:Enabled`, off; needs `Enabled` and `Validation:Url`;
+  ADR 0015): an invited signer the author named by `EuropeanIdentifier` — the subject's `serialNumber` of the certificate, exactly one, compared without case —
+  instead of a taxpayer number, only on a route for the EU (400 `european_profile_required`, `european_signers_off`: `ExternalInvitations.CheckEuropean` on
+  every path that sends a document or a letter). They sign **outside the cabinet**, in a program of their own: the statement (a PDF of the report service for
+  PAdES, `statement.txt` for ASiC-E; 30 minutes) and the document are downloaded, signed and uploaded (`KeyMediaType.External`, refused for anybody else).
+  `IEuropeanSignatureVerifier` runs the cabinet's own `DocumentSignatureVerifier` with `EuropeanTrust` in the place of the Ukrainian trust list and
+  `NoNationalSignatures`: **every check stays the cabinet's, and only the trust is the tool's** — a certificate the verifier found is trusted when every
+  conclusion of EU DSS about it in that very file is `TOTAL_PASSED` and `QESig`, a time-stamping service by `PASSED` and `QTSA`; never widen that.
+  No answer accepts nothing and counts nothing against the person (503 `european_validation_unavailable`); any other conclusion is 400
+  `european_signature_not_confirmed` in the tool's words. The certificate of the document need not be that of the proof (a provider of remote signatures
+  issues one per signature): the identifier names the person. Kept as `SignatureCheck.European`, the tool's words in the audit entry, no report stored.
+  **No text may call such a signature recognized, valid in the EU or qualified in the cabinet's own name.** Not tried with a real key of the EU.
 - **The profile for the EU** (`SignatureInternational`): PAdES or ASiC-E with XAdES at B-LT or B-LTA, signed by ECDSA or RSA with
   SHA-2 alone (400 `signature_algorithm_international`, before the IIT library is asked). Turning it on annuls the signatures made; null in an
   update keeps the choice. **No text may say that the signature is recognized or qualified in the EU.**

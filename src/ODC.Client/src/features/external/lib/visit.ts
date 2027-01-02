@@ -1,5 +1,5 @@
 import { ApiError } from "@/shared/api/problem";
-import type { ExternalDocumentDto } from "@/shared/api/schema";
+import type { ExternalDocumentDto, SigningSessionDto } from "@/shared/api/schema";
 import { SigningCancelledError, type SignAlgorithm, type SigningClient } from "@/shared/signing/client";
 import { signAtDesk, type SigningDesk } from "@/shared/signing/documentSignature";
 import { fromBase64, statementText, toBase64 } from "@/shared/signing/taxNumberConfirmation";
@@ -83,6 +83,32 @@ export async function signInvited(
 }
 
 /**
+ * Takes the turn to sign, waiting for it while another signer holds it.
+ * @param left Whether the page was left.
+ * @param onWaiting Tells that another signer holds the turn, or no longer does.
+ * @returns The signing session.
+ */
+export async function waitForTurn(left: () => boolean, onWaiting: (waiting: boolean) => void): Promise<SigningSessionDto> {
+    for (;;) {
+        try {
+            const session = await externalSigningApi.takeTurn();
+            onWaiting(false);
+            return session;
+        } catch (failure) {
+            if (!(failure instanceof ApiError && failure.code === "signing_turn")) {
+                throw failure;
+            }
+        }
+
+        onWaiting(true);
+        await new Promise((resolve) => setTimeout(resolve, turnPause));
+        if (left()) {
+            throw new SigningCancelledError();
+        }
+    }
+}
+
+/**
  * How the document of a visit is reached while it is signed. The turn is waited for while another signer holds it, and
  * the key is released before the signature is sent.
  * @param left Whether the page was left.
@@ -96,24 +122,9 @@ function externalDesk(left: () => boolean, onWaiting: (waiting: boolean) => void
         fileUrl: externalFileUrl,
         versionUrl: () => externalSignedFileUrl,
         takeTurn: async () => {
-            for (;;) {
-                try {
-                    const session = await externalSigningApi.takeTurn();
-                    held = true;
-                    onWaiting(false);
-                    return session;
-                } catch (failure) {
-                    if (!(failure instanceof ApiError && failure.code === "signing_turn")) {
-                        throw failure;
-                    }
-                }
-
-                onWaiting(true);
-                await new Promise((resolve) => setTimeout(resolve, turnPause));
-                if (left()) {
-                    throw new SigningCancelledError();
-                }
-            }
+            const session = await waitForTurn(left, onWaiting);
+            held = true;
+            return session;
         },
         upload: async (body) => {
             releaseKey();

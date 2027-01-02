@@ -68,6 +68,11 @@ internal sealed partial class RemoteEuropeanValidator(
     private const int DigestLength = 64;
 
     /// <summary>
+    /// The most time-stamps of one signature an answer may tell of.
+    /// </summary>
+    private const int MaxTimeStamps = 64;
+
+    /// <summary>
     /// How long the readiness waits for the service.
     /// </summary>
     private static readonly TimeSpan LongestCheck = TimeSpan.FromSeconds(3);
@@ -203,9 +208,29 @@ internal sealed partial class RemoteEuropeanValidator(
     /// <param name="finding">The conclusion.</param>
     /// <returns>Whether it has.</returns>
     private static bool IsSound(EuropeanFinding finding)
-        => finding.SignatureSha256 is { Length: DigestLength } digest && digest.All(char.IsAsciiHexDigitLower)
+        => IsDigest(finding.SignatureSha256)
+            && (finding.CertificateSha256 is null || IsDigest(finding.CertificateSha256))
             && !string.IsNullOrEmpty(finding.Indication)
-            && new[] { finding.Indication, finding.SubIndication, finding.Qualification, finding.Level }.All(static t => t is null || IsTerm(t));
+            && new[] { finding.Indication, finding.SubIndication, finding.Qualification, finding.Level }.All(static t => t is null || IsTerm(t))
+            && (finding.Timestamps is null || (finding.Timestamps.Count <= MaxTimeStamps && finding.Timestamps.All(static t => t is not null && IsSound(t))));
+
+    /// <summary>
+    /// Whether a conclusion about a time-stamp has the form of one.
+    /// </summary>
+    /// <param name="stamp">The conclusion.</param>
+    /// <returns>Whether it has.</returns>
+    private static bool IsSound(EuropeanTimeStamp stamp)
+        => !string.IsNullOrEmpty(stamp.Indication)
+            && IsTerm(stamp.Indication)
+            && (stamp.Qualification is null || IsTerm(stamp.Qualification))
+            && (stamp.CertificateSha256 is null || IsDigest(stamp.CertificateSha256));
+
+    /// <summary>
+    /// Whether a text is a SHA-256 in lower-case hexadecimal digits.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>Whether it is.</returns>
+    private static bool IsDigest(string? text) => text is { Length: DigestLength } && text.All(char.IsAsciiHexDigitLower);
 
     /// <summary>
     /// Whether a text may be a term of the tool.

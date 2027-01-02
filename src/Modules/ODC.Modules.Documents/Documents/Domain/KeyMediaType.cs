@@ -10,4 +10,10 @@ public enum KeyMediaType
 
     /// <summary>Remote (cloud) key held by a qualified trust service provider.</summary>
     Cloud = 2,
+
+    /// <summary>
+    /// A key the cabinet never saw: the person signed in a program of their own and gave the cabinet the signed file (a signer
+    /// with a certificate issued in the EU).
+    /// </summary>
+    External = 3,
 }

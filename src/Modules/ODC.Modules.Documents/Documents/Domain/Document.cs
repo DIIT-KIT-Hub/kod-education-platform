@@ -559,6 +559,13 @@ public sealed partial class Document : AuditableEntity
             throw new DomainException(AwaitsFileMessage());
         }
 
+        // A person with a certificate issued in the EU signs in a program of their own, which adds its signature only to a
+        // PDF or an ASiC-E container: the formats of a route made for the EU.
+        if (!SignatureInternational && _invited.Exists(static i => i.IsEuropean))
+        {
+            throw new DomainException(EuropeanIdentifier.ProfileRequiredMessage());
+        }
+
         EnsureConditionsDecided();
         KeepRefusals();
         ForgetAddressees();

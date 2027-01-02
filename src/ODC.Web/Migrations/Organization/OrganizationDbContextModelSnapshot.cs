@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20270102034416_EuropeanChecksOfImportedDocuments";
+    public override string LastMigrationId => "20270102091945_EuropeanInvitedSigners";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -3347,7 +3347,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("annulled_signatures", t =>
                     {
-                        t.HasCheckConstraint("ck_annulled_signatures_check", "\"check\" IN ('Server', 'Library')");
+                        t.HasCheckConstraint("ck_annulled_signatures_check", "\"check\" IN ('Server', 'Library', 'European')");
 
                         t.HasCheckConstraint("ck_annulled_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
@@ -4020,11 +4020,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("document_signatures", t =>
                     {
-                        t.HasCheckConstraint("ck_document_signatures_check", "\"check\" IN ('Server', 'Library')");
+                        t.HasCheckConstraint("ck_document_signatures_check", "\"check\" IN ('Server', 'Library', 'European')");
 
                         t.HasCheckConstraint("ck_document_signatures_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 
-                        t.HasCheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud')");
+                        t.HasCheckConstraint("ck_document_signatures_key_media", "\"key_media\" IN ('File', 'Cloud', 'External')");
 
                         t.HasCheckConstraint("ck_document_signatures_kind", "\"kind\" IN ('Signature', 'Seal')");
 
@@ -4204,6 +4204,11 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(256)")
                     .HasColumnName("email");
 
+                b.Property<string>("EuropeanIdentifier")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)")
+                    .HasColumnName("european_identifier");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasMaxLength(300)
@@ -4249,7 +4254,9 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_document_invited_signers_edrpou", "edrpou ~ '^[0-9]{8}$'");
 
-                        t.HasCheckConstraint("ck_document_invited_signers_identity", "tax_number IS NOT NULL OR edrpou IS NOT NULL");
+                        t.HasCheckConstraint("ck_document_invited_signers_european_identifier", "european_identifier ~ '^[A-Za-z0-9 ''()+,./:=?-]{2,64}$'");
+
+                        t.HasCheckConstraint("ck_document_invited_signers_identity", "CASE WHEN european_identifier IS NULL THEN tax_number IS NOT NULL OR edrpou IS NOT NULL ELSE tax_number IS NULL AND edrpou IS NULL END");
 
                         t.HasCheckConstraint("ck_document_invited_signers_stage", "stage >= 1");
 
@@ -6643,7 +6650,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("signed_files", t =>
                     {
-                        t.HasCheckConstraint("ck_signed_files_check", "\"check\" IN ('Server', 'Library')");
+                        t.HasCheckConstraint("ck_signed_files_check", "\"check\" IN ('Server', 'Library', 'European')");
 
                         t.HasCheckConstraint("ck_signed_files_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 

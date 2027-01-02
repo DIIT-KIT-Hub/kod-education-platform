@@ -10,6 +10,11 @@ namespace ODC.Platform.Infrastructure.Validation;
 /// <param name="SigningTime">The signing time it reports.</param>
 /// <param name="TimeSource">Where that time is from.</param>
 /// <param name="Level">The format with the level (<c>PAdES-BASELINE-LT</c>).</param>
+/// <param name="CertificateSha256">
+/// The SHA-256 of the signer's certificate as the tool took it (lower-case hexadecimal), or <see langword="null"/> when it found
+/// none: whoever relies on the conclusion compares it with the certificate read from the signature itself.
+/// </param>
+/// <param name="Timestamps">What the tool concluded about the time-stamps that belong to the signature.</param>
 public sealed record EuropeanFinding(
     string SignatureSha256,
     string Indication,
@@ -17,10 +22,32 @@ public sealed record EuropeanFinding(
     string? Qualification = null,
     DateTimeOffset? SigningTime = null,
     EuropeanTimeSource TimeSource = EuropeanTimeSource.None,
-    string? Level = null)
+    string? Level = null,
+    string? CertificateSha256 = null,
+    IReadOnlyList<EuropeanTimeStamp>? Timestamps = null)
 {
     /// <summary>
     /// The longest of these texts that is taken.
     /// </summary>
     public const int TextMaxLength = 64;
+
+    /// <summary>
+    /// The main indication of a signature the tool found valid.
+    /// </summary>
+    public const string TotalPassed = "TOTAL_PASSED";
+
+    /// <summary>
+    /// The indication of a time-stamp the tool found valid.
+    /// </summary>
+    public const string Passed = "PASSED";
+
+    /// <summary>
+    /// What the tool calls a qualified electronic signature.
+    /// </summary>
+    public const string QualifiedSignature = "QESig";
+
+    /// <summary>
+    /// What the tool calls a time-stamp of a qualified service.
+    /// </summary>
+    public const string QualifiedTimeStamp = "QTSA";
 }

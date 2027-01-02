@@ -92,6 +92,28 @@ internal sealed class ExternalInvitations(
     }
 
     /// <summary>
+    /// Whether a person with a certificate issued in the EU may stand on a route: the cabinet takes such signers, and the
+    /// route's signatures are made for the EU (PAdES or ASiC-E), since that person signs in a program of their own.
+    /// </summary>
+    /// <param name="named">Whether the route names such a person.</param>
+    /// <param name="international">Whether its signatures are made for the EU.</param>
+    /// <returns>The refusal, or <see langword="null"/>.</returns>
+    public Error? CheckEuropean(bool named, bool international)
+    {
+        if (!named)
+        {
+            return null;
+        }
+
+        if (options.Value is not { Enabled: true, European.Enabled: true })
+        {
+            return Error.Validation(Texts.T("Підписантів із сертифікатом, виданим у ЄС, кабінет зараз не приймає. Приберіть такого підписанта з маршруту або зверніться до адміністратора."), EuropeanIdentifier.OffCode);
+        }
+
+        return international ? null : Error.Validation(EuropeanIdentifier.ProfileRequiredMessage(), EuropeanIdentifier.ProfileRequiredCode);
+    }
+
+    /// <summary>
     /// Whether the author may put people without an account on a route at all.
     /// </summary>
     /// <param name="invited">How many the route has.</param>

@@ -30,7 +30,7 @@ internal static class ExternalLetters
     /// <param name="siteUrl">The address of the cabinet.</param>
     /// <returns>The letter.</returns>
     public static EmailMessage Invitation(InvitedSigner signer, InvitationCode code, string organization, string sender, string? number, DateTimeOffset expiresAt, string siteUrl)
-        => EmailLayout.InLanguage(null, () =>
+        => EmailLayout.InLanguage(LanguageOf(signer), () =>
         {
             var page = siteUrl.TrimEnd('/') + PagePath;
             var end = TimeZoneInfo.ConvertTime(expiresAt, KyivTime.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.CurrentCulture);
@@ -67,7 +67,7 @@ internal static class ExternalLetters
     /// <param name="siteUrl">The address of the cabinet.</param>
     /// <returns>The letter.</returns>
     public static EmailMessage Reminder(InvitedSigner signer, string organization, string sender, string? number, (DateTimeOffset At, bool IsOver) deadline, DateTimeOffset expiresAt, string siteUrl)
-        => EmailLayout.InLanguage(null, () =>
+        => EmailLayout.InLanguage(LanguageOf(signer), () =>
         {
             var page = siteUrl.TrimEnd('/') + PagePath;
             var end = TimeZoneInfo.ConvertTime(expiresAt, KyivTime.Zone).ToString("dd.MM.yyyy HH:mm", CultureInfo.CurrentCulture);
@@ -89,4 +89,12 @@ internal static class ExternalLetters
                 null,
                 Texts.T("Кабінет ніколи не просить надіслати пароль або файл ключа листом. Якщо Ви не чекали цього запрошення, просто не відповідайте на нього.")));
         });
+
+    /// <summary>
+    /// The language of a letter to a person without an account: English for one with a certificate issued in the EU, else
+    /// Ukrainian.
+    /// </summary>
+    /// <param name="signer">The person.</param>
+    /// <returns>The language, or <see langword="null"/> for Ukrainian.</returns>
+    private static string? LanguageOf(InvitedSigner signer) => signer.IsEuropean ? Languages.English : null;
 }

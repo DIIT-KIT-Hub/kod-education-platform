@@ -314,7 +314,7 @@ internal sealed class GetDocumentHandler(
             null,
             null,
             null,
-            new ExternalParticipantDto(null, null, null, null));
+            new ExternalParticipantDto(null, null, null, null, false, null));
 
     /// <summary>
     /// A place of the route.

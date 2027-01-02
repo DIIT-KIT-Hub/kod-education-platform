@@ -22,6 +22,7 @@ namespace ODC.Modules.Documents.Documents.External.Queries.GetExternalDocument;
 /// <param name="ExpiresAt">When the invitation ends, while it waits for a decision.</param>
 /// <param name="SignedAt">When the person signed.</param>
 /// <param name="AvailableUntil">Until when the signed document may be downloaded here.</param>
+/// <param name="European">Whether the person signs in a program of their own with a key issued in the EU.</param>
 public sealed record ExternalDocumentDto(
     string Organization,
     string AuthorName,
@@ -38,4 +39,5 @@ public sealed record ExternalDocumentDto(
     bool CanAct,
     DateTimeOffset? ExpiresAt,
     DateTimeOffset? SignedAt,
-    DateTimeOffset? AvailableUntil);
+    DateTimeOffset? AvailableUntil,
+    bool European);

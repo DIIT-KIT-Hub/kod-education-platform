@@ -319,6 +319,10 @@ msgstr "{name}: position {place} of {count}"
 msgid "{organization} запрошує Вас підписати документ. Щоб відкрити його, зчитайте свій ключ електронного підпису."
 msgstr "{organization} invites you to sign a document. To open it, use your electronic signature key."
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "{organization} запрошує Вас підписати документ. Щоб відкрити його, підпишіть коротку заяву своїм ключем, виданим у ЄС."
+msgstr "{organization} invites you to sign a document. To open it, sign a short statement with your key issued in the EU."
+
 #: src/features/documents/components/ResolutionItem.tsx
 msgid "{reported}, звіт за відсутню людину: {substitute}"
 msgstr "{reported}, report for the absent person: {substitute}"
@@ -1521,6 +1525,10 @@ msgstr "You cannot sign a document without it."
 msgid "Без облікового запису · підписує за запрошенням"
 msgstr "Without an account · signs by invitation"
 
+#: src/features/documents/components/ExternalInvitation.tsx
+msgid "Без облікового запису · підписує у власній програмі ключем, виданим у ЄС"
+msgstr "No account · signs in their own program with a key issued in the EU"
+
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Без облікового запису документ можуть підписати не більше {maxInvited} людей."
 msgstr "At most {maxInvited} people can sign a document without an account."
@@ -1942,6 +1950,7 @@ msgstr "Your key signs this statement so that the cabinet knows the invitation w
 #: src/features/documents/components/DocumentAnnexes.tsx
 #: src/features/documents/components/SigningReview.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
+#: src/features/external/components/EuropeanDecision.tsx
 #: src/features/external/components/InvitedDocument.tsx
 #: src/shared/signing/SignatureReport.tsx
 msgid "Ваш підпис"
@@ -1956,6 +1965,7 @@ msgstr "Your signature will be added to the existing ones: {0}"
 msgid "Ваш підпис збережено"
 msgstr "Your signature is saved"
 
+#: src/features/external/components/EuropeanDecision.tsx
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Ваш підпис збережено, але сторінку не вдалося оновити. Оновіть її, щоб завантажити підписаний файл."
 msgstr "Your signature is saved, but the page could not be refreshed. Reload it to download the signed file."
@@ -2298,6 +2308,14 @@ msgstr "You have read this document"
 msgid "Ви підписали не все"
 msgstr "You have not signed everything"
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Ви підписуєте у своїй програмі, тому Ваш ключ і пароль до кабінету не потрапляють."
+msgstr "You sign in your own program, so your key and password never reach the cabinet."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Ви підписуєте файл у своїй програмі та надсилаєте його сюди. Ваш ключ і пароль до кабінету не потрапляють."
+msgstr "You sign the file in your own program and send it here. Your key and password never reach the cabinet."
+
 #: src/features/external/pages/SignPage.tsx
 msgid "Ви підпишете документ або відмовитеся й назвете причину."
 msgstr "You sign the document, or decline and give the reason."
@@ -2346,6 +2364,10 @@ msgstr "You: {content}"
 #: src/features/documents/components/FilingBar.tsx
 msgid "Виберіть завершені документи."
 msgstr "Choose completed documents."
+
+#: src/features/external/components/SignedFileUpload.tsx
+msgid "Виберіть підписаний файл або перетягніть його сюди"
+msgstr "Choose the signed file or drag it here"
 
 #: src/features/documents/components/LocalFileCheck.tsx
 msgid "Виберіть файл або перетягніть його сюди"
@@ -2537,6 +2559,10 @@ msgstr "the certificate's issuer is not on the trust list"
 #: src/features/documents/lib/importVerdicts.ts
 msgid "Видавця сертифіката немає в чинному Довірчому списку."
 msgstr "The certificate's issuer is not on the current trust list."
+
+#: src/shared/i18n/display.ts
+msgid "Видавця сертифіката перевірено за списками довіри ЄС засобом EU DSS"
+msgstr "The issuer of the certificate was checked by EU DSS against the trusted lists of the EU"
 
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Видалення не вдається"
@@ -3525,6 +3551,7 @@ msgstr "Decline to sign?"
 msgid "Відмовитися"
 msgstr "Decline"
 
+#: src/features/external/components/EuropeanDecision.tsx
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Відмовитися від підпису"
 msgstr "Decline to sign"
@@ -3974,6 +4001,10 @@ msgstr "Enter the client identifier."
 #: src/features/admin/components/SignInSamlDialog.tsx
 msgid "Вкажіть ідентифікатор провайдера."
 msgstr "Enter the provider identifier."
+
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Вкажіть ідентифікатор: за ним кабінет упізнає ключ цієї людини."
+msgstr "Enter the identifier: the cabinet recognizes this person's key by it."
 
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Вкажіть її в налаштуваннях провайдера (redirect URI). Вона одна для всіх провайдерів OpenID Connect."
@@ -5003,6 +5034,10 @@ msgctxt "audit-field"
 msgid "Двофакторну автентифікацію ввімкнено"
 msgstr "Two-factor authentication enabled"
 
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Де видано ключ цієї людини"
+msgstr "Where this person's key was issued"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Де змінити свої дані, мову, тему та кольори кабінету."
@@ -5788,6 +5823,10 @@ msgstr "Add a counterparty by hand or import a list from an XLSX file."
 #: src/features/counterparties/components/ContactsField.tsx
 msgid "Додайте людей, з якими Ви домовляєтеся про документи."
 msgstr "Add the people you arrange documents with."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Додайте один підпис і нічого іншого у файлі не змінюйте."
+msgstr "Add one signature and change nothing else in the file."
 
 #: src/features/casefiles/pages/CaseFilesPage.tsx
 msgid "Додайте першу справу: індекс, заголовок, підрозділ і строк зберігання."
@@ -8092,6 +8131,10 @@ msgstr "Download the document"
 msgid "Завантажити з підписами"
 msgstr "Download with signatures"
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Завантажити заяву"
+msgstr "Download the statement"
+
 #: src/features/documents/components/LongTermCopies.tsx
 msgid "Завантажити її не можна. Кабінет створить копію знову з оригіналу."
 msgstr "It cannot be downloaded. The cabinet will make the copy again from the original."
@@ -8099,6 +8142,10 @@ msgstr "It cannot be downloaded. The cabinet will make the copy again from the o
 #: src/features/documents/components/LongTermCopies.tsx
 msgid "Завантажити копію"
 msgstr "Download the copy"
+
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Завантажити нову заяву"
+msgstr "Download a new statement"
 
 #: src/features/documents/components/LongTermCopies.tsx
 msgid "Завантажити оригінал"
@@ -8129,6 +8176,10 @@ msgstr "Download the certificate {fileName}: {usage}"
 msgid "Завантажити файл"
 msgstr "Upload a file"
 
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Завантажити файл для підписання"
+msgstr "Download the file to sign"
+
 #: src/features/documents/components/ResolutionSignatures.tsx
 msgid "Завантажити файл підпису"
 msgstr "Download the signature file"
@@ -8149,9 +8200,25 @@ msgstr "Load more replies of this thread: {remaining}"
 msgid "Завантажте його зараз, щоб не втратити."
 msgstr "Download it now so you do not lose it."
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Завантажте файл із заявою."
+msgstr "Download the file with the statement."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Завантажте файл ще раз і додайте свій підпис до нього. Файл, завантажений раніше, уже не підійде."
+msgstr "Download the file again and add your signature to it. The file you downloaded earlier can no longer be used."
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Завантажте файл, вкажіть реквізити й складіть маршрут."
 msgstr "Upload the file, fill in the details and build the route."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Завантажте файл, у якому вже є підписи інших людей. Ваш підпис буде додано до них."
+msgstr "Download the file that already has the signatures of other people. Your signature will be added to them."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Завантажте файл, який потрібно підписати."
+msgstr "Download the file to be signed."
 
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Завантажуємо підпис заяви…"
@@ -8775,6 +8842,7 @@ msgstr "Now"
 msgid "Зараз діє"
 msgstr "In effect now"
 
+#: src/features/external/components/EuropeanDecision.tsx
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Зараз документ підписує інший підписант"
 msgstr "Another signer is signing the document now"
@@ -8782,6 +8850,11 @@ msgstr "Another signer is signing the document now"
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "Зараз на маршруті"
 msgstr "On a route now"
+
+#: src/features/external/components/EuropeanDecision.tsx
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Зараз не вдалося перевірити підпис"
+msgstr "The signature could not be checked now"
 
 #: src/features/documents/components/CaptureStatus.tsx
 msgid "Зараз не вдалося прочитати дані з файлу. Заповніть поля вручну або спробуйте ще раз."
@@ -8931,6 +9004,10 @@ msgctxt "appeal"
 msgid "Заява"
 msgstr "Statement"
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Заява для підтвердження особи"
+msgstr "Statement to confirm your identity"
+
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/appeals/pages/AppealsPage.tsx
@@ -8956,6 +9033,10 @@ msgstr "Applicant told of the decision"
 #: src/features/appeals/components/SetAsideDialog.tsx
 msgid "Заявника повідомляють у день рішення або пізніше."
 msgstr "The applicant is told on the day of the decision or later."
+
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Заяву завантажено. Надішліть її підписаною до {until} за київським часом. Якщо не встигнете, завантажте нову."
+msgstr "The statement is downloaded. Send it signed by {until} Kyiv time. If you run out of time, download a new one."
 
 #: src/features/documents/components/AcquaintanceSigningDialog.tsx
 #: src/features/documents/components/ResolutionSigningDialog.tsx
@@ -10016,6 +10097,10 @@ msgctxt "audit-field"
 msgid "Значення"
 msgstr "Value"
 
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Значення атрибута serialNumber у даних власника сертифіката, наприклад PNOEE-38001085718. Попросіть його в людини, яку запрошуєте."
+msgstr "The value of the serialNumber attribute of the certificate's subject, for example PNOEE-38001085718. Ask the person you invite for it."
+
 #: src/shared/i18n/display.ts
 msgctxt "case-file"
 msgid "Знищена"
@@ -10281,6 +10366,19 @@ msgctxt "audit-field"
 msgid "Ідентифікатор"
 msgstr "Identifier"
 
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Ідентифікатор із сертифіката"
+msgstr "Identifier from the certificate"
+
+#: src/features/documents/components/ExternalInvitation.tsx
+msgid "ідентифікатор із сертифіката {europeanIdentifier}"
+msgstr "certificate identifier {europeanIdentifier}"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Ідентифікатор із сертифіката ЄС"
+msgstr "Identifier from the EU certificate"
+
 #: src/features/admin/components/SignInProviderDialog.tsx
 #: src/features/admin/pages/SignInProvidersPage.tsx
 msgid "Ідентифікатор клієнта"
@@ -10290,6 +10388,10 @@ msgstr "Client identifier"
 msgctxt "audit-field"
 msgid "Ідентифікатор клієнта"
 msgstr "Client identifier"
+
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Ідентифікатор має від 2 до 64 символів: латинські літери, цифри, пробіли та знаки '()+,-./:=?"
+msgstr "The identifier has 2 to 64 characters: Latin letters, digits, spaces and the characters '()+,-./:=?"
 
 #: src/features/admin/pages/AuditEventPage.tsx
 msgid "Ідентифікатор об'єкта"
@@ -10922,6 +11024,10 @@ msgstr "The cabinet fills in by itself: {automatic}."
 msgid "Кабінет позначить звернення й нагадає про строк повернення. Лист із роз'ясненнями надішліть окремо."
 msgstr "The cabinet marks the appeal and reminds you when it is to be returned. Send the letter with the explanation separately."
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Кабінет порівняє ідентифікатор у сертифікаті з тим, який вказав відправник. Документ Ви підпишете окремо, коли прочитаєте його."
+msgstr "The cabinet will compare the identifier in the certificate with the one the sender entered. You will sign the document separately, once you have read it."
+
 #: src/features/external/components/Identification.tsx
 msgid "Кабінет порівняє код ЄДРПОУ в сертифікаті ключа з тим, який вказав відправник: потрібен ключ представника організації."
 msgstr "The cabinet will compare the EDRPOU code in the certificate of the key with the one the sender entered, so you need the key of a representative of the organization."
@@ -11078,6 +11184,10 @@ msgstr "A qualified timestamp in the signature, verified by the server"
 #: src/shared/signing/signatureRows.ts
 msgid "Кваліфікований"
 msgstr "Qualified"
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Кваліфікований сертифікат із тим самим ідентифікатором особи, що й для заяви, і кваліфікована позначка часу."
+msgstr "A qualified certificate with the same identifier of the person as for the statement, and a qualified time-stamp."
 
 #: src/features/signing/components/SigningSupport.tsx
 msgid "КЕП чи УЕП?"
@@ -11236,6 +11346,14 @@ msgstr "API key created"
 msgid "Ключ вивільнено, бо Ви довго нічого не робили. Щоб продовжити, зчитайте його ще раз."
 msgstr "The key was released because you were inactive for a while. Read it again to go on."
 
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Ключ видано в ЄС"
+msgstr "The key was issued in the EU"
+
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Ключ видано в Україні"
+msgstr "The key was issued in Ukraine"
+
 #: src/features/signing/components/SigningSecurity.tsx
 msgid "Ключ вилучають із пам'яті одразу після підпису, а також коли Ви закриваєте вікно."
 msgstr "The key is removed from memory right after signing, and when you close the window."
@@ -11370,6 +11488,11 @@ msgstr "Notification encryption key"
 msgctxt "audit-field"
 msgid "Ключ шифрування файлів"
 msgstr "File encryption key"
+
+#. placeholder {0}: invitee.europeanIdentifier
+#: src/features/documents/components/RouteField.tsx
+msgid "Ключ, виданий у ЄС: {0}"
+msgstr "Key issued in the EU: {0}"
 
 #: src/features/integrations/pages/IntegrationsPage.tsx
 msgid "Ключі API"
@@ -12067,6 +12190,10 @@ msgstr "No contacts"
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Контактні особи"
 msgstr "Contacts"
+
+#: src/features/external/components/SignedFileUpload.tsx
+msgid "Контейнер ASiC-E (.asice), до {size}"
+msgstr "ASiC-E container (.asice), up to {size}"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Контейнер ASiC-E: документ і підписи в одному архіві з переліком файлів."
@@ -13463,6 +13590,14 @@ msgstr "Send for signing"
 msgid "Надіслати на погодження"
 msgstr "Send for approval"
 
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Надіслати підписаний файл"
+msgstr "Send the signed file"
+
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Надіслати підписану заяву"
+msgstr "Send the signed statement"
+
 #: src/features/profile/components/PushCard.tsx
 msgid "Надіслати пробне сповіщення"
 msgstr "Send a test notification"
@@ -14239,6 +14374,10 @@ msgstr "Could not load the signing library."
 msgid "Не вдалося завантажити дані. Спробуйте ще раз."
 msgstr "Could not load the data. Try again."
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Не вдалося завантажити заяву. Спробуйте ще раз."
+msgstr "Could not download the statement. Try again."
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Не вдалося завантажити ключі доступу."
 msgstr "Could not load the passkeys."
@@ -14600,6 +14739,11 @@ msgstr "Could not send the event again."
 msgid "Не вдалося надіслати пробне сповіщення."
 msgstr "Could not send the test notification."
 
+#: src/features/external/components/EuropeanDecision.tsx
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Не вдалося надіслати файл. Виберіть його ще раз і спробуйте знову."
+msgstr "Could not send the file. Choose it again and try once more."
+
 #: src/shared/signing/client.ts
 msgid "Не вдалося отримати позначку часу. Спробуйте пізніше. Для власних файлів можна також обрати формат без неї: CAdES-BES, XAdES-B-B чи PAdES-B-B."
 msgstr "Could not obtain a timestamp. Try again later. For your own files you can also choose a format without one: CAdES-BES, XAdES-B-B or PAdES-B-B."
@@ -14717,6 +14861,10 @@ msgstr "The document could not be added to the file. Try again."
 #: src/features/casefiles/components/ExecuteActDialog.tsx
 msgid "Не вдалося почати знищення. Спробуйте ще раз."
 msgstr "Could not start the destruction. Try again."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Не вдалося почати підписання. Спробуйте ще раз."
+msgstr "Could not start signing. Try again."
 
 #: src/features/chats/components/NewChatDialog.tsx
 #: src/features/chats/pages/ChatsPage.tsx
@@ -14922,9 +15070,14 @@ msgstr "does not equal"
 msgid "Не доставлено"
 msgstr "Not delivered"
 
+#: src/features/external/components/EuropeanDecision.tsx
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Не закривайте сторінку: підписання продовжиться, щойно він завершить."
 msgstr "Do not close the page: signing will continue as soon as they finish."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Не закривайте цю сторінку, поки підписуєте: інші підписанти чекають, доки Ви завершите."
+msgstr "Do not close this page while you sign: the other signers are waiting for you to finish."
 
 #: src/shared/api/problem.ts
 msgid "Не збережено: кабінет зараз працює лише на читання. Введене залишилося на сторінці."
@@ -16219,6 +16372,10 @@ msgstr "Choose a period of up to five years. The last day cannot be earlier than
 msgid "Оберіть перший день."
 msgstr "Choose the first day."
 
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Оберіть підпис для отримувачів у ЄС"
+msgstr "Choose a signature for recipients in the EU"
+
 #: src/features/appeals/components/AssignDialog.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
@@ -16552,6 +16709,10 @@ msgstr "Choose another document"
 #: src/shared/exchange/JobView.tsx
 msgid "Обрати інший файл"
 msgstr "Choose another file"
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "Обрати підпис для отримувачів у ЄС"
+msgstr "Use the signature for recipients in the EU"
 
 #: src/shared/exchange/ImportWizard.tsx
 msgid "Обрати файл"
@@ -17321,6 +17482,10 @@ msgstr "In person"
 msgctxt "correspondence-way"
 msgid "Особисто"
 msgstr "In person"
+
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Особу не підтверджено"
+msgstr "Your identity was not confirmed"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -18557,6 +18722,10 @@ msgstr "Signature kept"
 msgid "Підпис кількох файлів кабінет зберігає лише у форматі XAdES або в контейнері ASiC-E."
 msgstr "The cabinet keeps a signature of several files only in the XAdES format or in an ASiC-E container."
 
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Підпис має бути невидимим: без позначки на сторінці."
+msgstr "The signature must be invisible: no mark on the page."
+
 #: src/features/documents/lib/importVerdicts.ts
 msgid "Підпис не відповідає файлу або ключу сертифіката."
 msgstr "The signature does not match the file or the key of the certificate."
@@ -18666,6 +18835,10 @@ msgstr "Signed PDF"
 msgid "Підписаний PDF-файл (PAdES)"
 msgstr "Signed PDF file (PAdES)"
 
+#: src/features/external/components/SignedFileUpload.tsx
+msgid "Підписаний PDF, до {size}"
+msgstr "Signed PDF, up to {size}"
+
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Підписаний PDF: підписи вбудовано в сам документ."
 msgstr "A signed PDF: the signatures are embedded in the document itself."
@@ -18702,6 +18875,10 @@ msgstr "The signed file is on this page only: download it, or it will be lost."
 #: src/shared/signing/SigningWizard.tsx
 msgid "Підписаний файл є лише на цьому пристрої: завантажте його."
 msgstr "The signed file exists only on this device: download it."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Підписаний файл не прийнято"
+msgstr "The signed file was not accepted"
 
 #: src/features/admin/components/TaxNumberCard.tsx
 msgid "Підписаних заяв немає."
@@ -18895,6 +19072,10 @@ msgstr "Sign other files"
 msgid "Підписати й надіслати"
 msgstr "Sign and send"
 
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Підписати пізніше"
+msgstr "Sign later"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Підписати разом із документом"
 msgstr "Sign with the document"
@@ -19037,6 +19218,14 @@ msgctxt "participant-role"
 msgid "Підписує"
 msgstr "Signs"
 
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Підписує у браузері."
+msgstr "Signs in the browser."
+
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Підписує у своїй програмі."
+msgstr "Signs in their own program."
+
 #: src/features/documents/components/SeveralSigning.tsx
 msgid "Підписуємо документ {position} з {total}: {currentTitle}"
 msgstr "Signing document {position} of {total}: {currentTitle}"
@@ -19061,9 +19250,21 @@ msgstr "Sign with a key whose certificate contains this number: the cabinet will
 msgid "Підпишіть будь-який файл своїм електронним ключем. Підпис створюється у Вашому браузері — ключ нікуди не передається. Підписаний файл Ви завантажуєте на свій пристрій, а копію в кабінеті зберігаєте лише за бажанням."
 msgstr "Sign any file with your electronic key. The signature is made in your browser, and the key is sent nowhere. You download the signed file to your device and keep a copy in the cabinet only if you want to."
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Підпишіть саме цей файл у своїй програмі кваліфікованим сертифікатом."
+msgstr "Sign exactly this file in your own program with a qualified certificate."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Підпишіть саме цей файл у своїй програмі. Вимоги до підпису:"
+msgstr "Sign exactly this file in your own program. What the signature must be:"
+
 #: src/features/external/pages/SignFilePage.tsx
 msgid "Підпишіть свій файл власним електронним ключем. Обліковий запис не потрібен, а файл, ключ і пароль не залишають Ваш браузер."
 msgstr "Sign a file of yours with your own electronic key. No account is needed, and the file, the key and its password never leave your browser."
+
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Підпишіть цей текстовий файл у контейнері ASiC-E з підписом XAdES. Не змінюйте сам файл і його назву."
+msgstr "Sign this text file into an ASiC-E container with a XAdES signature. Do not change the file or its name."
 
 #. placeholder {0}: node.name
 #: src/features/structure/components/UnitTree.tsx
@@ -19343,6 +19544,7 @@ msgstr "Confirm the address"
 msgid "Підтвердьте електронну пошту"
 msgstr "Confirm your email address"
 
+#: src/features/external/components/EuropeanIdentification.tsx
 #: src/features/external/components/Identification.tsx
 msgid "Підтвердьте особу"
 msgstr "Confirm your identity"
@@ -19548,6 +19750,11 @@ msgstr "Return the appeal to the applicant"
 #: src/features/notifications/lib/display.ts
 msgid "Поверніть звернення заявнику до {day}"
 msgstr "Return the appeal to the applicant by {day}"
+
+#: src/features/external/components/EuropeanDecision.tsx
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Поверніться на цю сторінку й надішліть підписаний файл."
+msgstr "Return to this page and send the signed file."
 
 #: src/features/documents/components/TypeSigns.tsx
 msgid "Повернути вбудовані"
@@ -20773,6 +20980,10 @@ msgstr "Start maintenance"
 msgid "Почати обслуговування зараз?"
 msgstr "Start the maintenance now?"
 
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Почати підписання"
+msgstr "Start signing"
+
 #: src/features/chats/components/NewChatDialog.tsx
 #: src/features/chats/pages/ChatsPage.tsx
 msgid "Почати чат"
@@ -21806,6 +22017,7 @@ msgstr "Profile"
 msgid "Проходять маршрут разом із документом."
 msgstr "They go along the route with the document."
 
+#: src/features/external/components/EuropeanDecision.tsx
 #: src/features/external/components/InvitedDocument.tsx
 msgid "Прочитайте документ, перш ніж підписувати."
 msgstr "Read the document before you sign it."
@@ -22226,6 +22438,10 @@ msgstr "Document signature level"
 msgctxt "audit-field"
 msgid "Рівень підпису за звітом за списками ЄС"
 msgstr "Signature level by the EU lists report"
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Рівень, не нижчий за такий: {levelName}."
+msgstr "Level, at least: {levelName}."
 
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
@@ -22856,6 +23072,10 @@ msgstr "the server does not verify this format or a signature of several files"
 #: src/features/integrations/lib/display.ts
 msgid "Сервер не прийняв подію"
 msgstr "The server did not accept the event"
+
+#: src/features/documents/components/DocumentSignatures.tsx
+msgid "Сервер перевірив кожен підпис і документ. Сертифікати, видані в ЄС, перевірено за списками довіри ЄС засобом EU DSS."
+msgstr "The server verified every signature and the document. Certificates issued in the EU were checked by EU DSS against the trusted lists of the EU."
 
 #: src/features/documents/components/DocumentSignatures.tsx
 msgid "Сервер перевірив кожен підпис, документ і кваліфікований сертифікат."
@@ -24192,6 +24412,10 @@ msgstr "Create the first type or add a ready-made pack so that authors can add d
 msgid "Створіть підрозділ верхнього рівня з типом «організація»."
 msgstr "Create a top-level unit of an organization type."
 
+#: src/features/external/components/EuropeanIdentification.tsx
+msgid "Створіть у цьому PDF невидимий підпис у форматі PAdES: без позначки на сторінці та без інших змін у файлі."
+msgstr "Create an invisible PAdES signature in this PDF: no mark on the page and no other changes in the file."
+
 #: src/features/admin/pages/UnitTypesPage.tsx
 msgid "Створіть хоча б один тип, позначений як організація."
 msgstr "Create at least one type marked as an organization."
@@ -25082,6 +25306,10 @@ msgstr "Urgent request"
 msgid "Технічні відомості"
 msgstr "Technical details"
 
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Тим часом документ підписав інший підписант"
+msgstr "Another signer has signed the document in the meantime"
+
 #: src/shared/signing/SigningWizard.tsx
 msgid "Тим часом документ підписав інший учасник. Завантажено останню версію — натисніть «Накласти печатку» ще раз."
 msgstr "Another participant signed the document in the meantime. The latest version is loaded — click “Apply the seal” again."
@@ -25486,6 +25714,10 @@ msgstr "The route already has the maximum number of participants: {maxParticipan
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "У маршруті вже не підписує людина, яка поставила підпис, а підписи цього документа зібрано в одному файлі. Після збереження їх усі буде анульовано (вони лишаться в картці), а всі підписанти маршруту підписуватимуть знову."
 msgstr "A person who has signed is no longer a signer of the route, and the signatures of this document are gathered in one file. After saving, all of them will be annulled (they stay on the card), and every signer of the route will sign again."
+
+#: src/features/documents/pages/DocumentEditorPage.tsx
+msgid "У маршруті є людина з ключем, виданим у ЄС. Вона зможе підписати, лише якщо підпис усього документа призначено для отримувачів у ЄС (PAdES або ASiC-E)."
+msgstr "There is a person on the route with a key issued in the EU. They can sign only if the signature of the whole document is for recipients in the EU (PAdES or ASiC-E)."
 
 #: src/features/documents/components/RegisterFilters.tsx
 msgid "У маршруті: {participantName}"
@@ -26199,6 +26431,10 @@ msgstr "The signing library file {0} does not match the checked version. Signing
 msgid "Файл більше не доступний. Щоб отримати свіжий, замовте його знову на тій самій сторінці."
 msgstr "The file is no longer available. To get a fresh one, order it again on the same page."
 
+#: src/features/external/components/SignedFileUpload.tsx
+msgid "Файл більший за {size}. Перевірте, чи це саме підписаний файл."
+msgstr "The file is larger than {size}. Check that it is the signed file."
+
 #: src/features/documents/lib/annexes.ts
 #: src/features/documents/lib/documentFiles.ts
 msgid "Файл більший за 25 МБ. Оберіть менший."
@@ -26395,6 +26631,10 @@ msgstr "The signature file sits beside the document. Send both: the signature ca
 msgctxt "integrity"
 msgid "Файл підпису не вдалося прочитати"
 msgstr "The signature file could not be read"
+
+#: src/features/external/components/SignedFileUpload.tsx
+msgid "Файл порожній. Виберіть інший."
+msgstr "The file is empty. Choose another one."
 
 #: src/features/documents/components/ComposedFile.tsx
 msgid "Файл сформовано у форматі DOCX"
@@ -26635,6 +26875,10 @@ msgstr "Signature format, placement and level, algorithm, and a copy in the cabi
 #: src/shared/signing/SigningWizard.tsx
 msgid "Формат, розміщення й рівень підпису, алгоритм."
 msgstr "The format, placement and level of the signature, and the algorithm."
+
+#: src/features/external/components/EuropeanDecision.tsx
+msgid "Формат: {name}."
+msgstr "Format: {name}."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -27073,6 +27317,10 @@ msgstr "This file type is not supported. Choose a PDF, an Office document, an im
 msgid "Цей файл не буде імпортовано"
 msgstr "This file will not be imported"
 
+#: src/features/external/components/SignedFileUpload.tsx
+msgid "Цей файл не можна надіслати"
+msgstr "This file cannot be sent"
+
 #: src/features/admin/lib/maintenance.ts
 msgid "Цей час уже минув. Вкажіть пізніший або оберіть «Зараз»."
 msgstr "This time has already passed. Enter a later one or choose “Now”."
@@ -27133,6 +27381,10 @@ msgstr "The chosen document type does not have this field. Choose another one."
 #: src/features/admin/pages/UserEditorPage.tsx
 msgid "Цю посаду змінює адміністратор організації."
 msgstr "An administrator of the organization changes this position."
+
+#: src/features/documents/components/InviteSigner.tsx
+msgid "Ця людина завантажить файл, підпише його у своїй програмі та надішле назад. Тому у форматі підпису документа має бути обрано «Для отримувачів у ЄС» (PAdES або ASiC-E)."
+msgstr "This person downloads a file, signs it in their own program and sends it back. So the signature format of the document must have “For recipients in the EU” selected (PAdES or ASiC-E)."
 
 #: src/shared/absences/AbsencesCard.tsx
 msgid "Ця людина має більше прав, ніж Ви, або працює й там, де Ви не керуєте користувачами. Відсутність вона записує сама у своєму профілі."

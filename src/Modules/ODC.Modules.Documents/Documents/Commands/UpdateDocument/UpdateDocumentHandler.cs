@@ -158,6 +158,12 @@ internal sealed class UpdateDocumentHandler(
             return Error.Validation(RouteRules.NobodyActsMessage());
         }
 
+        // A choice left out keeps the one the document has.
+        if (externalInvitations.CheckEuropean(route.Exists(static p => p.Invitee?.EuropeanIdentifier is not null), command.Signature.International ?? document.SignatureInternational) is { } european)
+        {
+            return european;
+        }
+
         var invited = route.Count(static p => p.Invitee is not null);
         if ((command.Submit ? await externalInvitations.CheckSendingAsync(invited, cancellationToken) : externalInvitations.CheckInviting(invited)) is { } uninvited)
         {

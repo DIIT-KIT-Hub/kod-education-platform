@@ -1,4 +1,5 @@
 using System.Buffers.Text;
+using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.External.Domain;
@@ -29,6 +30,7 @@ namespace ODC.Modules.Documents.Documents.External.Commands.IdentifyExternalSign
 /// <param name="scan">Scans the signature.</param>
 /// <param name="checks">The server's lane of the signatures.</param>
 /// <param name="verifier">Verifies the signature.</param>
+/// <param name="europeanVerifier">Verifies one made with a certificate issued in the EU.</param>
 /// <param name="invitations">Writes the audit entries.</param>
 /// <param name="audit">The audit trail.</param>
 /// <param name="time">The clock.</param>
@@ -41,6 +43,7 @@ internal sealed class IdentifyExternalSignerHandler(
     UploadScan scan,
     DocumentSignatureChecks checks,
     ISignatureVerifier verifier,
+    IEuropeanSignatureVerifier europeanVerifier,
     ExternalInvitations invitations,
     IAuditLogger audit,
     TimeProvider time) : IRequestHandler<IdentifyExternalSignerCommand, Result<ExternalSession>>
@@ -76,14 +79,31 @@ internal sealed class IdentifyExternalSignerHandler(
         }
 
         var invited = found.Value;
-        if (challenges.Read(request.Challenge) is not { } challenge || challenge.InvitationId != invited.Invitation.Id)
+        var european = invited.Signer.IsEuropean;
+        if (challenges.Read(request.Challenge) is not { } challenge || challenge.InvitationId != invited.Invitation.Id || european != (challenge.Format is not null))
         {
             return ExternalChallenges.Invalid();
+        }
+
+        if (european && invitations.CheckEuropean(named: true, invited.Document.SignatureInternational) is { } off)
+        {
+            return off;
         }
 
         if (Decode(request.Signature) is not { } signature)
         {
             return Error.Validation(Texts.T("Не вдалося прочитати файл підпису. Підпишіть ще раз."), "signature_unreadable");
+        }
+
+        if (european && IsUnsigned(challenge, signature))
+        {
+            return Error.Validation(Texts.T("У цьому файлі ще немає підпису. Підпишіть заяву у своїй програмі й надішліть підписаний файл."), "signature_unreadable");
+        }
+
+        // What was signed: the statement as the browser signed it, or the very file the person took away to sign.
+        if ((european ? EuropeanStatementOf(challenge, signature) : ExternalChallenges.DataOf(challenge)) is not { } statement)
+        {
+            return Error.Validation(Texts.T("Підписано не той файл заяви. Завантажте заяву ще раз, підпишіть її без змін і надішліть підписаний файл."), "signature_document_mismatch");
         }
 
         // Before the lane: a slow scanner keeps no turn of the signatures.
@@ -107,24 +127,25 @@ internal sealed class IdentifyExternalSignerHandler(
         }
 
         var now = time.GetUtcNow();
-        var statement = ExternalChallenges.DataOf(challenge);
         Result<VerifiedSignature> verified;
         try
         {
-            verified = await verifier.VerifyAsync(
-                new SignatureEvidence(
-                    SignatureFormat.CAdES,
-                    statement,
-                    signature,
-                    null,
-                    challenge.IssuedAt,
-                    now,
-                    now,
-                    string.Empty,
-                    Enveloped: true,
-                    AtReceipt: true,
-                    Invited: new ExpectedSigner(invited.Signer.TaxNumber, invited.Signer.Edrpou)),
-                CancellationToken.None);
+            verified = european
+                ? await VerifyEuropeanAsync(invited.Signer, challenge, statement, signature, now)
+                : await verifier.VerifyAsync(
+                    new SignatureEvidence(
+                        SignatureFormat.CAdES,
+                        statement,
+                        signature,
+                        null,
+                        challenge.IssuedAt,
+                        now,
+                        now,
+                        string.Empty,
+                        Enveloped: true,
+                        AtReceipt: true,
+                        Invited: new ExpectedSigner(invited.Signer.TaxNumber, invited.Signer.Edrpou)),
+                    CancellationToken.None);
         }
         catch
         {
@@ -145,12 +166,72 @@ internal sealed class IdentifyExternalSignerHandler(
     }
 
     /// <summary>
+    /// The statement a person signed in a program of their own: the text an ASiC-E container must hold, or the PDF the
+    /// signed file must begin with, byte for byte.
+    /// </summary>
+    /// <param name="challenge">The statement as the token keeps it.</param>
+    /// <param name="signed">The signed file.</param>
+    /// <returns>The statement, or <see langword="null"/> when another PDF was signed.</returns>
+    private static byte[]? EuropeanStatementOf(ExternalChallenge challenge, byte[] signed)
+    {
+        if (challenge.Format != SignatureFormat.PAdES)
+        {
+            return ExternalChallenges.EuropeanDataOf(challenge);
+        }
+
+        var isTheFile = challenge is { Length: > 0, Sha256: not null }
+            && signed.Length > challenge.Length
+            && CryptographicOperations.FixedTimeEquals(SHA256.HashData(signed.AsSpan(0, challenge.Length.Value)), Convert.FromHexString(challenge.Sha256));
+        return isTheFile ? signed[..challenge.Length!.Value] : null;
+    }
+
+    /// <summary>
+    /// Tells whether the person sent the PDF of the statement back as it came, without a signature.
+    /// </summary>
+    /// <param name="challenge">The statement as the token keeps it.</param>
+    /// <param name="sent">The file that was sent.</param>
+    /// <returns>Whether it is the statement itself.</returns>
+    private static bool IsUnsigned(ExternalChallenge challenge, byte[] sent)
+        => challenge is { Format: SignatureFormat.PAdES, Sha256: not null }
+            && sent.Length == challenge.Length
+            && CryptographicOperations.FixedTimeEquals(SHA256.HashData(sent), Convert.FromHexString(challenge.Sha256));
+
+    /// <summary>
     /// Reads the signature.
     /// </summary>
     /// <param name="base64">Its text.</param>
     /// <returns>The bytes, or <see langword="null"/>.</returns>
     private static byte[]? Decode(string base64)
         => Base64.IsValid(base64) && Convert.FromBase64String(base64) is { Length: > 0 } bytes ? bytes : null;
+
+    /// <summary>
+    /// Verifies a statement signed with a certificate issued in the EU: in the format of the route, judged at its receipt,
+    /// by the identifier the author named; the trust in its issuer is the European validation service's conclusion.
+    /// </summary>
+    /// <param name="signer">The person's place on the route.</param>
+    /// <param name="challenge">The statement as the token keeps it.</param>
+    /// <param name="statement">The statement's bytes.</param>
+    /// <param name="signed">The signed file.</param>
+    /// <param name="now">The current moment.</param>
+    /// <returns>The verified signature, or the refusal.</returns>
+    private async Task<Result<VerifiedSignature>> VerifyEuropeanAsync(InvitedSigner signer, ExternalChallenge challenge, byte[] statement, byte[] signed, DateTimeOffset now)
+    {
+        var verified = await europeanVerifier.VerifyAsync(
+            new SignatureEvidence(
+                challenge.Format ?? SignatureFormat.PAdES,
+                statement,
+                signed,
+                null,
+                challenge.IssuedAt,
+                now,
+                now,
+                string.Empty,
+                AtReceipt: true,
+                International: true,
+                Invited: new ExpectedSigner(null, null, EuropeanIdentifier: signer.EuropeanIdentifier)),
+            CancellationToken.None);
+        return verified.IsSuccess ? verified.Value.Signature : verified.Error;
+    }
 
     /// <summary>
     /// The refusal while the invitation is locked.

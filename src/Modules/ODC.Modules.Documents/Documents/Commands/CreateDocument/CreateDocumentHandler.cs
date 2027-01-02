@@ -149,6 +149,11 @@ internal sealed class CreateDocumentHandler(
             return invalidRoute;
         }
 
+        if (externalInvitations.CheckEuropean(route.Exists(static p => p.Invitee?.EuropeanIdentifier is not null), command.Signature.International == true) is { } european)
+        {
+            return european;
+        }
+
         var invited = route.Count(static p => p.Invitee is not null);
         if ((command.Submit ? await externalInvitations.CheckSendingAsync(invited, cancellationToken) : externalInvitations.CheckInviting(invited)) is { } uninvited)
         {

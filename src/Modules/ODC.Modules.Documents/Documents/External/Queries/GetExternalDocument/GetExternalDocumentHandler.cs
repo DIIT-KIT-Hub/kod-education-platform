@@ -61,7 +61,8 @@ internal sealed class GetExternalDocumentHandler(
             document.IsAwaiting(signer.Id, ParticipantRole.Sign),
             invitation.IsLive ? invitation.ExpiresAt : null,
             invitation.IsLive ? null : invitation.EndedAt,
-            invitation.IsLive ? null : invitation.EndedAt?.AddDays(options.Value.AccessAfterDecisionDays));
+            invitation.IsLive ? null : invitation.EndedAt?.AddDays(options.Value.AccessAfterDecisionDays),
+            signer.IsEuropean);
         if (invitation.Open(time.GetUtcNow()))
         {
             invitations.Record(AuditActions.ExternalOpened, document, signer.Id);

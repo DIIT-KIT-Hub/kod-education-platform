@@ -210,6 +210,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton(static _ => new PdfInspection(PdfLimits.Default));
         services.AddSingleton(static _ => new XadesInspection(XadesLimits.Default));
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
+        services.AddSingleton<IEuropeanSignatureVerifier, EuropeanSignatureVerifier>();
         services.AddSingleton<ISignatureInspector, DocumentSignatureVerifier>();
         services.AddSingleton<ICadesCopyVerifier, DocumentSignatureVerifier>();
         services.AddSingleton<IXadesCopyVerifier, DocumentSignatureVerifier>();

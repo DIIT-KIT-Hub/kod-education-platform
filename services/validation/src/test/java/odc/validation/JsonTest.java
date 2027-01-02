@@ -15,18 +15,21 @@ class JsonTest {
     @Test
     void writesAnAnswer() {
         final SignatureFinding whole = new SignatureFinding(
-                "ab", "TOTAL_PASSED", null, "QESig", "CN=Олена \"О\"", "CN=Authority", "12", AT, SignatureFinding.TimeSource.TIME_STAMP, "PAdES-BASELINE-LT");
+                "ab", "ef", "TOTAL_PASSED", null, "QESig", "CN=Олена \"О\"", "CN=Authority", "12", AT, SignatureFinding.TimeSource.TIME_STAMP,
+                "PAdES-BASELINE-LT", List.of(new TimestampFinding("01", "PASSED", "QTSA", AT), new TimestampFinding(null, "INDETERMINATE", null, null)));
         final SignatureFinding bare = new SignatureFinding(
-                "cd", "INDETERMINATE", "NO_SIGNING_CERTIFICATE_FOUND", null, null, null, null, null, SignatureFinding.TimeSource.NONE, null);
+                "cd", null, "INDETERMINATE", "NO_SIGNING_CERTIFICATE_FOUND", null, null, null, null, null, SignatureFinding.TimeSource.NONE, null, List.of());
         final ValidationResult result = new ValidationResult(
                 List.of(whole, bare), AT, "<x/>".getBytes(StandardCharsets.UTF_8), "%PDF".getBytes(StandardCharsets.UTF_8));
 
         assertEquals(
-                "{\"signatures\":[{\"signatureSha256\":\"ab\",\"indication\":\"TOTAL_PASSED\",\"qualification\":\"QESig\","
+                "{\"signatures\":[{\"signatureSha256\":\"ab\",\"certificateSha256\":\"ef\",\"indication\":\"TOTAL_PASSED\",\"qualification\":\"QESig\","
                         + "\"signer\":\"CN=Олена \\\"О\\\"\",\"issuer\":\"CN=Authority\",\"serialNumber\":\"12\","
-                        + "\"signingTime\":\"2027-01-02T03:04:05Z\",\"timeSource\":\"TimeStamp\",\"level\":\"PAdES-BASELINE-LT\"},"
+                        + "\"signingTime\":\"2027-01-02T03:04:05Z\",\"timeSource\":\"TimeStamp\",\"level\":\"PAdES-BASELINE-LT\","
+                        + "\"timestamps\":[{\"certificateSha256\":\"01\",\"indication\":\"PASSED\",\"qualification\":\"QTSA\","
+                        + "\"time\":\"2027-01-02T03:04:05Z\"},{\"indication\":\"INDETERMINATE\"}]},"
                         + "{\"signatureSha256\":\"cd\",\"indication\":\"INDETERMINATE\",\"subIndication\":\"NO_SIGNING_CERTIFICATE_FOUND\","
-                        + "\"timeSource\":\"None\"}],\"listsAt\":\"2027-01-02T03:04:05Z\",\"etsiReport\":\"PHgvPg==\",\"pdfReport\":\"JVBERg==\"}",
+                        + "\"timeSource\":\"None\",\"timestamps\":[]}],\"listsAt\":\"2027-01-02T03:04:05Z\",\"etsiReport\":\"PHgvPg==\",\"pdfReport\":\"JVBERg==\"}",
                 Json.write(result.toJson()));
     }
 

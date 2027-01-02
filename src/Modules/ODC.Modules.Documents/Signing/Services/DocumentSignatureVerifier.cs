@@ -1122,6 +1122,14 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <returns>The error, or <see langword="null"/> for the invited person's certificate.</returns>
     private static Error? ForeignToInvited(X509Certificate2 certificate, SignerCertificate described, ExpectedSigner expected)
     {
+        if (expected.EuropeanIdentifier is { } identifier)
+        {
+            // The subject's serialNumber whole, as the provider wrote it: the attribute must stand there exactly once.
+            return EveryAttribute(certificate.SubjectName, SerialNumberOid) is [var carried] && EuropeanIdentifier.Matches(carried, identifier)
+                ? null
+                : Refused("certificate_other_person", Texts.T("Цей ключ не належить особі, яку запросили підписати документ."));
+        }
+
         var named = expected.TaxNumber is not null || expected.Edrpou is not null;
         var matches = named
             && (expected.TaxNumber is null || string.Equals(TaxNumberOf(certificate), expected.TaxNumber, StringComparison.Ordinal))
@@ -1131,6 +1139,51 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         return matches
             ? null
             : Refused("certificate_other_person", Texts.T("Цей ключ не належить особі, яку запросили підписати документ."));
+    }
+
+    /// <summary>
+    /// Every value of an attribute of a distinguished name, also one that shares its relative name with other attributes (some
+    /// providers in the EU write the given name, the surname and the serial number as one multi-valued name).
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <param name="oid">The attribute.</param>
+    /// <returns>The values, in the order of the name; empty when the name cannot be read.</returns>
+    private static List<string> EveryAttribute(X500DistinguishedName name, string oid)
+    {
+        var values = new List<string>();
+        try
+        {
+            foreach (var relative in name.EnumerateRelativeDistinguishedNames())
+            {
+                if (!relative.HasMultipleElements)
+                {
+                    if (relative.GetSingleElementType().Value == oid && relative.GetSingleElementValue() is { } single)
+                    {
+                        values.Add(single);
+                    }
+
+                    continue;
+                }
+
+                var elements = new AsnReader(relative.RawData, AsnEncodingRules.DER).ReadSetOf();
+                while (elements.HasData)
+                {
+                    var element = elements.ReadSequence();
+                    var type = element.ReadObjectIdentifier();
+                    var tag = element.PeekTag();
+                    if (type == oid && tag.TagClass == TagClass.Universal)
+                    {
+                        values.Add(element.ReadCharacterString((UniversalTagNumber)tag.TagValue));
+                    }
+                }
+            }
+        }
+        catch (Exception exception) when (exception is AsnContentException or CryptographicException or ArgumentException)
+        {
+            return [];
+        }
+
+        return values;
     }
 
     /// <summary>

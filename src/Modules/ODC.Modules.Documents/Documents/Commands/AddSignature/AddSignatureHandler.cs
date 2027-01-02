@@ -80,6 +80,12 @@ internal sealed class AddSignatureHandler(
     {
         ArgumentNullException.ThrowIfNull(request);
         var command = request;
+        if (command.KeyMedia == KeyMediaType.External)
+        {
+            // Only a person invited with a certificate issued in the EU brings a file signed elsewhere.
+            return Error.Validation(Texts.T("Підпишіть документ у кабінеті: файл, підписаний в іншій програмі, тут не приймається."));
+        }
+
         if (currentUser.Id is not { } me)
         {
             return Error.Unauthorized();

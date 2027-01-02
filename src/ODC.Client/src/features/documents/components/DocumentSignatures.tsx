@@ -70,6 +70,13 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
     const [params, setParams] = useViewParams();
     const { signatures } = document;
     const long = signatures.length > defaultPageSize;
+    const abroad = signatures.some((signature) => signature.check === "European");
+    const verified = abroad
+        ? t`Сервер перевірив кожен підпис і документ. Сертифікати, видані в ЄС, перевірено за списками довіри ЄС засобом EU DSS.`
+        : t`Сервер перевірив кожен підпис, документ і кваліфікований сертифікат.`;
+    const summary = signatures.every((signature) => signature.check !== "Library")
+        ? verified
+        : t`Електронні підписи, накладені на документ`;
     const term = long ? (params.get(signaturesSearch) ?? "") : "";
     const numbered = signatures.map((signature, index): NumberedSignature => ({ number: index + 1, signature }));
     const found = numbered.filter(({ signature: { certificate, userName, organizationName, organizationCode } }) =>
@@ -124,18 +131,16 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
             render: ({ signature }) => (
                 <span className={styles.cell}>
                     <span>{formatDateTime(signature.signedAt)}</span>
-                    {signature.check === "Server" ? (
+                    {signature.check === "Library" ? (
+                        <Badge tone="warning" icon={ShieldAlert}>
+                            {t`Не перевірено`}
+                        </Badge>
+                    ) : (
                         <Badge tone="success" icon={BadgeCheck}>
                             {t`Перевірено`}
                         </Badge>
-                    ) : (
-                        <>
-                            <Badge tone="warning" icon={ShieldAlert}>
-                                {t`Не перевірено`}
-                            </Badge>
-                            <span className={styles.detail}>{t(signatureCheckNames[signature.check])}</span>
-                        </>
                     )}
+                    {signature.check !== "Server" && <span className={styles.detail}>{t(signatureCheckNames[signature.check])}</span>}
                 </span>
             ),
         },
@@ -184,15 +189,7 @@ export function DocumentSignatures({ document }: { readonly document: DocumentDe
     ];
 
     return (
-        <Card
-            title={t`Підписи`}
-            subtitle={
-                signatures.every((signature) => signature.check === "Server")
-                    ? t`Сервер перевірив кожен підпис, документ і кваліфікований сертифікат.`
-                    : t`Електронні підписи, накладені на документ`
-            }
-            actions={<VerificationProtocolLink documentId={document.id} />}
-        >
+        <Card title={t`Підписи`} subtitle={summary} actions={<VerificationProtocolLink documentId={document.id} />}>
             {/* One block of the card: the bar keeps its own distance from the grid. */}
             <div>
                 {long && (

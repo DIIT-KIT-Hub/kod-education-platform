@@ -93,8 +93,8 @@ export interface SignatureUpload {
     readonly packaging: SignPackaging;
     /** The level. */
     readonly level: SignLevel;
-    /** Where the key was: only file keys are supported. */
-    readonly keyMedia: "File";
+    /** Where the key was: a file read in the browser, or a program of the signer's own that signed outside the cabinet. */
+    readonly keyMedia: "File" | "External";
     /** The signature. */
     readonly signature: File;
     /** The signed version it was added to, or null for a signature of the document alone. */

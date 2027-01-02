@@ -135,7 +135,7 @@ function Evidence({ signature }: { readonly signature: SignatureEvidenceDto }) {
                     [t`Діє за (заміщення)`, signature.actedFor],
                     [t`Результат перевірки`, t(signatureCheckNames[signature.check])],
                     [
-                        signature.check === "Server" ? t`Отримано й перевірено` : t`Отримано`,
+                        signature.check === "Library" ? t`Отримано` : t`Отримано й перевірено`,
                         signature.receivedAt && formatDateTime(signature.receivedAt),
                     ],
                     [t`Час підписання`, formatDateTime(signature.signedAt)],

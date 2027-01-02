@@ -223,6 +223,9 @@ internal sealed class DocumentWorld : IDisposable
     /// <summary>Gets the scripted signature inspector.</summary>
     public ScriptedSignatureVerifier Verifier { get; } = new();
 
+    /// <summary>Gets the scripted verifier of signatures made with a certificate issued in the EU.</summary>
+    public ScriptedEuropeanSignatureVerifier EuropeanSignatures => field ??= new ScriptedEuropeanSignatureVerifier(Verifier);
+
     /// <summary>
     /// Gets the inspection of files signed outside the cabinet.
     /// </summary>
@@ -441,6 +444,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<ISignatureVerifier>(Verifier);
         services.AddSingleton<ISignatureInspector>(Inspector);
         services.AddSingleton<IEuropeanValidator>(European);
+        services.AddSingleton<IEuropeanSignatureVerifier>(EuropeanSignatures);
         services.AddSingleton(Options.Create(new EuropeanValidationOptions()));
         services.AddSingleton(Options.Create(Import));
         services.AddSingleton(DataProtection);

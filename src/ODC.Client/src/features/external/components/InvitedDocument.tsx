@@ -26,6 +26,7 @@ import { SkeletonText } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
 import { externalDocumentQuery, externalFileUrl, externalSignedFileUrl } from "@/features/external/api/externalSigningApi";
 import { endsVisit, signInvited } from "@/features/external/lib/visit";
+import { EuropeanDecision } from "./EuropeanDecision";
 import type { VisitStepProps } from "./Identification";
 import { PublicHeading } from "./PublicPage";
 import { RefusalDialog } from "./RefusalDialog";
@@ -188,7 +189,16 @@ function Content({ document, refreshing, onChanged, ...step }: ContentProps) {
 
             {!signed &&
                 (document.canAct ? (
-                    <Decision {...step} document={document} onChanged={onChanged} />
+                    document.european ? (
+                        <EuropeanDecision
+                            presence={step.presence}
+                            onChanged={onChanged}
+                            onRefused={step.onRefused}
+                            onClosed={step.onClosed}
+                        />
+                    ) : (
+                        <Decision {...step} document={document} onChanged={onChanged} />
+                    )
                 ) : (
                     <Alert tone="outline" icon={Hourglass} title={t`Документ зараз не очікує Вашого підпису`}>
                         <p>{t`Автор міг повернути його на виправлення. Коли знову настане Ваша черга, надійде новий лист.`}</p>

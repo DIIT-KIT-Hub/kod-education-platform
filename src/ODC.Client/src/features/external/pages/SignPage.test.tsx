@@ -6,6 +6,7 @@ import { SigningError } from "@/shared/signing/client";
 import { keyIdleLimit } from "@/shared/signing/keyIdle";
 import { activateLocale } from "@/shared/i18n/i18n";
 import { makeAuthContext, type Schemas } from "@/test/factories";
+import { captureDownloads } from "@/test/downloads";
 import { renderPage } from "@/test/render";
 import { file, json, mockApi, problem } from "@/test/server";
 import { resetSigning, signing, signingCommands } from "@/test/signing";
@@ -31,6 +32,7 @@ const unproven: Schemas["ExternalVisitDto"] = {
     organization: "Фонд",
     needsTaxNumber: true,
     needsEdrpou: false,
+    european: false,
 };
 
 /**
@@ -62,6 +64,7 @@ beforeEach(async () => {
         expiresAt: "2026-12-15T10:00:00Z",
         signedAt: null,
         availableUntil: null,
+        european: false,
     };
     mockApi("get", "/api/v1/external-signing/info", { siteUrl: "https://odc.example", senderDomain: "odc.example", externalSigning: true });
     mockApi("get", "/api/v1/external-signing/session", () => json({ requestToken: visit ? "visit-token" : "first-token", visit }));
@@ -459,6 +462,178 @@ describe("SignPage", () => {
             await user.click(await screen.findByRole("button", { name: "Підписати документ" }));
 
             expect(await screen.findByText(/Ваш підпис збережено, але сторінку не вдалося оновити/)).toBeInTheDocument();
+        });
+    });
+
+    describe("a person with a key issued in the EU", () => {
+        /** The step before the proof. */
+        const european: Schemas["ExternalVisitDto"] = { ...unproven, needsTaxNumber: false, european: true };
+
+        /** The signature of a route for recipients in the EU. */
+        const profile: Schemas["SignatureProfileDto"] = { format: "PAdES", packaging: "Enveloped", level: "B-LT", international: true };
+
+        /** The signed version another person left. */
+        const otherSignature = "0193e0a0-0000-7000-8000-000000000001";
+
+        /**
+         * The file the person chooses on the page.
+         * @param user Chooses it.
+         * @param name Its name.
+         */
+        async function choose(user: UserEvent, name: string): Promise<void> {
+            await user.upload(window.document.querySelector("input[type=file]") as HTMLInputElement, new File(["signed"], name));
+        }
+
+        /**
+         * A signing session.
+         * @param baseSignatureId The newest signature, if there is one.
+         * @returns The session.
+         */
+        const session = (baseSignatureId: string | null = null): Schemas["SigningSessionDto"] => ({
+            baseSignatureId,
+            baseSha256: baseSignatureId && "0".repeat(64),
+            profile,
+            signatureCount: baseSignatureId ? 1 : 0,
+            turnExpiresAt: "2026-12-01T10:10:00Z",
+        });
+
+        /**
+         * Opens the document of such a person.
+         * @param answer The answer to the signed file.
+         * @returns The page, the turns given up and the uploads.
+         */
+        function openDocument(answer: () => Response) {
+            visit = { ...european, stage: "Document" };
+            document = { ...document, european: true, signature: profile };
+            const givenUp = mockApi("delete", "/api/v1/external-signing/document/signing-session");
+            const uploads = mockApi("post", "/api/v1/external-signing/document/signatures", answer);
+            return { ...open(), givenUp, uploads };
+        }
+
+        it("downloads the statement, signs it elsewhere and sends the whole file back", async () => {
+            visit = european;
+            const saved = captureDownloads();
+            mockApi("post", "/api/v1/external-signing/challenge", {
+                challenge: "challenge-1",
+                data: base64("%PDF"),
+                expiresAt: "2026-12-01T10:30:00Z",
+                format: "PAdES",
+                fileName: "statement.pdf",
+                contentType: "application/pdf",
+            });
+            let refused = true;
+            const proofs = mockApi("post", "/api/v1/external-signing/identification", () => {
+                if (refused) {
+                    return problem(503, "european_validation_unavailable", "Сервіс перевірки не відповідає.");
+                }
+
+                visit = { ...european, stage: "Document" };
+                document = { ...document, european: true, signature: profile };
+                return new Response(null, { status: 204 });
+            });
+            const { user } = open();
+            expect(await screen.findByRole("heading", { name: "Підтвердьте особу" })).toHaveFocus();
+            expect(screen.queryByRole("button", { name: "Зчитати ключ" })).not.toBeInTheDocument();
+
+            await user.click(screen.getByRole("button", { name: "Завантажити заяву" }));
+            expect(await screen.findByText(/^Створіть у цьому PDF невидимий підпис/)).toBeInTheDocument();
+            expect(saved.map(({ name }) => name)).toEqual(["statement.pdf"]);
+            expect(screen.getByRole("button", { name: "Надіслати підписану заяву" })).toBeDisabled();
+
+            await choose(user, "statement-signed.pdf");
+            await user.click(screen.getByRole("button", { name: "Надіслати підписану заяву" }));
+            expect(await screen.findByText("Сервіс перевірки не відповідає.")).toBeInTheDocument();
+
+            // The same file goes again: nothing was wrong with it.
+            refused = false;
+            await user.click(screen.getByRole("button", { name: "Надіслати підписану заяву" }));
+            expect(await screen.findByRole("button", { name: "Почати підписання" })).toBeInTheDocument();
+            expect(proofs).toHaveLength(2);
+            expect(proofs[1]?.body).toEqual({ challenge: "challenge-1", signature: btoa("signed") });
+        });
+
+        it("explains the container for a text statement", async () => {
+            visit = european;
+            captureDownloads();
+            mockApi("post", "/api/v1/external-signing/challenge", {
+                challenge: "challenge-1",
+                data: base64(statement),
+                expiresAt: "2026-12-01T10:30:00Z",
+                format: "AsicE",
+                fileName: "statement.txt",
+                contentType: "text/plain",
+            });
+            const { user } = open();
+            await user.click(await screen.findByRole("button", { name: "Завантажити заяву" }));
+
+            expect(await screen.findByText(/^Підпишіть цей текстовий файл у контейнері ASiC-E/)).toBeInTheDocument();
+        });
+
+        it("takes the turn, gives the file and stores what was signed elsewhere", async () => {
+            mockApi("post", "/api/v1/external-signing/document/signing-session", session());
+            const { user, givenUp, uploads } = openDocument(() => {
+                document = { ...document, signedAt: "2026-12-01T10:05:00Z", canAct: false, signatureCount: 1 };
+                return new Response(null, { status: 201 });
+            });
+            await user.click(await screen.findByRole("button", { name: "Почати підписання" }));
+            expect(await screen.findByRole("link", { name: "Завантажити файл для підписання" })).toHaveAttribute(
+                "href",
+                "/api/v1/external-signing/document/file",
+            );
+            expect(screen.getByText("Формат: PAdES-B-LT.")).toBeInTheDocument();
+
+            await choose(user, "lease-signed.pdf");
+            await user.click(screen.getByRole("button", { name: "Надіслати підписаний файл" }));
+
+            expect(await screen.findByRole("heading", { name: "Документ підписано" })).toHaveFocus();
+            const form = uploads[0]?.body as FormData;
+            expect(form.get("format")).toBe("PAdES");
+            expect(form.get("packaging")).toBe("Enveloped");
+            expect(form.get("level")).toBe("B-LT");
+            expect(form.get("keyMedia")).toBe("External");
+            expect(form.get("baseSignatureId")).toBeNull();
+            expect((form.get("signature") as File).name).toBe("lease-signed.pdf");
+            expect(givenUp).toHaveLength(0);
+        });
+
+        it("keeps the reason beside the file when the signature was not taken, and gives the turn up", async () => {
+            mockApi("post", "/api/v1/external-signing/document/signing-session", session(otherSignature));
+            const { user, givenUp } = openDocument(() =>
+                problem(400, "european_signature_not_confirmed", "Звіт EU DSS не підтвердив підпис."),
+            );
+            await user.click(await screen.findByRole("button", { name: "Почати підписання" }));
+            expect(await screen.findByRole("link", { name: "Завантажити файл для підписання" })).toHaveAttribute(
+                "href",
+                "/api/v1/external-signing/document/signed-file",
+            );
+            await choose(user, "lease-signed.pdf");
+            await user.click(screen.getByRole("button", { name: "Надіслати підписаний файл" }));
+
+            expect(await screen.findByText("Звіт EU DSS не підтвердив підпис.")).toBeInTheDocument();
+            expect(screen.getByText("lease-signed.pdf")).toBeInTheDocument();
+
+            await user.click(screen.getByRole("button", { name: "Підписати пізніше" }));
+            expect(await screen.findByRole("button", { name: "Почати підписання" })).toBeInTheDocument();
+            await waitFor(() => expect(givenUp).toHaveLength(1));
+        });
+
+        it("sends nothing when another person signed meanwhile, and gives the new file", async () => {
+            let base: string | null = null;
+            mockApi("post", "/api/v1/external-signing/document/signing-session", () => json(session(base)));
+            const { user, uploads } = openDocument(() => new Response(null, { status: 201 }));
+            await user.click(await screen.findByRole("button", { name: "Почати підписання" }));
+            await screen.findByRole("link", { name: "Завантажити файл для підписання" });
+            await choose(user, "lease-signed.pdf");
+            base = otherSignature;
+            await user.click(screen.getByRole("button", { name: "Надіслати підписаний файл" }));
+
+            expect(await screen.findByText("Тим часом документ підписав інший підписант")).toBeInTheDocument();
+            expect(screen.getByRole("link", { name: "Завантажити файл для підписання" })).toHaveAttribute(
+                "href",
+                "/api/v1/external-signing/document/signed-file",
+            );
+            expect(screen.queryByText("lease-signed.pdf")).not.toBeInTheDocument();
+            expect(uploads).toHaveLength(0);
         });
     });
 });

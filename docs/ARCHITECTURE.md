@@ -112,6 +112,8 @@ CQRS (розділ 6), запити мають детальний журнал, 
 знає. Це EU DSS на Java, окремий процес без бази й ключів; збирає його Maven, а не рішення .NET. Клієнт —
 `ODC.Platform/Infrastructure/Validation` (`IEuropeanValidator`), у модулі Documents — `EuropeanChecks` в `Documents/Import`. Висновок і звіти
 зберігаються поруч із власним результатом кабінету й не змінюють його. Протокол і межі — `services/validation/CLAUDE.md`.
+З `Documents:External:European:Enabled` та сама служба дає довіру до видавця для запрошених підписантів із сертифікатом, виданим у ЄС
+(`EuropeanSignatureVerifier` у `Signing/Services`, [ADR 0015](adr/0015-signers-with-eu-certificates.md)): файл перевіряє кабінет, а служба лише каже, чи кваліфікований сертифікат.
 
 ### Служба обробки файлів
 

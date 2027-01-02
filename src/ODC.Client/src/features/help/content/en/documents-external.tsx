@@ -1,4 +1,4 @@
-import { Related, Steps, Ui } from "@/features/help/components/Manual";
+import { Ref, Related, Steps, Ui } from "@/features/help/components/Manual";
 
 /**
  * The manual page "documents-external" (English).
@@ -42,6 +42,38 @@ export function Content() {
                 short statement with their key. Only then do they see the document and can sign it or decline.
             </p>
 
+            <h2>If the person's key was issued in the EU</h2>
+            <p>
+                Such a key does not work in the browser. The person downloads a file, signs it in their own program and sends it back. The
+                administrator of the cabinet turns this option on.
+            </p>
+            <p>What the author does:</p>
+            <ul>
+                <li>
+                    In the invitation window, choose <Ui>The key was issued in the EU</Ui>.
+                </li>
+                <li>
+                    Enter the <Ui>Identifier from the certificate</Ui>, for example PNOEE-38001085718. Ask the person you invite for it.
+                </li>
+                <li>
+                    In the signature format of the document, tick <Ui>For recipients in the EU</Ui>. More:{" "}
+                    <Ref to="documents-international" />.
+                </li>
+            </ul>
+            <p>What the person does:</p>
+            <Steps>
+                <li>Downloads a short statement, signs it in their own program and sends the signed file.</li>
+                <li>
+                    Reads the document and clicks <Ui>Start signing</Ui>.
+                </li>
+                <li>Downloads the file, adds one signature to it and sends it on the same page.</li>
+            </Steps>
+            <p>
+                The page must stay open while the person signs: the other signers are waiting. The issuer of the certificate is checked by
+                EU DSS against the trusted lists of the EU. This is its conclusion, not the cabinet's promise that the signature will be
+                recognized in the EU.
+            </p>
+
             <h2>Follow the invitation</h2>
             <p>
                 The document page shows the status of the invitation and how long it is valid beside the person's name. There the author can{" "}
@@ -57,7 +89,7 @@ export function Content() {
                 goes back to the invitation they already have.
             </p>
 
-            <Related topics={["documents-route", "documents-deadlines", "documents-saved-routes"]} />
+            <Related topics={["documents-route", "documents-international", "documents-deadlines", "documents-saved-routes"]} />
         </>
     );
 }

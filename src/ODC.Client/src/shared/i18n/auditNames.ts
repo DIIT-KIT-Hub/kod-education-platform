@@ -328,6 +328,7 @@ export const auditFieldNames: Readonly<Record<string, MessageDescriptor>> = {
     DueAt: msg({ message: "Строк", context: "audit-field" }),
     EditedAt: msg({ message: "Час редагування", context: "audit-field" }),
     Edrpou: msg({ message: "Код ЄДРПОУ", context: "audit-field" }),
+    EuropeanIdentifier: msg({ message: "Ідентифікатор із сертифіката ЄС", context: "audit-field" }),
     Email: msg({ message: "Електронна пошта", context: "audit-field" }),
     EmailConfirmed: msg({ message: "Електронну пошту підтверджено", context: "audit-field" }),
     EncryptedCode: msg({ message: "Зашифрований код перевірки", context: "audit-field" }),

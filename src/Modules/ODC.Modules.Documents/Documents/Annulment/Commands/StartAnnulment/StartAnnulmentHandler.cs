@@ -113,6 +113,12 @@ internal sealed class StartAnnulmentHandler(
             return Error.Validation(Texts.T("Укажіть причину анулювання."));
         }
 
+        // The act takes the signature of the original, so a party with a certificate issued in the EU signs it the same way.
+        if (invitations.CheckEuropean(parties.Any(static p => p.Invitee?.EuropeanIdentifier is not null), original.SignatureInternational) is { } european)
+        {
+            return european;
+        }
+
         if (await invitations.CheckSendingAsync(parties.Count(static p => p.Invitee is not null), cancellationToken) is { } uninvited)
         {
             return uninvited;

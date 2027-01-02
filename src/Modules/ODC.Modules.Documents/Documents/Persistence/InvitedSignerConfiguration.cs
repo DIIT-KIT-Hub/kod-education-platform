@@ -23,7 +23,8 @@ internal sealed class InvitedSignerConfiguration : IEntityTypeConfiguration<Invi
         {
             table.HasCheckConstraint("ck_document_invited_signers_stage", "stage >= 1");
             table.HasCheckConstraint("ck_document_invited_signers_days_limit", "days_limit BETWEEN 1 AND 365");
-            table.HasCheckConstraint("ck_document_invited_signers_identity", "tax_number IS NOT NULL OR edrpou IS NOT NULL");
+            table.HasCheckConstraint("ck_document_invited_signers_identity", "CASE WHEN european_identifier IS NULL THEN tax_number IS NOT NULL OR edrpou IS NOT NULL ELSE tax_number IS NULL AND edrpou IS NULL END");
+            table.HasCheckConstraint("ck_document_invited_signers_european_identifier", "european_identifier ~ '^[A-Za-z0-9 ''()+,./:=?-]{2,64}$'");
             table.HasCheckConstraint("ck_document_invited_signers_tax_number", "tax_number ~ '^[0-9]{10}$'");
             table.HasCheckConstraint("ck_document_invited_signers_edrpou", "edrpou ~ '^[0-9]{8}$'");
         });
@@ -31,6 +32,7 @@ internal sealed class InvitedSignerConfiguration : IEntityTypeConfiguration<Invi
         builder.Property(static s => s.Email).HasMaxLength(User.EmailMaxLength);
         builder.Property(static s => s.TaxNumber).HasMaxLength(TaxNumber.Length);
         builder.Property(static s => s.Edrpou).HasMaxLength(EdrpouCode.Length);
+        builder.Property(static s => s.EuropeanIdentifier).HasMaxLength(EuropeanIdentifier.MaxLength);
         builder.Property(static s => s.Comment).HasMaxLength(DocumentSigner.CommentMaxLength);
 
         // Not unique: a new order of the route rewrites the kept rows one after another.

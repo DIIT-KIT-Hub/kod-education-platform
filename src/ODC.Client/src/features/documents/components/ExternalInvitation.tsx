@@ -47,10 +47,17 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [busy, setBusy] = useState<"resend" | "revoke" | null>(null);
-    const { invitation, email, taxNumber, edrpou } = external;
+    const { invitation, email, taxNumber, edrpou, isEuropean, europeanIdentifier } = external;
     const open = invitation?.state === "Pending" || invitation?.state === "Identified";
     const until = open ? formatDateTime(invitation.expiresAt) : null;
-    const known = [email, taxNumber && t`РНОКПП ${taxNumber}`, edrpou && t`ЄДРПОУ ${edrpou}`].filter(Boolean).join(" · ");
+    const known = [
+        email,
+        taxNumber && t`РНОКПП ${taxNumber}`,
+        edrpou && t`ЄДРПОУ ${edrpou}`,
+        europeanIdentifier && t`ідентифікатор із сертифіката ${europeanIdentifier}`,
+    ]
+        .filter(Boolean)
+        .join(" · ");
 
     /**
      * Runs an action and shows the document as it is after it, also when the server refused: it has changed then.
@@ -115,7 +122,11 @@ export function ExternalInvitation({ documentId, name, external }: ExternalInvit
 
     return (
         <div className={styles.invitation}>
-            <span className={[layout.textSm, layout.muted].join(" ")}>{t`Без облікового запису · підписує за запрошенням`}</span>
+            <span className={[layout.textSm, layout.muted].join(" ")}>
+                {isEuropean
+                    ? t`Без облікового запису · підписує у власній програмі ключем, виданим у ЄС`
+                    : t`Без облікового запису · підписує за запрошенням`}
+            </span>
             {known && <span className={[layout.textSm, layout.muted].join(" ")}>{known}</span>}
             {invitation && (
                 <span className={layout.cluster}>

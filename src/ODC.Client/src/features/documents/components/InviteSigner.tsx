@@ -15,6 +15,7 @@ import { Alert } from "@/shared/ui/Alert";
 import { Button } from "@/shared/ui/Button";
 import { Dialog, DialogActions } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
+import { Segmented } from "@/shared/ui/Segmented";
 import { TextInput } from "@/shared/ui/TextInput";
 import { invitedMember, maxInvited, type RouteMember } from "@/features/documents/lib/route";
 
@@ -23,6 +24,15 @@ const maxNameLength = 300;
 
 /** The longest address the server keeps. */
 const maxEmailLength = 256;
+
+/** The longest identifier of a certificate issued in the EU. */
+const maxIdentifierLength = 64;
+
+/** What the identifier of a certificate is written with (the letters, digits and marks of an ASN.1 PrintableString). */
+const identifierPattern = /^[A-Za-z0-9 '()+,\-./:=?]{2,64}$/;
+
+/** Where the key of the invited person was issued. */
+type KeyOrigin = "Ukraine" | "EU";
 
 /**
  * Props of {@link InviteSigner}.
@@ -101,6 +111,8 @@ interface InviteFormProps {
 function InviteForm({ taken, onClose, onAdd }: InviteFormProps) {
     const { t } = useLingui();
     const info = useQuery(signingPageInfoQuery);
+    const [origin, setOrigin] = useState<KeyOrigin>("Ukraine");
+    const european = origin === "EU";
     const schema = z
         .object({
             name: z
@@ -116,19 +128,30 @@ function InviteForm({ taken, onClose, onAdd }: InviteFormProps) {
             taxNumber: z
                 .string()
                 .trim()
-                .refine((code) => code === "" || hasTaxNumberCheckDigit(code), t`РНОКПП — це 10 цифр. Перевірте, чи всі цифри правильні.`),
+                .refine(
+                    (code) => european || code === "" || hasTaxNumberCheckDigit(code),
+                    t`РНОКПП — це 10 цифр. Перевірте, чи всі цифри правильні.`,
+                ),
             edrpou: z
                 .string()
                 .trim()
-                .refine((code) => code === "" || isEdrpou(code), t`Код ЄДРПОУ — це 8 цифр. Перевірте, чи всі цифри правильні.`),
+                .refine((code) => european || code === "" || isEdrpou(code), t`Код ЄДРПОУ — це 8 цифр. Перевірте, чи всі цифри правильні.`),
+            europeanIdentifier: z
+                .string()
+                .trim()
+                .refine((code) => !european || code !== "", t`Вкажіть ідентифікатор: за ним кабінет упізнає ключ цієї людини.`)
+                .refine(
+                    (code) => !european || code === "" || identifierPattern.test(code),
+                    t`Ідентифікатор має від 2 до 64 символів: латинські літери, цифри, пробіли та знаки '()+,-./:=?`,
+                ),
         })
-        .refine((form) => form.taxNumber !== "" || form.edrpou !== "", {
+        .refine((form) => european || form.taxNumber !== "" || form.edrpou !== "", {
             path: ["taxNumber"],
             message: t`Вкажіть РНОКПП або код ЄДРПОУ: за ними кабінет упізнає ключ цієї людини.`,
         });
     const { register, handleSubmit, formState } = useForm({
         resolver: zodResolver(schema),
-        defaultValues: { name: "", email: "", taxNumber: "", edrpou: "" },
+        defaultValues: { name: "", email: "", taxNumber: "", edrpou: "", europeanIdentifier: "" },
     });
     const { errors } = formState;
 
@@ -151,8 +174,12 @@ function InviteForm({ taken, onClose, onAdd }: InviteFormProps) {
      * Adds the person to the route.
      * @param form The form values.
      */
-    function add({ name, email, taxNumber, edrpou }: z.infer<typeof schema>): void {
-        onAdd(invitedMember({ name, email, taxNumber: taxNumber || null, edrpou: edrpou || null }));
+    function add({ name, email, taxNumber, edrpou, europeanIdentifier }: z.infer<typeof schema>): void {
+        // Only what belongs to the chosen kind of key: the other fields may hold what was typed before the choice changed.
+        const numbers = european
+            ? { taxNumber: null, edrpou: null, europeanIdentifier }
+            : { taxNumber: taxNumber || null, edrpou: edrpou || null, europeanIdentifier: null };
+        onAdd(invitedMember({ name, email, ...numbers }));
     }
 
     return (
@@ -185,16 +212,53 @@ function InviteForm({ taken, onClose, onAdd }: InviteFormProps) {
                     />
                 )}
             </Field>
-            <Field label={t`РНОКПП`} hint={t`Має збігатися з номером у сертифікаті ключа.`} error={errors.taxNumber?.message}>
-                {(ids) => <TextInput {...ids} {...register("taxNumber")} inputMode="numeric" maxLength={10} autoComplete="off" />}
-            </Field>
-            <Field
-                label={t`Код ЄДРПОУ організації`}
-                hint={t`Заповніть, якщо людина підписує від імені організації. Без РНОКПП підписати зможе будь-хто з ключем цієї організації.`}
-                error={errors.edrpou?.message}
-            >
-                {(ids) => <TextInput {...ids} {...register("edrpou")} inputMode="numeric" maxLength={8} autoComplete="off" />}
-            </Field>
+            {info.data?.europeanSigners && (
+                <Segmented
+                    label={t`Де видано ключ цієї людини`}
+                    options={[
+                        { value: "Ukraine", label: t`Ключ видано в Україні`, hint: t`Підписує у браузері.` },
+                        { value: "EU", label: t`Ключ видано в ЄС`, hint: t`Підписує у своїй програмі.` },
+                    ]}
+                    value={origin}
+                    onChange={setOrigin}
+                />
+            )}
+            {european ? (
+                <>
+                    <Field
+                        label={t`Ідентифікатор із сертифіката`}
+                        required
+                        hint={t`Значення атрибута serialNumber у даних власника сертифіката, наприклад PNOEE-38001085718. Попросіть його в людини, яку запрошуєте.`}
+                        error={errors.europeanIdentifier?.message}
+                    >
+                        {(ids) => (
+                            <TextInput
+                                {...ids}
+                                {...register("europeanIdentifier")}
+                                maxLength={maxIdentifierLength}
+                                autoComplete="off"
+                                spellCheck={false}
+                            />
+                        )}
+                    </Field>
+                    <p className={[layout.textSm, layout.muted].join(" ")}>
+                        {t`Ця людина завантажить файл, підпише його у своїй програмі та надішле назад. Тому у форматі підпису документа має бути обрано «Для отримувачів у ЄС» (PAdES або ASiC-E).`}
+                    </p>
+                </>
+            ) : (
+                <>
+                    <Field label={t`РНОКПП`} hint={t`Має збігатися з номером у сертифікаті ключа.`} error={errors.taxNumber?.message}>
+                        {(ids) => <TextInput {...ids} {...register("taxNumber")} inputMode="numeric" maxLength={10} autoComplete="off" />}
+                    </Field>
+                    <Field
+                        label={t`Код ЄДРПОУ організації`}
+                        hint={t`Заповніть, якщо людина підписує від імені організації. Без РНОКПП підписати зможе будь-хто з ключем цієї організації.`}
+                        error={errors.edrpou?.message}
+                    >
+                        {(ids) => <TextInput {...ids} {...register("edrpou")} inputMode="numeric" maxLength={8} autoComplete="off" />}
+                    </Field>
+                </>
+            )}
             <DialogActions>
                 <Button variant="secondary" onClick={onClose}>
                     {t`Скасувати`}
