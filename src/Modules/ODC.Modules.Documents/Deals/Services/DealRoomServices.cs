@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Deals.Options;
 using ODC.Modules.Documents.Deals.Queries.ExportDealRoomTimeline;
 using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Tenancy.Members;
+using ODC.Platform.Modules;
 using ODC.Platform.Security;
 
 namespace ODC.Modules.Documents.Deals.Services;
@@ -23,6 +24,9 @@ internal static class DealRoomServices
         services.AddScoped<DealRoomPeople>();
         services.AddScoped<DealRoomPapers>();
         services.AddScoped<DealRoomTimeline>();
+        services.AddScoped<DealRoomOffers>();
+        services.AddScoped<DealRoomOfferExpiry>();
+        services.AddBackgroundWork<DealRoomOfferExpiryService>(WorkPlace.Worker, DuringMaintenance.Pauses);
         services.AddReportJob<ExportDealRoomTimelineQuery>("documents.deal-timeline");
         services.AddScoped<IReportOrderCheck<ExportDealRoomTimelineQuery>, ExportDealRoomTimelineCheck>();
         services.AddScoped<IParticipationEvidence, DealRoomParticipation>();
@@ -34,6 +38,7 @@ internal static class DealRoomServices
             options.AddPolicy(DealRoomRateLimitPolicies.Rooms, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Rooms, limits.DealRooms, TimeSpan.FromHours(1)));
             options.AddPolicy(DealRoomRateLimitPolicies.Members, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Members, limits.DealRoomMembers, TimeSpan.FromHours(1)));
             options.AddPolicy(DealRoomRateLimitPolicies.Documents, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Documents, limits.DealRoomDocuments, TimeSpan.FromHours(1)));
+            options.AddPolicy(DealRoomRateLimitPolicies.Offers, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Offers, limits.DealRoomOffers, TimeSpan.FromHours(1)));
         });
     }
 }

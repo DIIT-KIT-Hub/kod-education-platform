@@ -24,4 +24,10 @@ public sealed class DealRoomRateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int DealRoomDocuments { get; set; } = 600;
+
+    /// <summary>
+    /// Gets or sets how many files an hour one person offers in rooms.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int DealRoomOffers { get; set; } = 60;
 }

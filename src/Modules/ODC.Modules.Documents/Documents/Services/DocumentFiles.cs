@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Persistence;
+using ODC.Modules.Documents.Deals.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
@@ -33,7 +34,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
 
     /// <summary>
     /// Gets how the document files are added up: the current one of every document, the one its signers were sent while it is
-    /// being corrected and the versions its annulled signatures keep, each once. Signature files are not counted: nobody
+    /// being corrected and the versions its annulled signatures keep, each once; and the files offered in deal rooms, to whoever offers them. Signature files are not counted: nobody
     /// chooses how many signatures a document gets, and a signer is never refused for want of space.
     /// </summary>
     private StoredSizes Kept => new(
@@ -49,6 +50,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
                 .Select(static v => new { v.File.StorageKey, v.File.Size }))
             .Union(db.Set<DocumentTemplate>().Where(t => t.UploadedById == author).Select(static t => new { t.File.StorageKey, t.File.Size }))
             .Union(db.Set<DocumentImport>().Where(i => i.ImportedById == author).Select(static i => new { i.Container.StorageKey, i.Container.Size }))
+            .Union(db.Set<DealRoomOffer>().Where(o => o.SubmittedById == author && o.StorageKey != null).Select(static o => new { StorageKey = o.StorageKey!, o.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0,
         async cancellationToken => await db.Documents
             .Select(static d => new { d.File.StorageKey, d.File.Size })
@@ -56,6 +58,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
             .Union(db.SentVersions.Select(static v => new { v.File.StorageKey, v.File.Size }))
             .Union(db.Set<DocumentTemplate>().Select(static t => new { t.File.StorageKey, t.File.Size }))
             .Union(db.Set<DocumentImport>().Select(static i => new { i.Container.StorageKey, i.Container.Size }))
+            .Union(db.Set<DealRoomOffer>().Where(static o => o.StorageKey != null).Select(static o => new { StorageKey = o.StorageKey!, o.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0);
 
     /// <summary>
@@ -121,7 +124,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     }
 
     /// <summary>
-    /// Finds the files living documents, signatures, sent versions, imported containers, long-term copies or templates still use.
+    /// Finds the files living documents, signatures, sent versions, imported containers, long-term copies, templates or the offers of deal rooms still use.
     /// </summary>
     /// <param name="keys">The storage keys.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -137,6 +140,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
         used.UnionWith(await db.Set<DocumentImport>().Where(i => keys.Contains(i.Container.StorageKey)).Select(static i => i.Container.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.LongTermCopies.Where(c => c.StorageKey != null && keys.Contains(c.StorageKey)).Select(static c => c.StorageKey!).ToListAsync(cancellationToken));
         used.UnionWith(await db.LongTermCopies.Where(c => c.PreviousStorageKey != null && keys.Contains(c.PreviousStorageKey)).Select(static c => c.PreviousStorageKey!).ToListAsync(cancellationToken));
+        used.UnionWith(await db.Set<DealRoomOffer>().Where(o => o.StorageKey != null && keys.Contains(o.StorageKey)).Select(static o => o.StorageKey!).ToListAsync(cancellationToken));
         used.UnionWith(await db.Set<DocumentTemplate>().Where(t => keys.Contains(t.File.StorageKey)).Select(static t => t.File.StorageKey).ToListAsync(cancellationToken));
         return used;
     }

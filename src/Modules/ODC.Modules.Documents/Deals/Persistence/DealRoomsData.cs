@@ -30,5 +30,10 @@ internal static class DealRoomsData
         /// Gets the events of the rooms.
         /// </summary>
         public DbSet<DealRoomEvent> DealRoomEvents => db.Set<DealRoomEvent>();
+
+        /// <summary>
+        /// Gets the files offered in the rooms.
+        /// </summary>
+        public DbSet<DealRoomOffer> DealRoomOffers => db.Set<DealRoomOffer>();
     }
 }

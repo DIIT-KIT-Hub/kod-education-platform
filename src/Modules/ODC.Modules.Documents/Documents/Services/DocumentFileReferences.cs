@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.CaseFiles.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Copies.Domain;
 using ODC.Modules.Documents.CaseFiles.Preservation.Domain;
+using ODC.Modules.Documents.Deals.Domain;
+using ODC.Modules.Documents.Deals.Services;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Import.Domain;
 using ODC.Modules.Documents.Signing.Domain;
@@ -13,8 +15,8 @@ using ODC.Platform.Infrastructure.Files;
 namespace ODC.Modules.Documents.Documents.Services;
 
 /// <summary>
-/// Which stored files the rows of this module name: the files of documents and imports, signatures with their long-term copies, templates and those of the
-/// signing tool. What none of them names is deleted a month after it was written (<c>StoredFileOrphanService</c>).
+/// Which stored files the rows of this module name: the files of documents and imports, signatures with their long-term copies, templates, those of the
+/// signing tool and those offered in deal rooms. What none of them names is deleted a month after it was written (<c>StoredFileOrphanService</c>).
 /// </summary>
 /// <remarks>
 /// A file being destroyed is still named, by <see cref="DestroyedFile"/>: only <c>DocumentDestruction</c> deletes it, and
@@ -23,7 +25,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 internal sealed class DocumentFileReferences : IStoredFileReferences
 {
     /// <inheritdoc />
-    public IReadOnlyCollection<string> Categories { get; } = [DocumentFiles.Category, DocumentFiles.SignatureCategory, DocumentTemplateService.Category, SignedFileCleanup.Category];
+    public IReadOnlyCollection<string> Categories { get; } = [DocumentFiles.Category, DocumentFiles.SignatureCategory, DocumentTemplateService.Category, SignedFileCleanup.Category, DealRoomOffers.Category];
 
     /// <inheritdoc />
     public async Task PrepareAsync(string category, DbContext db, DateTimeOffset now, CancellationToken cancellationToken)
@@ -52,6 +54,7 @@ internal sealed class DocumentFileReferences : IStoredFileReferences
             db.Set<DocumentTemplate>().Select(static t => t.File.StorageKey),
             db.Set<SignedFile>().Select(static f => f.Signature.StorageKey),
             db.Set<SignedFileOriginal>().Select(static o => o.File.StorageKey),
+            db.Set<DealRoomOffer>().Where(static o => o.StorageKey != null).Select(static o => o.StorageKey!),
             db.Set<DestroyedFile>().Select(static f => f.StorageKey),
             db.Set<CaseEvidenceFile>().Select(static f => f.StorageKey),
             db.Set<LongTermCopy>().Where(static c => c.StorageKey != null).Select(static c => c.StorageKey!),

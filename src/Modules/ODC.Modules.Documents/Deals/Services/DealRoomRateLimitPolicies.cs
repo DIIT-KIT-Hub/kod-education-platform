@@ -19,4 +19,9 @@ internal static class DealRoomRateLimitPolicies
     /// Adding, changing and taking out the documents of rooms.
     /// </summary>
     public const string Documents = "deal-room-documents";
+
+    /// <summary>
+    /// Offering files.
+    /// </summary>
+    public const string Offers = "deal-room-offers";
 }

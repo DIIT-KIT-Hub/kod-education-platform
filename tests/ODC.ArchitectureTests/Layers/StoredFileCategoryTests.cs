@@ -26,7 +26,7 @@ public sealed partial class StoredFileCategoryTests
             .Select(static f => (string)f.GetRawConstantValue()!)
             .Order(StringComparer.Ordinal);
 
-        Assert.Equal(["chats", "documents", "jobs", "signatures", "signed", "templates", "tickets"], spoken);
+        Assert.Equal(["chats", "deals", "documents", "jobs", "signatures", "signed", "templates", "tickets"], spoken);
         Assert.Equal(spoken, declared);
         Assert.Empty(ModuleCatalog.All.SelectMany(static m => m.Data.PlatformFileCategories).Except(spoken));
     }
@@ -59,6 +59,7 @@ public sealed partial class StoredFileCategoryTests
                 "case_evidence_files.storage_key",
                 "chat_attachments.storage_key",
                 "chat_attachments.thumbnail_key",
+                "deal_room_offers.storage_key",
                 "destroyed_files.storage_key",
                 "document_imports.file_storage_key",
                 "document_sent_versions.file_storage_key",

@@ -50,7 +50,8 @@ public sealed class DealRoomTimelineTests(PostgresDatabase database) : DealRoomT
                 (DealRoomEventKind.MemberAdded, null),
             },
             items.Select(static i => (i.Kind, i.DocumentEvent)));
-        Assert.Equal((World.SignerA.Id, id), (items[0].Actor!.Id, items[0].DocumentId));
+        Assert.Equal(World.SignerA.Id, items[0].Actor!.Id);
+        Assert.Equal(id, items[0].DocumentId);
         Assert.Equal(World.ReaderA.Id, items[3].Person!.Id);
         Assert.Equal(DealRoomEventKind.Created, (await LinesAsync(Member(Lead), room))[^1].Kind);
     }
