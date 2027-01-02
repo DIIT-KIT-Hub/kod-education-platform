@@ -4,6 +4,7 @@ using ODC.Modules.Documents.Acquaintance.Commands.StartAcquaintance;
 using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Appeals.Commands.LinkAppealFile;
+using ODC.Modules.Documents.Deals.Domain;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
 using ODC.Modules.Documents.Documents.Commands.ChangeDocumentStatus;
 using ODC.Modules.Documents.Documents.Contracts.Commands.SetContractTerms;
@@ -37,9 +38,10 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
 {
     /// <summary>
     /// The sets every member's rule is made of beside the units: their own documents, the routes, the substitution, and two
-    /// each of the acquaintance, the resolutions, the contracts and the appeals.
+    /// each of the acquaintance, the resolutions, the contracts and the appeals, and four of the deal rooms (what was sent,
+    /// and the drafts a room shows).
     /// </summary>
-    private const int Grounds = 11;
+    private const int Grounds = 15;
 
     /// <summary>
     /// The documents of the cabinet by the names the expectations use.
@@ -54,6 +56,7 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
         var assigned = Employee("assigned", "Ткаченко");
         var responsible = Employee("responsible", "Усенко");
         var executor = Employee("executor", "Франко");
+        var dealing = Employee("dealing", "Цимбал");
         var head = Head();
 
         // The packages of author A, each opened to somebody on a ground of its own.
@@ -97,6 +100,11 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
             s => s.SetProperty(static d => d.PackageId, _documents["letter"]).SetProperty(static d => d.PackageOrder, 1),
             Token);
 
+        // Two deal rooms, the second in the archive, which guests open no more; a draft opens only where its room shows it.
+        await DraftAsync("hidden draft", BuiltInDocumentTypes.Order, World.SignerA);
+        await RoomAsync(DealRoomState.Open, [dealing, World.AuditorB], ["task", "hidden draft"], ["draft"]);
+        await RoomAsync(DealRoomState.Archived, [dealing, World.SignerB], ["order"], []);
+
         string[] all = [.. _documents.Keys];
         string[] authored = [.. all.Where(static name => !name.Contains("letter", StringComparison.Ordinal))];
         await SeesAsync(Member(World.AuthorA), authored);
@@ -106,6 +114,7 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
         await SeesAsync(Member(assigned), "task", "task/1");
         await SeesAsync(Member(responsible), "contract", "contract/1");
         await SeesAsync(Member(executor), "letter", "letter/1");
+        await SeesAsync(Member(dealing), "task", "task/1", "draft", "draft/1", "order", "order/1");
         await SeesAsync(Member(World.ReaderA));
 
         // By a unit and by the organization; the subsidiary holds none of these documents.
@@ -117,6 +126,7 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
         // Guests: only what they were admitted to, and of a former member only since they left.
         await SeesAsync(Guest(World.SignerB), "waiting", "waiting/1");
         await SeesAsync(Guest(World.SignerA2), "after", "after/1");
+        await SeesAsync(Guest(World.AuditorB), "task", "task/1", "draft", "draft/1");
         await SeesAsync(Guest(World.AuthorA));
         await SeesAsync(Guest(acquainted));
 
@@ -207,6 +217,31 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
         World.World.Master.Roles.Add(role);
         World.World.Master.SaveChanges();
         return World.Person("head.a@example.com", "Харченко", "Яна", World.World.A, role);
+    }
+
+    /// <summary>
+    /// Writes down a deal room with its people and documents.
+    /// </summary>
+    /// <param name="state">The state of the room.</param>
+    /// <param name="members">Its members.</param>
+    /// <param name="documents">Its documents.</param>
+    /// <param name="drafts">Those of its documents whose drafts it shows.</param>
+    /// <returns>A task.</returns>
+    private async Task RoomAsync(DealRoomState state, User[] members, string[] documents, string[] drafts)
+    {
+        var now = World.Clock.Now;
+        var room = new DealRoom("Угода", null, World.World.A.Id, World.AuthorA.Id);
+        World.Db.Add(room);
+        World.Db.AddRange(members.Select(m => new DealRoomMember(room.Id, m.Id, DealRoomRole.Member, World.AuthorA.Id, now)));
+        foreach (var name in documents.Concat(drafts))
+        {
+            var held = new DealRoomDocument(room.Id, _documents[name], World.AuthorA.Id, 1, now);
+            held.ShowDraft(drafts.Contains(name));
+            World.Db.Add(held);
+        }
+
+        await World.Db.SaveChangesAsync(Token);
+        await World.Db.Set<DealRoom>().Where(r => r.Id == room.Id).ExecuteUpdateAsync(s => s.SetProperty(static r => r.State, state), Token);
     }
 
     /// <summary>

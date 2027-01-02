@@ -1,10 +1,15 @@
+using ODC.Modules.Documents.Deals.Commands.AddDealRoomDocument;
 using ODC.Modules.Documents.Deals.Commands.AddDealRoomMembers;
 using ODC.Modules.Documents.Deals.Commands.CreateDealRoom;
+using ODC.Modules.Documents.Deals.Commands.RemoveDealRoomDocument;
 using ODC.Modules.Documents.Deals.Commands.RemoveDealRoomMember;
 using ODC.Modules.Documents.Deals.Commands.SetDealRoomMemberRole;
 using ODC.Modules.Documents.Deals.Commands.SetDealRoomState;
 using ODC.Modules.Documents.Deals.Commands.UpdateDealRoom;
+using ODC.Modules.Documents.Deals.Commands.UpdateDealRoomDocument;
 using ODC.Modules.Documents.Deals.Queries.GetDealRoom;
+using ODC.Modules.Documents.Deals.Queries.ListDealRoomDocumentCandidates;
+using ODC.Modules.Documents.Deals.Queries.ListDealRoomDocuments;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomMembers;
 using ODC.Modules.Documents.Deals.Queries.ListDealRooms;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomsEverywhere;
@@ -35,6 +40,11 @@ internal static class DealRoomsEndpoints
             .MapEndpoint<ListDealRoomMembersEndpoint>()
             .MapEndpoint<AddDealRoomMembersEndpoint>()
             .MapEndpoint<SetDealRoomMemberRoleEndpoint>()
-            .MapEndpoint<RemoveDealRoomMemberEndpoint>();
+            .MapEndpoint<RemoveDealRoomMemberEndpoint>()
+            .MapEndpoint<ListDealRoomDocumentsEndpoint>()
+            .MapEndpoint<ListDealRoomDocumentCandidatesEndpoint>()
+            .MapEndpoint<AddDealRoomDocumentEndpoint>()
+            .MapEndpoint<UpdateDealRoomDocumentEndpoint>()
+            .MapEndpoint<RemoveDealRoomDocumentEndpoint>();
     }
 }

@@ -74,6 +74,6 @@ internal sealed class ListDocumentCommentsHandler(PositionDirectory directory, I
                 CanEdit: changeable && own,
                 CanDelete: changeable && (own || manages));
         });
-        return new DocumentCommentsDto(new PagedResult<DocumentCommentDto>([.. items], page.Page, page.PageSize, page.TotalCount), isOpen);
+        return new DocumentCommentsDto(new PagedResult<DocumentCommentDto>([.. items], page.Page, page.PageSize, page.TotalCount), isOpen && !reading.IsOnlyInRoom);
     }
 }

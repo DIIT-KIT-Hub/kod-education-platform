@@ -3,6 +3,8 @@ using ODC.Modules.Documents.Acquaintance.Domain;
 using ODC.Modules.Documents.Acquaintance.Services;
 using ODC.Modules.Documents.Appeals.Domain;
 using ODC.Modules.Documents.Appeals.Services;
+using ODC.Modules.Documents.Deals.Domain;
+using ODC.Modules.Documents.Deals.Services;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Services;
 using ODC.Modules.Documents.Documents.Deadlines.Domain;
@@ -26,10 +28,11 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// <c>documents.view.organization</c> and of the units where one grants <c>documents.view.unit</c> (the platform's
 /// <see cref="IAccessScope"/>; audit finding TEN-07). Whoever a resolution on a document is given to sees it, once it was
 /// sent, for as long as the resolution names them and is not called off (<see cref="ResolutionPartsOf"/>), as its participants
-/// do. A guest — a person of
-/// another organization, or one who left this one — sees only the documents a member sent them for signing, and of a
+/// do. A deal room opens its documents to its members for reading (<see cref="DealtGround"/>). A guest — a person of
+/// another organization, or one who left this one — sees only the documents a member sent them for signing and those of
+/// the deal rooms a member let them into, and of a
 /// former member only since they left (<see cref="DocumentSigner.AdmittedAt"/> after <c>Member.LeftAt</c>): never what
-/// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as a participant of its route sees what
+/// they authored or signed while they worked there (review R2-T01). Whoever sees a document only as a participant of its route, or in a deal room, sees what
 /// they were sent: while the author corrects one that came back, its <see cref="SentVersion"/>
 /// (<see cref="FindShownVersionAsync"/>, <see cref="GetWithheldAsync"/>; review R2-C02). Every ground is a set of
 /// identifiers of its own, and what the user sees is their union (<see cref="GroundsOf"/>).
@@ -213,6 +216,25 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     }
 
     /// <summary>
+    /// The places of the current user in the deal rooms they may open (<see cref="DealRoomGround.PlacesOf"/>), a guest's
+    /// too.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The places.</returns>
+    public IQueryable<DealRoomMember> DealPlacesOf(Guid userId) => DealRoomGround.PlacesOf(db, userId, IsGuest);
+
+    /// <summary>
+    /// When a guest left the organization, if they once worked here: nothing they were admitted to before counts.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The moment; <see langword="null"/> for whoever works here or never did.</returns>
+    public async Task<DateTimeOffset?> FindDepartureAsync(Guid userId, CancellationToken cancellationToken)
+        => IsGuest
+            ? await db.Members.AsNoTracking().Where(m => m.Id == userId).Select(static m => m.LeftAt).FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+    /// <summary>
     /// The open rounds of acquaintance that wait for the current user; none for a guest.
     /// </summary>
     /// <param name="userId">The current user.</param>
@@ -318,7 +340,8 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
 
         if (IsGuest)
         {
-            var admitted = narrow(await FindAdmittedAsync(userId, cancellationToken));
+            List<IQueryable<Guid>> opened = [await FindAdmittedAsync(userId, cancellationToken), .. DealtGround(userId)];
+            var admitted = opened.Select(narrow).Aggregate(static (all, ground) => all.Union(ground));
             return query.Where(d => admitted.Contains(d.Id));
         }
 
@@ -351,6 +374,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
             .. ResolvedGround(userId),
             .. KeptGround(userId),
             .. AppealedGround(userId),
+            .. DealtGround(userId),
         ];
         if (scope.Count > 0)
         {
@@ -400,6 +424,27 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
         => MainWithAnnexes(db.Documents.AsNoTracking(), AppealFilesOf(userId).Select(static f => f.DocumentId));
 
     /// <summary>
+    /// A deal room opens its documents, with their annexes, to its members: those that left their draft, and a draft only
+    /// where the room shows it. The two are sets of their own, as everywhere here.
+    /// </summary>
+    /// <param name="userId">The current user.</param>
+    /// <returns>The identifiers.</returns>
+    private IQueryable<Guid>[] DealtGround(Guid userId)
+    {
+        var documents = db.Documents.AsNoTracking();
+        var held = DealPlacesOf(userId).Join(db.Set<DealRoomDocument>(), static m => m.RoomId, static d => d.RoomId, static (_, d) => d);
+
+        // One signed elsewhere or received was never sent and is no draft either.
+        var reached = documents.Where(static d => d.SubmittedAt != null
+            || (d.Status != DocumentStatus.Draft && (d.Status != DocumentStatus.Archived || d.ArchivedFrom != DocumentStatus.Draft)));
+        return
+        [
+            .. MainWithAnnexes(reached, held.Select(static d => d.DocumentId)),
+            .. MainWithAnnexes(documents, held.Where(static d => d.ShowsDraft).Select(static d => d.DocumentId)),
+        ];
+    }
+
+    /// <summary>
     /// The documents a guest was admitted to: those sent to them for signing by a member who put them on the route after they left the
     /// organization when they once worked there.
     /// </summary>
@@ -408,7 +453,7 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     /// <returns>The identifiers.</returns>
     private async Task<IQueryable<Guid>> FindAdmittedAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var left = await db.Members.AsNoTracking().Where(m => m.Id == userId).Select(static m => m.LeftAt).FirstOrDefaultAsync(cancellationToken);
+        var left = await FindDepartureAsync(userId, cancellationToken);
         var routes = SentRoutes(db).Where(s => s.UserId == userId);
         if (left is { } since)
         {

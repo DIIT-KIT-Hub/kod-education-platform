@@ -40,7 +40,7 @@ internal sealed class ListDealRoomsHandler(OrganizationDbContext db, ICurrentUse
         if (request.Search is { } search)
         {
             var pattern = SearchPattern.Containing(search);
-            rooms = rooms.Where(r => EF.Functions.ILike(r.Name, pattern));
+            rooms = rooms.Where(r => EF.Functions.ILike(r.Name, pattern, SearchPattern.Escape));
         }
 
         var page = await Sort(rooms, request)

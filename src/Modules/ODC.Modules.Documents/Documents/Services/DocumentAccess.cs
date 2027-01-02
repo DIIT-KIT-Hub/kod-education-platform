@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Modules.Documents.Deals.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Domain;
 using ODC.Modules.Documents.Documents.Contracts.Persistence;
 using ODC.Modules.Documents.Documents.Domain;
@@ -12,7 +13,7 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// Whether the current user reads everything around a document or only what happened since they were put on its route
 /// (scoped). Its author and whoever sees the documents of its unit (who read drafts too) read everything; a person who
 /// sees it only because it was sent to them or a round of acquaintance named them, and every guest, begins at their admission;
-/// one a resolution was given to, as they were assigned.
+/// one a resolution was given to, as they were assigned; a member of a deal room, once they and the document were both in it.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="currentUser">The current user.</param>
@@ -49,9 +50,11 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
             }
         }
 
-        // The latest admission when the route names the person more than once: the narrower reading.
+        // The latest admission when the route names the person more than once: the narrower reading. A place on the route a
+        // guest held while they worked here is no admission of theirs, whatever else opens the document to them now.
+        var left = await visibility.FindDepartureAsync(me, cancellationToken);
         var admitted = await db.DocumentSigners.AsNoTracking()
-            .Where(s => s.DocumentId == id && s.UserId == me)
+            .Where(s => s.DocumentId == id && s.UserId == me && (left == null || s.AdmittedAt > left))
             .MaxAsync(static s => (DateTimeOffset?)s.AdmittedAt, cancellationToken);
 
         // A substitute reads what the participant they stand in for does.
@@ -85,7 +88,16 @@ internal sealed class DocumentAccess(OrganizationDbContext db, ICurrentUser curr
         admitted ??= await visibility.AppealFilesOf(me)
             .Where(f => f.DocumentId == main)
             .MinAsync(static f => (DateTimeOffset?)f.LinkedAt, cancellationToken);
-        return admitted is { } since ? new DocumentReading(document, since, isOnRoute) : null;
+        if (admitted is { } since)
+        {
+            return new DocumentReading(document, since, isOnRoute);
+        }
+
+        // A member of a deal room reads what happened since both they and the document were in it.
+        var shared = await visibility.DealPlacesOf(me)
+            .Join(db.Set<DealRoomDocument>().Where(d => d.DocumentId == main), static m => m.RoomId, static d => d.RoomId, static (m, d) => (DateTimeOffset?)(m.JoinedAt > d.AddedAt ? m.JoinedAt : d.AddedAt))
+            .MinAsync(cancellationToken);
+        return shared is { } opened ? new DocumentReading(document, opened, IsOnlyInRoom: true) : null;
     }
 
     /// <summary>

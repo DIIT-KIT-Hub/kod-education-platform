@@ -11,7 +11,8 @@ namespace ODC.Modules.Documents.Documents.Services;
 /// before it is theirs to read. <see langword="null"/> for the author and whoever sees the documents of its unit.
 /// </param>
 /// <param name="IsOnRoute">Whether the user is on the route of the document, or stands in for somebody who is.</param>
-internal sealed record DocumentReading(Document Document, DateTimeOffset? Since, bool IsOnRoute = false)
+/// <param name="IsOnlyInRoom">Whether only a deal room shows the user the document: they read it and write nothing.</param>
+internal sealed record DocumentReading(Document Document, DateTimeOffset? Since, bool IsOnRoute = false, bool IsOnlyInRoom = false)
 {
     /// <summary>
     /// Gets the moment since which the annulled signatures, with the versions they were made under, and the former refusals

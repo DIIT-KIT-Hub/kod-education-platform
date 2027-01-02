@@ -41,6 +41,12 @@ internal sealed class DocumentCommentDesk(OrganizationDbContext db, DocumentAcce
     public static Error Closed() => Error.Conflict(Texts.T("Коментувати можна лише надісланий документ, який не в архіві."), ClosedErrorCode);
 
     /// <summary>
+    /// The refusal of a comment of somebody only a deal room shows the document to: they have the chat of the room.
+    /// </summary>
+    /// <returns>The error.</returns>
+    public static Error ReadingOnly() => Error.Forbidden(Texts.T("Угода відкриває Вам цей документ лише для читання. Обговоріть його в чаті угоди."));
+
+    /// <summary>
     /// The error of a comment the user does not see.
     /// </summary>
     /// <returns>The error.</returns>

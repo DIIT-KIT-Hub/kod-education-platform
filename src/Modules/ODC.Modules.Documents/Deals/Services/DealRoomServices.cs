@@ -19,6 +19,7 @@ internal static class DealRoomServices
     {
         services.AddScoped<DealRoomDesk>();
         services.AddScoped<DealRoomPeople>();
+        services.AddScoped<DealRoomPapers>();
         services.AddScoped<IParticipationEvidence, DealRoomParticipation>();
 
         services.AddOptions<DealRoomRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
@@ -27,6 +28,7 @@ internal static class DealRoomServices
             var limits = settings.Value;
             options.AddPolicy(DealRoomRateLimitPolicies.Rooms, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Rooms, limits.DealRooms, TimeSpan.FromHours(1)));
             options.AddPolicy(DealRoomRateLimitPolicies.Members, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Members, limits.DealRoomMembers, TimeSpan.FromHours(1)));
+            options.AddPolicy(DealRoomRateLimitPolicies.Documents, context => PersonRateLimits.Within(context, DealRoomRateLimitPolicies.Documents, limits.DealRoomDocuments, TimeSpan.FromHours(1)));
         });
     }
 }

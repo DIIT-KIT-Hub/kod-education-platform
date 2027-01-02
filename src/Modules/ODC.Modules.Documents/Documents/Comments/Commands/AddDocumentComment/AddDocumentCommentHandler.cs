@@ -43,6 +43,11 @@ internal sealed class AddDocumentCommentHandler(OrganizationDbContext db, ICurre
             return DocumentCommentDesk.Closed();
         }
 
+        if (reading.IsOnlyInRoom)
+        {
+            return DocumentCommentDesk.ReadingOnly();
+        }
+
         return await DomainErrors.RunGuardedAsync<Guid>(async () =>
         {
             var comment = new DocumentComment(document.Id, me, request.Body);

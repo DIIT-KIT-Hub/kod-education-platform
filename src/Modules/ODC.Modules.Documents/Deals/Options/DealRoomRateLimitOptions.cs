@@ -18,4 +18,10 @@ public sealed class DealRoomRateLimitOptions
     /// </summary>
     [Range(1, 10_000)]
     public int DealRoomMembers { get; set; } = 240;
+
+    /// <summary>
+    /// Gets or sets how many times an hour one person adds, changes and takes out documents of rooms.
+    /// </summary>
+    [Range(1, 10_000)]
+    public int DealRoomDocuments { get; set; } = 600;
 }

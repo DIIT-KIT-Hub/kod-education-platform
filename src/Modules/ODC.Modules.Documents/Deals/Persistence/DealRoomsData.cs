@@ -22,6 +22,11 @@ internal static class DealRoomsData
         public DbSet<DealRoomMember> DealRoomMembers => db.Set<DealRoomMember>();
 
         /// <summary>
+        /// Gets the documents of the rooms.
+        /// </summary>
+        public DbSet<DealRoomDocument> DealRoomDocuments => db.Set<DealRoomDocument>();
+
+        /// <summary>
         /// Gets the events of the rooms.
         /// </summary>
         public DbSet<DealRoomEvent> DealRoomEvents => db.Set<DealRoomEvent>();

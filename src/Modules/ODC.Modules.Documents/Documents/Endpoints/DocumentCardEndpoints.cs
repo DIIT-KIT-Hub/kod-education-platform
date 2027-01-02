@@ -1,3 +1,4 @@
+using ODC.Modules.Documents.Deals.Queries.ListRoomsOfDocument;
 using ODC.Modules.Documents.Documents.Comments.Commands.AddDocumentComment;
 using ODC.Modules.Documents.Documents.Comments.Commands.DeleteDocumentComment;
 using ODC.Modules.Documents.Documents.Comments.Commands.EditDocumentComment;
@@ -29,6 +30,7 @@ internal static class DocumentCardEndpoints
             .MapEndpoint<GetDocumentHistoryEndpoint>()
             .MapEndpoint<RecordDocumentViewEndpoint>()
             .MapEndpoint<ListDocumentViewsEndpoint>()
+            .MapEndpoint<ListRoomsOfDocumentEndpoint>()
             .MapEndpoint<ListDocumentLinksEndpoint>()
             .MapEndpoint<AddDocumentLinkEndpoint>()
             .MapEndpoint<RemoveDocumentLinkEndpoint>()
