@@ -33,8 +33,12 @@ internal sealed class DocumentTextConfiguration : IEntityTypeConfiguration<Docum
     /// <summary>
     /// Gets the expression of the generated column.
     /// </summary>
+    /// <remarks>
+    /// The letters the search takes for one another are folded here as in what a person types
+    /// (<see cref="Services.SearchFolding"/>): the text is lowered first, so both cases fold alike.
+    /// </remarks>
     public static string ContentSql
-        => $"to_tsvector('{Language}'::regconfig, translate(coalesce(text, ''), '{Separators.Replace("'", "''", StringComparison.Ordinal)}', '{new string(' ', Separators.Length)}'))";
+        => $"to_tsvector('{Language}'::regconfig, translate(lower(coalesce(text, '')), '{Separators.Replace("'", "''", StringComparison.Ordinal)}{Services.SearchFolding.From}Ґ', '{new string(' ', Separators.Length)}{Services.SearchFolding.To}г'))";
 
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<DocumentText> builder)

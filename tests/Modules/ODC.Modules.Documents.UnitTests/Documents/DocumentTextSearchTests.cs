@@ -56,6 +56,21 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
     }
 
     [Fact]
+    public async Task The_letters_a_scan_and_a_keyboard_mix_up_are_found_as_one()
+    {
+        // What a scan holds: «г» for «ґ» and a word of capitals in Latin letters; and what a person types the other way.
+        var scan = await AddAsync("Гудзь Ганна, OPH 15, PHOKПП 1234567890");
+        var typed = await AddAsync("Ґанок і ґрати, ОРН 16");
+        _ = await SearchIndex.RunAsync(World);
+
+        Assert.Equal([scan], await FindAsync("Ґудзь"));
+        Assert.Equal([typed], await FindAsync("ганок грат"));
+        Assert.Equal([scan], await FindAsync("рнокпп"));
+        Assert.Equal(new[] { scan, typed }.Order(), (await FindAsync("орн")).Order());
+        Assert.Equal(new[] { scan, typed }.Order(), (await FindAsync("OPH")).Order());
+    }
+
+    [Fact]
     public async Task The_best_match_comes_first_and_a_title_without_the_word_in_the_text_last()
     {
         var titled = await AddAsync("Нічого спільного.", title: "Кошторис");

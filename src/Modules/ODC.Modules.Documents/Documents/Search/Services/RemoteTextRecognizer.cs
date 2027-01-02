@@ -57,7 +57,7 @@ internal sealed partial class RemoteTextRecognizer(ProcessingClient client, IOpt
         {
             case ProcessingResult.Done when RecognitionFrame.Read(answer.Content) is { } recognized:
                 var text = new TextCollector(DocumentText.MaxTextBytes, keepsLines);
-                text.Append(recognized.Text);
+                text.Append(RecognizedWords.Mend(recognized.Text));
                 return new RecognitionAnswer(RecognitionVerdict.Recognized, text.Finish(), recognized.IsTruncated || text.IsFull);
             case ProcessingResult.Done:
                 LogUnreadable();

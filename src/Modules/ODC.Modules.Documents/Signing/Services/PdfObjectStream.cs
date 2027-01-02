@@ -81,8 +81,9 @@ internal sealed class PdfObjectStream
     /// <param name="file">The file.</param>
     /// <param name="container">The object stream, read with its data.</param>
     /// <param name="budget">The budget of the check.</param>
+    /// <param name="plain">The stream's data decrypted, when the file is an encrypted one that was opened.</param>
     /// <returns>The object stream.</returns>
-    public static PdfObjectStream Open(byte[] file, PdfObject container, PdfBudget budget)
+    public static PdfObjectStream Open(byte[] file, PdfObject container, PdfBudget budget, byte[]? plain = null)
     {
         ArgumentNullException.ThrowIfNull(container);
         ArgumentNullException.ThrowIfNull(budget);
@@ -98,7 +99,9 @@ internal sealed class PdfObjectStream
             throw PdfStructureException.Malformed("An object stream without a valid /N and /First.");
         }
 
-        var data = PdfStreams.Decode(file, container.DataStart, container.DataLength, container.Value, budget);
+        var data = plain is null
+            ? PdfStreams.Decode(file, container.DataStart, container.DataLength, container.Value, budget)
+            : PdfStreams.Decode(plain, 0, plain.Length, container.Value, budget);
         if (first > data.Length)
         {
             throw PdfStructureException.Malformed("An object stream is shorter than its /First.");

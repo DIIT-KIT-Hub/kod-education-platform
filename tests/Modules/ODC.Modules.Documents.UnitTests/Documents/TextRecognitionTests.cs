@@ -107,6 +107,37 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
     }
 
     [Fact]
+    public async Task A_damaged_PDF_is_shown_to_the_recognizer_and_keeps_its_failure_unless_words_come_back()
+    {
+        // The recognizer's own reader mends what the cabinet's gives up.
+        var mended = await AddAsync("torn-1.pdf");
+        _ = await SearchIndex.RunAsync(World);
+        var text = await TextOfAsync(mended);
+        Assert.Equal((DocumentTextState.Failed, TextFailureCodes.Damaged), (text.State, text.FailureCode));
+        Assert.NotNull(text.RecognizeAt);
+        _recognizer.Answer = static () => new RecognitionAnswer(RecognitionVerdict.Recognized, "Лист про оренду");
+        Assert.True(await RecognizeAsync());
+        text = await TextOfAsync(mended);
+        Assert.Equal((DocumentTextState.Indexed, DocumentTextSource.Recognized, null, null), (text.State, text.Source, text.FailureCode, text.RecognizeAt));
+        Assert.Equal(mended, Assert.Single(await FindAsync("оренду")).Id);
+
+        // Refused, or without a word: the file stays a damaged one.
+        var refused = await AddAsync("torn-2.pdf");
+        _ = await SearchIndex.RunAsync(World);
+        _recognizer.Answer = static () => new RecognitionAnswer(RecognitionVerdict.Refused);
+        Assert.True(await RecognizeAsync());
+        text = await TextOfAsync(refused);
+        Assert.Equal((DocumentTextState.Failed, TextFailureCodes.Damaged, null), (text.State, text.FailureCode, text.RecognizeAt));
+
+        var empty = await AddAsync("torn-3.pdf");
+        _ = await SearchIndex.RunAsync(World);
+        _recognizer.Answer = static () => new RecognitionAnswer(RecognitionVerdict.Recognized);
+        Assert.True(await RecognizeAsync());
+        text = await TextOfAsync(empty);
+        Assert.Equal((DocumentTextState.Failed, TextFailureCodes.Damaged, null), (text.State, text.FailureCode, text.RecognizeAt));
+    }
+
+    [Fact]
     public async Task A_busy_service_costs_a_scan_nothing_and_one_without_an_answer_is_given_up_after_growing_pauses()
     {
         var id = await AddAsync("scan.png");
@@ -261,6 +292,7 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
         {
             // The name too, so no two pictures are the same file.
             ".png" => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. Encoding.ASCII.GetBytes(name)],
+            ".pdf" when name.StartsWith("torn", StringComparison.Ordinal) => Encoding.ASCII.GetBytes($"%PDF-1.4 nothing of {name}"),
             ".pdf" => File.ReadAllBytes(Path.Combine(ServerAssemblies.RepositoryRoot(), "tests", "fixtures", "processing", "stamp.pdf")),
             _ => Encoding.UTF8.GetBytes("Звичайний текст"),
         };

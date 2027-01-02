@@ -69,7 +69,11 @@ dotnet test tests/Modules/ODC.Modules.Documents.UnitTests -c Lead --no-build
 - the verification protocol and the public code (`DocumentVerificationProtocolTests`, `DocumentVerificationCodeTests`: who
   creates, reads and revokes it, one in force, the state shown to the public; `VerificationAddressTests`);
 - documents with annexes (`DocumentPackageTests`, `PackageActingTests`) and the search in the texts (`DocumentTextSearchTests` on
-  `Support/SearchIndex`);
+  `Support/SearchIndex`: the letters a scan and a keyboard mix up found as one);
+- the text of files as real writers make them (`TolerantPdfReadingTests`: a scanner's table, a key twice, a wrong length, a file
+  protected only from copying — `Fixtures/encrypted`, written by LibreOffice —, each still refused by the check of a signature;
+  `TextCorpusTests`: a folder of real files named in `ODC_TEXT_CORPUS` read by the cabinet's own extraction, skipped without it:
+  `tools/ScanAccuracy/README.md`);
 - the data read from a file for its card: the rules as pure functions (`Documents/CaptureFinderTests`, texts in
   `Support/CaptureSamples`), who gets them and that nothing is kept (`Documents/CaptureTests`), the comparison with the
   contract and the possible duplicates (`Contracts/DocumentCheckTests`);

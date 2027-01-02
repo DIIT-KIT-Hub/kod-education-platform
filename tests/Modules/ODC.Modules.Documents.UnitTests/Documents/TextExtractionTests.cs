@@ -195,10 +195,14 @@ public sealed class TextExtractionTests
 
     [Theory]
     [InlineData("Договір оренди", "договір:* & оренди:*")]
-    [InlineData("a & !b | (c) <-> d:* '", "a:* & b:* & c:* & d:*")]
+    [InlineData("d & !f | (g) <-> j:* '", "d:* & f:* & g:* & j:*")]
     [InlineData("комп'ютер КОМП", "комп:* & ютер:*")]
     [InlineData("01-02/2026", "01:* & 02:* & 2026:*")]
-    [InlineData("1 2 3 4 5 6 7 8 9 a b c", "1:* & 2:* & 3:* & 4:* & 5:* & 6:* & 7:* & 8:* & 9:* & a:*")]
+    [InlineData("1 2 3 4 5 6 7 8 9 d f g", "1:* & 2:* & 3:* & 4:* & 5:* & 6:* & 7:* & 8:* & 9:* & d:*")]
+
+    // The letters a scan and a keyboard mix up count as one: «ґ» as «г», a Latin letter as the Cyrillic one its capital looks like.
+    [InlineData("Ґудзь PHOKПП OPH", "гудзь:* & рнокпп:* & орн:*")]
+    [InlineData("Contract bank", "соnтrаст:* & ваnк:*")]
     [InlineData("&|!:*()\\", null)]
     [InlineData(null, null)]
     public void The_words_of_a_search_hold_no_operators(string? search, string? query) => Assert.Equal(query, SearchTerms.Parse(search)?.Query);
@@ -216,7 +220,19 @@ public sealed class TextExtractionTests
         Assert.InRange(snippet.Length, 100, 400);
         Assert.Equal("\uE000Оренда\uE001 землі", SnippetText.Cut("Оренда землі", SearchTerms.Parse("оренд")!));
         Assert.Null(SnippetText.Cut(filler, SearchTerms.Parse("немає")!));
+
+        // The words are marked as the index finds them: by the letters that count as one.
+        Assert.Equal("\uE000Гудзь\uE001 та \uE000OPH\uE001", SnippetText.Cut("Гудзь та OPH", SearchTerms.Parse("ґудзь орн")!));
     }
+
+    [Theory]
+    [InlineData("Наказ Ne 90/1 від 09.06", "Наказ № 90/1 від 09.06")]
+    [InlineData("лист Мо 12, (Хо15) та No7, N°3", "лист № 12, (№ 15) та № 7, № 3")]
+    [InlineData("PHOKПП 1234567890, ТOB «Уkраїна»", "РНОКПП 1234567890, ТОВ «Україна»")]
+
+    // A Latin word, a word with a Latin letter that looks like no Cyrillic one, and a word before no number stay.
+    [InlineData("OPH IBAN UA12 Nemo 5 Номер 5 Мова Wордs", "OPH IBAN UA12 Nemo 5 Номер 5 Мова Wордs")]
+    public void The_known_misreadings_of_a_scan_are_mended(string recognized, string mended) => Assert.Equal(mended, RecognizedWords.Mend(recognized));
 
     /// <summary>
     /// Reads the text of a file.

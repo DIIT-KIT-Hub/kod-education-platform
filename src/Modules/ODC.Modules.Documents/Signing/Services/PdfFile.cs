@@ -144,6 +144,11 @@ internal sealed class PdfFile
     private bool _mergingStream;
 
     /// <summary>
+    /// What decrypts the streams of an encrypted file that was opened (<see cref="Unlock"/>).
+    /// </summary>
+    private PdfCipher? _cipher;
+
+    /// <summary>
     /// The number the file's first object is written under, once asked for; -1 when the file begins with no integer.
     /// </summary>
     private int? _firstNumber;
@@ -443,9 +448,33 @@ internal sealed class PdfFile
     public byte[] Decode(PdfObject stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        return stream.IsStream
-            ? PdfStreams.Decode(_pdf, stream.DataStart, stream.DataLength, stream.Value, _budget)
-            : throw PdfStructureException.Malformed("An object is no stream.");
+        if (!stream.IsStream)
+        {
+            throw PdfStructureException.Malformed("An object is no stream.");
+        }
+
+        return Plain(stream) is { } plain
+            ? PdfStreams.Decode(plain, 0, plain.Length, stream.Value, _budget)
+            : PdfStreams.Decode(_pdf, stream.DataStart, stream.DataLength, stream.Value, _budget);
+    }
+
+    /// <summary>
+    /// Opens an encrypted file that asks no password of a viewer, so its streams are read plain from now on. Only a
+    /// tolerant reading does it (<see cref="PdfBudget.Tolerant"/>): the search of the texts.
+    /// </summary>
+    /// <returns>Whether the file is open: it is not encrypted, or the empty password opens it.</returns>
+    public bool Unlock()
+    {
+        if (Resolve(Trailer["Encrypt"]) is not { IsDictionary: true } encrypt)
+        {
+            return true;
+        }
+
+        var identifier = Resolve(Trailer["ID"]) is { IsArray: true, Items.Count: > 0 } ids && Resolve(ids.Items[0]) is { Kind: PdfValueKind.String } first
+            ? first.Bytes
+            : [];
+        _cipher = _budget.Tolerant ? PdfCipher.Open(encrypt, identifier) : null;
+        return _cipher is not null;
     }
 
     /// <summary>
@@ -530,6 +559,14 @@ internal sealed class PdfFile
     }
 
     /// <summary>
+    /// The data of a stream of an encrypted file that was opened, decrypted.
+    /// </summary>
+    /// <param name="stream">The stream.</param>
+    /// <returns>The plain data, or <see langword="null"/> when the file is read as it stands.</returns>
+    private byte[]? Plain(PdfObject stream)
+        => _cipher?.Decrypt(_pdf, stream.DataStart, stream.DataLength, stream.Number, stream.Generation, _budget);
+
+    /// <summary>
     /// Takes an entry of a section read now: it becomes the number's entry unless a newer section already named it.
     /// The file may name at most <see cref="PdfLimits.MaxObjects"/> numbers in all its sections together. Under a newer
     /// free entry the newest older entry in use is kept as the number's last definition (review R3-X01). Within one
@@ -552,7 +589,7 @@ internal sealed class PdfFile
                     _freedByTable.Add(number);
                     _budget.OffsetsKept(1);
                 }
-                else if ((kept.Entry.InUse || entry.InUse) && kept.Entry != entry)
+                else if ((kept.Entry.InUse || entry.InUse) && kept.Entry != entry && !_budget.Tolerant)
                 {
                     throw PdfStructureException.Malformed("A revision lists an object at two places, or in use and free.");
                 }
@@ -560,7 +597,7 @@ internal sealed class PdfFile
             else if (kept.FormerRevision == _revision)
             {
                 // A freed number's last definition came from this revision's table: its stream must agree.
-                if (kept.Former != entry)
+                if (kept.Former != entry && !_budget.Tolerant)
                 {
                     throw PdfStructureException.Malformed("A revision lists an object at two places, or in use and free.");
                 }
@@ -952,7 +989,7 @@ internal sealed class PdfFile
             return known.Stream;
         }
 
-        var stream = PdfObjectStream.Open(_pdf, found, _budget);
+        var stream = PdfObjectStream.Open(_pdf, found, _budget, Plain(found));
         _budget.Objects.KeepStream(_pdf, entry.Value, Length, found, stream);
         return stream;
     }

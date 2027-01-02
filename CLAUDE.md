@@ -2635,9 +2635,17 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   never logged or audited, nor are the words searched. Snippets are plain text with U+E000 and U+E001 around the hits.
   A row is written only while the document names the file, and a file that went with its document or was replaced is passed over;
   one the document still names is a lost file: a warning, tried again 10 times (`SearchedFiles`).
+  - **A PDF is read as viewers read it, not as the check of a signature does** (`PdfBudget.Tolerant`, set by `PdfTextReader` alone;
+    found on eleven thousand real documents, `docs/reviews/2027-01-02-text-corpus.md`): a table that begins at 1 with the free
+    row, a key written twice, a stream whose length is wrong — what scanners write — are read, and a file protected only from
+    copying is opened with the empty password (`PdfCipher`: RC4, AES-128, AES-256); one that asks a password stays
+    `encrypted`. Never read so where something is decided by the file: a signature's check keeps the strict reading.
+  - **The search takes look-alike letters for one another** (`SearchFolding`, in the index's expression and in the typed words
+    alike): «ґ» as «г», a Latin letter as the Cyrillic one its capital looks like. A change of it is a migration (the generated
+    column `content`).
   - **Scans** (`Documents:Search:Recognition:*`, off by default, needs `Processing:Url`): the text of a JPG or PNG and of a PDF
-    without text or with next to none (`Scans`) is recognized by Tesseract in the processing service, never in this process
-    (`RemoteTextRecognizer`). `DocumentIndexer` marks the scans whether or not it is on, so turning it on reads those of
+    without text or with next to none, or so damaged that our reader gives it up (`Scans`), is recognized by Tesseract in the
+    processing service, never in this process (`RemoteTextRecognizer`, which mends the known misreadings: `RecognizedWords`). `DocumentIndexer` marks the scans whether or not it is on, so turning it on reads those of
     before; `ScanIndexingService` (the worker) reads one of each organization in turn, at most `FilesPerDay` (200) of one in
     24 hours. A service that is down or busy costs a scan nothing; one without an answer is tried 10 times, one refused is
     left alone (`unrecognized`). Such a text is `DocumentTextSource.Recognized` and its snippet `isRecognized`: it may hold

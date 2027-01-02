@@ -77,6 +77,11 @@ internal sealed class PdfTextReader
     private Vector2? _pen;
 
     /// <summary>
+    /// Why the first page that could not be read could not.
+    /// </summary>
+    private PdfStructureException? _firstBroken;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PdfTextReader"/> class.
     /// </summary>
     /// <param name="file">The file.</param>
@@ -107,9 +112,9 @@ internal sealed class PdfTextReader
         PdfTextReader? reader = null;
         try
         {
-            var budget = new PdfBudget(limits);
+            var budget = new PdfBudget(limits) { Tolerant = true };
             var file = PdfFile.Read(content, content.Length, budget);
-            if (file.Resolve(file.Trailer["Encrypt"]) is { IsDictionary: true })
+            if (!file.Unlock())
             {
                 throw new TextExtractionException("The file is encrypted.") { Code = TextFailureCodes.Encrypted };
             }
@@ -119,7 +124,7 @@ internal sealed class PdfTextReader
             pages = reader._pages;
             if (broken > 0 && text.IsEmpty)
             {
-                throw new TextExtractionException($"{broken} pages cannot be read.");
+                throw new TextExtractionException($"{broken} pages cannot be read.", reader._firstBroken!);
             }
 
             return true;
@@ -205,6 +210,7 @@ internal sealed class PdfTextReader
             catch (PdfStructureException exception) when (!exception.TooComplex)
             {
                 broken++;
+                _firstBroken ??= exception;
             }
 
             _pen = null;

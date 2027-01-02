@@ -13,8 +13,9 @@ internal static class Scans
     private static readonly HashSet<string> Images = new(StringComparer.OrdinalIgnoreCase) { ".jpg", ".jpeg", ".png" };
 
     /// <summary>
-    /// Whether the words of a file are to be recognized: an image, or a PDF without text or with next to none. One that is
-    /// encrypted or damaged is no scan: its failure stands.
+    /// Whether the words of a file are to be recognized: an image, or a PDF without text or with next to none, or one so
+    /// damaged that the cabinet's reader gives it up, which the recognizer's own reader may still mend (its failure stands
+    /// unless words come back). One that needs a password is no scan: nobody reads it.
     /// </summary>
     /// <param name="fileName">The name of the file.</param>
     /// <param name="extracted">What was read of it.</param>
@@ -27,6 +28,7 @@ internal static class Scans
         {
             DocumentTextState.Unsupported => Images.Contains(extension),
             DocumentTextState.NoText => extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase),
+            DocumentTextState.Failed => extracted.FailureCode == TextFailureCodes.Damaged && extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase),
             _ => extracted.IsSparse,
         };
     }

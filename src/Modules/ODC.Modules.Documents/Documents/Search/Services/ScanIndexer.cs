@@ -239,10 +239,17 @@ internal sealed partial class ScanIndexer(
     /// <returns>A task.</returns>
     private async Task KeepAsync(PendingScan scan, RecognitionAnswer answer, CancellationToken cancellationToken)
     {
-        var kept = await RowOf(scan).AsNoTracking().Select(static t => new { t.Text, t.Source }).FirstOrDefaultAsync(cancellationToken);
+        var kept = await RowOf(scan).AsNoTracking().Select(static t => new { t.Text, t.Source, t.State }).FirstOrDefaultAsync(cancellationToken);
         if (kept is null)
         {
             // The document is gone, or its file was read anew meanwhile.
+            return;
+        }
+
+        if (answer.Text.Length == 0 && kept.State == DocumentTextState.Failed)
+        {
+            // A damaged file the recognizer found no words in: its failure stands.
+            _ = await SettleAsync(scan, static _ => { }, cancellationToken);
             return;
         }
 
@@ -299,7 +306,10 @@ internal sealed partial class ScanIndexer(
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number of rows changed.</returns>
     private Task<int> GiveUpAsync(PendingScan scan, CancellationToken cancellationToken)
-        => SettleAsync(scan, static set => set.SetProperty(static t => t.FailureCode, TextFailureCodes.Unrecognized), cancellationToken);
+        => SettleAsync(
+            scan,
+            static set => set.SetProperty(static t => t.FailureCode, static t => t.State == DocumentTextState.Failed ? t.FailureCode : TextFailureCodes.Unrecognized),
+            cancellationToken);
 
     /// <summary>
     /// Puts off a scan without an answer, for a longer time after every attempt.

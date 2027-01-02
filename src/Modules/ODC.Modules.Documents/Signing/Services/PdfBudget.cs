@@ -93,6 +93,14 @@ internal sealed class PdfBudget(PdfLimits limits)
     public PdfLimits Limits => limits;
 
     /// <summary>
+    /// Gets a value indicating whether the file is read as viewers read it where its writer broke a rule: only to find
+    /// its words for the search, where nothing is decided by what is read. Scanners write such files (a table that
+    /// begins at 1 with the free row of object 0, a trailer naming its information four times), and a check of a
+    /// signature never reads this way.
+    /// </summary>
+    public bool Tolerant { get; init; }
+
+    /// <summary>
     /// Gets the units of work counted so far: what the deadline is measured by between two looks at the clock.
     /// </summary>
     public long Units => _units;

@@ -285,7 +285,7 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
                 if (build)
                 {
                     top.Key = DecodeName(token);
-                    if (top.Entries!.ContainsKey(top.Key))
+                    if (!budget.Tolerant && top.Entries!.ContainsKey(top.Key))
                     {
                         throw PdfStructureException.Malformed("A dictionary holds a key twice.");
                     }
@@ -386,6 +386,25 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
         }
 
         var count = length();
+        if (budget.Tolerant && !EndsStream(at, count))
+        {
+            // As viewers do with a length its writer got wrong (a scanner's image): the data goes to the next endstream.
+            var found = data.AsSpan(at, end - at).IndexOf("endstream"u8);
+            if (found < 0)
+            {
+                throw PdfStructureException.Malformed("A stream without endstream.");
+            }
+
+            budget.Bytes(found);
+            dataStart = at;
+            dataLength = found;
+            dataLength -= dataLength > 0 && data[at + dataLength - 1] == '\n' ? 1 : 0;
+            dataLength -= dataLength > 0 && data[at + dataLength - 1] == '\r' ? 1 : 0;
+            Position = at + found + "endstream".Length;
+            _ = TryReadKeyword("endobj"u8);
+            return true;
+        }
+
         if (count < 0 || count > end - at)
         {
             throw PdfStructureException.Malformed("A stream's length goes past the data.");
@@ -429,6 +448,28 @@ internal sealed class PdfParser(byte[] data, int start, int end, PdfBudget budge
     /// <param name="b">The digit.</param>
     /// <returns>The value.</returns>
     private static int HexValue(byte b) => b <= '9' ? b - '0' : (b | 0x20) - 'a' + 10;
+
+    /// <summary>
+    /// Tells whether a stream's data ends where its length says: <c>endstream</c> follows, after white space at most.
+    /// </summary>
+    /// <param name="at">Where the data begins.</param>
+    /// <param name="count">The length its dictionary gives.</param>
+    /// <returns>Whether the length is right.</returns>
+    private bool EndsStream(int at, long count)
+    {
+        if (count < 0 || count > end - at)
+        {
+            return false;
+        }
+
+        var after = at + (int)count;
+        while (after < end && data[after] is (byte)' ' or (byte)'\r' or (byte)'\n' or (byte)'\t' or 0 or 0x0C)
+        {
+            after++;
+        }
+
+        return data.AsSpan(after, end - after).StartsWith("endstream"u8);
+    }
 
     /// <summary>
     /// Hands a finished value to the container on the top of the stack.

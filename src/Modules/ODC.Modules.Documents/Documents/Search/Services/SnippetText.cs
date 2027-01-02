@@ -91,7 +91,7 @@ internal static class SnippetText
 
             for (var word = 0; word < words.Count; word++)
             {
-                if (text.AsSpan(start, at - start).StartsWith(words[word], StringComparison.OrdinalIgnoreCase))
+                if (SearchFolding.Begins(text.AsSpan(start, at - start), words[word]))
                 {
                     matches.Add((start, at, word));
                     break;

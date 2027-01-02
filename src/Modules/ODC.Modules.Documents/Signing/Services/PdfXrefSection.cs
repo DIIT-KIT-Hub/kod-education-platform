@@ -93,12 +93,16 @@ internal sealed class PdfXrefSection
                 throw PdfStructureException.Malformed("A cross-reference subsection is out of range.");
             }
 
-            ranges.Add(first, count);
+            if (!budget.Tolerant)
+            {
+                ranges.Add(first, count);
+            }
+
             var shifted = false;
             for (var k = 0; k < count; k++)
             {
                 budget.XrefEntry();
-                var number = (int)(first + k);
+                var number = (int)(first + k - (shifted && budget.Tolerant ? 1 : 0));
                 var position = parser.ReadInteger();
                 var generation = parser.ReadInteger();
                 var inUse = parser.TryReadKeyword("n"u8);
@@ -117,7 +121,13 @@ internal sealed class PdfXrefSection
                 // By the row's keyword, not by what the row is taken for: pdf.js counts a subsection from 0 only when
                 // its first row says f, and gives the table up when the row of object 0 says n.
                 shifted |= first == 1 && k == 0 && !inUse;
-                if (inUse && (shifted || number == 0))
+                if (budget.Tolerant)
+                {
+                    // As every viewer does: such a table's rows are counted from object 0, whose row is free.
+                    number -= k == 0 && shifted ? 1 : 0;
+                    inUse &= number != 0;
+                }
+                else if (inUse && (shifted || number == 0))
                 {
                     throw PdfStructureException.Malformed("A cross-reference table lists object 0 in use, or begins at 1 with a free entry: viewers count its entries differently.");
                 }
@@ -142,7 +152,11 @@ internal sealed class PdfXrefSection
             }
         }
 
-        ranges.CheckDisjoint();
+        if (!budget.Tolerant)
+        {
+            ranges.CheckDisjoint();
+        }
+
         var keyword = parser.Position - "trailer".Length;
         var trailer = parser.ReadValue(build: true);
         if (!trailer.IsDictionary)
@@ -225,7 +239,11 @@ internal sealed class PdfXrefSection
             }
         }
 
-        ranges.CheckDisjoint();
+        if (!budget.Tolerant)
+        {
+            ranges.CheckDisjoint();
+        }
+
         return new PdfXrefSection { Offset = offset, Trailer = dictionary, StreamNumber = number };
     }
 

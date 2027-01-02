@@ -31,7 +31,7 @@ internal sealed class SearchTerms
     private SearchTerms(List<string> words) => Words = words;
 
     /// <summary>
-    /// Gets the words in lower case, each once.
+    /// Gets the words in lower case with their letters folded (<see cref="SearchFolding"/>), each once.
     /// </summary>
     public IReadOnlyList<string> Words { get; }
 
@@ -66,7 +66,7 @@ internal sealed class SearchTerms
 
             if (start >= 0)
             {
-                var word = text[start..Math.Min(i, start + MaxWordLength)].ToLowerInvariant();
+                var word = SearchFolding.Fold(text.AsSpan(start, Math.Min(i, start + MaxWordLength) - start));
                 if (!words.Contains(word))
                 {
                     words.Add(word);
