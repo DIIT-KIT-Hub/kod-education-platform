@@ -1915,7 +1915,8 @@ when it was never activated, else the notice of the reset with its button; its w
   connected the channel; the item and hour limits of e-mail hold per channel (`notification_messages`, written under a lock before
   the sending). **No channel quotes content.** A push message is encrypted for its browser (RFC 8291) and names the item, of a chat
   only that there are messages; a Telegram message says a general kind and has a button to `/notifications/open/{id}`, never a
-  title, number, organization or name. A browser's address must be on `AllowedHosts`, https on 443, through `PublicAddresses`,
+  title, number, organization or name; one Telegram refuses with a 400 goes once more without the button (it takes no button to
+  `localhost` or to a name of an inner network: `TelegramClient.SendAsync`). A browser's address must be on `AllowedHosts`, https on 443, through `PublicAddresses`,
   checked again before every message (`push_service_unknown`, `push_keys_invalid`, `push_limit`: 10 browsers); 404, 410 or 20 failures
   remove it. The VAPID key is the platform's secret `web-push`: losing it ends every subscription. The bot is polled
   (`TelegramPollingService`, a lease in `telegram_bots`); a link's code works once within 10 minutes under the same security stamp,

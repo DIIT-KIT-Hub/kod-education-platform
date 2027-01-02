@@ -188,6 +188,37 @@ public sealed class TelegramTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Fact]
+    public async Task A_message_whose_button_telegram_refuses_goes_without_the_button()
+    {
+        // Telegram takes a button only to an address it finds good: a cabinet inside a network, or on a developer's machine,
+        // has none, and its messages were dropped without a word.
+        await LinkAsync(_cabinet.Person, Chat);
+        _cabinet.Outside.Answer = static call => call.Text.Contains("reply_markup", StringComparison.Ordinal)
+            ? (HttpStatusCode.BadRequest, """{"ok":false,"error_code":400,"description":"Bad Request: inline keyboard button URL is invalid"}""")
+            : (HttpStatusCode.OK, """{"ok":true}""");
+        var notification = _cabinet.Plan(NotificationChannel.Telegram);
+        var before = _cabinet.Outside.Calls.Count;
+
+        Assert.Equal(1, await _cabinet.DeliverAsync());
+
+        var sent = _cabinet.Outside.Calls.Skip(before).Select(static call => JsonElement.Parse(call.Text)).ToList();
+        Assert.Equal(2, sent.Count);
+        Assert.True(sent[0].TryGetProperty("reply_markup", out _));
+        Assert.False(sent[1].TryGetProperty("reply_markup", out _));
+        Assert.Equal("Документ очікує Вашого підпису", sent[1].GetProperty("text").GetString());
+        Assert.Equal(Chat, sent[1].GetProperty("chat_id").GetInt64());
+        Assert.NotEqual(DeliveryState.Waiting, await _cabinet.StateOfAsync(notification));
+
+        // A message Telegram refuses for another reason is refused without the button too, and asked no third time.
+        _cabinet.Outside.Answer = static _ => (HttpStatusCode.BadRequest, """{"ok":false,"error_code":400,"description":"Bad Request: chat not found"}""");
+        _cabinet.Plan(NotificationChannel.Telegram);
+        _cabinet.Clock.Advance(TimeSpan.FromMinutes(20));
+        before = _cabinet.Outside.Calls.Count;
+        Assert.Equal(0, await _cabinet.DeliverAsync());
+        Assert.Equal(2, _cabinet.Outside.Calls.Count - before);
+    }
+
+    [Fact]
     public async Task Whoever_blocked_the_bot_is_disconnected()
     {
         await LinkAsync(_cabinet.Person, Chat);

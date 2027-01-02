@@ -119,6 +119,16 @@ internal sealed partial class TelegramClient(
                 return TelegramOutcome.Taken;
             case StatusCodes.Status403Forbidden:
                 return TelegramOutcome.Blocked;
+            case StatusCodes.Status400BadRequest when button is not null:
+                // Telegram takes a button only to an address it finds good, and a cabinet inside an organization's network or
+                // on a developer's machine has none: the message says what happened all the same, so it goes without the
+                // button. Whatever else was wrong with it is refused a second time and ends as before.
+                if (throttle.Count("telegram:button") is { } count)
+                {
+                    LogWithoutButton(logger, count);
+                }
+
+                return await SendAsync(chatId, text, null, cancellationToken);
             case StatusCodes.Status429TooManyRequests or >= 500 or 0:
                 pauses.Pause(Host, WaitOf(answer));
                 Report("sendMessage", status);
@@ -138,6 +148,14 @@ internal sealed partial class TelegramClient(
     /// <param name="count">How many such failures since the last line.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram did not carry out {Method}: {Reason} ({Count} since the last such line)")]
     private static partial void LogFailed(ILogger logger, string method, string reason, int count);
+
+    /// <summary>
+    /// Logs that a message is tried again without its button.
+    /// </summary>
+    /// <param name="logger">The logger.</param>
+    /// <param name="count">How many such messages since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram refused a message with the button that opens the cabinet, so it goes without the button: Telegram may not take the address of Email:SiteUrl ({Count} since the last such line)")]
+    private static partial void LogWithoutButton(ILogger logger, int count);
 
     /// <summary>
     /// Reads the updates of an answer.
