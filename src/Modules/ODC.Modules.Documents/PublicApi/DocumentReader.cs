@@ -12,6 +12,7 @@ using ODC.Modules.Documents.Documents.Verification.Queries.GetDocumentVerificati
 using ODC.Modules.Documents.DocumentTypes.Queries.ListDocumentTypes;
 using ODC.Modules.Documents.SavedRoutes.Queries.ListSavedRoutes;
 using ODC.Platform.Messaging;
+using ODC.Platform.Shared.Identity;
 using ODC.SharedKernel.Paging;
 using ODC.SharedKernel.Results;
 
@@ -28,6 +29,7 @@ namespace ODC.Modules.Documents.PublicApi;
 /// <param name="verification">Reads the evidence of its signatures.</param>
 /// <param name="types">Reads the types.</param>
 /// <param name="routes">Reads the saved routes.</param>
+/// <param name="currentUser">The person the documents are read as.</param>
 internal sealed class DocumentReader(
     IRequestHandler<ListDocumentsQuery, Result<PagedResult<DocumentListItemDto>>> documents,
     IRequestHandler<GetDocumentQuery, Result<DocumentDetailsDto>> document,
@@ -35,13 +37,23 @@ internal sealed class DocumentReader(
     IRequestHandler<GetDocumentHistoryQuery, Result<DocumentHistoryDto>> history,
     IRequestHandler<GetDocumentVerificationQuery, Result<DocumentVerificationDto>> verification,
     IRequestHandler<ListDocumentTypesQuery, IReadOnlyList<DocumentTypeOptionDto>> types,
-    IRequestHandler<ListSavedRoutesQuery, IReadOnlyList<SavedRouteDto>> routes) : IDocumentReader
+    IRequestHandler<ListSavedRoutesQuery, IReadOnlyList<SavedRouteDto>> routes,
+    ICurrentUser currentUser) : IDocumentReader
 {
     /// <inheritdoc />
     public IReadOnlyList<string> Scopes { get; } = Enum.GetNames<DocumentScope>();
 
     /// <inheritdoc />
     public IReadOnlyList<string> Statuses { get; } = Enum.GetNames<DocumentStatus>();
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> Roles { get; } = Enum.GetNames<ParticipantRole>();
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> ParticipantStates { get; } = Enum.GetNames<SignerStatus>();
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> EventTypes { get; } = Enum.GetNames<DocumentHistoryEventType>();
 
     /// <inheritdoc />
     public async Task<Result<PagedResult<DocumentSummaryDto>>> ListAsync(DocumentFilterDto filter, CancellationToken cancellationToken)
@@ -85,6 +97,7 @@ internal sealed class DocumentReader(
         }
 
         var card = found.Value;
+        var me = currentUser.Id;
         return new DocumentCardDto(
             card.Id,
             card.RegistrationNumber,
@@ -97,7 +110,7 @@ internal sealed class DocumentReader(
             card.CreatedAt,
             card.SubmittedAt,
             card.CompletedAt,
-            [.. card.Stages.Select(ToStage)],
+            [.. card.Stages.Select(s => ToStage(s, me))],
             [.. card.Signatures.Select(static s => new DocumentCardSignatureDto(s.UserName, s.SignedAt, s.Format.ToString(), s.Level))],
             card.AnnulledSignatures.Count,
             card.Tags,
@@ -175,14 +188,15 @@ internal sealed class DocumentReader(
     /// A stage without the comments of its people.
     /// </summary>
     /// <param name="stage">The stage.</param>
+    /// <param name="me">The person the document is read as.</param>
     /// <returns>The stage for another module.</returns>
-    private static DocumentCardStageDto ToStage(DocumentStageDto stage)
+    private static DocumentCardStageDto ToStage(DocumentStageDto stage, Guid? me)
         => new(
             stage.Number,
             stage.IsCurrent,
             stage.DaysLimit,
             stage.DueAt,
-            [.. stage.Participants.Select(static p => new DocumentCardParticipantDto(p.FullName, p.Position, p.Role.ToString(), p.Status.ToString(), p.DecidedAt))]);
+            [.. stage.Participants.Select(p => new DocumentCardParticipantDto(p.FullName, p.Position, p.Role.ToString(), p.Status.ToString(), p.DecidedAt, p.External is null && p.UserId == me))]);
 
     /// <summary>
     /// The evidence of a signature without the taxpayer number of its certificate.

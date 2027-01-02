@@ -169,6 +169,19 @@ internal static class HistoryTimeline
             events.Add(new HistoryEvent(DocumentHistoryEventType.Annulled, annulled, null));
         }
 
+        // Nothing happens to a document before it is created, but the moments of one request are read from the clock one
+        // after another: a sending made with the creation stood some microseconds before it, and the history, the newest
+        // first, told of a document sent and then created. An imported one is another matter: its signatures are older.
+        var created = events.FindIndex(static e => e.Type == DocumentHistoryEventType.Created);
+        if (created >= 0)
+        {
+            var earliest = events.Min(static e => e.Moment);
+            if (earliest < events[created].Moment)
+            {
+                events[created] = events[created] with { Moment = earliest };
+            }
+        }
+
         if (since is { } admitted)
         {
             events.RemoveAll(e => e.Moment < admitted || !IsForParticipants(e.Type));

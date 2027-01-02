@@ -200,6 +200,15 @@ public sealed class McpServerTests : IClassFixture<PostgresDatabase>, IDisposabl
             Assert.False(t.GetProperty("inputSchema").GetProperty("additionalProperties").GetBoolean());
         });
 
+        // A model reads nothing but the descriptions: they name the values a result may hold, as the documents give them.
+        string Described(string name) => tools.Single(t => t.GetProperty("name").GetString() == name).GetProperty("description").GetString()!;
+        Assert.Contains("one of Sign, Approve", Described("get_document"), StringComparison.Ordinal);
+        Assert.Contains("one of Pending, Signed", Described("get_document"), StringComparison.Ordinal);
+        Assert.Contains("isMe", Described("get_document"), StringComparison.Ordinal);
+        Assert.Contains("type: Created, Sent", Described("get_document_history"), StringComparison.Ordinal);
+        Assert.Contains("isTruncated", Described("get_document_history"), StringComparison.Ordinal);
+        Assert.Contains("awaitedRole: Sign, Approve", Described("list_awaiting_me"), StringComparison.Ordinal);
+
         var viewer = Result(await AskAsync(Request("tools/list"))).GetProperty("tools").EnumerateArray().Select(static t => t.GetProperty("name").GetString());
         Assert.DoesNotContain("list_saved_routes", viewer);
         Assert.Empty(Result(await AskAsync(Request("tools/list"), Permissions.Integrations.Use)).GetProperty("tools").EnumerateArray());

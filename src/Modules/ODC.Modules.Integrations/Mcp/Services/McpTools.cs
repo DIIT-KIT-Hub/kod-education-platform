@@ -48,20 +48,25 @@ internal sealed class McpTools
         _currentUser = currentUser;
         var document = new McpParameter(Id, McpParameterKind.Id, "The identifier of the document, as list_documents returns it.") { IsRequired = true };
         var page = new McpParameter(Page, McpParameterKind.Number, $"The page, from 1. A page has at most {MaxRows} rows.") { Maximum = PageRequest.MaxPage };
+        var roles = string.Join(", ", documents.Roles);
+        var states = string.Join(", ", documents.ParticipantStates);
+        var events = string.Join(", ", documents.EventTypes);
         All =
         [
             new McpTool(
                 "list_documents",
                 "List documents",
-                "Lists the documents the key's owner can see, the newest first: number, title, type, status, author, unit, dates and tags. Without a scope or the Archived status, archived documents are left out.",
+                "Lists the documents the key's owner can see, the most recently created first: number, title, type, status, author, unit, dates and tags. "
+                + $"While a document waits for the owner, awaitedRole says what is asked of them ({roles}) and dueAt the deadline of that step, if it has one. "
+                + "Without a scope or the Archived status, archived documents are left out.",
                 Permissions.Documents.View,
                 [
                     new McpParameter("scope", McpParameterKind.Choice, "Which documents: all accessible ones, those waiting for the owner, written by the owner, with the owner on the route, signed by the owner, or the archive.") { Choices = documents.Scopes },
                     new McpParameter("status", McpParameterKind.Choice, "The state of the document.") { Choices = documents.Statuses },
                     new McpParameter("typeId", McpParameterKind.Id, "The identifier of a document type from list_document_types."),
                     new McpParameter("search", McpParameterKind.Text, "A part of the title or of the registration number."),
-                    new McpParameter("createdFrom", McpParameterKind.Date, "The first day of registration, yyyy-MM-dd, Kyiv time."),
-                    new McpParameter("createdTo", McpParameterKind.Date, "The last day of registration, yyyy-MM-dd, Kyiv time."),
+                    new McpParameter("createdFrom", McpParameterKind.Date, "Created on this day or later (createdAt), yyyy-MM-dd, a day of Kyiv time."),
+                    new McpParameter("createdTo", McpParameterKind.Date, "Created on this day or earlier (createdAt), yyyy-MM-dd, a day of Kyiv time."),
                     page,
                     new McpParameter("pageSize", McpParameterKind.Number, "How many rows a page has.") { Maximum = MaxRows },
                 ],
@@ -69,28 +74,34 @@ internal sealed class McpTools
             new McpTool(
                 "list_awaiting_me",
                 "List documents waiting for me",
-                "Lists the documents that wait for the key's owner now, with what is asked of them (awaitedRole) and the deadline. Acting on them is possible only in the cabinet itself.",
+                $"Lists the documents that wait for the key's owner now, the most recently created first, with what is asked of them (awaitedRole: {roles}) and the deadline of that step (dueAt; left out when the step has none). "
+                + "Acting on them is possible only in the cabinet itself.",
                 Permissions.Documents.View,
                 [page],
                 ListAwaitingAsync),
             new McpTool(
                 "get_document",
                 "Get a document",
-                "Returns the facts of one document: number, title, type, status, the stages of its route with people, roles, states and deadlines, who signed, when and in what format, tags and linked documents. The content of the file is not returned.",
+                "Returns the facts of one document: number, title, type, status, the stages of its route with people, roles, states and deadlines, who signed, when and in what format, tags and linked documents. "
+                + $"A participant's role is one of {roles}; their state one of {states}. Pending means they have not acted yet: it is their turn only while their stage is the current one (isCurrent). "
+                + "Superseded means somebody else acted on a step addressed to several people. isMe marks the key's owner among the participants. The content of the file is not returned.",
                 Permissions.Documents.View,
                 [document],
                 async (arguments, cancellationToken) => ToAnswer(await documents.GetAsync(IdOf(arguments), cancellationToken))),
             new McpTool(
                 "get_document_history",
                 "Get the history of a document",
-                "Lists what happened to a document, the newest first: the event, when and who.",
+                $"Lists what happened to a document, the newest first: the event (type: {events}), when and who. "
+                + "isWhole is false when the owner takes part in the route without seeing the whole document's past: they are then told only of the sendings, the decisions and the end since they were put on the route. "
+                + "isTruncated is true when the earliest events were left out because there are too many.",
                 Permissions.Documents.View,
                 [document, page],
                 GetHistoryAsync),
             new McpTool(
                 "get_verification",
                 "Get the signature evidence of a document",
-                "Returns the stored evidence of a document's signatures: the SHA-256 of the file, the signers, the times and their source, the certificates' issuers and serial numbers. It verifies nothing again.",
+                "Returns the stored evidence of a document's signatures: the SHA-256 of the file, the signers, the times and their source, the certificates' issuers and serial numbers. "
+                + "A document nobody has signed yet answers the file's facts with empty lists. It verifies nothing again.",
                 Permissions.Documents.View,
                 [document],
                 async (arguments, cancellationToken) => ToAnswer(await documents.GetVerificationAsync(IdOf(arguments), cancellationToken))),

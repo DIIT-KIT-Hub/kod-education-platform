@@ -23,6 +23,21 @@ public interface IDocumentReader
     IReadOnlyList<string> Statuses { get; }
 
     /// <summary>
+    /// Gets the names of what a route may ask of a person.
+    /// </summary>
+    IReadOnlyList<string> Roles { get; }
+
+    /// <summary>
+    /// Gets the names of what a person of a route has done.
+    /// </summary>
+    IReadOnlyList<string> ParticipantStates { get; }
+
+    /// <summary>
+    /// Gets the names of the events of a history.
+    /// </summary>
+    IReadOnlyList<string> EventTypes { get; }
+
+    /// <summary>
     /// Reads a page of the register (<c>documents.view</c>).
     /// </summary>
     /// <param name="filter">What is asked for; its names are of <see cref="Scopes"/> and <see cref="Statuses"/>.</param>

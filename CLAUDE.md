@@ -1,7 +1,7 @@
 # CLAUDE.md — ODC / КОД (Organizational Documents Cabinet, Кабінет організаційних документів)
 
-Electronic document management for any organization: documents with signing routes and a **qualified electronic
-signature (QES) made in the browser**, several organizations with arbitrary unit trees, roles and permissions per
+Electronic document management for any organization: documents with signing routes and an **electronic signature on a
+qualified certificate, made in the browser** (a file key gives an advanced signature, never called a qualified one: `docs/SIGNING.md`), several organizations with arbitrary unit trees, roles and permissions per
 position, news, profile, admin panel, user manual. The UI is Ukrainian with a full English translation.
 `README.md` (Ukrainian) is the overview and `docs/` the user/operator documentation (security, signing, API,
 development, client, configuration, deployment, organization databases); this file is the working guide for changing the
@@ -1940,7 +1940,7 @@ when it was never activated, else the notice of the reset with its button; its w
 - **MCP** (`ODC.Modules.Integrations/Mcp`, `POST /api/v1/mcp`): an AI assistant reads documents with a key of the scope `mcp.read`
   (`[ApiKeyOnly]`: no cookies are read there), which opens only this address and needs `documents.view`; each tool asks for the
   scope of what it reads. **The tools go through `IDocumentReader`** (contracts of Documents: queries of that module run as the
-  key's owner): a new tool is a method there, never a query in Integrations. Descriptions, comments, reasons, taxpayer numbers,
+  key's owner): a new tool is a method there, never a query in Integrations. A model reads nothing but a tool's description: it names the values a result may hold (taken from the reader: `Roles`, `ParticipantStates`, `EventTypes`) and what is left out, and `isMe` marks the key's owner on a route. Descriptions, comments, reasons, taxpayer numbers,
   files and public codes are left out; adding one is a decision. `IsQuiet` keeps a program's reading from marking notifications
   read, over MCP and by the REST address with a key alike (review R10-E02). Limits: `RateLimits:Mcp` (120 messages a minute per key: a batch counts every message it holds, `McpLimits`, and one
   with no room left is refused whole with 429 — security test S5-02), 256 KB in, 200 KB out, 50 rows, 10 messages a batch. Errors `mcp_origin`,

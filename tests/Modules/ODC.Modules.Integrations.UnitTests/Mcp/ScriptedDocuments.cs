@@ -21,6 +21,15 @@ internal sealed class ScriptedDocuments : IDocumentReader
     /// <inheritdoc />
     public IReadOnlyList<string> Statuses { get; } = ["Draft", "Signed"];
 
+    /// <inheritdoc />
+    public IReadOnlyList<string> Roles { get; } = ["Sign", "Approve"];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> ParticipantStates { get; } = ["Pending", "Signed"];
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> EventTypes { get; } = ["Created", "Sent"];
+
     /// <summary>
     /// Gets or sets the title of every document.
     /// </summary>

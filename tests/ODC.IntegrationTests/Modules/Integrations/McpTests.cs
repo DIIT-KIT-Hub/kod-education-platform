@@ -123,7 +123,8 @@ public sealed class McpTests(OdcApplication app)
 
         var card = await ReadAsync(program, "get_document", new { id });
         Assert.Equal((title, "InSigning"), (card.GetProperty("title").GetString(), card.GetProperty("status").GetString()));
-        Assert.Equal("Sign", card.GetProperty("stages")[0].GetProperty("participants")[0].GetProperty("role").GetString());
+        var asked = card.GetProperty("stages")[0].GetProperty("participants")[0];
+        Assert.Equal(("Sign", "Pending", true), (asked.GetProperty("role").GetString(), asked.GetProperty("state").GetString(), asked.GetProperty("isMe").GetBoolean()));
         Assert.NotEmpty((await ReadAsync(program, "get_document_history", new { id })).GetProperty("items").EnumerateArray());
         Assert.Equal(64, (await ReadAsync(program, "get_verification", new { id })).GetProperty("fileSha256").GetString()!.Length);
         Assert.NotEmpty((await ReadAsync(program, "list_document_types", new { })).GetProperty("items").EnumerateArray());

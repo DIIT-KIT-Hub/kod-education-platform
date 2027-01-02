@@ -62,6 +62,20 @@ public sealed class DocumentHistoryTests(PostgresDatabase database) : DocumentCa
     }
 
     [Fact]
+    public async Task A_document_is_created_before_anything_else_of_its_request()
+    {
+        // The request that creates and sends a document reads the clock several times: the entry of the sending may stand
+        // some microseconds before the moment the document keeps of its creation.
+        var id = await RegisterAsync(submit: false);
+        await RecordAsync(id, AuditActions.DocumentSubmitted, at: World.Clock.Now.AddTicks(-350));
+
+        var history = await ReadAsync(World.AuthorA, id);
+
+        Assert.Equal([DocumentHistoryEventType.Sent, DocumentHistoryEventType.Created], history.Events.Select(static e => e.Type));
+        Assert.Equal(history.Events[0].Moment, history.Events[1].Moment);
+    }
+
+    [Fact]
     public async Task A_participant_reads_only_what_concerns_the_route_since_they_were_put_on_it()
     {
         var id = await RegisterAsync(submit: true, World.SignerA);
@@ -138,11 +152,12 @@ public sealed class DocumentHistoryTests(PostgresDatabase database) : DocumentCa
     /// <param name="id">The document.</param>
     /// <param name="action">The action.</param>
     /// <param name="changes">The record of changes.</param>
+    /// <param name="at">When it happened; now without one.</param>
     /// <returns>A task.</returns>
-    private async Task RecordAsync(Guid id, string action, string? changes = null)
+    private async Task RecordAsync(Guid id, string action, string? changes = null, DateTimeOffset? at = null)
     {
         await using var db = World.OpenContext();
-        var entry = new AuditEntry(World.Clock.Now, action, World.AuthorA.Id, null, nameof(Document), id.ToString(), null, null);
+        var entry = new AuditEntry(at ?? World.Clock.Now, action, World.AuthorA.Id, null, nameof(Document), id.ToString(), null, null);
         db.AuditEntries.Add(entry);
         db.Entry(entry).Property(static e => e.Changes).CurrentValue = changes;
         await db.SaveChangesAsync(Token);
