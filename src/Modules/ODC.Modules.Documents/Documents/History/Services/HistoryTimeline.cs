@@ -57,6 +57,20 @@ internal static class HistoryTimeline
     ];
 
     /// <summary>
+    /// The actions the timeline of a deal room reads (<see cref="IsForRoom"/>).
+    /// </summary>
+    public static readonly IReadOnlyList<string> RoomActions =
+    [
+        AuditActions.DocumentCreated,
+        AuditActions.DocumentSubmitted,
+        AuditActions.DocumentApproved,
+        AuditActions.DocumentAcknowledged,
+        AuditActions.DocumentAnnulmentStarted,
+        AuditActions.DocumentAnnulmentDeclined,
+        AuditActions.DocumentAnnulled,
+    ];
+
+    /// <summary>
     /// The events of the resolutions by their audit actions.
     /// </summary>
     private static readonly Dictionary<string, DocumentHistoryEventType> Resolutions = new(StringComparer.Ordinal)
@@ -253,6 +267,17 @@ internal static class HistoryTimeline
     /// <param name="type">The event.</param>
     /// <returns>Whether it is.</returns>
     internal static bool IsOfResolution(DocumentHistoryEventType type) => Resolutions.ContainsValue(type);
+
+    /// <summary>
+    /// Whether the members of a deal room are told of an event of its document: where it stands on its route and what was
+    /// decided, nothing of the organization's own work on it.
+    /// </summary>
+    /// <param name="type">The event.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool IsForRoom(DocumentHistoryEventType type)
+        => type is DocumentHistoryEventType.Sent or DocumentHistoryEventType.Signed or DocumentHistoryEventType.Sealed or DocumentHistoryEventType.Approved or DocumentHistoryEventType.Acknowledged
+            or DocumentHistoryEventType.Refused or DocumentHistoryEventType.Completed
+            or DocumentHistoryEventType.AnnulmentStarted or DocumentHistoryEventType.AnnulmentDeclined or DocumentHistoryEventType.Annulled;
 
     /// <summary>
     /// Whether a change is one of the route: a person, a position or a group put on it or taken off it, or their place

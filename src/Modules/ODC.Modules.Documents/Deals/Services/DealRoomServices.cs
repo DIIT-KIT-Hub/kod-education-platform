@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using ODC.Modules.Documents.Deals.Options;
+using ODC.Modules.Documents.Deals.Queries.ExportDealRoomTimeline;
+using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Security;
 
@@ -20,6 +22,9 @@ internal static class DealRoomServices
         services.AddScoped<DealRoomDesk>();
         services.AddScoped<DealRoomPeople>();
         services.AddScoped<DealRoomPapers>();
+        services.AddScoped<DealRoomTimeline>();
+        services.AddReportJob<ExportDealRoomTimelineQuery>("documents.deal-timeline");
+        services.AddScoped<IReportOrderCheck<ExportDealRoomTimelineQuery>, ExportDealRoomTimelineCheck>();
         services.AddScoped<IParticipationEvidence, DealRoomParticipation>();
 
         services.AddOptions<DealRoomRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();

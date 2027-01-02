@@ -752,6 +752,7 @@ export const auditActionNames: Readonly<Record<string, MessageDescriptor>> = {
     "deals.offer-accepted": msg({ message: "Запропонований файл прийнято", context: "audit" }),
     "deals.offer-declined": msg({ message: "Запропонований файл відхилено", context: "audit" }),
     "deals.offer-expired": msg({ message: "Строк запропонованого файлу минув", context: "audit" }),
+    "deals.timeline-exported": msg({ message: "Хронологію угоди вивантажено", context: "audit" }),
     "news.changed": msg({ message: "Новину збережено", context: "audit" }),
     "news.deleted": msg({ message: "Новину видалено", context: "audit" }),
     "news.comment-deleted": msg({ message: "Коментар видалено", context: "audit" }),

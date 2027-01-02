@@ -21,6 +21,7 @@ internal static class JobSubject
         "documents.contracts" => Texts.T("Договори"),
         "documents.counterparties" => Texts.T("Контрагенти"),
         "documents.acquaintance" => Texts.T("Лист ознайомлення"),
+        "documents.deal-timeline" => Texts.T("Хронологія угоди"),
         "documents.appeals" => Texts.T("Звіт про звернення громадян"),
         "people.users" => Texts.T("Користувачі"),
         _ => Texts.T("Дані кабінету"),

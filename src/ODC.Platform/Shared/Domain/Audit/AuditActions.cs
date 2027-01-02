@@ -665,6 +665,9 @@ public static class AuditActions
     /// <summary>Nobody decided on an offered file in time, and it was deleted.</summary>
     public const string DealRoomOfferExpired = "deals.offer-expired";
 
+    /// <summary>Timeline of a deal room written to a file.</summary>
+    public const string DealRoomTimelineExported = "deals.timeline-exported";
+
     /// <summary>Topic of citizens' appeals deleted.</summary>
     public const string AppealTopicDeleted = "appeals.topic-deleted";
 
