@@ -241,7 +241,7 @@ public sealed partial class DocumentVisibilityTests(PostgresDatabase database) :
         }
 
         await World.Db.SaveChangesAsync(Token);
-        await World.Db.Set<DealRoom>().Where(r => r.Id == room.Id).ExecuteUpdateAsync(s => s.SetProperty(static r => r.State, state), Token);
+        await World.Db.Set<DealRoom>().Where(r => r.Id == room.Id).ExecuteUpdateAsync(s => s.SetProperty(static r => r.State, state).SetProperty(static r => r.ClosedAt, state == DealRoomState.Open ? null : now), Token);
     }
 
     /// <summary>

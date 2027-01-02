@@ -6,7 +6,6 @@ using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.History.Services;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
-using ODC.Platform.Infrastructure.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.SharedKernel.Dtos;
 
@@ -96,7 +95,10 @@ internal sealed class DealRoomTimeline(OrganizationDbContext db, DocumentVisibil
                 e.Event.Moment, e.Event.Kind, null, Of(e.Event.ActorId), null, Of(e.Event.PersonId), e.Document?.Id, e.Document?.RegistrationNumber, e.Document?.Title, e.Event.Subject));
         var ofDocuments = histories.Select(h => new DealRoomTimelineItemDto(
             h.Happened.Moment, null, h.Happened.Type, Of(h.Happened.ActorId), Of(h.Happened.OnBehalfOf)?.FullName, null, h.DocumentId, seen[h.DocumentId].RegistrationNumber, seen[h.DocumentId].Title, null));
-        return ([.. ofRoom.Concat(ofDocuments).OrderByDescending(static i => i.Moment).ThenBy(static i => i.Kind).ThenByDescending(static i => i.DocumentEvent)], isTruncated);
+
+        // The sort keeps the order of what happened at one moment: the room's events as they were written, the later first
+        // (a room is created before its first member is added), then what happened to its documents.
+        return ([.. ofRoom.Concat(ofDocuments).OrderByDescending(static i => i.Moment)], isTruncated);
     }
 
     /// <summary>

@@ -1,5 +1,4 @@
 using System.Text;
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Deals.Commands.AddDealRoomDocument;
 using ODC.Modules.Documents.Deals.Commands.RemoveDealRoomDocument;
 using ODC.Modules.Documents.Deals.Domain;
@@ -9,7 +8,6 @@ using ODC.Modules.Documents.Deals.Queries.GetDealRoomTimeline;
 using ODC.Modules.Documents.Documents.History.Dtos;
 using ODC.Platform.Infrastructure.Reporting;
 using ODC.Platform.Shared.Domain.Audit;
-using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Results;
 
 namespace ODC.Modules.Documents.UnitTests.Deals;
@@ -76,7 +74,9 @@ public sealed class DealRoomTimelineTests(PostgresDatabase database) : DealRoomT
 
         // Whoever keeps the deals of the unit reads them from the beginning.
         Assert.Equal(DealRoomEventKind.Created, (await LinesAsync(Member(Keeper), room))[^1].Kind);
-        Assert.Equal(ErrorType.NotFound, (await Member(SecondLead).SendAsync(new GetDealRoomTimelineQuery(await OpenRoomOfSAsync()))).Failure());
+
+        // And whoever keeps the deals of another organization's units, with no place in the room, is told of no room at all.
+        Assert.Equal(ErrorType.NotFound, (await Member(LeadOfS).SendAsync(new GetDealRoomTimelineQuery(room))).Failure());
     }
 
     [Fact]
@@ -135,15 +135,4 @@ public sealed class DealRoomTimelineTests(PostgresDatabase database) : DealRoomT
     /// <returns>The lines.</returns>
     private static async Task<IReadOnlyList<DealRoomTimelineItemDto>> LinesAsync(DocumentWorld.Session session, Guid room)
         => (await session.SendAsync(new GetDealRoomTimelineQuery(room))).Ok().Events.Items;
-
-    /// <summary>
-    /// Writes down a room of the subsidiary S.
-    /// </summary>
-    /// <returns>The room.</returns>
-    private async Task<Guid> OpenRoomOfSAsync()
-    {
-        var room = new DealRoom("Угода S", null, World.World.SDev.Id, LeadOfS.Id);
-        await FillAsync([room]);
-        return room.Id;
-    }
 }

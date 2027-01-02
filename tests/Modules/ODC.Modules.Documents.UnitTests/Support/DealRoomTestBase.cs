@@ -110,7 +110,7 @@ public abstract class DealRoomTestBase : DocumentCardTestBase
     /// </summary>
     /// <param name="user">The person.</param>
     /// <param name="room">The room.</param>
-    /// <returns>The room.</returns>
+    /// <returns>Its card.</returns>
     private protected async Task<DealRoomDto> RoomAsync(User user, Guid room) => (await Member(user).SendAsync(new GetDealRoomQuery(room))).Ok();
 
     /// <summary>

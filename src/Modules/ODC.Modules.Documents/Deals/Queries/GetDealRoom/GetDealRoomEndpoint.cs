@@ -20,7 +20,7 @@ internal sealed class GetDealRoomEndpoint : IEndpoint
     /// <param name="id">The room.</param>
     /// <param name="handler">The handler.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The room.</returns>
+    /// <returns>The room's card.</returns>
     private static async Task<Results<Ok<DealRoomDto>, ProblemHttpResult>> HandleAsync(
         Guid id,
         IRequestHandler<GetDealRoomQuery, Result<DealRoomDto>> handler,

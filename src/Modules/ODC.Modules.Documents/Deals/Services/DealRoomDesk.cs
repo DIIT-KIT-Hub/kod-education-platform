@@ -131,7 +131,7 @@ internal sealed class DealRoomDesk(
             return NotFound();
         }
 
-        var place = await DealRoomGround.PlacesOf(db, me, IsGuest).FirstOrDefaultAsync(m => m.RoomId == roomId, cancellationToken);
+        var place = await DealRoomGround.PlacesOf(db, me, IsGuest).AsNoTracking().FirstOrDefaultAsync(m => m.RoomId == roomId, cancellationToken);
         return new DealRoomView(room, place, await MayLeadAsync(room, place, cancellationToken), me);
     }
 

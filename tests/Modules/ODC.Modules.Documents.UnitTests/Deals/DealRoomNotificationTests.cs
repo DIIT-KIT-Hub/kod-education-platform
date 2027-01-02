@@ -7,7 +7,6 @@ using ODC.Modules.Documents.Deals.Persistence;
 using ODC.Modules.Documents.Deals.Queries.GetDealRoom;
 using ODC.Modules.Documents.Deals.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
-using ODC.Platform.Shared.Domain.Users;
 
 namespace ODC.Modules.Documents.UnitTests.Deals;
 

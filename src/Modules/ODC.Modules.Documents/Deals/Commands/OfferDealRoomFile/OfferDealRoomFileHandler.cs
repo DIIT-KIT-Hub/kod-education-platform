@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Contracts.Events;
 using ODC.Modules.Documents.Deals.Domain;
 using ODC.Modules.Documents.Deals.Persistence;

@@ -14,7 +14,7 @@ namespace ODC.Modules.Documents.Deals.Queries.ListDealRoomOffers;
 /// <param name="SubmittedAt">When.</param>
 /// <param name="ExpiresAt">When it is deleted without a decision; only of one that waits.</param>
 /// <param name="DecidedBy">Who decided.</param>
-/// <param name="DecidedAt">When.</param>
+/// <param name="DecidedAt">When it was decided.</param>
 /// <param name="Reason">Why it was declined: told to the leads and to the one who offered it.</param>
 /// <param name="DocumentId">The document made of it, when the user may open it.</param>
 /// <param name="CanDownload">Whether the user may download the file.</param>

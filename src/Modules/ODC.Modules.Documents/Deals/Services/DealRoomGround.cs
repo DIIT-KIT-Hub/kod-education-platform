@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Deals.Domain;
 using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
@@ -15,6 +14,11 @@ internal static class DealRoomGround
     /// The places of a person in rooms they may open. A guest opens no room in the archive, and a person who left the
     /// organization only those a member let them into afterwards.
     /// </summary>
+    /// <remarks>
+    /// The query says nothing of tracking: <c>AsNoTracking</c> anywhere in a query, in a subquery too, leaves the whole
+    /// answer untracked, and a room found through its places was then changed without being saved. Who reads places
+    /// themselves says so.
+    /// </remarks>
     /// <param name="db">The organization's database.</param>
     /// <param name="userId">The person.</param>
     /// <param name="isGuest">Whether the person acts in the organization as a guest.</param>
@@ -22,7 +26,7 @@ internal static class DealRoomGround
     public static IQueryable<DealRoomMember> PlacesOf(OrganizationDbContext db, Guid userId, bool isGuest)
     {
         ArgumentNullException.ThrowIfNull(db);
-        var places = db.Set<DealRoomMember>().AsNoTracking().Where(m => m.UserId == userId && m.LeftAt == null);
+        var places = db.Set<DealRoomMember>().Where(m => m.UserId == userId && m.LeftAt == null);
         if (!isGuest)
         {
             return places;

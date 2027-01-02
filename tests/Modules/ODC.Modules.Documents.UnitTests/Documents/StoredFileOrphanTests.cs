@@ -213,7 +213,7 @@ public sealed class StoredFileOrphanTests(PostgresDatabase database) : DocumentT
             .Where(static c => c.Column.EndsWith("storage_key", StringComparison.Ordinal))
             .Distinct()
             .ToList();
-        Assert.Equal(13, columns.Count);
+        Assert.Equal(14, columns.Count);
         Assert.All(columns, column => Assert.Contains(
             sql.Executions,
             run => run.Isolation == IsolationLevel.RepeatableRead
