@@ -4,7 +4,7 @@ import { toFormData } from "@/shared/api/formData";
 import { apiUrl } from "@/shared/api/organization";
 import { unwrap } from "@/shared/api/problem";
 import type { DocumentFieldInputDto, DocumentTypeOptionDto, ImportReportDto } from "@/shared/api/schema";
-import { fieldProblem, fieldsToSend } from "@/features/documents/lib/documentFields";
+import { fieldProblem, fieldsToSend } from "@/shared/documents/documentFields";
 import { filesOf, importFieldsOf, type ImportItem } from "@/features/documents/lib/importFiles";
 
 /**

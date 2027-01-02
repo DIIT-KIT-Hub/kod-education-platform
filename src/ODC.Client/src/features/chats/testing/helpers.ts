@@ -90,6 +90,7 @@ export function makeSummary(overrides: Partial<Schemas["ChatSummaryDto"]> = {}):
         unreadCount: 0,
         organizationId: "00000000-0000-7000-8000-0000000000f1",
         organizationCode: "ORG",
+        dealRoomId: null,
         ...overrides,
     };
 }
@@ -117,6 +118,8 @@ export function makeDetails(overrides: Partial<Schemas["ChatDetailsDto"]> = {}):
         members: [makeMember(meRef, { role: "Owner" }), makeMember(maria, { position: "Бухгалтер, Фінансовий відділ" })],
         lastSequence: 0,
         myRole: "Owner",
+        dealRoomId: null,
+        isClosed: false,
         ...overrides,
     };
 }

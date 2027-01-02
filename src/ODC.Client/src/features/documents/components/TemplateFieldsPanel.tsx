@@ -2,9 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useId } from "react";
 import type { DocumentFieldDefinitionDto, DocumentTemplateOptionDto } from "@/shared/api/schema";
 import layout from "@/shared/styles/layout.module.css";
-import type { FieldValues } from "@/features/documents/lib/documentFields";
+import type { FieldValues } from "@/shared/documents/documentFields";
 import { automaticParts } from "@/features/documents/lib/templateFields";
-import { DocumentTypeFields } from "./DocumentTypeFields";
+import { DocumentTypeFields } from "@/shared/documents/DocumentTypeFields";
 import styles from "./TemplateFieldsPanel.module.css";
 
 /**

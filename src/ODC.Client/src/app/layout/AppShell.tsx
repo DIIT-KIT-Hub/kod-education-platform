@@ -1,7 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
+import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type FocusEvent, type MouseEvent, type TransitionEvent } from "react";
 import { Link, Outlet, useLocation } from "react-router";
+import { dealPlacesQuery } from "@/shared/api/dealRooms";
 import { useUnseenJobs } from "@/shared/exchange/useJob";
 import { rememberPage } from "@/shared/lib/lastPage";
 import { toggleSidebar, useSidebarCollapsed } from "@/shared/lib/preferences";
@@ -10,7 +12,7 @@ import { NotificationPanel, NotificationTrigger } from "@/features/notifications
 import { NotificationSync } from "@/features/notifications/components/NotificationSync";
 import { MaintenanceBanner } from "@/shared/maintenance";
 import { MaintenanceLive } from "@/shared/maintenance/MaintenanceLive";
-import { hasPermission, Permissions, useAuthContext, useCurrentUser } from "@/shared/session/session";
+import { Duties, hasPermission, Permissions, useAuthContext, useCurrentUser, type CurrentUser } from "@/shared/session/session";
 import layout from "@/shared/styles/layout.module.css";
 import { BrandMark, ProductName } from "@/shared/ui/Brand";
 import { Button } from "@/shared/ui/Button";
@@ -47,6 +49,24 @@ function tipBeside(row: HTMLElement, text: string): RailTip {
 }
 
 /**
+ * Adds the deals to the person's work once they are in a deal room: the server names no such duty, and a guest holds no
+ * permission that tells of it. Whoever manages deals sees the menu entry anyway, so nothing is asked for them.
+ * @param user The person.
+ * @param duties The work the server names.
+ * @returns The work, the deals among it.
+ */
+function useDealDuty(user: CurrentUser, duties: string[]): string[] {
+    const hasRooms = useQuery({
+        ...dealPlacesQuery,
+        enabled: !hasPermission(user, Permissions.dealsManage),
+        select: (rooms) => rooms.length > 0,
+        // Only the menu asks: a failure leaves the entry out and is no news to the person.
+        meta: { loadErrors: "quiet" },
+    });
+    return hasRooms.data ? [...duties, Duties.deals] : duties;
+}
+
+/**
  * The layout of the signed-in pages. Mobile-first: phones and tablets get a top bar whose burger opens the menu as a
  * drawer (there is no bar at the bottom), desktops (1024px+) a sidebar that collapses to an icon rail. The menu is the
  * same everywhere and folds into sections (one open at a time); the bell opens the notification panel.
@@ -56,7 +76,7 @@ export function AppShell() {
     const { t } = useLingui();
     const user = useCurrentUser();
     const { duties, organization } = useAuthContext();
-    const navigation = navigationFor(user, duties, organization?.access === "Guest");
+    const navigation = navigationFor(user, useDealDuty(user, duties), organization?.access === "Guest");
     const canChat = hasPermission(user, Permissions.chatsUse);
     const hasFiles = navigation.groups.some((group) => group.items.some((item) => item.to === "/exchange"));
     const counts = { "/chats": useUnreadChats(canChat), "/exchange": useUnseenJobs(hasFiles) };

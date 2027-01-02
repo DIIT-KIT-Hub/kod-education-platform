@@ -13,6 +13,9 @@ import type {
     CaseRetentionKind,
     CorrespondenceWay,
     CounterpartyKind,
+    DealOfferState,
+    DealRoomRole,
+    DealRoomState,
     DestructionActState,
     DocumentFieldKind,
     DocumentFlow,
@@ -56,11 +59,38 @@ export const moduleNames: Record<AppModule, MessageDescriptor> = {
 };
 
 /**
+ * The names of the states of a deal room.
+ */
+export const dealRoomStateNames: Record<DealRoomState, MessageDescriptor> = {
+    Open: msg({ message: "Відкрита", context: "deal" }),
+    Closed: msg({ message: "Закрита", context: "deal" }),
+    Archived: msg({ message: "В архіві", context: "deal" }),
+};
+
+/**
+ * What a person does in a deal room.
+ */
+export const dealRoomRoleNames: Record<DealRoomRole, MessageDescriptor> = {
+    Member: msg({ message: "Учасник", context: "deal" }),
+    Lead: msg({ message: "Ведучий", context: "deal" }),
+};
+
+/**
+ * The names of the states of a file offered in a deal room.
+ */
+export const dealOfferStateNames: Record<DealOfferState, MessageDescriptor> = {
+    Pending: msg({ message: "Чекає на рішення", context: "deal" }),
+    Accepted: msg({ message: "Прийнято", context: "deal" }),
+    Declined: msg({ message: "Відхилено", context: "deal" }),
+};
+
+/**
  * The names of the categories of notifications (the settings of the profile, the page of an unsubscribe link).
  */
 export const notificationCategoryNames: Record<NotificationCategory, MessageDescriptor> = {
     DocumentsAction: msg`Документи, що чекають на Вас`,
     DocumentsProgress: msg`Перебіг Ваших документів`,
+    Deals: msg`Угоди`,
     Chats: msg`Чати`,
     News: msg`Відповіді в новинах`,
     Requests: msg`Звернення до підтримки`,

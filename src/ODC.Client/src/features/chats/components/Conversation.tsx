@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, MessageSquareOff, Users } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, MessageSquareOff, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import { isRefusal } from "@/shared/api/loadErrors";
 import { useCurrentUser } from "@/shared/session/session";
@@ -23,6 +23,8 @@ import { MessageList } from "./MessageList";
 export interface ConversationProps {
     /** The chat. */
     readonly chatId: string;
+    /** Whether it stands inside another page (a deal), which has the name, the people and the title of its own. */
+    readonly embedded?: boolean;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface ConversationProps {
  * @param props The props.
  * @returns The conversation.
  */
-export function Conversation({ chatId }: ConversationProps) {
+export function Conversation({ chatId, embedded = false }: ConversationProps) {
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const me = useCurrentUser().id;
@@ -44,9 +46,11 @@ export function Conversation({ chatId }: ConversationProps) {
     if (isRefusal(details.error)) {
         return (
             <EmptyState icon={MessageSquareOff} title={t`Чат не знайдено`} text={t`Можливо, Вас вилучили з чату або його видалено.`}>
-                <ButtonLink to="/chats" variant="secondary">
-                    {t`До чатів`}
-                </ButtonLink>
+                {!embedded && (
+                    <ButtonLink to="/chats" variant="secondary">
+                        {t`До чатів`}
+                    </ButtonLink>
+                )}
             </EmptyState>
         );
     }
@@ -54,13 +58,15 @@ export function Conversation({ chatId }: ConversationProps) {
     if (!details.data || !thread.data) {
         return (
             <div className={styles.conversation}>
-                <header className={styles.conversationHeader} aria-hidden="true">
-                    <Skeleton shape="circle" height="2.5rem" />
-                    <div className={styles.conversationTitle}>
-                        <Skeleton width="12rem" height="1rem" />
-                        <Skeleton width="8rem" height="0.75rem" />
-                    </div>
-                </header>
+                {!embedded && (
+                    <header className={styles.conversationHeader} aria-hidden="true">
+                        <Skeleton shape="circle" height="2.5rem" />
+                        <div className={styles.conversationTitle}>
+                            <Skeleton width="12rem" height="1rem" />
+                            <Skeleton width="8rem" height="0.75rem" />
+                        </div>
+                    </header>
+                )}
                 <SkeletonMessages count={8} />
             </div>
         );
@@ -98,21 +104,42 @@ export function Conversation({ chatId }: ConversationProps) {
 
     return (
         <div className={styles.conversation}>
-            <DocumentTitle>{title}</DocumentTitle>
-            <header className={styles.conversationHeader}>
-                <ButtonLink to="/chats" variant="ghost" iconOnly icon={ArrowLeft} className={styles.back}>
-                    {t`До чатів`}
-                </ButtonLink>
-                <ChatAvatar kind={chat.kind} others={others.map((m) => m.user)} />
-                <div className={styles.conversationTitle}>
-                    <h1 title={title}>{title}</h1>
-                    {subtitle && <p>{subtitle}</p>}
-                </div>
-                {/* Phones show only the icon: the width belongs to the name of the chat. */}
-                <Button variant="ghost" icon={Users} title={aboutLabel} className={styles.about} onClick={() => setMembersOpen(true)}>
-                    <span className={styles.aboutLabel}>{aboutLabel}</span>
-                </Button>
-            </header>
+            {!embedded && (
+                <>
+                    <DocumentTitle>{title}</DocumentTitle>
+                    <header className={styles.conversationHeader}>
+                        <ButtonLink to="/chats" variant="ghost" iconOnly icon={ArrowLeft} className={styles.back}>
+                            {t`До чатів`}
+                        </ButtonLink>
+                        <ChatAvatar kind={chat.kind} others={others.map((m) => m.user)} />
+                        <div className={styles.conversationTitle}>
+                            <h1 title={title}>{title}</h1>
+                            {subtitle && <p>{subtitle}</p>}
+                        </div>
+                        {chat.dealRoomId && (
+                            <ButtonLink
+                                to={`/deals/${chat.dealRoomId}`}
+                                variant="ghost"
+                                icon={BriefcaseBusiness}
+
+                                className={styles.about}
+                            >
+                                <span className={styles.aboutLabel}>{t`До угоди`}</span>
+                            </ButtonLink>
+                        )}
+                        {/* Phones show only the icon: the width belongs to the name of the chat. */}
+                        <Button
+                            variant="ghost"
+                            icon={Users}
+                            title={aboutLabel}
+                            className={styles.about}
+                            onClick={() => setMembersOpen(true)}
+                        >
+                            <span className={styles.aboutLabel}>{aboutLabel}</span>
+                        </Button>
+                    </header>
+                </>
+            )}
 
             <MessageList
                 chatId={chatId}
@@ -125,9 +152,11 @@ export function Conversation({ chatId }: ConversationProps) {
             />
 
             <TypingLine chatId={chatId} me={me} />
-            {peerLeft ? (
+            {peerLeft || chat.isClosed ? (
                 <p className={styles.closed}>
-                    {t`Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено.`}
+                    {peerLeft
+                        ? t`Співрозмовник більше не працює в цій організації. Написати сюди вже не можна, але листування збережено.`
+                        : t`Угоду закрито. Написати сюди вже не можна, але листування збережено.`}
                 </p>
             ) : (
                 <Composer chatId={chatId} />

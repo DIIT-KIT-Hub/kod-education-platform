@@ -15,7 +15,7 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { importFieldsOf, isSignatureName, keepFieldValues, type ImportItem } from "@/features/documents/lib/importFiles";
 import { maxAnnexTitle } from "@/features/documents/api/annexesApi";
 import { CounterpartiesField } from "./CounterpartiesField";
-import { DocumentTypeFields } from "./DocumentTypeFields";
+import { DocumentTypeFields } from "@/shared/documents/DocumentTypeFields";
 import { ImportedSignatures } from "./ImportedSignatures";
 import { TagsField } from "./TagsField";
 import styles from "./ImportItemCard.module.css";

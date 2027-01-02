@@ -139,8 +139,11 @@ describe("navigationFor", () => {
 describe("AppShell", () => {
     /** The files of the person nobody has seen yet. */
     let files = { exports: 0, imports: 0 };
+    /** The deals the person is in. */
+    let deals: { id: string }[] = [];
     beforeEach(() => {
         files = { exports: 0, imports: 0 };
+        deals = [];
     });
 
     /**
@@ -152,6 +155,7 @@ describe("AppShell", () => {
     function renderShell(url: string, permissions?: string[]) {
         mockApi("get", "/api/v1/jobs/unseen", () => json(files));
         mockApi("get", "/api/v1/notifications/unread-count", { count: 2 });
+        mockApi("get", "/api/v1/deal-rooms/everywhere", () => json(deals));
         mockApi("get", "/api/v1/chats", [
             {
                 id: "c",
@@ -168,6 +172,14 @@ describe("AppShell", () => {
         ]);
         return renderPage(<AppShell />, { path: "*", url, user: permissions ? makeUser({ permissions }) : makeUser() });
     }
+
+    it("leads to the deals whoever is in one, without any permission", async () => {
+        deals = [{ id: "deal-1" }];
+        renderShell("/", []);
+
+        const menu = within(await screen.findByRole("complementary", { name: "Головне меню" }));
+        expect(await menu.findByRole("link", { name: /Угоди/ })).toHaveAttribute("href", "/deals");
+    });
 
     it("shows only the menu items the user may open", async () => {
         renderShell("/", []);

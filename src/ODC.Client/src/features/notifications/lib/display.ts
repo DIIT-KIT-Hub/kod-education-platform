@@ -2,6 +2,7 @@ import type { I18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
     Award,
+    BriefcaseBusiness,
     BookOpenCheck,
     CalendarClock,
     CalendarX2,
@@ -11,6 +12,7 @@ import {
     ClipboardX,
     FileCheck2,
     FileDown,
+    FilePlus2,
     FileText,
     FileUp,
     FileX2,
@@ -82,6 +84,11 @@ export const notificationIcons: Record<NotificationKind, LucideIcon> = {
     ImportReady: FileUp,
     ImportFinished: FileCheck2,
     ImportFailed: FileX2,
+    DealJoined: BriefcaseBusiness,
+    DealDocumentAdded: FilePlus2,
+    DealOfferMade: FileUp,
+    DealOfferAccepted: FileCheck2,
+    DealOfferDeclined: FileX2,
 };
 
 /**
@@ -122,6 +129,9 @@ const titles = {
     ImportReady: msg`Файл перевірено: перегляньте звіт імпорту`,
     ImportFinished: msg`Імпорт завершено`,
     ImportFailed: msg`Імпорт не вдався`,
+    DealJoined: msg`Вас додано до угоди`,
+    DealOfferAccepted: msg`Запропонований Вами файл прийнято`,
+    DealOfferDeclined: msg`Запропонований Вами файл відхилено`,
 } as const;
 
 /**
@@ -199,6 +209,14 @@ export function notificationTitle(notification: NotificationDto, i18n: I18n): st
             return notification.count > 1
                 ? i18n._(msg`Нові коментарі до документа: ${notification.count}`)
                 : i18n._(msg`Новий коментар до документа`);
+        case "DealDocumentAdded":
+            return notification.count > 1
+                ? i18n._(msg`Нові документи в угоді: ${notification.count}`)
+                : i18n._(msg`Новий документ в угоді`);
+        case "DealOfferMade":
+            return notification.count > 1
+                ? i18n._(msg`Запропоновані файли чекають на рішення в угоді: ${notification.count}`)
+                : i18n._(msg`Запропонований файл чекає на рішення в угоді`);
         case "DocumentDeadlineSoon": {
             const day = deadlineOf(notification.code);
             return day ? i18n._(msg`Документ чекає на Вас до ${day}`) : i18n._(msg`Наближається строк документа, який чекає на Вас`);

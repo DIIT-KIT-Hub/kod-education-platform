@@ -319,6 +319,24 @@ const routes: RouteObject[] = [
                                         }),
                                     },
                                     {
+                                        // No permission opens them: a room is its members', guests too, and the server decides.
+                                        path: "deals",
+                                        children: [
+                                            {
+                                                index: true,
+                                                lazy: async () => ({
+                                                    Component: (await import("@/features/deals/pages/DealsPage")).DealsPage,
+                                                }),
+                                            },
+                                            {
+                                                path: ":id",
+                                                lazy: async () => ({
+                                                    Component: (await import("@/app/pages/DealRoomPage")).DealRoomPage,
+                                                }),
+                                            },
+                                        ],
+                                    },
+                                    {
                                         path: "counterparties",
                                         children: [
                                             {

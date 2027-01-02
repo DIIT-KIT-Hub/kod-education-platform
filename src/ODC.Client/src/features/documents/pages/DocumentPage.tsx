@@ -69,6 +69,7 @@ import { LongTermCopies } from "@/features/documents/components/LongTermCopies";
 import { DocumentChecks } from "@/features/documents/components/DocumentChecks";
 import { DocumentComments } from "@/features/documents/components/DocumentComments";
 import { DocumentCounterparties } from "@/features/documents/components/DocumentCounterparties";
+import { DocumentDeals } from "@/features/documents/components/DocumentDeals";
 import { DocumentHistory } from "@/features/documents/components/DocumentHistory";
 import { DocumentLinks } from "@/features/documents/components/DocumentLinks";
 import { DocumentOwnDetails } from "@/features/documents/components/DocumentOwnDetails";
@@ -768,6 +769,7 @@ function DocumentView({ document }: { readonly document: DocumentDetailsDto }) {
                     {(document.signatures.length > 0 || isImported) && <LongTermCopies document={document} />}
                     <DocumentChecks documentId={document.id} />
                     <DocumentLinks documentId={document.id} />
+                    <DocumentDeals documentId={document.id} />
                     <DocumentComments documentId={document.id} />
                     <DocumentHistory documentId={document.id} />
                     <DocumentViews documentId={document.id} />

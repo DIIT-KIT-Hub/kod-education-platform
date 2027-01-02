@@ -37,6 +37,10 @@ export function Content() {
                     <td>У зведенні</td>
                 </tr>
                 <tr>
+                    <th scope="row">Угоди</th>
+                    <td>Не надсилати</td>
+                </tr>
+                <tr>
                     <th scope="row">Чати</th>
                     <td>Не надсилати</td>
                 </tr>

@@ -84,6 +84,11 @@ msgstr "{0, plural, one {code left} other {codes left}}"
 msgid "{0, plural, one {Підписи накладено на попередній файл. Після збереження # підпис буде анульовано (він лишиться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} few {Підписи накладено на попередній файл. Після збереження всі # підписи буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} many {Підписи накладено на попередній файл. Після збереження всі # підписів буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.} other {Підписи накладено на попередній файл. Після збереження всі # підпису буде анульовано (вони лишаться в картці разом із підписаною версією), а підписанти підписуватимуть новий файл.}}"
 msgstr "{0, plural, one {The signatures were applied to the previous file. After saving, # signature will be annulled (it stays on the card with the signed version), and the signers will sign the new file.} other {The signatures were applied to the previous file. After saving, all # signatures will be annulled (they stay on the card with the signed version), and the signers will sign the new file.}}"
 
+#. placeholder {0}: data.hiddenCount
+#: src/features/deals/components/DealDocuments.tsx
+msgid "{0, plural, one {Ще # документ Вам не видно: це чужа чернетка.} few {Ще # документи Вам не видно: це чужі чернетки.} many {Ще # документів Вам не видно: це чужі чернетки.} other {Ще # документа Вам не видно: це чужі чернетки.}}"
+msgstr "{0, plural, one {# more document is hidden from you: it is someone else's draft.} other {# more documents are hidden from you: they are other people's drafts.}}"
+
 #. placeholder {0}: t(info.label)
 #: src/shared/signing/SignatureChoice.tsx
 msgid "{0} (рекомендовано)"
@@ -94,6 +99,11 @@ msgstr "{0} (recommended)"
 #: src/features/help/components/Manual.tsx
 msgid "{0} або {1}"
 msgstr "{0} or {1}"
+
+#. placeholder {0}: person.fullName
+#: src/features/deals/components/DealMembers.tsx
+msgid "{0} більше не побачить чату угоди й документів, доступних лише завдяки їй."
+msgstr "{0} will no longer see the chat of the deal or the documents available only through it."
 
 #. placeholder {0}: person.fullName
 #: src/features/chats/components/MembersDialog.tsx
@@ -551,6 +561,10 @@ msgstr "The PDF is encrypted, so no time-stamp can be added to the copy."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "PDF, DOCX, XLSX, ODT та інші · до 25 МБ. Для PAdES оберіть PDF."
 msgstr "PDF, DOCX, XLSX, ODT and more · up to 25 MB. Choose a PDF for PAdES."
+
+#: src/features/deals/components/OfferDialog.tsx
+msgid "PDF, документ Office, зображення або архів ZIP, до 25 МБ"
+msgstr "PDF, Office document, image or ZIP archive, up to 25 MB"
 
 #: src/features/admin/components/SignInSamlDialog.tsx
 msgid "PEM або Base64, між сертифікатами порожній рядок. Перед заміною сертифіката в провайдера додайте сюди новий поруч зі старим."
@@ -1241,6 +1255,10 @@ msgstr "Signatures annulled after the document changed: {annulled}"
 msgid "Анульовано після змін документа"
 msgstr "Annulled after the document changed"
 
+#: src/features/deals/lib/timeline.ts
+msgid "Анулювання документа відхилено"
+msgstr "Annulment of the document declined"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Анулювання документа за згодою сторін"
@@ -1578,9 +1596,13 @@ msgstr "Without a participant since"
 msgid "Без фото"
 msgstr "No photo"
 
-#: src/features/documents/lib/documentFields.ts
+#: src/shared/documents/documentFields.ts
 msgid "Без цієї позначки документ не можна зберегти."
 msgstr "The document cannot be saved unless this is checked."
+
+#: src/features/deals/components/AddDocumentDialog.tsx
+msgid "Без цієї позначки учасники побачать документ, коли його надішлють за маршрутом."
+msgstr "Without this, members see the document once it is sent along its route."
 
 #: src/features/profile/components/ProfileTabs.tsx
 #: src/features/profile/pages/SecurityPage.tsx
@@ -1825,6 +1847,11 @@ msgstr "In an act"
 msgid "В архіві"
 msgstr "Archived"
 
+#: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "В архіві"
+msgstr "Archived"
+
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 msgid "В архіві немає документів цього контрагента"
 msgstr "The archive has no documents with this counterparty"
@@ -1832,6 +1859,11 @@ msgstr "The archive has no documents with this counterparty"
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "В організації немає власного адміністратора: нею керують адміністратори всіх організацій."
 msgstr "The organization has no administrator of its own: the administrators of all organizations manage it."
+
+#. placeholder {0}: formatDate(joinedAt)
+#: src/features/deals/components/DealMembers.tsx
+msgid "В угоді з {0}"
+msgstr "In the deal since {0}"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -1899,6 +1931,14 @@ msgstr "Some options are repeated."
 msgid "Варіантів може бути не більше {maxOptions}."
 msgstr "There can be at most {maxOptions} options."
 
+#: src/features/profile/components/NotificationSettingsCard.tsx
+msgid "Вас додали до угоди, з'явився документ або запропонований файл"
+msgstr "You were added to a deal, a document appeared or a file was offered"
+
+#: src/features/notifications/lib/display.ts
+msgid "Вас додано до угоди"
+msgstr "You were added to a deal"
+
 #: src/features/external/pages/SignFilePage.tsx
 msgid "Вас запросили підписати документ листом?"
 msgstr "Did an email invite you to sign a document?"
@@ -1958,6 +1998,10 @@ msgstr "Your signature is saved, but the page could not be refreshed. Reload it 
 msgid "Ваша відповідь…"
 msgstr "Your reply…"
 
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Ваша роль"
+msgstr "Your role"
+
 #: src/features/notifications/lib/display.ts
 msgid "Ваше доручення прострочено"
 msgstr "Your assignment is overdue"
@@ -1977,6 +2021,10 @@ msgstr "Your approval"
 #: src/shared/ui/StaleChange.tsx
 msgid "Ваші зміни не збережено, але вони лишаються у формі. Скопіюйте потрібне, завантажте актуальну версію і внесіть зміни до неї."
 msgstr "Your changes were not saved, but they are still in the form. Copy what you need, load the current version and make the changes there."
+
+#: src/features/deals/components/DealOffers.tsx
+msgid "Ваші файли для цієї угоди. Чи стануть вони документами, вирішує ведучий."
+msgstr "Your files for this deal. The lead decides whether they become documents."
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/documents/pages/JournalEditorPage.tsx
@@ -2147,6 +2195,19 @@ msgstr "Webhooks"
 msgid "Вебхуків ще немає"
 msgstr "No webhooks yet"
 
+#: src/features/deals/components/DealFacts.tsx
+msgid "Веде підрозділ"
+msgstr "Managed by unit"
+
+#: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Ведучий"
+msgstr "Lead"
+
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Ведучим може бути лише працівник організації, який має право вести угоди."
+msgstr "Only an employee of the organization who may manage deals can be a lead."
+
 #: src/features/profile/components/NotificationSettingsCard.tsx
 msgid "Великий файл готовий, імпорт перевірено або завершено"
 msgstr "A large file is ready, an import is checked or finished"
@@ -2211,12 +2272,25 @@ msgid "Взято до відома"
 msgstr "Acknowledged"
 
 #: src/features/chats/components/MembersDialog.tsx
+#: src/features/deals/components/DealMembers.tsx
 msgid "Ви"
 msgstr "You"
 
 #: src/features/profile/pages/ProfilePage.tsx
 msgid "Ви адміністратор усіх організацій, тож вносите свій РНОКПП самі."
 msgstr "You administer every organization, so you enter your own taxpayer ID yourself."
+
+#: src/features/deals/components/DealMembers.tsx
+msgid "Ви більше не побачите її чату й документів, доступних лише завдяки їй. Повернути Вас зможе ведучий."
+msgstr "You will no longer see its chat or the documents available only through it. A lead can add you back."
+
+#: src/features/deals/components/DealFacts.tsx
+msgid "Ви в угоді з"
+msgstr "You joined"
+
+#: src/features/deals/components/DealMembers.tsx
+msgid "Ви вийшли з угоди"
+msgstr "You left the deal"
 
 #: src/features/external/pages/SignPage.tsx
 msgid "Ви відмовилися від підпису"
@@ -2225,6 +2299,10 @@ msgstr "You declined to sign"
 #: src/features/profile/components/PasswordCard.tsx
 msgid "Ви входите з паролем каталогу «{name}». Змініть або відновіть його у своїй організації, а не в КОД."
 msgstr "You sign in with the password of the directory “{name}”. Change or recover it in your organization, not in ODC."
+
+#: src/features/deals/pages/DealPage.tsx
+msgid "Ви гість"
+msgstr "You are a guest"
 
 #: src/app/layout/SessionWatch.tsx
 msgid "Ви давно нічого не робили в кабінеті, тому о {clock} сеанс завершиться. Незбережені зміни буде втрачено."
@@ -2328,6 +2406,10 @@ msgstr "You are working in spite of the maintenance. Other users have no access 
 msgid "Ви працюєте в обхід обслуговування. Інші користувачі зараз не можуть вносити зміни."
 msgstr "You are working in spite of the maintenance. Other users cannot make changes at the moment."
 
+#: src/features/deals/components/DealDialog.tsx
+msgid "Ви станете її ведучим: додасте документи й людей, зокрема з інших організацій. Чат угоди з'явиться одразу."
+msgstr "You become its lead and add documents and people, including those of other organizations. The chat of the deal appears at once."
+
 #: src/app/layout/SessionWatch.tsx
 msgid "Ви ще тут?"
 msgstr "Are you still here?"
@@ -2421,6 +2503,7 @@ msgctxt "audit-field"
 msgid "Вид дозволу"
 msgstr "Kind of permission"
 
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/components/AnnexDialog.tsx
 #: src/features/documents/components/ImportItemCard.tsx
 #: src/features/documents/components/RegisterFilters.tsx
@@ -2910,6 +2993,14 @@ msgstr "Leave without saving?"
 msgid "Вийти з кабінету?"
 msgstr "Sign out of the cabinet?"
 
+#: src/features/deals/components/DealMembers.tsx
+msgid "Вийти з угоди"
+msgstr "Leave deal"
+
+#: src/features/deals/components/DealMembers.tsx
+msgid "Вийти з угоди?"
+msgstr "Leave the deal?"
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Вийти з чату"
 msgstr "Leave the chat"
@@ -3120,13 +3211,28 @@ msgid "Використано {used} з {quota}"
 msgstr "{used} of {quota} used"
 
 #: src/features/chats/components/MembersDialog.tsx
+#: src/features/deals/components/DealDocuments.tsx
+#: src/features/deals/components/DealMembers.tsx
 msgid "Вилучити"
 msgstr "Remove"
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Вилучити документ з угоди?"
+msgstr "Remove the document from the deal?"
+
+#: src/features/deals/components/DealDocuments.tsx
+#: src/features/deals/components/DealMembers.tsx
+msgid "Вилучити з угоди"
+msgstr "Remove from deal"
 
 #. placeholder {0}: member.user.fullName
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Вилучити з чату: {0}"
 msgstr "Remove from the chat: {0}"
+
+#: src/features/deals/components/DealMembers.tsx
+msgid "Вилучити учасника з угоди?"
+msgstr "Remove the member from the deal?"
 
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Вилучити учасника з чату?"
@@ -3405,6 +3511,11 @@ msgctxt "case-file"
 msgid "Відкрита"
 msgstr "Open"
 
+#: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Відкрита"
+msgstr "Open"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Відкрите"
@@ -3418,6 +3529,7 @@ msgstr "Open Telegram"
 msgid "Відкрити договір"
 msgstr "Open contract"
 
+#: src/features/deals/components/DealOffers.tsx
 #: src/features/documents/components/AnsweredNote.tsx
 #: src/features/documents/components/DuplicateWarning.tsx
 #: src/features/external/pages/AboutEmailsPage.tsx
@@ -3436,15 +3548,27 @@ msgstr "Only people with access to the document can open it."
 msgid "Відкрити документ, якого стосується акт"
 msgstr "Open the document the act is about"
 
+#: src/features/deals/components/DealActions.tsx
+msgid "Відкрити знову"
+msgstr "Reopen"
+
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 msgid "Відкрити перелік звернень"
 msgstr "Open the list of appeals"
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Відкрити угоду знову?"
+msgstr "Reopen the deal?"
 
 #. placeholder {0}: photo.fileName
 #: src/features/chats/components/Attachments.tsx
 #: src/features/tickets/components/TicketAttachments.tsx
 msgid "Відкрити фото {0}"
 msgstr "Open photo {0}"
+
+#: src/features/deals/components/AcceptOfferDialog.tsx
+msgid "Відкрити чернетку"
+msgstr "Open draft"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -3454,6 +3578,10 @@ msgstr "Public key"
 #: src/features/documents/components/CaseSearch.tsx
 msgid "Відкритих справ, які Ви ведете, немає. Спершу додайте справу до номенклатури."
 msgstr "There are no open files that you keep. Add a file to the file plan first."
+
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Відкритих угод немає"
+msgstr "No open deals"
 
 #: src/features/tickets/pages/TicketsAdminPage.tsx
 msgid "Відкриті"
@@ -3830,6 +3958,11 @@ msgid "Відхилено"
 msgstr "Declined"
 
 #: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Відхилено"
+msgstr "Declined"
+
+#: src/shared/i18n/display.ts
 msgctxt "destruction-act"
 msgid "Відхилено"
 msgstr "Declined"
@@ -3838,6 +3971,7 @@ msgstr "Declined"
 msgid "Відхилено файлів: {refused}"
 msgstr "Files refused: {refused}"
 
+#: src/features/deals/components/DealOffers.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Відхилити"
 msgstr "Decline"
@@ -3853,6 +3987,14 @@ msgstr "Decline act {name}?"
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Відхилити документ?"
 msgstr "Decline the document?"
+
+#: src/features/deals/components/DeclineOfferDialog.tsx
+msgid "Відхилити файл"
+msgstr "Decline file"
+
+#: src/features/deals/components/DeclineOfferDialog.tsx
+msgid "Відхилити файл?"
+msgstr "Decline the file?"
 
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Візьміть доручення на контроль, коли даєте його, або пізніше на сторінці документа."
@@ -4033,6 +4175,7 @@ msgstr "Enter the name of the group."
 msgid "Вкажіть назву додатка."
 msgstr "Enter the title of the annex."
 
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Вкажіть назву документа."
 msgstr "Enter the document title."
@@ -4057,6 +4200,10 @@ msgstr "Enter the role name."
 #: src/features/appeals/components/TopicDialog.tsx
 msgid "Вкажіть назву теми."
 msgstr "Enter the name of the topic."
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Вкажіть назву угоди."
+msgstr "Enter the name of the deal."
 
 #: src/features/admin/components/SignInDirectoryDialog.tsx
 #: src/features/admin/components/SignInProviderDialog.tsx
@@ -4238,8 +4385,8 @@ msgstr "Enter a time."
 msgid "Вкажіть число від 0 до 10 000."
 msgstr "Enter a number from 0 to 10,000."
 
-#: src/features/documents/lib/documentFields.ts
 #: src/features/documents/lib/stageConditions.ts
+#: src/shared/documents/documentFields.ts
 msgid "Вкажіть число, наприклад 1250,50."
 msgstr "Enter a number, for example 1250.50."
 
@@ -5193,6 +5340,8 @@ msgstr "Acts for (substitution)"
 #: src/features/appeals/pages/AppealTopicsPage.tsx
 #: src/features/appeals/pages/NonWorkingDaysPage.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
+#: src/features/deals/components/DealDocuments.tsx
+#: src/features/deals/components/DealMembers.tsx
 #: src/features/documents/components/DocumentSignatures.tsx
 #: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/documents/pages/SavedRoutesPage.tsx
@@ -5206,6 +5355,11 @@ msgstr "Acts for (substitution)"
 msgid "Дії"
 msgstr "Actions"
 
+#. placeholder {0}: item.title
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Дії з документом: {0}"
+msgstr "Actions with the document: {0}"
+
 #: src/features/documents/components/SelectionBar.tsx
 msgid "Дії з кількома документами"
 msgstr "Actions for several documents"
@@ -5218,6 +5372,11 @@ msgstr "Message actions"
 msgctxt "help"
 msgid "Дії з повідомленнями"
 msgstr "Message actions"
+
+#. placeholder {0}: person.fullName
+#: src/features/deals/components/DealMembers.tsx
+msgid "Дії з учасником: {0}"
+msgstr "Actions with the member: {0}"
 
 #: src/features/documents/lib/importVerdicts.ts
 msgid "Дійсний"
@@ -5559,6 +5718,16 @@ msgstr "Back to the structure"
 msgid "До типів підрозділів"
 msgstr "Back to unit types"
 
+#: src/features/deals/components/DealMissing.tsx
+#: src/shared/exchange/jobs.ts
+msgid "До угод"
+msgstr "To deals"
+
+#: src/features/chats/components/Conversation.tsx
+#: src/features/chats/components/MembersDialog.tsx
+msgid "До угоди"
+msgstr "To the deal"
+
 #: src/features/exchange/pages/JobPage.tsx
 msgid "До файлів та імпорту"
 msgstr "Back to files and imports"
@@ -5737,6 +5906,10 @@ msgstr "Add the address of another system, and the cabinet will tell it when a d
 msgid "Додайте до групи хоча б одну людину."
 msgstr "Add at least one person to the group."
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Додайте документ: учасники прочитають його, щойно Ви надішлете його за маршрутом або покажете чернетку."
+msgstr "Add a document: members can read it as soon as you send it along its route or show the draft."
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Додайте його"
 msgstr "Add it"
@@ -5826,7 +5999,9 @@ msgctxt "audit"
 msgid "Додано"
 msgstr "Added"
 
+#. placeholder {0}: formatDate(addedAt)
 #. placeholder {0}: formatDate(installation.installedAt)
+#: src/features/documents/components/DocumentDeals.tsx
 #: src/features/documents/pages/DocumentPacksPage.tsx
 msgid "Додано {0}"
 msgstr "Added on {0}"
@@ -5849,6 +6024,10 @@ msgstr "Document added"
 msgid "Додано маршрут за замовчуванням: {0}"
 msgstr "Default route added: {0}"
 
+#: src/features/deals/components/CounterpartiesField.tsx
+msgid "Додано найбільшу кількість контрагентів: {maxDealCounterparties}."
+msgstr "The largest number of counterparties is added: {maxDealCounterparties}."
+
 #: src/features/documents/components/CounterpartiesField.tsx
 msgid "Додано найбільшу кількість контрагентів: {maxDocumentCounterparties}."
 msgstr "The maximum number of counterparties is added: {maxDocumentCounterparties}."
@@ -5870,6 +6049,7 @@ msgstr "You've added the maximum number of tags: {maxTags}."
 msgid "Додано не всіх"
 msgstr "Not everyone was added"
 
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CounterpartiesField.tsx
 msgid "Додано: {name}"
 msgstr "Added: {name}"
@@ -5891,6 +6071,10 @@ msgstr "Add a day"
 msgid "Додати до маршруту"
 msgstr "Add to the route"
 
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Додати до угоди"
+msgstr "Add to deal"
+
 #: src/features/documents/components/AnnexesEditor.tsx
 #: src/features/documents/components/StagedAnnexes.tsx
 msgid "Додати додатки"
@@ -5898,12 +6082,18 @@ msgstr "Add annexes"
 
 #: src/features/appeals/components/AppealDocuments.tsx
 #: src/features/appeals/components/LinkDocumentDialog.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
+#: src/features/deals/components/DealDocuments.tsx
 msgid "Додати документ"
 msgstr "Add a document"
 
 #: src/features/appeals/components/LinkDocumentDialog.tsx
 msgid "Додати документ до звернення"
 msgstr "Add a document to the appeal"
+
+#: src/features/deals/components/AddDocumentDialog.tsx
+msgid "Додати документ до угоди"
+msgstr "Add a document to the deal"
 
 #: src/features/documents/components/StageConditionsField.tsx
 msgid "Додати значення"
@@ -5994,6 +6184,11 @@ msgstr "Add a condition to stage {number}"
 msgid "Додати учасника до етапу {number}"
 msgstr "Add a participant to stage {number}"
 
+#: src/features/deals/components/AddMembersDialog.tsx
+#: src/features/deals/components/DealMembers.tsx
+msgid "Додати учасників"
+msgstr "Add members"
+
 #: src/features/chats/components/Composer.tsx
 #: src/features/tickets/components/FilePicker.tsx
 msgid "Додати файли"
@@ -6032,6 +6227,11 @@ msgstr "Annexes move together with their main document. The file sets the retent
 #: src/features/documents/components/RegistrationFactsFields.tsx
 msgid "Додатків"
 msgstr "Annexes"
+
+#. placeholder {0}: item.annexCount
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Додатків: {0}"
+msgstr "Annexes: {0}"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -6188,6 +6388,7 @@ msgstr "Until no longer needed"
 #: src/features/casefiles/components/CaseInventory.tsx
 #: src/features/casefiles/pages/LongTermPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentPage.tsx
@@ -6221,6 +6422,7 @@ msgstr "Document {number}"
 msgid "Документ № {number}"
 msgstr "Document No. {number}"
 
+#: src/features/deals/lib/timeline.ts
 #: src/features/documents/components/PaperPage.tsx
 #: src/features/notifications/lib/display.ts
 msgid "Документ анульовано"
@@ -6272,6 +6474,11 @@ msgctxt "audit"
 msgid "Документ видалено"
 msgstr "Document deleted"
 
+#: src/features/deals/components/DealDocuments.tsx
+#: src/features/deals/lib/timeline.ts
+msgid "Документ вилучено з угоди"
+msgstr "Document removed from the deal"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Документ відкликано"
@@ -6282,6 +6489,7 @@ msgctxt "document-history"
 msgid "Документ відкликано"
 msgstr "Document withdrawn"
 
+#: src/features/deals/lib/timeline.ts
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/notifications/lib/display.ts
@@ -6309,6 +6517,11 @@ msgstr "Document added to the appeal"
 msgctxt "audit"
 msgid "Документ додано до звернення громадянина"
 msgstr "Document added to the citizen's appeal"
+
+#: src/features/deals/components/AddDocumentDialog.tsx
+#: src/features/deals/lib/timeline.ts
+msgid "Документ додано до угоди"
+msgstr "Document added to the deal"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -6426,8 +6639,8 @@ msgid "Документ імпортовано"
 msgstr "Document imported"
 
 #: src/features/documents/pages/DocumentsPage.tsx
-msgid "Документ має містити всі введені слова. Можна вводити лише початок слова. У сканах без текстового шару кабінет не шукає."
-msgstr "A document must contain all the words you type. You can type just the beginning of a word. The cabinet cannot search scans without a text layer."
+msgid "Документ має містити всі введені слова в будь-якій формі. Щоб шукати за початком слова, поставте після нього зірочку: «догов*». У сканах без текстового шару кабінет не шукає."
+msgstr "A document must contain all the words you type, in any of their forms. To search by the beginning of a word, put an asterisk after it: «догов*». The cabinet cannot search scans without a text layer."
 
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 msgid "Документ має номер від самого початку."
@@ -6453,6 +6666,7 @@ msgstr "Document to sign"
 msgid "Документ надіслано Вам до відома"
 msgstr "A document has been sent to you for information"
 
+#: src/features/deals/lib/timeline.ts
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/integrations/lib/display.ts
@@ -6562,6 +6776,7 @@ msgstr "The document was signed outside the cabinet"
 msgid "Документ підписали поза кабінетом. Копій для таких документів кабінет не створює."
 msgstr "The document was signed outside the cabinet. The cabinet makes no copies of such documents."
 
+#: src/features/deals/lib/timeline.ts
 #: src/features/external/components/InvitedDocument.tsx
 #: src/shared/signing/SigningWizard.tsx
 msgid "Документ підписано"
@@ -6589,6 +6804,7 @@ msgctxt "audit"
 msgid "Документ повернуто з архіву"
 msgstr "Document restored from the archive"
 
+#: src/features/deals/lib/timeline.ts
 #: src/features/documents/lib/verification.ts
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/notifications/lib/display.ts
@@ -6662,6 +6878,10 @@ msgstr "The document no longer awaits your signature. Remove it from the list."
 #: src/features/documents/components/SigningReview.tsx
 msgid "Документ уже не очікує на печатку. Закрийте вікно й відкрийте його знову."
 msgstr "The document no longer awaits the seal. Close the window and open it again."
+
+#: src/features/deals/lib/timeline.ts
+msgid "Документ узято до відома"
+msgstr "Document acknowledged"
 
 #: src/features/documents/components/DuplicateWarning.tsx
 msgid "Документ цього кореспондента з таким номером і датою має індекс {index} від {day}."
@@ -6761,6 +6981,7 @@ msgstr "There is no answer document."
 #: src/app/layout/navigation.ts
 #: src/features/admin/pages/OrganizationPage.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
+#: src/features/deals/pages/DealPage.tsx
 #: src/features/documents/components/PaperPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
@@ -6785,6 +7006,10 @@ msgstr "Documents"
 msgctxt "help"
 msgid "Документи"
 msgstr "Documents"
+
+#: src/features/deals/pages/DealPage.tsx
+msgid "Документи ({documents})"
+msgstr "Documents ({documents})"
 
 #: src/features/casefiles/pages/CaseFilePage.tsx
 msgid "Документи в реєстрі"
@@ -6831,6 +7056,10 @@ msgstr "Documents are destroyed only under an act that one person drew up and tw
 msgid "Документи знищуються"
 msgstr "The documents are being destroyed"
 
+#: src/features/deals/pages/DealPage.tsx
+msgid "Документи й листування можна читати, але не можна додати нові."
+msgstr "The documents and messages can be read, but no new ones can be added."
+
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
 msgid "Документи контрагента"
 msgstr "Documents of the counterparty"
@@ -6852,6 +7081,10 @@ msgstr "The documents have been added to file {index}"
 msgid "Документи справи знищуються"
 msgstr "The documents in the file are being destroyed"
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Документи угоди"
+msgstr "Documents of the deal"
+
 #: src/features/documents/pages/JournalEditorPage.tsx
 msgid "Документи яких підрозділів реєструє журнал, разом із підпорядкованими. Якщо не обрати жодного — усіх."
 msgstr "The units whose documents the journal registers, with the units under them. If you choose none, all of them."
@@ -6859,6 +7092,10 @@ msgstr "The units whose documents the journal registers, with the units under th
 #: src/features/home/pages/HomePage.tsx
 msgid "Документи, де зараз Ваша черга"
 msgstr "Documents where it's your turn"
+
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Документи, обговорення й люди однієї угоди в одному місці, разом з учасниками інших організацій."
+msgstr "The documents, discussion and people of one deal in one place, together with members of other organizations."
 
 #: src/features/casefiles/pages/LongTermPage.tsx
 msgid "Документи, підписи яких протягом вибраного часу може стати неможливо перевірити. Дату оцінено за сертифікатами й позначками часу. Кабінет поки що не поновлює позначки часу сам."
@@ -6911,6 +7148,7 @@ msgid "Документів із цим контрагентом немає"
 msgstr "No documents with this counterparty"
 
 #: src/features/appeals/components/LinkDocumentDialog.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 #: src/features/documents/components/ResolutionReportDialog.tsx
@@ -6922,6 +7160,7 @@ msgstr "No documents found"
 msgid "Документів ще не додано."
 msgstr "No documents added yet."
 
+#: src/features/deals/components/DealDocuments.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 msgid "Документів ще немає"
 msgstr "No documents yet"
@@ -7641,6 +7880,10 @@ msgstr "From date"
 msgid "З дати: {day}"
 msgstr "From: {day}"
 
+#: src/features/deals/components/DealMembers.tsx
+msgid "З іншої організації"
+msgstr "From another organization"
+
 #: src/features/documents/components/CounterpartiesField.tsx
 msgid "З ким пов'язаний документ. Їх обирають із довідника контрагентів організації."
 msgstr "Whom the document concerns. They are chosen from the organization's directory."
@@ -7703,6 +7946,11 @@ msgstr "With a signature timestamp (CAdES-T)"
 #: src/shared/signing/signatureRows.ts
 msgid "З посиланнями на повні дані для перевірки (CAdES-C)"
 msgstr "With references to the full validation data (CAdES-C)"
+
+#. placeholder {0}: offer.fileName
+#: src/features/deals/components/AcceptOfferDialog.tsx
+msgid "З файлу «{0}» буде створено Вашу чернетку. Учасники побачать її, коли Ви її покажете або надішлете."
+msgstr "The file “{0}” becomes your draft. Members see it once you show or send it."
 
 #: src/features/help/pages/HelpHomePage.tsx
 msgid "З чого почати"
@@ -8107,6 +8355,11 @@ msgstr "Upload a file"
 msgid "Завантажити файл підпису"
 msgstr "Download the signature file"
 
+#. placeholder {0}: offer.fileName
+#: src/features/deals/components/DealOffers.tsx
+msgid "Завантажити файл: {0}"
+msgstr "Download file: {0}"
+
 #: src/features/counterparties/pages/CounterpartiesImportPage.tsx
 msgid "Завантажити шаблон"
 msgstr "Download the template"
@@ -8306,6 +8559,11 @@ msgctxt "case-file"
 msgid "Закрита"
 msgstr "Closed"
 
+#: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Закрита"
+msgstr "Closed"
+
 #: src/features/appeals/components/SetAsideDialog.tsx
 msgid "Закрите звернення цього заявника з того самого питання. Щонайменше два символи."
 msgstr "A closed appeal of this applicant on the same matter. At least two characters."
@@ -8369,12 +8627,21 @@ msgstr "Close the file"
 msgid "Закрити справу?"
 msgstr "Close the file?"
 
+#: src/features/deals/components/DealActions.tsx
+msgid "Закрити угоду"
+msgstr "Close deal"
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Закрити угоду?"
+msgstr "Close the deal?"
+
 #: src/features/integrations/components/SecretDialog.tsx
 msgid "Закрити, усе збережено"
 msgstr "Close, it is saved"
 
 #: src/features/appeals/components/AppealFacts.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
+#: src/features/deals/components/DealFacts.tsx
 #: src/features/documents/components/RoundBadges.tsx
 msgid "Закрито"
 msgstr "Closed"
@@ -8494,6 +8761,10 @@ msgstr "Replaces"
 #: src/features/admin/components/CurrentMaintenance.tsx
 msgid "Замість кабінету люди бачать сторінку обслуговування. Увійти можна, але працювати — лише в обхід."
 msgstr "People see the maintenance page instead of the cabinet. Signing in is possible, but working is not, except with the bypass."
+
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Замість: {onBehalfOf}"
+msgstr "On behalf of: {onBehalfOf}"
 
 #: src/shared/absences/AbsencesCard.tsx
 msgid "Заміщує інших"
@@ -8674,7 +8945,7 @@ msgstr "Fill in the fields from the provider's metadata or enter them yourself."
 msgid "Заповніть поля шаблону"
 msgstr "Fill in the fields of the template"
 
-#: src/features/documents/lib/documentFields.ts
+#: src/shared/documents/documentFields.ts
 msgid "Заповніть це поле."
 msgstr "Fill in this field."
 
@@ -8682,20 +8953,66 @@ msgstr "Fill in this field."
 msgid "Заповніть, якщо людина підписує від імені організації. Без РНОКПП підписати зможе будь-хто з ключем цієї організації."
 msgstr "Fill in if the person signs on behalf of an organization. Without a taxpayer ID, anyone with a key of this organization will be able to sign."
 
+#: src/features/notifications/lib/display.ts
+msgid "Запропонований Вами файл відхилено"
+msgstr "The file you offered was declined"
+
+#: src/features/notifications/lib/display.ts
+msgid "Запропонований Вами файл прийнято"
+msgstr "The file you offered was accepted"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Запропонований файл"
 msgstr "Offered file"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Запропонований файл видалено: його не розглянули вчасно"
+msgstr "Offered file deleted: nobody decided on it in time"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Запропонований файл відхилено"
+msgstr "Offered file declined"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Запропонований файл відхилено"
 msgstr "Offered file declined"
 
+#: src/features/deals/lib/timeline.ts
+msgid "Запропонований файл прийнято"
+msgstr "Offered file accepted"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Запропонований файл прийнято"
 msgstr "Offered file accepted"
+
+#: src/features/notifications/lib/display.ts
+msgid "Запропонований файл чекає на рішення в угоді"
+msgstr "An offered file awaits a decision in a deal"
+
+#: src/features/deals/components/DealOffers.tsx
+msgid "Запропоновані файли"
+msgstr "Offered files"
+
+#. placeholder {0}: notification.count
+#: src/features/notifications/lib/display.ts
+msgid "Запропоновані файли чекають на рішення в угоді: {0}"
+msgstr "Offered files awaiting a decision in a deal: {0}"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Запропоновано анулювати документ"
+msgstr "Annulment of the document proposed"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Запропоновано файл"
+msgstr "File offered"
+
+#: src/features/deals/components/DealOffers.tsx
+#: src/features/deals/components/OfferDialog.tsx
+msgid "Запропонувати файл"
+msgstr "Offer file"
 
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Запросити зовнішнього підписанта"
@@ -9007,6 +9324,7 @@ msgstr "Save the annex"
 
 #: src/features/admin/components/MaintenanceForm.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
+#: src/features/deals/components/DealDialog.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/news/pages/NewsEditorPage.tsx
 msgid "Зберегти зміни"
@@ -9719,6 +10037,7 @@ msgstr "Changed your phone? Move the sign-in to a new authenticator here. If you
 
 #: src/features/admin/components/CurrentMaintenance.tsx
 #: src/features/chats/components/MessageItem.tsx
+#: src/features/deals/components/DealActions.tsx
 #: src/features/documents/components/DocumentComments.tsx
 #: src/features/news/components/Discussion.tsx
 msgid "Змінити"
@@ -9835,6 +10154,10 @@ msgstr "Change the deadline of the assignment?"
 msgid "Змінити строк етапу?"
 msgstr "Change the stage deadline?"
 
+#: src/features/deals/components/DealDialog.tsx
+msgid "Змінити угоду"
+msgstr "Edit deal"
+
 #: src/shared/contracts/ContractCard.tsx
 msgid "Змінити умови"
 msgstr "Change terms"
@@ -9870,6 +10193,7 @@ msgstr "Change the search or the status."
 #: src/features/appeals/pages/AppealsPage.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
+#: src/features/deals/pages/DealsPage.tsx
 #: src/features/documents/pages/DocumentsPage.tsx
 #: src/features/documents/pages/JournalBookPage.tsx
 msgid "Змініть пошук або фільтри."
@@ -9918,6 +10242,7 @@ msgid "Знайдені адресати"
 msgstr "Recipients found"
 
 #: src/features/appeals/components/LinkDocumentDialog.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 #: src/features/documents/components/ResolutionReportDialog.tsx
@@ -9929,6 +10254,7 @@ msgid "Знайдені звернення"
 msgstr "Appeals found"
 
 #: src/features/contracts/components/CounterpartyFilter.tsx
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CorrespondentField.tsx
 #: src/features/documents/components/CounterpartySearch.tsx
 msgid "Знайдені контрагенти"
@@ -10202,6 +10528,10 @@ msgstr "Sample email"
 msgid "Зробити активним"
 msgstr "Make active"
 
+#: src/features/deals/components/DealMembers.tsx
+msgid "Зробити ведучим"
+msgstr "Make lead"
+
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Зробити контрагента неактивним?"
 msgstr "Make the counterparty inactive?"
@@ -10209,6 +10539,10 @@ msgstr "Make the counterparty inactive?"
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Зробити неактивним"
 msgstr "Make inactive"
+
+#: src/features/deals/components/DealMembers.tsx
+msgid "Зробити учасником"
+msgstr "Make member"
 
 #: src/app/layout/SessionWatch.tsx
 #: src/features/documents/components/AnnulDocument.tsx
@@ -10309,6 +10643,10 @@ msgstr "Authors and readers of documents see it."
 msgid "Її бачать автори, коли обирають шаблон."
 msgstr "Authors see it when they choose a template."
 
+#: src/features/deals/pages/DealPage.tsx
+msgid "Її бачать лише працівники організації. Додати нове не можна."
+msgstr "Only employees of the organization see it. Nothing new can be added."
+
 #: src/features/documents/pages/LetterheadEditorPage.tsx
 msgid "Її бачать лише ті, хто налаштовує види документів."
 msgstr "Only people who set up document types see it."
@@ -10320,6 +10658,10 @@ msgstr "People see it in their profile, and so do administrators."
 #: src/shared/contracts/DisagreementNoteDialog.tsx
 msgid "Її бачать ті, хто веде договір. Учасники маршруту її не бачать."
 msgstr "Those who keep the contract see it. The participants of the route do not."
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Її бачать усі учасники, гості теж."
+msgstr "All members see it, guests too."
 
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 msgid "Її бачать усі, хто створює документи."
@@ -10698,6 +11040,10 @@ msgstr "They were made on the previous file. The signers will sign the new one."
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Їх накладено на попередній файл. Якщо після Ваших змін файл стане іншим, підписи буде анульовано (вони лишаться в картці), а підписанти підписуватимуть новий файл."
 msgstr "They were made on the previous file. If your changes make the file different, the signatures will be annulled (they stay on the card) and the signers will sign the new file."
+
+#: src/features/deals/components/CounterpartiesField.tsx
+msgid "Їх обирають із довідника організації. Гості угоди цього переліку не бачать."
+msgstr "They are chosen from the organization's directory. Guests of the deal do not see this list."
 
 #: src/features/contracts/pages/ContractsPage.tsx
 msgid "Його бачать працівники організації. Договори, до яких Вас додано, шукайте серед документів."
@@ -11382,6 +11728,7 @@ msgstr "No passkeys yet."
 msgid "Кнопки цього кольору погано видно на тлі. Оберіть контрастніший."
 msgstr "Buttons of this color are hard to see on the background. Choose one with more contrast."
 
+#: src/features/deals/components/AddMembersDialog.tsx
 #: src/features/documents/components/RouteField.tsx
 msgid "Кого додати"
 msgstr "Whom to add"
@@ -11740,6 +12087,10 @@ msgstr "When"
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли PDF читатимуть люди. Звичайна програма може не розпізнати підпис за ДСТУ, тож перевіряйте його в кабінеті."
 msgstr "When people will read the PDF. An ordinary viewer may not recognize a signature made to the Ukrainian standard (DSTU), so check it in the cabinet."
+
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Коли Вас додадуть до угоди, вона з'явиться тут."
+msgstr "Once you are added to a deal, it appears here."
 
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 msgid "Коли відповідальні працівники додадуть контрагентів, Ви зможете вказувати їх у документах."
@@ -12144,6 +12495,8 @@ msgstr "Counterparty not found"
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
 #: src/features/counterparties/pages/CounterpartyPage.tsx
+#: src/features/deals/components/CounterpartiesField.tsx
+#: src/features/deals/components/DealFacts.tsx
 #: src/features/documents/components/CounterpartiesField.tsx
 #: src/features/documents/components/DocumentCounterparties.tsx
 #: src/shared/exchange/jobs.ts
@@ -12164,6 +12517,10 @@ msgstr "Counterparties of the document"
 msgid "Контрагенти документа з їхніми адресами."
 msgstr "The counterparties of the document with their addresses."
 
+#: src/features/deals/components/CounterpartiesField.tsx
+msgid "Контрагенти угоди"
+msgstr "Counterparties of the deal"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Контрагентів експортовано"
@@ -12176,6 +12533,7 @@ msgstr "Counterparties imported"
 
 #: src/features/contracts/components/CounterpartyFilter.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CounterpartySearch.tsx
 msgid "Контрагентів не знайдено"
 msgstr "No counterparties found"
@@ -12728,6 +13086,10 @@ msgstr "A person from your organization who has the same permissions for documen
 msgid "Людину"
 msgstr "A person"
 
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Людину з іншої організації шукайте за повною адресою електронної пошти."
+msgstr "Look for a person of another organization by their whole e-mail address."
+
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Людину з цією адресою вже запрошено."
 msgstr "A person with this address is already invited."
@@ -12815,6 +13177,7 @@ msgstr "Document route"
 msgid "Маршрут документа було завершено, перш ніж його перемістили в архів."
 msgstr "The document's route was completed before it was moved to the archive."
 
+#: src/features/deals/lib/timeline.ts
 #: src/features/integrations/lib/display.ts
 msgid "Маршрут документа завершено"
 msgstr "The document's route is complete"
@@ -13060,6 +13423,10 @@ msgstr "The link may be out of date. Use the search or open the help contents."
 msgid "Можливо, посилання неправильне або Ви не маєте доступу."
 msgstr "The link may be wrong, or you do not have access."
 
+#: src/features/deals/components/DealMissing.tsx
+msgid "Можливо, посилання неправильне, Вас вилучили з угоди або її перенесли до архіву."
+msgstr "The link may be wrong, you may have been removed from the deal, or it was moved to the archive."
+
 #: src/features/documents/components/DocumentChecks.tsx
 msgid "Можливо, такий документ уже є"
 msgstr "This document may already exist"
@@ -13135,6 +13502,10 @@ msgstr "On iPhone and iPad, notifications come only from a site added to the Hom
 #: src/features/external/components/PublicPage.tsx
 msgid "На головну"
 msgstr "Go to the home page"
+
+#: src/features/deals/lib/timeline.ts
+msgid "На документ накладено печатку"
+msgstr "Document sealed"
 
 #: src/features/integrations/lib/display.ts
 msgid "На документ накладено печатку організації"
@@ -13514,6 +13885,7 @@ msgstr "Title"
 
 #: src/features/contracts/components/CounterpartyFilter.tsx
 #: src/features/counterparties/pages/CounterpartiesPage.tsx
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CounterpartySearch.tsx
 msgid "Назва або ЄДРПОУ"
 msgstr "Name or EDRPOU"
@@ -13527,6 +13899,7 @@ msgid "Назва або код ролі"
 msgstr "Role name or code"
 
 #: src/features/appeals/components/LinkDocumentDialog.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnsweredDocumentField.tsx
 #: src/features/documents/components/RegisterFilters.tsx
@@ -13577,6 +13950,7 @@ msgstr "Annex title"
 msgid "Назва додатка {place}"
 msgstr "Title of annex {place}"
 
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Назва документа"
 msgstr "Title of the document"
@@ -13651,6 +14025,11 @@ msgctxt "audit-field"
 msgid "Назва посади або групи"
 msgstr "Name of the position or group"
 
+#: src/features/deals/components/DealDialog.tsx
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Назва угоди"
+msgstr "Name of the deal"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
 msgid "Назва файлу"
@@ -13720,6 +14099,14 @@ msgstr "The most common kind of key: the State Tax Service and many other provid
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Найраніші зміни не показано: подій забагато."
 msgstr "The earliest changes are not shown: there are too many events."
+
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Найраніші події не показано: їх забагато."
+msgstr "The earliest events are not shown: there are too many."
+
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Найраніші події не показано: їх забагато. Усі вони є в експортованому файлі."
+msgstr "The earliest events are not shown: there are too many. The exported file holds them all."
 
 #: src/features/documents/components/SealName.tsx
 msgid "Наклав(ла) {keeper}"
@@ -13854,6 +14241,10 @@ msgstr "Write to support: the answer will arrive in the cabinet."
 msgid "Напишіть у файлі DOCX позначку разом із подвійними дужками."
 msgstr "Type the placeholder in the DOCX file together with its double braces."
 
+#: src/features/deals/components/DeclineOfferDialog.tsx
+msgid "Напишіть, чому відхиляєте файл."
+msgstr "Write why you decline the file."
+
 #: src/features/appeals/components/ReturnDialog.tsx
 msgid "Напишіть, що заявнику треба виправити."
 msgstr "Write what the applicant has to correct."
@@ -13969,6 +14360,10 @@ msgstr "The existing signatures were made in another format or of another type, 
 msgid "Не активували обліковий запис"
 msgstr "Not activated"
 
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Не берете участі"
+msgstr "Not a member"
+
 #: src/features/admin/components/BackupState.tsx
 msgctxt "backup"
 msgid "Не вдалося"
@@ -14062,6 +14457,7 @@ msgstr "Could not leave the chat. Try again."
 #: src/features/appeals/hooks/useAppealChange.ts
 #: src/features/casefiles/components/ReasonDialog.tsx
 #: src/features/casefiles/pages/DestructionActPage.tsx
+#: src/features/deals/hooks/useDealChange.ts
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/components/DecisionDialog.tsx
 #: src/features/documents/components/SeveralDecisionsDialog.tsx
@@ -14247,6 +14643,7 @@ msgid "Не вдалося завантажити файл документа. �
 msgstr "Could not download the document file. Try again."
 
 #: src/features/counterparties/components/DownloadButton.tsx
+#: src/features/deals/components/DealOffers.tsx
 #: src/features/signing/components/SignedFiles.tsx
 #: src/shared/exchange/useJobActions.ts
 msgid "Не вдалося завантажити файл. Спробуйте ще раз."
@@ -14421,6 +14818,10 @@ msgstr "Could not save the topic. Try again."
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
 msgid "Не вдалося зберегти тип підрозділу. Спробуйте ще раз."
 msgstr "Could not save the unit type. Try again."
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Не вдалося зберегти угоду. Спробуйте ще раз."
+msgstr "The deal could not be saved. Try again."
 
 #: src/shared/contracts/ContractTermsDialog.tsx
 msgid "Не вдалося зберегти умови договору. Спробуйте ще раз."
@@ -14811,9 +15212,9 @@ msgstr "Do not use it for other services. Change it if someone else may have lea
 msgid "Не використовуйте на спільних комп'ютерах."
 msgstr "Do not use this on shared computers."
 
-#: src/features/documents/components/DocumentTypeFields.tsx
 #: src/features/documents/components/RegistrationFactsFields.tsx
 #: src/features/documents/pages/ImportDocumentsPage.tsx
+#: src/shared/documents/DocumentTypeFields.tsx
 #: src/shared/signing/TaxNumberStatus.tsx
 msgid "Не вказано"
 msgstr "Not entered"
@@ -15463,6 +15864,11 @@ msgstr "New file"
 msgid "Нова тема"
 msgstr "New topic"
 
+#: src/features/deals/components/DealDialog.tsx
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Нова угода"
+msgstr "New deal"
+
 #: src/shared/i18n/display.ts
 msgctxt "ticket-status"
 msgid "Нове"
@@ -15550,6 +15956,10 @@ msgstr "New document type"
 #: src/features/home/pages/HomePage.tsx
 msgid "Новий документ"
 msgstr "New document"
+
+#: src/features/notifications/lib/display.ts
+msgid "Новий документ в угоді"
+msgstr "New document in a deal"
 
 #: src/features/documents/components/RouteField.tsx
 msgid "Новий етап"
@@ -15794,6 +16204,11 @@ msgstr "New"
 #: src/features/documents/components/ResolutionAssigneesDialog.tsx
 msgid "Нові виконавці отримають сповіщення. Хто вже відзвітував, лишається у своїй ролі."
 msgstr "New assignees will be notified. Whoever has already reported keeps their role."
+
+#. placeholder {0}: notification.count
+#: src/features/notifications/lib/display.ts
+msgid "Нові документи в угоді: {0}"
+msgstr "New documents in a deal: {0}"
 
 #. placeholder {0}: notification.count
 #: src/features/notifications/lib/display.ts
@@ -16044,10 +16459,15 @@ msgstr "Your session ends at {clock} because it lasts a limited time. Save your 
 msgid "Об'єкт"
 msgstr "Object"
 
+#: src/features/deals/pages/DealPage.tsx
+msgid "Обговорення"
+msgstr "Discussion"
+
 #: src/shared/ui/PhotoPicker.tsx
 msgid "Оберіть або перетягніть фото"
 msgstr "Choose or drop a photo"
 
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Оберіть вид"
 msgstr "Choose a type"
@@ -16056,6 +16476,7 @@ msgstr "Choose a type"
 msgid "Оберіть вид документа"
 msgstr "Choose a document type"
 
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
 msgid "Оберіть вид документа."
@@ -16124,7 +16545,7 @@ msgstr "Choose a document of the organization, not an incoming one. Once it is s
 msgid "Оберіть зареєстрований вхідний документ, наприклад лист заявника. Виконавець звернення теж зможе його відкрити."
 msgstr "Choose a registered incoming document, for example the applicant's letter. The assignee of the appeal will be able to open it too."
 
-#: src/features/documents/components/DocumentTypeFields.tsx
+#: src/shared/documents/DocumentTypeFields.tsx
 msgid "Оберіть зі списку"
 msgstr "Choose from the list"
 
@@ -16170,6 +16591,7 @@ msgstr "Choose the first day."
 #: src/features/appeals/components/AssignDialog.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/ImportDocumentsPage.tsx
 #: src/features/integrations/components/ScimDialog.tsx
@@ -16180,6 +16602,7 @@ msgstr "Choose a unit"
 #: src/features/appeals/components/AssignDialog.tsx
 #: src/features/appeals/pages/AppealRegistrationPage.tsx
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/integrations/components/ScimDialog.tsx
 msgid "Оберіть підрозділ."
@@ -16247,6 +16670,10 @@ msgstr "Choose a type."
 #: src/shared/exchange/ImportWizard.tsx
 msgid "Оберіть файл"
 msgstr "Choose a file"
+
+#: src/features/deals/components/OfferDialog.tsx
+msgid "Оберіть файл або перетягніть його сюди"
+msgstr "Choose a file or drag it here"
 
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/IncomingDocumentPage.tsx
@@ -16463,6 +16890,7 @@ msgid "Обрані значення"
 msgstr "Chosen values"
 
 #: src/features/chats/components/PeoplePicker.tsx
+#: src/features/deals/components/AddMembersDialog.tsx
 msgid "Обрані люди"
 msgstr "Chosen people"
 
@@ -16493,6 +16921,7 @@ msgid "Обрати інше звернення"
 msgstr "Choose another appeal"
 
 #: src/features/appeals/components/LinkDocumentDialog.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 msgid "Обрати інший документ"
 msgstr "Choose another document"
@@ -16941,6 +17370,8 @@ msgstr "server operator"
 
 #: src/features/admin/pages/RoleEditorPage.tsx
 #: src/features/admin/pages/UnitTypeEditorPage.tsx
+#: src/features/deals/components/DealDialog.tsx
+#: src/features/deals/components/DealFacts.tsx
 #: src/features/documents/pages/DocumentEditorPage.tsx
 #: src/features/documents/pages/DocumentTypeEditorPage.tsx
 #: src/features/tickets/pages/NewTicketPage.tsx
@@ -17392,6 +17823,7 @@ msgid "Остання підписана версія містить інший 
 msgstr "The latest signed version contains a different document. Signing stopped."
 
 #: src/features/admin/pages/OrganizationPage.tsx
+#: src/features/deals/pages/DealsPage.tsx
 msgid "Остання подія"
 msgstr "Latest event"
 
@@ -18072,6 +18504,10 @@ msgstr "I have reviewed the list and am signing these documents"
 msgid "Перемістити в архів"
 msgstr "Move to the archive"
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Перемістити вище"
+msgstr "Move up"
+
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Перемістити вище: {name}"
 msgstr "Move up: {name}"
@@ -18091,6 +18527,10 @@ msgstr "Move stage {number} up"
 #: src/features/documents/components/RouteField.tsx
 msgid "Перемістити етап {number} нижче"
 msgstr "Move stage {number} down"
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Перемістити нижче"
+msgstr "Move down"
 
 #: src/features/documents/components/TypeFieldsBuilder.tsx
 msgid "Перемістити нижче: {name}"
@@ -18116,6 +18556,14 @@ msgstr "Copy the changes from supplementary agreement No. {number}. The contract
 #: src/shared/contracts/SupplementNotice.tsx
 msgid "Перенесіть нову суму, строк або інші зміни до картки договору: кабінет не робить цього сам."
 msgstr "Copy the new amount, end date or other changes to the contract card: the cabinet does not do it for you."
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Перенести до архіву"
+msgstr "Move to archive"
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Перенести угоду до архіву?"
+msgstr "Move the deal to the archive?"
 
 #: src/features/admin/components/BackupState.tsx
 msgctxt "backup"
@@ -19017,6 +19465,7 @@ msgstr "unit"
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/contracts/components/ContractFilters.tsx
+#: src/features/deals/components/AcceptOfferDialog.tsx
 #: src/features/documents/components/AcquaintanceTable.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
@@ -19079,6 +19528,10 @@ msgstr "Unit saved"
 msgid "Підрозділ змінено в іншому місці"
 msgstr "The unit was changed elsewhere"
 
+#: src/features/deals/components/DealDialog.tsx
+msgid "Підрозділ моєї посади"
+msgstr "The unit of my position"
+
 #: src/features/admin/pages/UnitEditorPage.tsx
 msgid "Підрозділ належить організації, структурою якої Ви не керуєте, тому його можна лише переглянути."
 msgstr "This unit belongs to an organization whose structure you do not manage, so you can only view it."
@@ -19101,6 +19554,10 @@ msgstr "Registering unit"
 msgctxt "audit-field"
 msgid "Підрозділ реєстрації"
 msgstr "Registering unit"
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Підрозділ, що веде угоду"
+msgstr "Unit that manages the deal"
 
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/contracts/components/ContractFilters.tsx
@@ -19849,6 +20306,11 @@ msgctxt "audit-field"
 msgid "Події"
 msgstr "Events"
 
+#. placeholder {0}: formatDateTime(since)
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Події, відколи Вас додано до угоди: {0}. Спочатку найновіше."
+msgstr "Events since you were added to the deal: {0}. Newest first."
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Події, про які Ви отримуєте сповіщення."
@@ -19860,6 +20322,10 @@ msgstr "No events found"
 
 #: src/features/integrations/components/DeliveriesDialog.tsx
 msgid "Подій ще не було"
+msgstr "No events yet"
+
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Подій ще немає"
 msgstr "No events yet"
 
 #: src/features/admin/pages/OrganizationPage.tsx
@@ -19902,6 +20368,10 @@ msgstr "Event"
 #: src/features/admin/pages/AuditEventPage.tsx
 msgid "Подія аудиту"
 msgstr "Audit event"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Подія в угоді"
+msgstr "Event in the deal"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -20105,6 +20575,18 @@ msgstr "Show earlier messages"
 #: src/shared/preview/FilePreview.tsx
 msgid "Показати таблицею"
 msgstr "Show as a table"
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Показати чернетку"
+msgstr "Show draft"
+
+#: src/features/deals/components/AddDocumentDialog.tsx
+msgid "Показати чернетку учасникам угоди"
+msgstr "Show the draft to the members of the deal"
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Показати чернетку учасникам?"
+msgstr "Show the draft to the members?"
 
 #: src/shared/preview/FilePreview.tsx
 msgid "Показати як текст"
@@ -20976,6 +21458,7 @@ msgid "Предмет договору"
 msgstr "Subject of the contract"
 
 #: src/features/counterparties/components/ContactsField.tsx
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CounterpartiesField.tsx
 #: src/features/documents/components/RouteField.tsx
 #: src/features/documents/components/TypeFieldsBuilder.tsx
@@ -21060,6 +21543,7 @@ msgstr "Remove the value “{name}”"
 msgid "Прибрати контактну особу: {name}"
 msgstr "Remove the contact: {name}"
 
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CounterpartiesField.tsx
 msgid "Прибрати контрагента: {name}"
 msgstr "Remove the counterparty: {name}"
@@ -21121,6 +21605,10 @@ msgstr "Remove the filter: {label}"
 #: src/features/chats/components/PeoplePicker.tsx
 msgid "Прибрати: {0}"
 msgstr "Remove {0}"
+
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Прибрати: {fullName}"
+msgstr "Remove: {fullName}"
 
 #: src/features/documents/components/PersonFilter.tsx
 #: src/features/documents/components/RecipientsField.tsx
@@ -21186,6 +21674,10 @@ msgstr "Suspend"
 msgid "Призупинити «{0}»?"
 msgstr "Suspend “{0}”?"
 
+#: src/features/deals/components/DealOffers.tsx
+msgid "Прийняти"
+msgstr "Accept"
+
 #: src/features/documents/components/ResolutionItem.tsx
 msgid "Прийняти звіт"
 msgstr "Accept report"
@@ -21193,6 +21685,19 @@ msgstr "Accept report"
 #: src/features/documents/components/ResolutionItem.tsx
 msgid "Прийняти звіт?"
 msgstr "Accept the report?"
+
+#: src/features/deals/components/AcceptOfferDialog.tsx
+msgid "Прийняти файл"
+msgstr "Accept file"
+
+#: src/features/deals/components/AcceptOfferDialog.tsx
+msgid "Прийняти файл?"
+msgstr "Accept the file?"
+
+#: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Прийнято"
+msgstr "Accepted"
 
 #: src/features/documents/pages/JournalEditorPage.tsx
 #: src/features/documents/pages/JournalsAdminPage.tsx
@@ -21252,11 +21757,16 @@ msgctxt "audit-entity"
 msgid "Приховане повідомлення"
 msgstr "Hidden message"
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Приховати чернетку"
+msgstr "Hide draft"
+
 #: src/features/appeals/components/ExtendDialog.tsx
 #: src/features/appeals/components/ReopenDialog.tsx
 #: src/features/appeals/components/SetAsideDialog.tsx
 #: src/features/appeals/components/ShortenDialog.tsx
 #: src/features/casefiles/components/ReasonDialog.tsx
+#: src/features/deals/components/DeclineOfferDialog.tsx
 #: src/features/documents/components/ControlRemovals.tsx
 #: src/features/documents/components/DecisionDialog.tsx
 #: src/features/documents/components/HoldDocumentDialog.tsx
@@ -21350,6 +21860,11 @@ msgstr "Reason for the cancellation"
 msgid "Причина скасування: {cancelReason}"
 msgstr "Reason for the cancellation: {cancelReason}"
 
+#. placeholder {0}: offer.reason
+#: src/features/deals/components/DealOffers.tsx
+msgid "Причина: {0}"
+msgstr "Reason: {0}"
+
 #: src/features/documents/components/AnnulmentNotes.tsx
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Причина: {reason}"
@@ -21424,6 +21939,10 @@ msgstr "Acknowledgement reminder sent"
 msgid "Про подію"
 msgstr "About the event"
 
+#: src/features/deals/components/DealFacts.tsx
+msgid "Про угоду"
+msgstr "About the deal"
+
 #: src/features/chats/components/Conversation.tsx
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Про чат"
@@ -21462,6 +21981,10 @@ msgstr "What to notify about in Telegram"
 #: src/features/profile/components/ChannelCategories.tsx
 msgid "Про що сповіщати в браузері"
 msgstr "What to notify about in the browser"
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Про що угода та що треба зробити. Його бачать усі учасники."
+msgstr "What the deal is about and what has to be done. All members see it."
 
 #: src/features/profile/components/PushCard.tsx
 msgid "Пробне сповіщення надіслано. Якщо його не видно, дозвольте браузеру сповіщення в налаштуваннях системи."
@@ -22215,6 +22738,11 @@ msgctxt "audit-field"
 msgid "Рішення про видалення"
 msgstr "Deletion decision"
 
+#. placeholder {0}: formatDateTime(offer.decidedAt)
+#: src/features/deals/components/DealOffers.tsx
+msgid "Рішення: {decider}, {0}"
+msgstr "Decision: {decider}, {0}"
+
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/admin/pages/UsersPage.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
@@ -22384,6 +22912,10 @@ msgstr "Profile sections"
 msgid "Розділи справ"
 msgstr "Sections of the files"
 
+#: src/features/deals/pages/DealPage.tsx
+msgid "Розділи угоди"
+msgstr "Sections of the deal"
+
 #: src/features/news/components/RichTextEditor.tsx
 msgid "Розділювач"
 msgstr "Divider"
@@ -22551,6 +23083,10 @@ msgstr "A role is a set of permissions for a position. A user gets the permissio
 msgid "роль «{0}»"
 msgstr "role “{0}”"
 
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Роль в угоді"
+msgstr "Role in the deal"
+
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Роль видалено"
 msgstr "Role deleted"
@@ -22563,6 +23099,10 @@ msgstr "Role deleted"
 #: src/features/admin/pages/RoleEditorPage.tsx
 msgid "Роль збережено"
 msgstr "Role saved"
+
+#: src/features/deals/components/DealMembers.tsx
+msgid "Роль змінено"
+msgstr "Role changed"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -23066,6 +23606,12 @@ msgstr "Canceled."
 #: src/features/chats/components/Composer.tsx
 #: src/features/chats/components/NewChatDialog.tsx
 #: src/features/counterparties/pages/CounterpartyEditorPage.tsx
+#: src/features/deals/components/AcceptOfferDialog.tsx
+#: src/features/deals/components/AddDocumentDialog.tsx
+#: src/features/deals/components/AddMembersDialog.tsx
+#: src/features/deals/components/DealDialog.tsx
+#: src/features/deals/components/DeclineOfferDialog.tsx
+#: src/features/deals/components/OfferDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
 #: src/features/documents/components/AnnexDialog.tsx
 #: src/features/documents/components/AnnulDocument.tsx
@@ -23204,6 +23750,10 @@ msgstr "How long to keep it"
 msgctxt "help"
 msgid "Скільки триває сеанс, коли кабінет завершує його сам і як вийти."
 msgstr "How long a session lasts, when the cabinet ends it and how to sign out."
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Склад документів і чат більше не змінюватимуться, але всі учасники й далі зможуть їх читати. Угоду можна відкрити знову."
+msgstr "The documents and the chat will no longer change, but all members can still read them. The deal can be reopened."
 
 #: src/features/casefiles/pages/DestructionActPage.tsx
 #: src/features/casefiles/pages/DestructionActsPage.tsx
@@ -23792,6 +24342,7 @@ msgstr "Article of the schedule"
 #: src/features/casefiles/pages/DestructionActsPage.tsx
 #: src/features/contracts/pages/ContractsPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
+#: src/features/deals/pages/DealsPage.tsx
 #: src/features/documents/components/AcquaintanceTools.tsx
 #: src/features/documents/components/DocumentTemplates.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
@@ -23869,6 +24420,10 @@ msgstr "the certificate status is unknown"
 msgid "Статус справи"
 msgstr "File status"
 
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Статус угоди"
+msgstr "Status of the deal"
+
 #: src/features/documents/components/RegisterFilters.tsx
 msgid "Статус: {statusName}"
 msgstr "Status: {statusName}"
@@ -23926,6 +24481,8 @@ msgstr "Creating, the signing route, signing, declining and the archive."
 #: src/features/admin/pages/OrganizationsPage.tsx
 #: src/features/admin/pages/UserEditorPage.tsx
 #: src/features/counterparties/components/CounterpartyDocuments.tsx
+#: src/features/deals/components/DealFacts.tsx
+#: src/features/deals/pages/DealsPage.tsx
 #: src/features/documents/components/RegisterFilterPanel.tsx
 #: src/features/documents/pages/DocumentPage.tsx
 #: src/features/documents/pages/DocumentSheetPage.tsx
@@ -24076,6 +24633,10 @@ msgstr "Create settlement protocol"
 msgid "Створити резервну копію зараз"
 msgstr "Make a backup now"
 
+#: src/features/deals/components/DealDialog.tsx
+msgid "Створити угоду"
+msgstr "Create deal"
+
 #: src/features/documents/pages/LetterheadsPage.tsx
 msgid "Створіть бланк, щоб документи з редактора мали назву й дані організації."
 msgstr "Create a letterhead so that documents written in the editor carry the organization's name and details."
@@ -24111,6 +24672,10 @@ msgstr "Create the first type or add a ready-made pack so that authors can add d
 #: src/features/admin/pages/OrganizationsPage.tsx
 msgid "Створіть підрозділ верхнього рівня з типом «організація»."
 msgstr "Create a top-level unit of an organization type."
+
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Створіть угоду, додайте документи й людей, зокрема з інших організацій."
+msgstr "Create a deal and add documents and people, including those of other organizations."
 
 #: src/features/admin/pages/UnitTypesPage.tsx
 msgid "Створіть хоча б один тип, позначений як організація."
@@ -24706,7 +25271,7 @@ msgid "Так"
 msgstr "Yes"
 
 #: src/features/documents/components/DocumentOwnDetails.tsx
-#: src/features/documents/components/DocumentTypeFields.tsx
+#: src/shared/documents/DocumentTypeFields.tsx
 msgctxt "document-field"
 msgid "Так"
 msgstr "Yes"
@@ -25255,6 +25820,10 @@ msgstr "You see only the documents you may view."
 msgid "Тут видно лише частину переліку. У PDF він є весь."
 msgstr "Only a part of the list is shown here. The PDF has all of it."
 
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Тут з'явиться все, що відбуватиметься в угоді."
+msgstr "Everything that happens in the deal appears here."
+
 #: src/features/documents/pages/SealUsesPage.tsx
 msgid "Тут з'явиться запис про кожен документ, на який накладуть печатку."
 msgstr "Every document the seal is applied to will be listed here."
@@ -25287,6 +25856,10 @@ msgstr "Documents registered in this journal will appear here."
 #: src/features/documents/pages/DocumentsOverviewPage.tsx
 msgid "Тут з'являться документи, надіслані за маршрутом."
 msgstr "Documents sent along a route will appear here."
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Тут з'являться документи, які ведучий додасть до угоди."
+msgstr "The documents the lead adds to the deal appear here."
 
 #: src/features/documents/pages/RegistrationJournalsPage.tsx
 msgid "Тут з'являться документи, які завершили маршрут і ще не мають індексу."
@@ -25639,6 +26212,15 @@ msgstr "Turned on {added} · Last notification {last}"
 msgid "Увімкнути на цьому пристрої"
 msgstr "Turn on for this device"
 
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Угод не знайдено"
+msgstr "No deals found"
+
+#: src/features/deals/components/DealMissing.tsx
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Угода"
+msgstr "Deal"
+
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
 msgid "Угода"
@@ -25649,29 +26231,100 @@ msgctxt "audit-field"
 msgid "Угода"
 msgstr "Deal"
 
+#: src/features/deals/pages/DealPage.tsx
+msgid "Угода в архіві"
+msgstr "The deal is archived"
+
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Угода може мати не більше {maxDealMembers} учасників."
+msgstr "A deal can have at most {maxDealMembers} members."
+
+#: src/app/layout/navigation.ts
+#: src/features/deals/components/DealMissing.tsx
+#: src/features/deals/pages/DealPage.tsx
+#: src/features/deals/pages/DealsPage.tsx
+#: src/features/documents/components/DocumentDeals.tsx
 #: src/shared/i18n/display.ts
 msgid "Угоди"
 msgstr "Deals"
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Угоди"
+msgstr "Deals"
+
+#: src/features/deals/components/DealsElsewhere.tsx
+msgid "Угоди в інших організаціях"
+msgstr "Deals in other organizations"
+
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Угоди з моєю участю"
+msgstr "Deals I am in"
+
+#: src/features/deals/components/DealsElsewhere.tsx
+msgid "Угоди, до яких Вас додали інші організації."
+msgstr "Deals other organizations added you to."
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Угоду бачитиме й той, хто веде угоди цього підрозділу."
+msgstr "Whoever manages the deals of this unit sees the deal too."
+
+#: src/features/deals/components/DealActions.tsx
+#: src/features/deals/lib/timeline.ts
+msgid "Угоду відкрито знову"
+msgstr "Deal reopened"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Угоду відкрито знову"
 msgstr "Deal reopened"
 
+#: src/features/deals/components/DealActions.tsx
+#: src/features/deals/lib/timeline.ts
+#: src/features/deals/pages/DealPage.tsx
+msgid "Угоду закрито"
+msgstr "Deal closed"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Угоду закрито"
 msgstr "Deal closed"
+
+#: src/features/chats/components/Conversation.tsx
+msgid "Угоду закрито. Написати сюди вже не можна, але листування збережено."
+msgstr "The deal is closed. You can no longer write here, but the messages are kept."
+
+#: src/features/deals/components/DealDialog.tsx
+msgid "Угоду змінено"
+msgstr "Deal changed"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Угоду змінено"
 msgstr "Deal changed"
 
+#: src/features/deals/components/DealDialog.tsx
+msgid "Угоду змінено в іншому місці"
+msgstr "The deal was changed elsewhere"
+
+#: src/features/deals/components/DealMissing.tsx
+msgid "Угоду не знайдено"
+msgstr "Deal not found"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Угоду переміщено до архіву"
 msgstr "Deal moved to the archive"
+
+#: src/features/deals/components/DealActions.tsx
+#: src/features/deals/lib/timeline.ts
+msgid "Угоду перенесено до архіву"
+msgstr "Deal moved to the archive"
+
+#: src/features/deals/components/DealDialog.tsx
+#: src/features/deals/lib/timeline.ts
+msgid "Угоду створено"
+msgstr "Deal created"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -25846,6 +26499,10 @@ msgstr "All documents are registered"
 msgid "Усі доступні"
 msgstr "All available"
 
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Усі доступні угоди"
+msgstr "All deals available to me"
+
 #: src/features/admin/pages/AuditPage.tsx
 msgid "Усі журнали"
 msgstr "All logs"
@@ -25958,6 +26615,11 @@ msgctxt "case-file"
 msgid "Усі статуси"
 msgstr "All statuses"
 
+#: src/features/deals/pages/DealsPage.tsx
+msgctxt "deal"
+msgid "Усі статуси"
+msgstr "All statuses"
+
 #: src/features/documents/components/AnnulmentNotes.tsx
 msgid "Усі сторони дали згоду, тому документ більше не чинний."
 msgstr "All parties agreed, so the document is no longer in force."
@@ -25970,6 +26632,14 @@ msgstr "All topics"
 msgid "Усі типи"
 msgstr "All types"
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Усі учасники угоди, гості теж, зможуть прочитати «{name}» ще до надсилання за маршрутом."
+msgstr "All members of the deal, guests too, will be able to read “{name}” before it is sent along its route."
+
+#: src/features/deals/components/AddDocumentDialog.tsx
+msgid "Усі учасники угоди, гості теж, зможуть прочитати надісланий документ з усіма додатками."
+msgstr "All members of the deal, guests too, can read a sent document with all its annexes."
+
 #: src/features/documents/components/MoveDeadline.tsx
 msgid "Усі, на кого зараз чекає документ, отримають сповіщення з новим строком і причиною."
 msgstr "Everyone the document is waiting for now will be notified of the new deadline and the reason."
@@ -25978,6 +26648,7 @@ msgstr "Everyone the document is waiting for now will be notified of the new dea
 msgid "Усі, хто обіймає посаду в організації."
 msgstr "Everyone who holds a position in the organization."
 
+#: src/features/deals/components/CounterpartiesField.tsx
 #: src/features/documents/components/CounterpartySearch.tsx
 msgid "Усіх знайдених контрагентів уже додано"
 msgstr "All the counterparties found are added already"
@@ -26012,9 +26683,18 @@ msgid "Уточніть у своєї організації"
 msgstr "Ask your organization"
 
 #: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Учасник"
+msgstr "Member"
+
+#: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Учасник більше не бере участі в угоді"
 msgstr "Member no longer takes part in a deal"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Учасник вийшов з угоди"
+msgstr "Member left the deal"
 
 #: src/features/integrations/lib/display.ts
 msgid "Учасник відмовився підписати чи погодити"
@@ -26063,6 +26743,15 @@ msgctxt "audit-field"
 msgid "Учасника визначено"
 msgstr "Participant found"
 
+#: src/features/deals/components/DealMembers.tsx
+#: src/features/deals/lib/timeline.ts
+msgid "Учасника вилучено з угоди"
+msgstr "Member removed from the deal"
+
+#: src/features/deals/lib/timeline.ts
+msgid "Учасника додано до угоди"
+msgstr "Member added to the deal"
+
 #: src/features/documents/components/DocumentHistory.tsx
 msgctxt "document-history"
 msgid "Учасника замінено"
@@ -26074,13 +26763,31 @@ msgid "Учасника маршруту замінено"
 msgstr "Route participant replaced"
 
 #: src/features/chats/components/Conversation.tsx
+#: src/features/deals/components/DealMembers.tsx
+#: src/features/deals/pages/DealPage.tsx
 msgid "Учасники"
 msgstr "Members"
+
+#: src/features/deals/pages/DealPage.tsx
+msgid "Учасники ({members})"
+msgstr "Members ({members})"
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Учасники бачать чернетку"
+msgstr "Members see the draft"
 
 #: src/features/documents/components/SignerGroupDialog.tsx
 #: src/features/documents/pages/SignerGroupsPage.tsx
 msgid "Учасники групи"
 msgstr "Group members"
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Учасники з інших організацій втратять доступ до угоди, її чату й документів, доступних лише завдяки їй. Працівники й далі зможуть її читати."
+msgstr "Members of other organizations lose access to the deal, its chat and the documents available only through it. Employees can still read it."
+
+#: src/features/deals/components/DealActions.tsx
+msgid "Учасники знову зможуть писати в чаті, пропонувати файли й отримувати нові документи. Гості повернуться, якщо угода була в архіві."
+msgstr "Members can write in the chat, offer files and get new documents again. Guests come back if the deal was archived."
 
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Учасники маршруту більше не бачитимуть його серед документів, що очікують на них. Після змін надішліть документ знову."
@@ -26090,13 +26797,34 @@ msgstr "The participants of the route will no longer see it among the documents 
 msgid "Учасники прострочили Ваш документ"
 msgstr "Participants are late with your document"
 
+#: src/features/documents/components/DocumentDeals.tsx
+msgid "Учасники цих угод можуть прочитати документ, коли його надіслано або показано чернетку."
+msgstr "The members of these deals can read the document once it is sent or its draft is shown."
+
 #: src/features/chats/components/MembersDialog.tsx
 msgid "Учасники чату"
 msgstr "Chat members"
 
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Учасники читають надіслані документи угоди, пишуть у її чаті та пропонують файли."
+msgstr "Members read the sent documents of the deal, write in its chat and offer files."
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Учасники ще не бачать"
+msgstr "Members do not see it yet"
+
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Учасники, які бачили «{name}» лише завдяки угоді, більше не зможуть його відкрити. Сам документ залишиться в кабінеті."
+msgstr "Members who saw “{name}” only through the deal will no longer be able to open it. The document itself stays in the cabinet."
+
+#: src/features/deals/pages/DealsPage.tsx
 #: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Учасників"
 msgstr "Participants"
+
+#: src/features/deals/components/AddMembersDialog.tsx
+msgid "Учасників додано"
+msgstr "Members added"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
@@ -26152,6 +26880,11 @@ msgstr "The file “{0}” is larger than {1}."
 msgid "Файл «{0}» більший за 25 МБ."
 msgstr "The file “{0}” is larger than 25 MB."
 
+#. placeholder {0}: offer.fileName
+#: src/features/deals/components/DeclineOfferDialog.tsx
+msgid "Файл «{0}» буде видалено. Причину побачать той, хто його запропонував, і ведучі угоди."
+msgstr "The file “{0}” will be deleted. The person who offered it and the leads of the deal see the reason."
+
 #: src/features/counterparties/components/DownloadButton.tsx
 #: src/shared/exchange/useJobActions.ts
 msgid "Файл {name} завантажено."
@@ -26169,6 +26902,7 @@ msgstr "The signing library file {0} does not match the checked version. Signing
 msgid "Файл більше не доступний. Щоб отримати свіжий, замовте його знову на тій самій сторінці."
 msgstr "The file is no longer available. To get a fresh one, order it again on the same page."
 
+#: src/features/deals/lib/deals.ts
 #: src/features/documents/lib/annexes.ts
 #: src/features/documents/lib/documentFiles.ts
 msgid "Файл більший за 25 МБ. Оберіть менший."
@@ -26190,6 +26924,10 @@ msgstr "A file from a qualified provider that you sign with instead of a pen. Th
 #: src/features/documents/components/LocalFileCheck.tsx
 msgid "Файл відрізняється"
 msgstr "The file is different"
+
+#: src/features/deals/components/DeclineOfferDialog.tsx
+msgid "Файл відхилено"
+msgstr "File declined"
 
 #: src/shared/exchange/jobs.ts
 #: src/shared/exchange/JobView.tsx
@@ -26268,6 +27006,10 @@ msgstr "The file is too large: the settings of the cabinet do not allow a copy o
 msgctxt "document-history"
 msgid "Файл замінено"
 msgstr "File replaced"
+
+#: src/features/deals/components/OfferDialog.tsx
+msgid "Файл запропоновано"
+msgstr "File offered"
 
 #: src/shared/pdf/PdfViewer.tsx
 msgid "Файл захищено паролем. Завантажте його й відкрийте у своїй програмі."
@@ -26366,6 +27108,18 @@ msgctxt "integrity"
 msgid "Файл підпису не вдалося прочитати"
 msgstr "The signature file could not be read"
 
+#: src/features/deals/components/OfferDialog.tsx
+msgid "Файл побачать лише Ви та ведучі угоди. Якщо ведучий його прийме, з файлу створять документ."
+msgstr "Only you and the leads of the deal see the file. If a lead accepts it, it becomes a document."
+
+#: src/features/deals/lib/deals.ts
+msgid "Файл порожній. Оберіть інший."
+msgstr "The file is empty. Choose another one."
+
+#: src/features/deals/components/AcceptOfferDialog.tsx
+msgid "Файл прийнято, чернетку документа створено"
+msgstr "File accepted, a draft document is created"
+
 #: src/features/documents/components/ComposedFile.tsx
 msgid "Файл сформовано у форматі DOCX"
 msgstr "The file was made as DOCX"
@@ -26410,6 +27164,10 @@ msgstr "No file"
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файли"
 msgstr "Files"
+
+#: src/features/deals/components/DealOffers.tsx
+msgid "Файли від учасників. Прийнятий стане документом, а без рішення файл видаляється за 30 днів."
+msgstr "Files from members. An accepted one becomes a document; a file without a decision is deleted after 30 days."
 
 #: src/shared/signing/SigningWizard.tsx
 msgid "Файли завеликі для збереження в кабінеті: разом не більше {most}."
@@ -26507,9 +27265,17 @@ msgstr "Files that go along the route with the document. A participant signs or 
 msgid "Файлів на імпорт ще не було"
 msgstr "No files have been imported yet"
 
+#: src/features/deals/pages/DealPage.tsx
+msgid "Файлів на розгляд: {waiting}"
+msgstr "Files to decide on: {waiting}"
+
 #: src/features/casefiles/components/CaseEvidence.tsx
 msgid "Файлів охоплено"
 msgstr "Files covered"
+
+#: src/features/deals/components/DealOffers.tsx
+msgid "Файлів ще не пропонували."
+msgstr "No files have been offered yet."
 
 #: src/features/documents/lib/longTermCopies.ts
 msgid "Файлу потрібно більше позначок часу, ніж дозволено. Повідомте адміністратора сервера."
@@ -26688,6 +27454,15 @@ msgstr "Cloud keys and tokens"
 msgctxt "audit"
 msgid "Хронологію угоди вивантажено"
 msgstr "Deal timeline exported"
+
+#: src/features/deals/components/DealTimeline.tsx
+#: src/features/deals/pages/DealPage.tsx
+msgid "Хронологія"
+msgstr "Timeline"
+
+#: src/shared/exchange/jobs.ts
+msgid "Хронологія угоди"
+msgstr "Timeline of a deal"
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"
@@ -27001,6 +27776,10 @@ msgstr "This will happen in {days, plural, one {# day} other {# days}}: until th
 msgid "Це той самий файл"
 msgstr "It is the same file"
 
+#: src/features/chats/components/MembersDialog.tsx
+msgid "Це чат угоди: його назву й учасників змінюють на сторінці угоди."
+msgstr "This is the chat of a deal: its name and members are changed on the page of the deal."
+
 #: src/features/profile/components/PasskeysCard.tsx
 msgid "Цей браузер не підтримує ключі доступу. Додайте ключ в іншому браузері або оновіть цей."
 msgstr "This browser does not support passkeys. Add one in another browser or update this one."
@@ -27038,6 +27817,7 @@ msgstr "This device"
 msgid "Цей РНОКПП уже вказано в іншому обліковому записі."
 msgstr "Another account already has this taxpayer ID."
 
+#: src/features/deals/lib/deals.ts
 #: src/features/documents/lib/annexes.ts
 #: src/features/documents/lib/documentFiles.ts
 msgid "Цей тип файлу не підтримується. Оберіть PDF, документ Office, зображення або архів ZIP."
@@ -27046,6 +27826,10 @@ msgstr "This file type is not supported. Choose a PDF, an Office document, an im
 #: src/features/documents/components/ImportItemCard.tsx
 msgid "Цей файл не буде імпортовано"
 msgstr "This file will not be imported"
+
+#: src/features/deals/components/OfferDialog.tsx
+msgid "Цей файл не можна запропонувати"
+msgstr "This file cannot be offered"
 
 #: src/features/admin/lib/maintenance.ts
 msgid "Цей час уже минув. Вкажіть пізніший або оберіть «Зараз»."
@@ -27560,6 +28344,10 @@ msgstr "No chats yet"
 msgid "Чекає з"
 msgstr "Waiting since"
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Чекає на Вас"
+msgstr "Waiting for you"
+
 #: src/features/documents/components/ResolutionStateBadge.tsx
 msgctxt "resolution-state"
 msgid "Чекає на підпис"
@@ -27574,6 +28362,16 @@ msgstr "Awaiting confirmation"
 msgctxt "audit-field"
 msgid "Чекає на решту документів"
 msgstr "Waits for the other documents"
+
+#: src/shared/i18n/display.ts
+msgctxt "deal"
+msgid "Чекає на рішення"
+msgstr "Awaiting decision"
+
+#. placeholder {0}: formatDay(offer.expiresAt)
+#: src/features/deals/components/DealOffers.tsx
+msgid "Чекає на рішення до {0}"
+msgstr "Awaiting decision until {0}"
 
 #: src/features/documents/pages/ResolutionsPage.tsx
 msgctxt "resolution-list"
@@ -27683,6 +28481,10 @@ msgctxt "audit-field"
 msgid "Чернетку показано учасникам"
 msgstr "Draft shown to the members"
 
+#: src/features/deals/components/DealDocuments.tsx
+msgid "Чернетку приховано від учасників"
+msgstr "Draft hidden from the members"
+
 #: src/shared/session/adminSections.ts
 msgid "Чи є свіжі копії платформи й організацій, коли їх створено."
 msgstr "Whether the platform and the organizations have fresh backups and when they were made."
@@ -27710,6 +28512,10 @@ msgstr "Whose backups to show"
 #: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Чиї маршрути"
 msgstr "Whose routes"
+
+#: src/features/deals/pages/DealsPage.tsx
+msgid "Чиї угоди"
+msgstr "Whose deals"
 
 #: src/features/casefiles/lib/caseEvidence.ts
 msgid "Чинне"
@@ -28096,6 +28902,10 @@ msgstr "What disappears only for you and what disappears for everyone."
 msgid "Що зроблено"
 msgstr "What was done"
 
+#: src/features/deals/components/DealTimeline.tsx
+msgid "Що й коли відбувалося в угоді. Спочатку найновіше."
+msgstr "What happened in the deal and when. Newest first."
+
 #: src/features/documents/components/DocumentHistory.tsx
 msgid "Що й коли відбувалося з документом. Спочатку найновіше."
 msgstr "What happened to the document and when. Newest first."
@@ -28284,6 +29094,10 @@ msgstr "Daily backups are off: the operator turns them on in the server's settin
 #: src/features/auth/pages/ChangePasswordPage.tsx
 msgid "Щонайменше 12 символів. Найкраще — фраза з кількох слів, будь-якими літерами. Поширені паролі й паролі з відомих витоків не приймаються."
 msgstr "At least 12 characters. A phrase of several words in any alphabet works best. Common passwords and passwords from known data breaches are not accepted."
+
+#: src/features/deals/components/AddDocumentDialog.tsx
+msgid "Щонайменше два символи назви або номера. Пошук — серед документів, якими Ви керуєте або які створили."
+msgstr "At least two characters of the title or number. The search covers documents you manage or created."
 
 #: src/features/appeals/components/LinkDocumentDialog.tsx
 #: src/features/documents/components/AddLinkDialog.tsx
@@ -28482,6 +29296,11 @@ msgstr "How to save the stages and participants and use them again."
 msgctxt "help"
 msgid "Як зберегти перелік в Excel, PDF чи CSV, додати дані з файлу та де чекають великі файли."
 msgstr "How to save a list as Excel, PDF or CSV, add data from a file, and where large files wait."
+
+#: src/features/help/lib/contents.ts
+msgctxt "help"
+msgid "Як зібрати документи, обговорення й людей спільної справи, зокрема з інших організацій."
+msgstr "How to gather the documents, discussion and people of one deal, including other organizations."
 
 #: src/features/help/lib/contents.ts
 msgctxt "help"

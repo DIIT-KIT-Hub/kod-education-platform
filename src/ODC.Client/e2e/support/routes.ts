@@ -18,6 +18,7 @@ export const cabinetRoutes: readonly string[] = [
     "/documents/incoming/new",
     "/documents/seal-uses",
     "/contracts",
+    "/deals",
     "/counterparties",
     "/counterparties/new",
     "/counterparties/import",

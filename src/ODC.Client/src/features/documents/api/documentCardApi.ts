@@ -13,6 +13,7 @@ export const documentCardKeys = {
     history: (id: string) => ["documents", "history", id] as const,
     views: (id: string) => ["documents", "views", id] as const,
     comments: (id: string) => ["documents", "comments", id] as const,
+    dealRooms: (id: string) => ["documents", "deal-rooms", id] as const,
     longTermCopies: (id: string) => ["documents", "long-term-copies", id] as const,
 };
 
@@ -37,6 +38,19 @@ export function documentViewsQuery(id: string) {
     return queryOptions({
         queryKey: documentCardKeys.views(id),
         queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/views", { signal, params: { path: { id } } })),
+        meta: { loadErrors: "refusal-is-content" },
+    });
+}
+
+/**
+ * The deals a document is in, those the reader may know of.
+ * @param id The document.
+ * @returns The query.
+ */
+export function documentDealsQuery(id: string) {
+    return queryOptions({
+        queryKey: documentCardKeys.dealRooms(id),
+        queryFn: ({ signal }) => unwrap(api.GET("/api/v1/documents/{id}/deal-rooms", { signal, params: { path: { id } } })),
         meta: { loadErrors: "refusal-is-content" },
     });
 }

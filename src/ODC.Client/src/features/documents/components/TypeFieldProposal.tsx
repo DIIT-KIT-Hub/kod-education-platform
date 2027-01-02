@@ -1,7 +1,7 @@
 import type { DocumentFieldDefinitionDto } from "@/shared/api/schema";
 import type { CaptureReading } from "@/features/documents/hooks/useCapture";
 import { ownFieldText } from "@/features/documents/lib/capture";
-import { valueOf, type FieldValues } from "@/features/documents/lib/documentFields";
+import { valueOf, type FieldValues } from "@/shared/documents/documentFields";
 import { CaptureProposal } from "./CaptureProposal";
 
 /**

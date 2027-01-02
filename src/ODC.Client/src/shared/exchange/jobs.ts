@@ -4,6 +4,7 @@ import {
     Archive,
     BookMarked,
     BookUser,
+    BriefcaseBusiness,
     ClipboardList,
     FileCheck,
     FileText,
@@ -94,6 +95,11 @@ const subjects: Readonly<Record<string, JobSubject>> = {
         name: msg`Звіт про звернення громадян`,
         icon: Mailbox,
         page: { to: "/appeals/report", label: msg`До звіту` },
+    },
+    "documents.deal-timeline": {
+        name: msg`Хронологія угоди`,
+        icon: BriefcaseBusiness,
+        page: { to: "/deals", label: msg`До угод` },
     },
     "people.users": {
         name: msg`Користувачі`,

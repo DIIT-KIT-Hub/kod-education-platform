@@ -20,7 +20,7 @@ import { authorUnitsQuery, refreshDocuments } from "@/features/documents/api/doc
 import { documentTypesQuery } from "@/features/documents/api/documentTypesApi";
 import { ImportItemCard } from "@/features/documents/components/ImportItemCard";
 import styles from "@/features/documents/components/ImportItemCard.module.css";
-import { fieldsAreRight } from "@/features/documents/lib/documentFields";
+import { fieldsAreRight } from "@/shared/documents/documentFields";
 import {
     addFiles,
     filesOf,

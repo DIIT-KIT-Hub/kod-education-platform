@@ -276,6 +276,15 @@ export const helpChapters: readonly HelpChapter[] = [
                 permissions: ["documents.view"],
             },
             {
+                id: "documents-deals",
+                title: msg({ message: "Угоди", context: "help" }),
+                summary: msg({
+                    message: "Як зібрати документи, обговорення й людей спільної справи, зокрема з інших організацій.",
+                    context: "help",
+                }),
+                permissions: ["documents.view"],
+            },
+            {
                 id: "documents-appeals",
                 title: msg({ message: "Звернення громадян", context: "help" }),
                 summary: msg({ message: "Як реєструвати листи людей, стежити за строком відповіді та скласти звіт.", context: "help" }),

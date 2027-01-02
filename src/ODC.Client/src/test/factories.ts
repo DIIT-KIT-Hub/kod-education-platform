@@ -155,3 +155,21 @@ export function makePage<T>(items: readonly T[], overrides: { page?: number; pag
     const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
     return { items: [...items], page, pageSize, totalCount, totalPages, hasPrevious: page > 1, hasNext: page < totalPages };
 }
+
+/**
+ * An own field of a type: an optional line of text.
+ * @param changes What differs.
+ * @returns The field.
+ */
+export function makeField(changes: Partial<Schemas["DocumentFieldDefinitionDto"]> = {}): Schemas["DocumentFieldDefinitionDto"] {
+    return {
+        key: "partner",
+        label: "Контрагент",
+        kind: "Text",
+        isRequired: false,
+        maxLength: null,
+        options: [],
+        meaning: null,
+        ...changes,
+    };
+}

@@ -71,10 +71,26 @@ export function Content() {
             <h2>Search the text of documents</h2>
             <p>
                 Type some words and turn on <Ui>Search in text</Ui>. The cabinet finds the documents whose files contain all these words and
-                shows an excerpt with them under the title. Documents where the words occur more often come first.
+                shows an excerpt with them under the title. Documents where the words occur more often come first, and among them those that
+                have a word in the very form you typed.
             </p>
             <ul>
-                <li>You can type the beginning of a word: “contract” also finds “contracts”. Other forms of a word aren't matched.</li>
+                <li>
+                    The cabinet looks for a Ukrainian word in all of its forms: «договір» also finds «договору» and «договорами», and «діти»
+                    finds «дітей».
+                </li>
+                <li>
+                    Related words are different words: «договір» doesn't find «договірний». To search by the beginning of a word, put an
+                    asterisk after it: «догов*».
+                </li>
+                <li>
+                    Surnames, names, numbers and other words the dictionary doesn't have are matched by their beginning: «Шевч» finds
+                    «Шевченко».
+                </li>
+                <li>
+                    Words in quotes are matched exactly as typed and next to each other: «"на підставі наказу"». A phrase is found this way
+                    within roughly the first fifty pages of a file.
+                </li>
                 <li>The search uses up to ten words and ignores letter case.</li>
                 <li>A word in an annex finds the main document, and the excerpt says which annex it is in.</li>
                 <li>

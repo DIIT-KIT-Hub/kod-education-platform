@@ -7,7 +7,7 @@ import type {
     DocumentFieldMeaning,
 } from "@/shared/api/schema";
 import { meaningsOfKind } from "./capture";
-import { longestText } from "./documentFields";
+import { longestText } from "@/shared/documents/documentFields";
 
 /** The built-in type a new document starts with: «Службова записка» (matches BuiltInDocumentTypes.Memo). */
 export const memoTypeId = "d0c70000-0000-7000-8000-000000000003";

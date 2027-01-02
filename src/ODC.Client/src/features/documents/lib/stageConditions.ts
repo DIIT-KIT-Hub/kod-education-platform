@@ -9,7 +9,7 @@ import type {
     UnitOptionDto,
 } from "@/shared/api/schema";
 import { formatNumber, formattingLocale } from "@/shared/i18n/format";
-import { isNumberText, valueOf, type FieldValues } from "./documentFields";
+import { isNumberText, valueOf, type FieldValues } from "@/shared/documents/documentFields";
 import { conditionsOf, type RouteStage, type RouteStages } from "./route";
 
 /** The most conditions of a stage (matches StageConditions.MaxPerStage). */

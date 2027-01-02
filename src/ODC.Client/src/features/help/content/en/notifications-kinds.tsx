@@ -146,6 +146,21 @@ export function Content() {
                     <td>To the support request</td>
                 </tr>
                 <tr>
+                    <th scope="row">You were added to a deal, or it has a new document</th>
+                    <td>A member of the deal</td>
+                    <td>To the deal</td>
+                </tr>
+                <tr>
+                    <th scope="row">An offered file awaits a decision in a deal</th>
+                    <td>The leads of the deal</td>
+                    <td>To the deal</td>
+                </tr>
+                <tr>
+                    <th scope="row">The file you offered was accepted or declined</th>
+                    <td>The person who offered the file</td>
+                    <td>To the deal</td>
+                </tr>
+                <tr>
                     <th scope="row">The export file is ready, or it could not be made</th>
                     <td>The person who asked for a large file</td>
                     <td>

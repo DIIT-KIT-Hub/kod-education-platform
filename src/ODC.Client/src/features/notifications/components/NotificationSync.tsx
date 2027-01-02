@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useLocation } from "react-router";
+import { dealRoomsKey } from "@/shared/api/dealRooms";
 import type { NotificationDto } from "@/shared/api/schema";
 import { renewPush } from "@/shared/push/pushDevice";
 import { useLiveEvent } from "@/shared/realtime/live";
@@ -41,6 +42,8 @@ export function NotificationSync() {
             void queryClient.invalidateQueries({ queryKey: ["appeals"] });
             // Whoever carries out an appeal has it in the menu without a permission: the first one adds the entry.
             void refreshDuties(queryClient);
+        } else if (notification.kind.startsWith("Deal")) {
+            void queryClient.invalidateQueries({ queryKey: dealRoomsKey });
         } else if (/^(Export|Import)/.test(notification.kind)) {
             void queryClient.invalidateQueries({ queryKey: ["jobs"] });
         }

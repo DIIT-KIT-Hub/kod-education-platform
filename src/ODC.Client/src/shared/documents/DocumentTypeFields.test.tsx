@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { DocumentFieldDefinitionDto } from "@/shared/api/schema";
 import { renderPage } from "@/test/render";
 import { chooseOption, optionsOf } from "@/test/signing";
-import { makeField } from "@/features/documents/testing/helpers";
-import type { FieldValues } from "@/features/documents/lib/documentFields";
+import { makeField } from "@/test/factories";
+import type { FieldValues } from "@/shared/documents/documentFields";
 import { DocumentTypeFields } from "./DocumentTypeFields";
 
 /** A field of every kind but the date. */

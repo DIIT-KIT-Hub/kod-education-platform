@@ -1,0 +1,122 @@
+/* The deals: the card with its sections, the lists in it and what the searches of its windows find. */
+
+.text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The documents, files and people of a deal, one sheet each. */
+.sheets {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.sheet {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ds-space-3);
+    padding: var(--ds-space-3) var(--ds-space-4);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface-2);
+}
+
+.sheetText {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ds-space-1);
+    flex: 1 1 14rem;
+    min-width: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+}
+
+/* The chat of a deal scrolls inside itself, so its editor stays in sight under the messages. */
+.discussion {
+    display: flex;
+    flex-direction: column;
+    height: clamp(22rem, calc(100dvh - 20rem), 48rem);
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-color-surface);
+    overflow: hidden;
+}
+
+.discussion > :only-child {
+    flex: 1;
+    min-height: 0;
+}
+
+/* What a search of a window found. */
+.results {
+    display: grid;
+    gap: var(--ds-space-1);
+    margin: 0;
+    padding: var(--ds-space-2);
+    list-style: none;
+    border: 1px solid var(--ds-color-border);
+    border-radius: var(--ds-radius-md);
+    background: var(--ds-color-surface);
+}
+
+.results button {
+    width: 100%;
+    padding: var(--ds-space-2) var(--ds-space-3);
+    border: 0;
+    border-radius: var(--ds-radius-sm);
+    background: transparent;
+    color: var(--ds-color-text);
+    text-align: start;
+    cursor: pointer;
+}
+
+.results button:hover,
+.results button:focus-visible {
+    background: var(--ds-color-surface-3);
+}
+
+/* Inside the button: the neighbours stand closer than the outline of the cabinet is away. */
+.results button:focus-visible {
+    outline-offset: -2px;
+}
+
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ds-space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--ds-space-2);
+    max-width: 100%;
+    min-height: var(--ds-control-height);
+    padding: var(--ds-space-1) var(--ds-space-3);
+    border: 1px solid var(--ds-color-border-strong);
+    border-radius: var(--ds-control-radius);
+    background: var(--ds-color-surface);
+    color: var(--ds-color-text);
+    font-size: var(--ds-fs-sm);
+    text-align: start;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.chip:hover {
+    background: var(--ds-color-surface-3);
+}
+
+.chip svg {
+    flex: none;
+    width: 0.9rem;
+    height: 0.9rem;
+}

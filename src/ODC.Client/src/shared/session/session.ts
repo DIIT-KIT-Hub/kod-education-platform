@@ -139,6 +139,8 @@ export function hasPermission(user: CurrentUser, permission: string): boolean {
 export const Duties = {
     /** Citizens' appeals the person carries out, their own or an absent colleague's. */
     appeals: "appeals",
+    /** Deal rooms the person is in. The server tells no such duty: the shell works it out from the rooms themselves. */
+    deals: "deals",
 } as const;
 
 /**
@@ -182,6 +184,7 @@ export const Permissions = {
     counterpartiesManage: "counterparties.manage",
     appealsView: "appeals.view",
     appealsManage: "appeals.manage",
+    dealsManage: "deals.manage",
     signingUse: "signing.use",
     newsManage: "news.manage",
     structureView: "structure.view",

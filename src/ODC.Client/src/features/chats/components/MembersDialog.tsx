@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQueryClient } from "@tanstack/react-query";
-import { Eraser, LogOut, Trash2, UserMinus, UserPlus } from "lucide-react";
+import { BriefcaseBusiness, Eraser, LogOut, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { describeError } from "@/shared/api/problem";
@@ -9,7 +9,7 @@ import { pageOf } from "@/shared/lib/pagedList";
 import { useReveal } from "@/shared/lib/reveal";
 import layout from "@/shared/styles/layout.module.css";
 import { Badge } from "@/shared/ui/Badge";
-import { Button } from "@/shared/ui/Button";
+import { Button, ButtonLink } from "@/shared/ui/Button";
 import { confirm, confirmWithOption } from "@/shared/ui/ConfirmHost";
 import { Dialog } from "@/shared/ui/Dialog";
 import { Field } from "@/shared/ui/Field";
@@ -44,7 +44,7 @@ export interface MembersDialogProps {
  * a group anyone renames the chat and adds people, the owner removes people, and everyone may leave; adding people to a
  * one-to-one chat starts a new group with the other person (the one-to-one chat stays).
  * Everyone may clear the history for themselves; a one-to-one chat is deleted for one person or both, a group chat for
- * everyone by its owner.
+ * everyone by its owner. The chat of a deal takes its name and people from the deal: here they are only shown.
  * @param props The props.
  * @returns The dialog.
  */
@@ -61,7 +61,8 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
     const addedMember = useReveal<HTMLLIElement>(addedId);
     const members = pageOf(chat.members, page, pageSize);
     const isGroup = chat.kind === "Group";
-    const owner = chat.myRole === "Owner";
+    const ofDeal = chat.dealRoomId !== null;
+    const owner = chat.myRole === "Owner" && !ofDeal;
     const peer = chat.members.find((m) => m.user.id !== me);
 
     /**
@@ -254,7 +255,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                                 photoId={member.user.photoId}
                                 meta={member.isActive ? member.position : t`Обліковий запис заблоковано`}
                             />
-                            {member.role === "Owner" && isGroup && <Badge tone="outline">{t`Власник`}</Badge>}
+                            {member.role === "Owner" && isGroup && !ofDeal && <Badge tone="outline">{t`Власник`}</Badge>}
                             {member.user.id === me && <Badge>{t`Ви`}</Badge>}
                             {isGroup && owner && member.user.id !== me && (
                                 <Button
@@ -272,7 +273,18 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                 </ul>
                 <Pager page={members.page} pageSize={pageSize} totalCount={members.totalCount} onPage={setPage} />
 
-                {isGroup ? (
+                {ofDeal ? (
+                    <div className={layout.stackSm}>
+                        <p className={[layout.textSm, layout.muted].join(" ")}>
+                            {t`Це чат угоди: його назву й учасників змінюють на сторінці угоди.`}
+                        </p>
+                        <div className={styles.dialogActions}>
+                            <ButtonLink to={`/deals/${chat.dealRoomId}`} variant="secondary" icon={BriefcaseBusiness}>
+                                {t`До угоди`}
+                            </ButtonLink>
+                        </div>
+                    </div>
+                ) : isGroup ? (
                     <section className={styles.addPeople} aria-label={t`Додати людей`}>
                         <h3 className={styles.sectionTitle}>{t`Додати людей`}</h3>
                         <PeoplePicker selected={adding} onChange={setAdding} exclude={chat.members.map((m) => m.user.id)} />
@@ -298,7 +310,7 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
                     </div>
                 )}
 
-                {isGroup && (
+                {isGroup && !ofDeal && (
                     <form
                         className={styles.renameRow}
                         onSubmit={(event) => {
@@ -319,9 +331,11 @@ export function MembersDialog({ open, onClose, chat, me }: MembersDialogProps) {
 
                 {isGroup && (
                     <div className={styles.chatActions}>
-                        <Button variant="secondary" icon={LogOut} onClick={() => void leave()}>
-                            {t`Вийти з чату`}
-                        </Button>
+                        {!ofDeal && (
+                            <Button variant="secondary" icon={LogOut} onClick={() => void leave()}>
+                                {t`Вийти з чату`}
+                            </Button>
+                        )}
                         <Button variant="secondary" icon={Eraser} onClick={() => void clearHistory()}>
                             {t`Очистити історію`}
                         </Button>

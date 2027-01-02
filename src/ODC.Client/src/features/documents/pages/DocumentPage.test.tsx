@@ -80,6 +80,7 @@ vi.mock("@/features/documents/components/DocumentViews", () => ({ DocumentViews:
 
 beforeEach(() => {
     mockApi("post", "/api/v1/documents/{id}/views", 204);
+    mockApi("get", "/api/v1/documents/{id}/deal-rooms", []);
     mockApi("get", "/api/v1/documents/{id}/acquaintance", { canStart: false, canKeep: false, mine: [], rounds: [] });
 });
 

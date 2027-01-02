@@ -25,6 +25,7 @@ interface PendingChange {
 const rows: readonly (readonly [keyof ChannelChoice, NotificationCategory])[] = [
     ["documentsAction", "DocumentsAction"],
     ["documentsProgress", "DocumentsProgress"],
+    ["deals", "Deals"],
     ["chats", "Chats"],
     ["news", "News"],
     ["requests", "Requests"],
@@ -54,8 +55,8 @@ export interface ChannelCategoriesProps {
  * @param settings The settings of the channel.
  * @returns The choice.
  */
-function choiceOf({ documentsAction, documentsProgress, chats, news, requests, exchange }: ChannelChoice): ChannelChoice {
-    return { documentsAction, documentsProgress, chats, news, requests, exchange };
+function choiceOf({ documentsAction, documentsProgress, deals, chats, news, requests, exchange }: ChannelChoice): ChannelChoice {
+    return { documentsAction, documentsProgress, deals, chats, news, requests, exchange };
 }
 
 /**
@@ -90,6 +91,7 @@ export function ChannelCategories({ channel, settings }: ChannelCategoriesProps)
                     digestHour: current.digestHour,
                     documentsAction: current.documentsAction,
                     documentsProgress: current.documentsProgress,
+                    deals: current.deals,
                     chats: current.chats,
                     news: current.news,
                     requests: current.requests,

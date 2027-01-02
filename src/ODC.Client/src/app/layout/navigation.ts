@@ -4,6 +4,7 @@ import {
     BookMarked,
     BookOpen,
     Briefcase,
+    BriefcaseBusiness,
     Building2,
     ChartNoAxesColumn,
     ClipboardCheck,
@@ -126,6 +127,13 @@ const groups: readonly NavigationGroup[] = [
                 permissions: [Permissions.documentsManage],
             },
             { to: "/contracts", text: msg`Договори`, icon: ScrollText, permissions: [Permissions.documentsView] },
+            {
+                to: "/deals",
+                text: msg`Угоди`,
+                icon: BriefcaseBusiness,
+                permissions: [Permissions.dealsManage],
+                duty: Duties.deals,
+            },
             {
                 to: "/documents/journals",
                 text: msg({ message: "Журнали", context: "menu" }),

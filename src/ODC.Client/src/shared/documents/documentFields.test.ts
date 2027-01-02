@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeField } from "@/features/documents/testing/helpers";
+import { makeField } from "@/test/factories";
 import { fieldProblem, fieldsAreRight, fieldsToSend } from "./documentFields";
 
 const partner = makeField({ isRequired: true });

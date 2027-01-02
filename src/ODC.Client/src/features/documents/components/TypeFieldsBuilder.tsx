@@ -12,7 +12,7 @@ import { Select } from "@/shared/ui/Select";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
 import { fieldMeaningNames, meaningsOfKind } from "@/features/documents/lib/capture";
-import { longestText } from "@/features/documents/lib/documentFields";
+import { longestText } from "@/shared/documents/documentFields";
 import {
     maxFields,
     maxLabelLength,

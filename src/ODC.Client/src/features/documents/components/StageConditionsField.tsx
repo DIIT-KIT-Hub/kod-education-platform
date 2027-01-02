@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/Button";
 import { Field } from "@/shared/ui/Field";
 import { Select, type SelectOption } from "@/shared/ui/Select";
 import { TextInput } from "@/shared/ui/TextInput";
-import { longestNumber } from "@/features/documents/lib/documentFields";
+import { longestNumber } from "@/shared/documents/documentFields";
 import {
     conditionProblem,
     emptyCondition,

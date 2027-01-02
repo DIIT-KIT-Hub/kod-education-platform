@@ -153,6 +153,8 @@ describe("pages of the cabinet", () => {
         "/documents/5/acquaintance/7",
         "/documents/5/protocol",
         "/contracts",
+        "/deals",
+        "/deals/7",
         "/counterparties",
         "/counterparties/new",
         "/counterparties/import",
@@ -382,6 +384,8 @@ describe("guards in the table", () => {
             "/profile",
             "/requests",
             "/requests/new",
+            "/deals",
+            "/deals/7",
             "/exchange",
             "/help",
         ];

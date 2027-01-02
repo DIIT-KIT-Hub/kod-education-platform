@@ -3,6 +3,8 @@ import type { UserEvent } from "@testing-library/user-event";
 import type { ParticipantRole } from "@/shared/api/schema";
 import type { Schemas } from "@/test/factories";
 
+export { makeField } from "@/test/factories";
+
 /** The types of documents the tests know, by the word of the interface. */
 export const typeIds = {
     order: "d0c70000-0000-7000-8000-000000000001",
@@ -10,24 +12,6 @@ export const typeIds = {
     contract: "d0c70000-0000-7000-8000-000000000007",
     act: "d0c70000-0000-7000-8000-00000000000b",
 } as const;
-
-/**
- * An own field of a type: an optional line of text.
- * @param changes What differs.
- * @returns The field.
- */
-export function makeField(changes: Partial<Schemas["DocumentFieldDefinitionDto"]> = {}): Schemas["DocumentFieldDefinitionDto"] {
-    return {
-        key: "partner",
-        label: "Контрагент",
-        kind: "Text",
-        isRequired: false,
-        maxLength: null,
-        options: [],
-        meaning: null,
-        ...changes,
-    };
-}
 
 /**
  * A type of documents as the authors see it.

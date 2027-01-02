@@ -37,6 +37,10 @@ export function Content() {
                     <td>In the digest</td>
                 </tr>
                 <tr>
+                    <th scope="row">Deals</th>
+                    <td>Don't send</td>
+                </tr>
+                <tr>
                     <th scope="row">Chats</th>
                     <td>Don't send</td>
                 </tr>

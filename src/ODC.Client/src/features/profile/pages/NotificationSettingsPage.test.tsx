@@ -40,6 +40,7 @@ function makeSettings(overrides: Partial<Schemas["NotificationSettingsDto"]> = {
         digestHour: 9,
         documentsAction: "Immediately",
         documentsProgress: "Digest",
+        deals: "Off",
         chats: "Off",
         news: "Off",
         requests: "Immediately",
@@ -95,6 +96,7 @@ function makeChannel(overrides: Partial<Schemas["ChannelSettingsDto"]> = {}): Sc
         connected: false,
         documentsAction: true,
         documentsProgress: false,
+        deals: false,
         chats: false,
         news: false,
         requests: true,
@@ -144,6 +146,7 @@ describe("NotificationSettingsPage", () => {
 
         expect(await screen.findByRole("radio", { name: "Документи, що чекають на Вас: Одразу" })).toBeChecked();
         expect(screen.getByRole("radio", { name: "Перебіг Ваших документів: У зведенні" })).toBeChecked();
+        expect(screen.getByRole("radio", { name: "Угоди: Не надсилати" })).toBeChecked();
         expect(screen.getByRole("radio", { name: "Чати: Не надсилати" })).toBeChecked();
         expect(screen.getByRole("radio", { name: "Відповіді в новинах: Не надсилати" })).toBeChecked();
         expect(screen.getByRole("radio", { name: "Звернення до підтримки: Одразу" })).toBeChecked();
@@ -167,6 +170,7 @@ describe("NotificationSettingsPage", () => {
                 digestHour: 18,
                 documentsAction: "Immediately",
                 documentsProgress: "Digest",
+                deals: "Off",
                 chats: "Digest",
                 news: "Off",
                 requests: "Immediately",
@@ -363,11 +367,20 @@ describe("notifications in the browser", () => {
             digestHour: 9,
             documentsAction: "Immediately",
             documentsProgress: "Digest",
+            deals: "Off",
             chats: "Off",
             news: "Off",
             requests: "Immediately",
             exchange: "Immediately",
-            push: { documentsAction: true, documentsProgress: false, chats: true, news: false, requests: false, exchange: true },
+            push: {
+                documentsAction: true,
+                documentsProgress: false,
+                deals: false,
+                chats: true,
+                news: false,
+                requests: false,
+                exchange: true,
+            },
             revision: 2,
         });
         expect(group.getByRole("checkbox", { name: "Чати" })).toBeChecked();

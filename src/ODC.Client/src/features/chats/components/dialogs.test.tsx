@@ -259,6 +259,16 @@ describe("MembersDialog", () => {
         expect(screen.queryByRole("button", { name: `Вилучити з чату: ${me.fullName}` })).not.toBeInTheDocument();
     });
 
+    it("only shows the people of a deal's chat and leads to the deal", () => {
+        renderDialog(<MembersDialog open onClose={vi.fn()} chat={{ ...group, dealRoomId: "deal-1" }} me={me.id} />);
+
+        expect(screen.getByRole("link", { name: "До угоди" })).toHaveAttribute("href", "/deals/deal-1");
+        expect(screen.queryByText("Власник")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: `Вилучити з чату: ${maria.fullName}` })).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Вийти з чату" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Очистити історію" })).toBeInTheDocument();
+    });
+
     it("shows ten members a page", async () => {
         const large = { ...group, members: [makeMember(meRef, { role: "Owner" }), ...crowd(11).map((person) => makeMember(person))] };
         const page = renderDialog(<MembersDialog open onClose={vi.fn()} chat={large} me={me.id} />);

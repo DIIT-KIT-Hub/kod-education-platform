@@ -1,6 +1,6 @@
 import type { CounterpartyRefDto, DocumentFieldDefinitionDto, DocumentTypeOptionDto } from "@/shared/api/schema";
 import { titleOfFile } from "@/features/documents/lib/annexes";
-import type { FieldValues } from "@/features/documents/lib/documentFields";
+import type { FieldValues } from "@/shared/documents/documentFields";
 
 /** The most files of one import, the originals included (the server's ImportDocumentsCommand.MaxFiles). */
 export const maxImportFiles = 20;

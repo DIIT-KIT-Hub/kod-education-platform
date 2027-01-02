@@ -27,7 +27,7 @@ import { AnsweredNote } from "@/features/documents/components/AnsweredNote";
 import { CaptureStatus } from "@/features/documents/components/CaptureStatus";
 import { CounterpartyCodeNote } from "@/features/documents/components/CounterpartyCodeNote";
 import { CaptureProposal } from "@/features/documents/components/CaptureProposal";
-import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
+import { DocumentTypeFields } from "@/shared/documents/DocumentTypeFields";
 import { DuplicateWarning } from "@/features/documents/components/DuplicateWarning";
 import { RegistrationFactsFields } from "@/features/documents/components/RegistrationFactsFields";
 import { TagsField } from "@/features/documents/components/TagsField";
@@ -36,7 +36,7 @@ import { TypeProposal } from "@/features/documents/components/TypeProposal";
 import { useCapture } from "@/features/documents/hooks/useCapture";
 import { within } from "@/features/documents/lib/capture";
 import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
-import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/shared/documents/documentFields";
 import {
     factsProblems,
     factsToSend,

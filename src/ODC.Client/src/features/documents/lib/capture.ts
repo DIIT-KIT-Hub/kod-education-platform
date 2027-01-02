@@ -14,7 +14,7 @@ import type {
     RequisiteOutcome,
     TypeSuggestionDto,
 } from "@/shared/api/schema";
-import { isNumberText, longestText } from "./documentFields";
+import { isNumberText, longestText } from "@/shared/documents/documentFields";
 
 /**
  * How much speaks for a proposal, in words: never a percentage.

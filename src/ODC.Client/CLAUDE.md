@@ -310,7 +310,7 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
   - `SeveralDecisionsDialog` approves (one comment for all) or acknowledges, each document with its own row's `submittedAt`.
 - **Types and own fields** (`/admin/document-types`, a section of the administration for `documents.types`):
   `TypeFieldsBuilder` edits the fields of a type, `DocumentTypeFields` draws them in the document's form
-  (`lib/documentFields.ts`); a value given under a field the type no longer has is shown on the card as it was given. The
+  (`shared/documents`, since a deal asks for them too); a value given under a field the type no longer has is shown on the card as it was given. The
   default route of a type is offered like any base route. Braces in a Lingui message are placeholders: a token of a number
   template (`{n}`) goes into a text as a value only.
 - **Deadlines**: `shared/lib/deadlines.ts` counts Kyiv days, `DeadlineBadge` (`shared/ui`) shows one, `StageDeadline` and
@@ -561,9 +561,16 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **Features**: `documents` (cards, routes, types, templates, journals, resolutions, acquaintance, import, seals), `casefiles`
   (`/case-files`, the acts of destruction, `/case-files/long-term`), `contracts` (`/contracts`), `counterparties`
   (`/counterparties`), `appeals` (`/appeals`, its report, `/admin/appeal-topics`, `/admin/non-working-days`; the
-  requests to the support stay `tickets`), `external` (the public pages `/sign`, `/sign-file` and `/about-emails`, without a guard). What two of them need is shared:
+  requests to the support stay `tickets`), `deals` (`/deals`, below), `external` (the public pages `/sign`, `/sign-file` and `/about-emails`, without a guard). What two of them need is shared:
   `shared/contracts` (the card and the form of the terms), `shared/absences`, `shared/preview` (a file on the screen), `shared/push`,
   `shared/lib/edrpou.ts`. `documents` never imports `casefiles`: both use the query key `["case-files"]`.
+- **Deals** (`features/deals`, «Угода»; `/deals`, `/deals/:id` with the sections documents, discussion, members and timeline
+  in `?tab=`): no route guard, since a guest without any permission is in a room too; the server decides, and the buttons follow
+  `canLead`, `canOffer`, `canAccept` and the like of its answers, never the permission alone. The chat comes from the chats:
+  `app/pages/DealRoomPage.tsx` hands `Conversation embedded` to `DealPage`, so neither feature imports the other; a chat with
+  `dealRoomId` is neither renamed nor left from `/chats`. The register is of one organization, `DealsElsewhere` lists the
+  others. The server names no duty for the rooms: `AppShell` asks `dealPlacesQuery` (`shared/api/dealRooms.ts`) for whoever
+  lacks `deals.manage` and adds `Duties.deals` itself. Every key begins with `"deal-rooms"`.
 - The keys of what belongs to a document begin with `"documents"`, so `refreshDocuments` and the notifications read it again.
 - **The editor saves step by step**: the draft, its annexes (`StagedAnnexes`; those of a saved document change at once in
   `AnnexesEditor`), the terms of a contract, the composed file, and only then the sending. A failure in between leaves the draft.
@@ -862,7 +869,8 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;
   the audit log), `experience` (English, the manual and its search, the theme, the person's colours, the skip link, the phone layout),
-  `exchange` (an export from the button to the number in the menu and the file), `accessibility` (axe-core on every
+  `exchange` (an export from the button to the number in the menu and the file), `deals` (a deal room from its creation
+  to its closing: a document, a colleague, a guest of another organization, the chat, an offered file accepted, a member who leaves), `accessibility` (axe-core on every
   route without an identifier against WCAG 2.2 A and AA in both themes, and a walk with Tab: the focus moves on and is
   never hidden whole; `A11Y_WIDTHS`, `A11Y_THEMES`, `A11Y_ROUTES` ask for more or less, the report goes to
   `test-results/accessibility`; what a program cannot judge, and the known gaps: `docs/ACCESSIBILITY.md`).

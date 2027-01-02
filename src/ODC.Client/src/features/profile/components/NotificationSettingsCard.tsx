@@ -37,7 +37,7 @@ interface CategoryRow {
     /** The category. */
     readonly category: NotificationCategory;
     /** The field. */
-    readonly field: "documentsAction" | "documentsProgress" | "chats" | "news" | "requests" | "exchange";
+    readonly field: "documentsAction" | "documentsProgress" | "deals" | "chats" | "news" | "requests" | "exchange";
     /** What belongs to the category. */
     readonly hint: MessageDescriptor;
 }
@@ -48,6 +48,7 @@ interface CategoryRow {
 const rows: readonly CategoryRow[] = [
     { category: "DocumentsAction", field: "documentsAction", hint: msg`Настала Ваша черга підписати` },
     { category: "DocumentsProgress", field: "documentsProgress", hint: msg`Ваш документ підписали або відхилили` },
+    { category: "Deals", field: "deals", hint: msg`Вас додали до угоди, з'явився документ або запропонований файл` },
     { category: "Chats", field: "chats", hint: msg`Нові повідомлення, без їхнього тексту` },
     { category: "News", field: "news", hint: msg`Відповіді на Ваші коментарі` },
     { category: "Requests", field: "requests", hint: msg`Відповіді, статус, призначення виконавця` },
@@ -78,12 +79,13 @@ function choiceOf({
     digestHour,
     documentsAction,
     documentsProgress,
+    deals,
     chats,
     news,
     requests,
     exchange,
 }: NotificationSettingsDto): EmailChoice {
-    return { emailEnabled, digestHour, documentsAction, documentsProgress, chats, news, requests, exchange };
+    return { emailEnabled, digestHour, documentsAction, documentsProgress, deals, chats, news, requests, exchange };
 }
 
 /**

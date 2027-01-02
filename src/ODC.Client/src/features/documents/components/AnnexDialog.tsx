@@ -16,9 +16,9 @@ import { TextInput } from "@/shared/ui/TextInput";
 import { toast } from "@/shared/ui/Toast";
 import { annexesApi, maxAnnexTitle } from "@/features/documents/api/annexesApi";
 import { fittingFiles } from "@/features/documents/lib/annexes";
-import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/shared/documents/documentFields";
 import { isStaleChange } from "@/shared/lib/staleChange";
-import { DocumentTypeFields } from "./DocumentTypeFields";
+import { DocumentTypeFields } from "@/shared/documents/DocumentTypeFields";
 import { StaleChange } from "@/shared/ui/StaleChange";
 
 /**

@@ -7,7 +7,7 @@ import { Field, type FieldControlProps } from "@/shared/ui/Field";
 import { Select } from "@/shared/ui/Select";
 import { Textarea } from "@/shared/ui/Textarea";
 import { TextInput } from "@/shared/ui/TextInput";
-import { fieldProblem, longestNumber, longestText, valueOf, type FieldValues } from "@/features/documents/lib/documentFields";
+import { fieldProblem, longestNumber, longestText, valueOf, type FieldValues } from "@/shared/documents/documentFields";
 
 /**
  * Props of {@link DocumentTypeFields}.

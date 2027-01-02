@@ -98,7 +98,7 @@ import { CaptureProposal } from "@/features/documents/components/CaptureProposal
 import { CaptureStatus } from "@/features/documents/components/CaptureStatus";
 import { ComposedFile } from "@/features/documents/components/ComposedFile";
 import { DocumentSourceField } from "@/features/documents/components/DocumentSourceField";
-import { DocumentTypeFields } from "@/features/documents/components/DocumentTypeFields";
+import { DocumentTypeFields } from "@/shared/documents/DocumentTypeFields";
 import { ProtocolNotice } from "@/features/documents/components/ProtocolNotice";
 import { RouteField } from "@/features/documents/components/RouteField";
 import { AppliedRoute, SavedRouteChoice, SaveRouteDialog } from "@/features/documents/components/SavedRoutes";
@@ -116,7 +116,7 @@ import type { DeferredTextHandle } from "@/features/documents/hooks/useDeferredT
 import { useProtocolStart, type ProtocolStart } from "@/features/documents/hooks/useProtocolStart";
 import type { StagedAnnex } from "@/features/documents/lib/annexes";
 import { amountText, valuesOf, within } from "@/features/documents/lib/capture";
-import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/features/documents/lib/documentFields";
+import { fieldsAreRight, fieldsToSend, type FieldValues } from "@/shared/documents/documentFields";
 import { accept, fileProblem } from "@/features/documents/lib/documentFiles";
 import {
     sameSource,

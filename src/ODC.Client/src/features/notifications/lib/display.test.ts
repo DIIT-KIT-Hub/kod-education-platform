@@ -118,3 +118,14 @@ describe("the title of a notification with a machine value", () => {
         expect(notificationTitle({ ...reminder(kind, null), count }, i18n)).toBe(title);
     });
 });
+
+describe("the title of a notification about a deal", () => {
+    it.each(["DealJoined", "DealDocumentAdded", "DealOfferMade", "DealOfferAccepted", "DealOfferDeclined"] as const)(
+        "says what happened in words of its own: %s",
+        (kind) => {
+            const title = notificationTitle({ ...reminder(kind, null), subject: "Постачання", link: "/deals/deal-1" }, i18n);
+            expect(title).toMatch(/угод|файл/i);
+            expect(title).not.toContain(kind);
+        },
+    );
+});
