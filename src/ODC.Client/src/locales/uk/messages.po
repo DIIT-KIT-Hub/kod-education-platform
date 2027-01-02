@@ -1833,6 +1833,11 @@ msgstr "В архіві немає документів цього контра�
 msgid "В організації немає власного адміністратора: нею керують адміністратори всіх організацій."
 msgstr "В організації немає власного адміністратора: нею керують адміністратори всіх організацій."
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "В угоді запропоновано файл"
+msgstr "В угоді запропоновано файл"
+
 #: src/features/help/components/Manual.tsx
 msgid "Важливо"
 msgstr "Важливо"
@@ -5164,6 +5169,10 @@ msgstr "діє до {until}"
 msgid "Діє до {until}"
 msgstr "Діє до {until}"
 
+#: src/features/admin/components/SamlCertificates.tsx
+msgid "Діє до {until}: додайте наступний сертифікат провайдера"
+msgstr "Діє до {until}: додайте наступний сертифікат провайдера"
+
 #: src/shared/contracts/ContractCard.tsx
 #: src/shared/contracts/ContractTermsFields.tsx
 msgid "Діє з"
@@ -6301,6 +6310,11 @@ msgctxt "audit"
 msgid "Документ додано до звернення громадянина"
 msgstr "Документ додано до звернення громадянина"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ додано до угоди"
+msgstr "Документ додано до угоди"
+
 #: src/features/documents/pages/DocumentPage.tsx
 msgid "Документ з усіма підписами"
 msgstr "Документ з усіма підписами"
@@ -6600,6 +6614,11 @@ msgctxt "appeal-history"
 msgid "Документ прибрано"
 msgstr "Документ прибрано"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Документ прибрано з угоди"
+msgstr "Документ прибрано з угоди"
+
 #: src/features/appeals/components/AppealDocuments.tsx
 msgid "Документ прибрано зі звернення"
 msgstr "Документ прибрано зі звернення"
@@ -6626,6 +6645,11 @@ msgstr "Документ створено й надіслано за маршр�
 #: src/features/documents/pages/DocumentEditorPage.tsx
 msgid "Документ створено й надіслано на підпис"
 msgstr "Документ створено й надіслано на підпис"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Документ угоди"
+msgstr "Документ угоди"
 
 #: src/features/documents/components/SigningReview.tsx
 msgid "Документ уже не очікує на Ваш підпис. Закрийте вікно й відкрийте його знову."
@@ -8360,6 +8384,11 @@ msgctxt "appeal"
 msgid "Закрито"
 msgstr "Закрито"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Закрито"
+msgstr "Закрито"
+
 #: src/shared/i18n/display.ts
 msgctxt "ticket-status"
 msgid "Закрито"
@@ -8652,6 +8681,21 @@ msgstr "Заповніть це поле."
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Заповніть, якщо людина підписує від імені організації. Без РНОКПП підписати зможе будь-хто з ключем цієї організації."
 msgstr "Заповніть, якщо людина підписує від імені організації. Без РНОКПП підписати зможе будь-хто з ключем цієї організації."
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Запропонований файл"
+msgstr "Запропонований файл"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Запропонований файл відхилено"
+msgstr "Запропонований файл відхилено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Запропонований файл прийнято"
+msgstr "Запропонований файл прийнято"
 
 #: src/features/documents/components/InviteSigner.tsx
 msgid "Запросити зовнішнього підписанта"
@@ -12029,6 +12073,11 @@ msgstr "Контрагент надісланої версії документ�
 #: src/features/counterparties/pages/CounterpartyPage.tsx
 msgid "Контрагент тепер неактивний"
 msgstr "Контрагент тепер неактивний"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Контрагент угоди"
+msgstr "Контрагент угоди"
 
 #: src/features/contracts/components/ContractFilters.tsx
 #: src/features/documents/components/RegisterFilters.tsx
@@ -19863,6 +19912,11 @@ msgstr "Подія звернення громадянина"
 msgid "Подія нічого не змінила в даних кабінету."
 msgstr "Подія нічого не змінила в даних кабінету."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Подія угоди"
+msgstr "Подія угоди"
+
 #: src/shared/i18n/display.ts
 msgid "Подобається"
 msgstr "Подобається"
@@ -21356,6 +21410,11 @@ msgctxt "audit-field"
 msgid "Пріоритет"
 msgstr "Пріоритет"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Про кого подія"
+msgstr "Про кого подія"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Про ознайомлення нагадано"
@@ -22136,6 +22195,11 @@ msgstr "рік чотирма цифрами"
 #: src/features/documents/pages/DocumentSheetPage.tsx
 msgid "Рішення"
 msgstr "Рішення"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Рішення готують до"
+msgstr "Рішення готують до"
 
 #: src/features/appeals/components/SetAsideDialog.tsx
 msgid "Рішення записано"
@@ -24274,6 +24338,11 @@ msgstr "Строк етапу, днів"
 
 #: src/shared/i18n/display.ts
 msgctxt "audit"
+msgid "Строк запропонованого файлу минув"
+msgstr "Строк запропонованого файлу минув"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
 msgid "Строк запрошення зовнішнього підписанта минув"
 msgstr "Строк запрошення зовнішнього підписанта минув"
 
@@ -25570,6 +25639,45 @@ msgstr "Увімкнено {added} · Останнє сповіщення {last}
 msgid "Увімкнути на цьому пристрої"
 msgstr "Увімкнути на цьому пристрої"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Угода"
+msgstr "Угода"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Угода"
+msgstr "Угода"
+
+#: src/shared/i18n/display.ts
+msgid "Угоди"
+msgstr "Угоди"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Угоду відкрито знову"
+msgstr "Угоду відкрито знову"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Угоду закрито"
+msgstr "Угоду закрито"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Угоду змінено"
+msgstr "Угоду змінено"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Угоду переміщено до архіву"
+msgstr "Угоду переміщено до архіву"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Угоду створено"
+msgstr "Угоду створено"
+
 #: src/shared/signing/signatureRows.ts
 msgid "Удосконалений"
 msgstr "Удосконалений"
@@ -25903,6 +26011,11 @@ msgstr "Уся справа"
 msgid "Уточніть у своєї організації"
 msgstr "Уточніть у своєї організації"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Учасник більше не бере участі в угоді"
+msgstr "Учасник більше не бере участі в угоді"
+
 #: src/features/integrations/lib/display.ts
 msgid "Учасник відмовився підписати чи погодити"
 msgstr "Учасник відмовився підписати чи погодити"
@@ -25934,6 +26047,11 @@ msgstr "Учасник ознайомився з документом"
 #: src/features/integrations/lib/display.ts
 msgid "Учасник погодив документ"
 msgstr "Учасник погодив документ"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Учасник угоди"
+msgstr "Учасник угоди"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-entity"
@@ -25979,6 +26097,11 @@ msgstr "Учасники чату"
 #: src/features/documents/pages/SavedRoutesPage.tsx
 msgid "Учасників"
 msgstr "Учасників"
+
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Учасників додано до угоди"
+msgstr "Учасників додано до угоди"
 
 #: src/features/documents/components/SigningRoute.tsx
 msgid "Учасників не додано"
@@ -26561,6 +26684,11 @@ msgstr "Хід ознайомлення"
 msgid "Хмарні ключі й токени"
 msgstr "Хмарні ключі й токени"
 
+#: src/shared/i18n/display.ts
+msgctxt "audit"
+msgid "Хронологію угоди вивантажено"
+msgstr "Хронологію угоди вивантажено"
+
 #: src/features/help/lib/contents.ts
 msgctxt "help"
 msgid "Хто бачить документ"
@@ -26645,6 +26773,16 @@ msgctxt "audit-field"
 msgid "Хто додав"
 msgstr "Хто додав"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто додав документ"
+msgstr "Хто додав документ"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто додав учасника"
+msgstr "Хто додав учасника"
+
 #. placeholder {0}: installation.installedBy
 #: src/features/documents/pages/DocumentPacksPage.tsx
 msgid "Хто додав: {0}"
@@ -26688,6 +26826,11 @@ msgstr "Хто замовив створення"
 #: src/features/admin/components/MaintenanceHistory.tsx
 msgid "Хто запланував"
 msgstr "Хто запланував"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Хто запропонував"
+msgstr "Хто запропонував"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
@@ -27242,6 +27385,11 @@ msgstr "Час погодження керівником"
 
 #: src/shared/i18n/auditNames.ts
 msgctxt "audit-field"
+msgid "Час події"
+msgstr "Час події"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
 msgid "Час покладення до справи"
 msgstr "Час покладення до справи"
 
@@ -27529,6 +27677,11 @@ msgstr "Чернетку збережено, але файл документа 
 #: src/features/documents/components/ResolutionDialog.tsx
 msgid "Чернетку збережено. Підпишіть доручення, щоб надіслати його виконавцям"
 msgstr "Чернетку збережено. Підпишіть доручення, щоб надіслати його виконавцям"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Чернетку показано учасникам"
+msgstr "Чернетку показано учасникам"
 
 #: src/shared/session/adminSections.ts
 msgid "Чи є свіжі копії платформи й організацій, коли їх створено."

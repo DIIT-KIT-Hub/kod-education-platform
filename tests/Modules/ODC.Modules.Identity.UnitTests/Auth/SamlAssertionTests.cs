@@ -443,6 +443,30 @@ public sealed class SamlAssertionTests : IDisposable
         Assert.All(others, text => Assert.Equal(SamlMetadata.UnreadableCode, SamlMetadata.Read(text, _clock.GetUtcNow()).Error?.Code));
     }
 
+    [Fact]
+    public void A_provider_is_told_of_a_month_before_its_last_certificate_ends()
+    {
+        // Review R17-06: a certificate that ended is refused, and that day the sign-in through the provider stopped for
+        // everybody with no warning before it.
+        var start = _clock.GetUtcNow();
+        var provider = Provider(_server.Certificate);
+        var ends = start.AddYears(1);
+        Assert.Null(SamlCertificateWatch.EndOf(provider, start));
+        Assert.Null(SamlCertificateWatch.EndOf(provider, ends - SamlCertificateWatch.Ahead));
+
+        var soon = SamlCertificateWatch.EndOf(provider, ends - SamlCertificateWatch.Ahead + TimeSpan.FromMinutes(1));
+        Assert.Equal(new SamlCertificateEnd("Компанія", ends), soon);
+        Assert.Equal(ends, SamlCertificateWatch.EndOf(provider, ends.AddDays(3))?.EndsAt);
+
+        // The provider's next certificate pinned beside the former one: the sign-in goes on, so nothing is told.
+        _clock.Advance(TimeSpan.FromDays(350));
+        using var key = RSA.Create(2048);
+        var next = FakeSamlProvider.CertificateOf(new CertificateRequest("CN=Next", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1), _clock);
+        var renewed = Provider(_server.Certificate, next);
+        Assert.Null(SamlCertificateWatch.EndOf(renewed, _clock.GetUtcNow()));
+        Assert.Equal(_clock.GetUtcNow().AddYears(1), SamlCertificateWatch.EndOf(renewed, _clock.GetUtcNow().AddDays(340))?.EndsAt);
+    }
+
     /// <summary>
     /// Creates a provider of SAML.
     /// </summary>

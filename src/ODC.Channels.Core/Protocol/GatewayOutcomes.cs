@@ -31,6 +31,11 @@ public static class GatewayOutcomes
     public const string TelegramUnavailable = "telegram_unavailable";
 
     /// <summary>
+    /// 502: Telegram does not know the token of the bot (its 401): the operator puts a new one in place.
+    /// </summary>
+    public const string TokenRefused = "telegram_token_refused";
+
+    /// <summary>
     /// 503: as many messages as allowed are under way.
     /// </summary>
     public const string Busy = "gateway_busy";

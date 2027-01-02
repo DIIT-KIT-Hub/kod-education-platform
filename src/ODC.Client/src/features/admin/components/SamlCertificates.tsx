@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { SamlCertificateDto } from "@/shared/api/schema";
 import { formatDate } from "@/shared/i18n/format";
 import { Badge } from "@/shared/ui/Badge";
-import { isExpired } from "@/features/admin/lib/samlProvider";
+import { endsSoon, isExpired } from "@/features/admin/lib/samlProvider";
 import styles from "./SamlCertificates.module.css";
 
 /**
@@ -21,7 +21,13 @@ export function SamlCertificates({ certificates }: { readonly certificates: read
                     <li key={certificate.thumbprint}>
                         <div className={styles.subject}>{certificate.subject}</div>
                         <div className={styles.thumbprint}>{certificate.thumbprint}</div>
-                        {isExpired(certificate) ? <Badge tone="danger">{t`Строк дії минув ${until}`}</Badge> : t`Діє до ${until}`}
+                        {isExpired(certificate) ? (
+                            <Badge tone="danger">{t`Строк дії минув ${until}`}</Badge>
+                        ) : endsSoon(certificate) ? (
+                            <Badge tone="warning">{t`Діє до ${until}: додайте наступний сертифікат провайдера`}</Badge>
+                        ) : (
+                            t`Діє до ${until}`
+                        )}
                     </li>
                 );
             })}

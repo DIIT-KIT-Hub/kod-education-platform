@@ -43,6 +43,9 @@ public sealed class MessagesTests
     [InlineData(HttpStatusCode.Forbidden, """{"ok":false}""", """{"outcome":"Blocked"}""")]
     [InlineData(HttpStatusCode.NotFound, """{"ok":false}""", """{"outcome":"Refused"}""")]
     [InlineData(HttpStatusCode.BadGateway, "<html>", """{"outcome":"Unavailable"}""")]
+
+    // A token taken back: the messages wait for the new one (review R17-02).
+    [InlineData(HttpStatusCode.Unauthorized, """{"ok":false,"error_code":401,"description":"Unauthorized"}""", """{"outcome":"Unavailable"}""")]
     [InlineData(HttpStatusCode.TooManyRequests, """{"ok":false,"parameters":{"retry_after":30}}""", """{"outcome":"Unavailable","retryAfterSeconds":30}""")]
     public async Task What_telegram_says_is_told_as_an_outcome(HttpStatusCode status, string body, string expected)
     {
@@ -77,6 +80,38 @@ public sealed class MessagesTests
         using var refused = await SendAsync(client, "Текст", Button);
         Assert.Equal("""{"outcome":"Refused"}""", (await RunningService.ReadAsync(refused)).GetRawText());
         Assert.Equal(4, service.Telegram.Calls.Count);
+    }
+
+    [Theory]
+    [InlineData("кабінет.укр", "https://кабінет.укр/open/1")]
+    [InlineData("кабінет.укр", "https://xn--80acmrr5a1k.xn--j1amh/open/1")]
+    [InlineData("КАБІНЕТ.УКР", "https://кабінет.укр/open/1")]
+    [InlineData("xn--80acmrr5a1k.xn--j1amh", "https://кабінет.укр/open/1")]
+    [InlineData("ODC.Test", "https://odc.test/open/1")]
+    public async Task A_button_to_a_site_with_a_ukrainian_name_is_taken(string host, string address)
+    {
+        // The setting names the host as people read it, the address of a button has it in ASCII (review R17-04).
+        await using var service = await RunningService.StartAsync($"--Telegram:LinkHosts:0={host}");
+        using var client = service.Allowed();
+
+        using var response = await SendAsync(client, "Текст", Button with { Url = address });
+
+        Assert.Equal((HttpStatusCode.OK, null), (response.StatusCode, response.StatusCode == HttpStatusCode.OK ? null : RunningService.OutcomeOf(response)));
+        var sent = service.Telegram.Body(0).GetProperty("reply_markup").GetProperty("inline_keyboard")[0][0].GetProperty("url").GetString();
+        Assert.StartsWith(host.StartsWith("ODC", StringComparison.Ordinal) ? "https://odc.test/" : "https://xn--80acmrr5a1k.xn--j1amh/", sent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_button_to_another_site_with_a_ukrainian_name_is_refused()
+    {
+        await using var service = await RunningService.StartAsync("--Telegram:LinkHosts:0=кабінет.укр");
+        using var client = service.Allowed();
+
+        using var response = await SendAsync(client, "Текст", Button with { Url = "https://кабінeт.укр/open/1" });
+
+        // The "e" of that address is Latin: another host, which only looks the same.
+        Assert.Equal((HttpStatusCode.BadRequest, GatewayOutcomes.InvalidButton), (response.StatusCode, RunningService.OutcomeOf(response)));
+        Assert.Empty(service.Telegram.Calls);
     }
 
     [Fact]

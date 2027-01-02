@@ -47,9 +47,9 @@ public sealed class WorkerHostTests
         await using var auth = Pipeline(ProcessRole.Auth);
         await using var worker = Pipeline(ProcessRole.Worker);
 
-        Assert.Equal(["antivirus", "auth-server", "backups", "databases", "documents-destruction", "documents-evidence", "documents-long-term-copies", "signing", "storage"], Checks(web));
-        Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-long-term-copies", "jwt-key"], Checks(auth));
-        Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-integrity", "documents-long-term-copies", "jobs", "storage"], Checks(worker));
+        Assert.Equal(["antivirus", "auth-server", "backups", "databases", "documents-destruction", "documents-evidence", "documents-long-term-copies", "sign-in-certificates", "signing", "storage"], Checks(web));
+        Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-long-term-copies", "jwt-key", "sign-in-certificates"], Checks(auth));
+        Assert.Equal(["backups", "databases", "documents-destruction", "documents-evidence", "documents-integrity", "documents-long-term-copies", "jobs", "sign-in-certificates", "storage", "telegram-token"], Checks(worker));
 
         // A process that does everything has no authentication server to ask.
         Assert.Equal(Checks(web).Union(Checks(auth), StringComparer.Ordinal).Union(Checks(worker), StringComparer.Ordinal).Except(["auth-server"], StringComparer.Ordinal).Order(StringComparer.Ordinal), Checks(all));

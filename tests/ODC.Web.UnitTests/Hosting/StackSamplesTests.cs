@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace ODC.Web.UnitTests.Hosting;
@@ -394,6 +395,96 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
+    public async Task A_repeat_of_the_wizard_keeps_what_the_operator_wrote_into_env()
+    {
+        // Review R17-01: a second run moved the site to 127.0.0.1, added the small layout by the machine's memory and dropped
+        // the operator's own file of Compose and every line env.example does not name. Review R17-05: it took a bot's name
+        // and a token the services refuse, and asked its first question for ever once the input had ended.
+        Assert.SkipUnless(OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.X64, "The wizard is a script of sh that checks the machine: it runs where the stack does, Linux on x86-64.");
+        using var folder = new TemporaryFolder();
+        var stack = Path.Combine(folder.Path, "stack");
+        var tools = Path.Combine(folder.Path, "bin");
+        Directory.CreateDirectory(stack);
+        Directory.CreateDirectory(tools);
+        foreach (var file in (string[])["install.sh", "env.example", "compose.yaml", "stack-setup.sh"])
+        {
+            File.Copy(Path.Combine(ServerAssemblies.RepositoryRoot(), "deploy", "stack", file), Path.Combine(stack, file));
+        }
+
+        // Docker is a stub that answers the versions and swallows the rest: nothing is built or started.
+        var docker = Path.Combine(tools, "docker");
+        await File.WriteAllTextAsync(
+            docker,
+            "#!/bin/sh\ncase \"$*\" in\n    \"version --format\"*) echo 28.5.0 ;;\n    \"compose version --short\") echo 2.40.0 ;;\n    \"info --format\"*) echo / ;;\n    \"compose ps\"*) echo running ;;\n    *) cat > /dev/null ;;\nesac\n",
+            TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(docker, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        var state = Path.Combine(folder.Path, "state");
+        var env = Path.Combine(stack, ".env");
+        var sample = (await File.ReadAllLinesAsync(Path.Combine(stack, "env.example"), TestContext.Current.CancellationToken))
+            .Select(static line => line switch
+            {
+                _ when line.StartsWith("ODC_HOST=", StringComparison.Ordinal) => "ODC_HOST=cabinet.test.ua",
+                _ when line.StartsWith("ODC_ADMIN_EMAIL=", StringComparison.Ordinal) => "ODC_ADMIN_EMAIL=a@test.ua",
+                _ when line.StartsWith("ODC_BIND=", StringComparison.Ordinal) => "ODC_BIND=10.20.30.40",
+                _ when line.StartsWith("COMPOSE_FILE=", StringComparison.Ordinal) => "COMPOSE_FILE=compose.yaml:compose.site.yaml:compose.logs.yaml",
+                _ when line.StartsWith("COMPOSE_PROFILES=", StringComparison.Ordinal) => "COMPOSE_PROFILES=site,logs",
+                _ => line,
+            })
+            .Concat([$"ODC_STATE={state}", "# The registry of the organization.", "ODC_IMAGE=registry.test.ua/odc:1.2"]);
+        await File.WriteAllLinesAsync(env, sample, TestContext.Current.CancellationToken);
+
+        var first = await RunWizardAsync(stack, tools, "--yes --no-start", string.Empty);
+        var written = await File.ReadAllLinesAsync(env, TestContext.Current.CancellationToken);
+
+        Assert.True(first.Code == 0, first.Output);
+        Assert.Contains("ODC_BIND=10.20.30.40", written);
+        Assert.Contains("COMPOSE_FILE=compose.yaml:compose.site.yaml:compose.logs.yaml", written);
+        Assert.Contains("COMPOSE_PROFILES=site,logs", written);
+        Assert.Contains("ODC_IMAGE=registry.test.ua/odc:1.2", written);
+        Assert.Equal("# The registry of the organization.", written[Array.IndexOf(written, "ODC_IMAGE=registry.test.ua/odc:1.2") - 1]);
+        Assert.Contains("What changes in .env", first.Output, StringComparison.Ordinal);
+
+        // A second run finds nothing to change, so the operator's own lines are not written twice.
+        var second = await RunWizardAsync(stack, tools, "--yes --no-start", string.Empty);
+        Assert.True(second.Code == 0, second.Output);
+        Assert.Contains("The answers are those .env holds already.", second.Output, StringComparison.Ordinal);
+        Assert.Equal(written, await File.ReadAllLinesAsync(env, TestContext.Current.CancellationToken));
+
+        // Answers of the keyboard: the logs off and the malware scan on. The stack's own files change, the operator's stays
+        // where it stood; every changed line is shown first.
+        var answers = string.Join('\n', string.Empty, string.Empty, string.Empty, string.Empty, "no", "yes", "no", "no", string.Empty, string.Empty, "no", string.Empty, string.Empty, string.Empty, string.Empty, string.Empty);
+        var third = await RunWizardAsync(stack, tools, "--no-start", answers);
+        Assert.True(third.Code == 0, third.Output);
+        Assert.Contains("COMPOSE_FILE=compose.yaml:compose.scan.yaml:compose.site.yaml", await File.ReadAllLinesAsync(env, TestContext.Current.CancellationToken));
+        Assert.Contains("COMPOSE_PROFILES=scan,site", await File.ReadAllLinesAsync(env, TestContext.Current.CancellationToken));
+        Assert.Contains("  - COMPOSE_FILE=compose.yaml:compose.site.yaml:compose.logs.yaml", third.Output, StringComparison.Ordinal);
+
+        // An input that ends is no answer.
+        var closed = await RunWizardAsync(stack, tools, "--no-start", string.Empty);
+        Assert.Equal(2, closed.Code);
+        Assert.Contains("The input ended before every question was answered", closed.Output, StringComparison.Ordinal);
+
+        // What the gateway and the cabinet refuse at their start is refused here, and nothing is written.
+        var before = await File.ReadAllTextAsync(env, TestContext.Current.CancellationToken);
+        var token = Path.Combine(folder.Path, "token");
+        await File.WriteAllTextAsync(token, "12345:abc", TestContext.Current.CancellationToken);
+        var telegram = string.Join('\n', string.Empty, string.Empty, string.Empty, string.Empty, "no", "no", "no", "no", string.Empty, "no", "yes", "my_cabinet_bot", string.Empty, string.Empty);
+        var shortToken = await RunWizardAsync(stack, tools, $"--no-start --telegram-token-file {token}", telegram);
+        Assert.Equal(2, shortToken.Code);
+        Assert.Contains("That is no token of @BotFather", shortToken.Output, StringComparison.Ordinal);
+        Assert.Equal(before, await File.ReadAllTextAsync(env, TestContext.Current.CancellationToken));
+
+        await File.WriteAllTextAsync(env, before.Replace("ODC_TELEGRAM_BOT=", "ODC_TELEGRAM_BOT=my-bot.ua", StringComparison.Ordinal).Replace("COMPOSE_FILE=compose.yaml:", "COMPOSE_FILE=compose.yaml:compose.gateway.yaml:", StringComparison.Ordinal), TestContext.Current.CancellationToken);
+        var oddName = await RunWizardAsync(stack, tools, "--yes --no-start", string.Empty);
+        Assert.Equal(2, oddName.Code);
+        Assert.Contains("5 to 32 Latin letters, digits and _", oddName.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_machine_itself_is_closed_to_every_network_of_the_stack()
     {
         // Security test S11-01: only the ways out were closed, so a container of an internal network or of the proxy's
@@ -750,6 +841,37 @@ public sealed partial class StackSamplesTests
     /// <returns>The expression.</returns>
     [GeneratedRegex("password|secret_?key|access_?key|token$|connectionstring|private_?key", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
     private static partial Regex SecretName();
+
+    /// <summary>
+    /// Runs the wizard in a copy of the stack's folder, with a stub in place of Docker.
+    /// </summary>
+    /// <param name="stack">The copy.</param>
+    /// <param name="tools">The folder of the stub, first on the path.</param>
+    /// <param name="arguments">The wizard's arguments.</param>
+    /// <param name="input">What the keyboard answers; empty: an input that ends at once.</param>
+    /// <returns>The exit code and everything it printed.</returns>
+    private static async Task<(int Code, string Output)> RunWizardAsync(string stack, string tools, string arguments, string input)
+    {
+        using var process = new System.Diagnostics.Process
+        {
+            StartInfo = new System.Diagnostics.ProcessStartInfo("sh", $"install.sh {arguments}")
+            {
+                WorkingDirectory = stack,
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            },
+        };
+        process.StartInfo.Environment["PATH"] = $"{tools}:{Environment.GetEnvironmentVariable("PATH")}";
+        process.Start();
+        var output = process.StandardOutput.ReadToEndAsync(TestContext.Current.CancellationToken);
+        var errors = process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await process.StandardInput.WriteAsync(input);
+        process.StandardInput.Close();
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        return (process.ExitCode, await output + await errors);
+    }
 
     /// <summary>
     /// Reads a file of the stack.

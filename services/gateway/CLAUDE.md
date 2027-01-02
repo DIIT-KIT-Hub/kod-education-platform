@@ -52,8 +52,12 @@ A request may carry `ODC-Trace-Id`. An answer without a result names the reason 
 | 400 | `invalid_button` (not https, or a host not in `Telegram:LinkHosts`) | sent again without the button |
 | 409 | `poll_in_progress` | the next round of the reader asks again |
 | 502, with `Retry-After` when Telegram named one | `telegram_unavailable` | the same |
+| 502 | `telegram_token_refused` (Telegram answered 401 to the reader: the token is revoked or replaced) | the same, and the cabinet's readiness is degraded (`telegram-token`) until an answer comes again |
 | 503 with `Retry-After` | `gateway_busy` | the channel pauses, the notification is sent later |
 | 403 (a stranger), 411, 413, anything else, no answer | — | the channel pauses; 413 refuses the message |
+
+A 401 of Telegram to a message is `{"outcome":"Unavailable"}`, never a refusal of that message: the token is the gateway's
+trouble, and the notification waits for the next one (review R17-02).
 
 A change of the protocol is deployed on both sides together: there is one version and no negotiation.
 
@@ -64,10 +68,10 @@ A change of the protocol is deployed on both sides together: there is one versio
 | `Tls:CertificatePath`, `Tls:KeyPath`, `Tls:ClientAuthorityPath` | empty | PEM files, all needed |
 | `Tls:AllowedClients` | `odc-worker` | common names; a cabinet of one process gets a certificate and a name of its own here |
 | `Telegram:BotTokenPath` | empty | the file with the token, needed; read at the start alone, so restart the service after a change |
-| `Telegram:LinkHosts` | empty | the hosts a button may lead to; empty admits every one |
+| `Telegram:LinkHosts` | empty | the hosts a button may lead to; empty admits every one. Compared in the ASCII form (`xn--`), so a name in another script may be written either way; one without such a form refuses the start |
 | `Telegram:ConcurrentMessages` | 8 (1–64) | messages at once; the next one is 503 |
 | `Logs:FilePath`, `RetainedFiles`, `MaxFileMegabytes` | empty (the image: `/var/log/odc/gateway-.log`), 14, 50 | CLEF with `Service=gateway`; the console always |
 
 **What remains**: whoever takes the gateway over writes to the connected chats as the bot and reads what people send it, the
-one-time codes of links among them; it opens nothing of the cabinet. It has not run against the real Telegram yet
-(`docs/OPEN-QUESTIONS.md`).
+one-time codes of links among them; it opens nothing of the cabinet. It ran against the real Telegram on 2027-01-02; what
+that run left unchecked is in `docs/OPEN-QUESTIONS.md`.

@@ -83,6 +83,8 @@ interface Focused {
     readonly element: string;
     /** Whether it is the very element the press before left the focus on. */
     readonly same: boolean;
+    /** Whether it is a field of a date or a time, which Tab walks through part by part. */
+    readonly parts: boolean;
     /** How much of it is in sight, from 0 to 1. */
     readonly shown: number;
     /** What hides the rest. */
@@ -136,6 +138,9 @@ async function walkWithKeyboard(page: Page, route: string, partly: string[]): Pr
             const kept = window as unknown as { focusedBefore?: Element };
             const same = kept.focusedBefore === element;
             kept.focusedBefore = element;
+            // A field of a date or a time is one element with several stops inside it (the hours, the minutes, the button of
+            // the calendar): Tab walks through them before it leaves the field.
+            const parts = element instanceof HTMLInputElement && ["date", "time", "datetime-local", "month", "week"].includes(element.type);
             const name = (element.getAttribute("aria-label") ?? element.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
             const described = `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ""} "${name}"`;
             // The page and the areas inside it scroll to what took the focus, smoothly: it is measured once it stands still.
@@ -195,7 +200,7 @@ async function walkWithKeyboard(page: Page, route: string, partly: string[]): Pr
                 judged = judge();
             }
 
-            return { element: described, same, shown: judged.shown, cover: judged.cover };
+            return { element: described, same, parts, shown: judged.shown, cover: judged.cover };
         });
         if (focused === null) {
             // The focus left the page for the browser's own bar: the walk is over.
@@ -209,8 +214,10 @@ async function walkWithKeyboard(page: Page, route: string, partly: string[]): Pr
             partly.push(`${route}: a part of the focused ${focused.element} is hidden behind ${focused.cover}`);
         }
 
+        // Chromium gives a time three stops and a date with a time seven: only more presses than a field has stops show that
+        // the focus is caught (review R17-03: the field of /admin/maintenance was taken for a trap after the third press).
         stuck = focused.same ? stuck + 1 : 0;
-        if (stuck === 2) {
+        if (stuck === (focused.parts ? 8 : 2)) {
             problems.push(`${route}: Tab does not leave ${focused.element}`);
             break;
         }

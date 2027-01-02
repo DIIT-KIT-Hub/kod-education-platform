@@ -12,6 +12,7 @@ import {
     inspectOpened,
     markButtons,
     markTriggers,
+    layoutFacts,
     settle,
     type LayoutFinding,
     type LayoutTrigger,
@@ -376,7 +377,28 @@ async function measure(
     root?: string,
     more: LayoutFinding[] = [],
 ): Promise<void> {
-    const found = [...more, ...(await inspectLayout(page, { ...(root ? { root } : {}), hitTest: true, mark: outFolder !== null }))];
+    let found = [...more, ...(await inspectLayout(page, { ...(root ? { root } : {}), hitTest: true, mark: outFolder !== null }))];
+    if (found.some((finding) => finding.severity === "error")) {
+        // One more look once the page stands still again: an error that is gone by then was a page on its way (a menu
+        // still sliding, a font just in) and stays in the report as a note. What is there both times is an error, told with
+        // what the sizes hang on, so a cut of a few pixels can be explained from the report alone (review R17-03).
+        const keyOf = (finding: LayoutFinding): string => `${finding.kind}|${finding.element}`;
+        await clearMarks(page);
+        await settle(page);
+        const again = await inspectLayout(page, { ...(root ? { root } : {}), hitTest: true, mark: outFolder !== null });
+        const stays = new Set(again.filter((finding) => finding.severity === "error").map(keyOf));
+        const facts = await layoutFacts(page);
+        found = found.map((finding) => {
+            if (finding.severity !== "error") {
+                return finding;
+            }
+
+            return stays.has(keyOf(finding)) || more.includes(finding)
+                ? { ...finding, detail: `${finding.detail} [${facts}]` }
+                : { ...finding, severity: "note" as const, detail: `${finding.detail} [gone at a second look; ${facts}]` };
+        });
+    }
+
     walk.findings.push(...found.map((finding) => ({ ...finding, route, width: size.width, window: size.label, state })));
     await shoot(
         page,

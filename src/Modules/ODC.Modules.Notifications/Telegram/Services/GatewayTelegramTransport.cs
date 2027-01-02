@@ -15,7 +15,8 @@ namespace ODC.Modules.Notifications.Telegram.Services;
 /// <param name="gateway">Asks the gateway.</param>
 /// <param name="pauses">Leaves Telegram alone for a while after a failure.</param>
 /// <param name="reports">Tells the log of failures.</param>
-internal sealed class GatewayTelegramTransport(GatewayClient gateway, ChannelPauses pauses, TelegramReports reports) : ITelegramTransport
+/// <param name="token">Remembers whether Telegram knows the token the gateway holds.</param>
+internal sealed class GatewayTelegramTransport(GatewayClient gateway, ChannelPauses pauses, TelegramReports reports, BotTokenState token) : ITelegramTransport
 {
     /// <summary>
     /// How long a wait for commands may take: what the gateway itself gives Telegram, and a little for the way. It is shorter
@@ -29,7 +30,13 @@ internal sealed class GatewayTelegramTransport(GatewayClient gateway, ChannelPau
         var answer = await gateway.AskAsync<UpdatesRequest, UpdatesAnswer>(GatewayRoutes.TelegramUpdates, new UpdatesRequest(offset), PollLimit, cancellationToken);
         if (answer.Body is { } found)
         {
+            token.Note(isRefused: false);
             return [.. found.Updates.Select(static u => u.ToUpdate())];
+        }
+
+        if (answer.Outcome == GatewayOutcomes.TokenRefused)
+        {
+            token.Note(isRefused: true);
         }
 
         reports.Failed("getUpdates", ReasonOf(answer.Status, answer.Outcome));
@@ -49,7 +56,7 @@ internal sealed class GatewayTelegramTransport(GatewayClient gateway, ChannelPau
         {
             // Its settings allow no button to this cabinet: the message says what happened all the same, as when Telegram
             // itself refuses the button.
-            reports.WithoutButton();
+            reports.WithoutButton(byGateway: true);
             return await SendAsync(chatId, text, null, cancellationToken);
         }
 
@@ -94,7 +101,7 @@ internal sealed class GatewayTelegramTransport(GatewayClient gateway, ChannelPau
         }
 
         var known = outcome is GatewayOutcomes.InvalidRequest or GatewayOutcomes.InvalidText or GatewayOutcomes.InvalidButton
-            or GatewayOutcomes.PollInProgress or GatewayOutcomes.TelegramUnavailable or GatewayOutcomes.Busy;
+            or GatewayOutcomes.PollInProgress or GatewayOutcomes.TelegramUnavailable or GatewayOutcomes.TokenRefused or GatewayOutcomes.Busy;
         return string.Create(CultureInfo.InvariantCulture, $"the gateway answered {status} ({(known ? outcome : "no known reason")})");
     }
 }

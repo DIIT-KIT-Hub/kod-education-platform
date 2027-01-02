@@ -144,6 +144,13 @@ public sealed class NotificationsModule : IModule
             .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(CreateHandler);
         services.AddSingleton<TelegramReports>();
+        services.AddSingleton<BotTokenState>();
+        if (services.FindProcessRole().RunsBackgroundWork)
+        {
+            // Only the process that reads the commands of the bot hears what Telegram says of the token.
+            services.AddHealthChecks().AddCheck<BotTokenHealthCheck>("telegram-token", tags: [HealthCheckTags.Ready]);
+        }
+
         services.AddSingleton<DirectTelegramTransport>();
         services.AddSingleton<GatewayTelegramTransport>();
         services.AddSingleton<ITelegramTransport>(static provider => provider.GetRequiredService<IOptions<GatewayOptions>>().Value.IsConfigured

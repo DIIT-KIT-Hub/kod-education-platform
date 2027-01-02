@@ -111,6 +111,10 @@ public sealed class TelegramApi(Func<HttpClient> clients, Func<string> token, Ti
                 return await SendAsync(chatId, text, null, cancellationToken) with { IsWithoutButton = true };
             case (int)HttpStatusCode.TooManyRequests or >= 500 or 0:
                 return new TelegramSending(TelegramOutcome.Unavailable, status, WaitOf(answer));
+            case (int)HttpStatusCode.Unauthorized:
+                // Telegram does not know the token: it was taken back, as one is when it may have leaked. Nothing is wrong
+                // with the message, so it waits for the new token like one Telegram had no time for (review R17-02).
+                return new TelegramSending(TelegramOutcome.Unavailable, status);
             default:
                 return new TelegramSending(TelegramOutcome.Refused, status);
         }

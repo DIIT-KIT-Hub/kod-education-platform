@@ -103,6 +103,19 @@ public sealed class UpdatesTests
         Assert.Null(silent.Headers.RetryAfter);
     }
 
+    [Fact]
+    public async Task A_token_telegram_does_not_know_is_told_apart()
+    {
+        // The cabinet degrades its readiness over it: only the operator can put a new token in place (review R17-02).
+        await using var service = await RunningService.StartAsync();
+        using var client = service.Allowed();
+        service.Telegram.Always(HttpStatusCode.Unauthorized, """{"ok":false,"error_code":401,"description":"Unauthorized"}""");
+
+        using var refused = await RunningService.AskAsync(client, GatewayRoutes.TelegramUpdates, FromStart);
+
+        Assert.Equal((HttpStatusCode.BadGateway, GatewayOutcomes.TokenRefused), (refused.StatusCode, RunningService.OutcomeOf(refused)));
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("""{"offset":"7"}""")]

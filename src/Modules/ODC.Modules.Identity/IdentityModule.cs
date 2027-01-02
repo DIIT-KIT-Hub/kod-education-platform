@@ -134,6 +134,10 @@ public sealed class IdentityModule : IModule
         services.AddScoped<SsoAccounts>();
         services.AddScoped<SsoLanding>();
         services.AddSingleton<SamlAssertions>();
+
+        // Reads the master, so every process tells of it: a stopped one hides nothing.
+        services.AddSingleton<SamlCertificateWatch>();
+        services.AddHealthChecks().AddCheck<SamlCertificateHealthCheck>("sign-in-certificates", tags: [HealthCheckTags.Ready]);
         services.AddScoped<SignInProviders>();
 
         // An administrator types the issuer and the provider's documents name the other addresses: public ones only, no

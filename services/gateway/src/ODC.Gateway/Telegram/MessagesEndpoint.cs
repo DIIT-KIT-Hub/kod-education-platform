@@ -2,7 +2,6 @@ using System.Globalization;
 using ODC.Channels.Core.Protocol;
 using ODC.Channels.Core.Telegram;
 using ODC.Gateway.Hosting;
-using ODC.Gateway.Options;
 
 namespace ODC.Gateway.Telegram;
 
@@ -23,9 +22,9 @@ internal static class MessagesEndpoint
     /// <param name="context">The request.</param>
     /// <param name="lanes">The places.</param>
     /// <param name="telegram">The Bot API.</param>
-    /// <param name="options">The hosts a button may lead to.</param>
+    /// <param name="links">The hosts a button may lead to.</param>
     /// <returns>A task.</returns>
-    public static async Task HandleAsync(HttpContext context, TelegramLanes lanes, TelegramApi telegram, TelegramOptions options)
+    public static async Task HandleAsync(HttpContext context, TelegramLanes lanes, TelegramApi telegram, LinkHosts links)
     {
         using var turn = await lanes.Messages.EnterAsync(context.RequestAborted);
         if (turn is null)
@@ -45,9 +44,11 @@ internal static class MessagesEndpoint
             return;
         }
 
-        var button = request.Button is null ? null : Checked(request.Button, options.LinkHosts);
+        var button = request.Button is null ? null : Checked(request.Button, links.Names);
         if (button is null && request.Button is not null)
         {
+            // The log says who refused it: this gateway, by its own settings, before Telegram saw anything.
+            RequestGate.Note(context, "the button is refused here (not https, or a host Telegram:LinkHosts does not name)");
             Refusals.Refuse(context.Response, StatusCodes.Status400BadRequest, GatewayOutcomes.InvalidButton);
             return;
         }
@@ -69,8 +70,8 @@ internal static class MessagesEndpoint
     /// Checks a button: a short text and an https address of an allowed host.
     /// </summary>
     /// <param name="button">The button.</param>
-    /// <param name="hosts">The allowed hosts; none named allows every one.</param>
-    /// <returns>The button with the address as it was read here, or <see langword="null"/>.</returns>
+    /// <param name="hosts">The allowed hosts, in the form an address has them; none named allows every one.</param>
+    /// <returns>The button with the address as it was read here, its host in ASCII, or <see langword="null"/>.</returns>
     private static TelegramButton? Checked(TelegramButton button, string[] hosts)
     {
         if (string.IsNullOrWhiteSpace(button.Text) || button.Text.Length > GatewayLimits.MaxButtonText || button.Text.Any(char.IsControl)
@@ -81,9 +82,13 @@ internal static class MessagesEndpoint
             return null;
         }
 
-        return hosts.Length == 0 || hosts.Contains(address.IdnHost, StringComparer.OrdinalIgnoreCase)
-            ? button with { Url = address.AbsoluteUri }
-            : null;
+        if (hosts.Length > 0 && !hosts.Contains(address.IdnHost, StringComparer.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        // The host goes on in the very form it was judged in: ASCII, whatever script the cabinet wrote it in.
+        return button with { Url = new UriBuilder(address) { Host = address.IdnHost }.Uri.AbsoluteUri };
     }
 
     /// <summary>

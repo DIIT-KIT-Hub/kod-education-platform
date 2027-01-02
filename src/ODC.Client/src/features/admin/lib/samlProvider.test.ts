@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describedCertificates, isBrowserAddress, isExpired, splitCertificates } from "./samlProvider";
+import { describedCertificates, endsSoon, isBrowserAddress, isExpired, splitCertificates } from "./samlProvider";
 
 /** A described certificate of the tests. */
 const certificate = {
@@ -25,6 +25,15 @@ describe("splitCertificates", () => {
 describe("describedCertificates", () => {
     it("finds what the server has described", () => {
         expect(describedCertificates("QU\nJD\n\nREVG", [certificate])).toEqual([certificate]);
+    });
+});
+
+describe("endsSoon", () => {
+    it("marks a certificate in its last thirty days and not one that ended", () => {
+        expect(endsSoon(certificate, new Date("2026-12-01T23:59:59Z"))).toBe(false);
+        expect(endsSoon(certificate, new Date("2026-12-02T00:00:01Z"))).toBe(true);
+        expect(endsSoon(certificate, new Date("2026-12-31T23:59:59Z"))).toBe(true);
+        expect(endsSoon(certificate, new Date("2027-01-01T00:00:00Z"))).toBe(false);
     });
 });
 

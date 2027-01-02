@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Options;
 using ODC.Channels.Core.Telegram;
 using ODC.Modules.Notifications.Delivery.Services;
@@ -12,8 +13,9 @@ namespace ODC.Modules.Notifications.Telegram.Services;
 /// <param name="options">The bot.</param>
 /// <param name="pauses">Leaves Telegram alone for a while after a failure.</param>
 /// <param name="reports">Tells the log of failures.</param>
+/// <param name="token">Remembers whether Telegram knows the token.</param>
 /// <param name="time">The clock.</param>
-internal sealed class DirectTelegramTransport(IHttpClientFactory clients, IOptions<TelegramOptions> options, ChannelPauses pauses, TelegramReports reports, TimeProvider time) : ITelegramTransport
+internal sealed class DirectTelegramTransport(IHttpClientFactory clients, IOptions<TelegramOptions> options, ChannelPauses pauses, TelegramReports reports, BotTokenState token, TimeProvider time) : ITelegramTransport
 {
     /// <summary>
     /// The name of the HTTP client.
@@ -37,6 +39,11 @@ internal sealed class DirectTelegramTransport(IHttpClientFactory clients, IOptio
             reports.Failed("getUpdates", reading.Status);
         }
 
+        if (reading.Updates is not null || reading.Status == (int)HttpStatusCode.Unauthorized)
+        {
+            token.Note(isRefused: reading.Updates is null);
+        }
+
         return reading.Updates;
     }
 
@@ -51,7 +58,12 @@ internal sealed class DirectTelegramTransport(IHttpClientFactory clients, IOptio
         var sending = await _api.SendAsync(chatId, text, button, cancellationToken);
         if (sending.IsWithoutButton)
         {
-            reports.WithoutButton();
+            reports.WithoutButton(byGateway: false);
+        }
+
+        if (sending.Status == (int)HttpStatusCode.Unauthorized)
+        {
+            token.Note(isRefused: true);
         }
 
         if (sending.Outcome == TelegramOutcome.Unavailable)

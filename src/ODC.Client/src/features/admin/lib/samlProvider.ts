@@ -49,6 +49,20 @@ export function isExpired(certificate: SamlCertificateDto, now: Date = new Date(
     return new Date(certificate.notAfter) <= now;
 }
 
+/** How long before its end a certificate is marked: the server degrades its readiness over a provider's last one then. */
+const endsSoonDays = 30;
+
+/**
+ * Whether a certificate still counts but ends within a month: the provider's next one should stand beside it by then.
+ * @param certificate The certificate.
+ * @param now The moment.
+ * @returns The result.
+ */
+export function endsSoon(certificate: SamlCertificateDto, now: Date = new Date()): boolean {
+    const left = new Date(certificate.notAfter).getTime() - now.getTime();
+    return left > 0 && left < endsSoonDays * 24 * 60 * 60 * 1000;
+}
+
 /**
  * Whether a text looks like an address a browser opens: https without a user's name or a fragment.
  * @param value The typed address.

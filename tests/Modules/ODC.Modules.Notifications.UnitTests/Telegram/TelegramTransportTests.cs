@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
@@ -34,6 +35,16 @@ public sealed class TelegramTransportTests : IDisposable
     private readonly FakeTimeProvider _clock = new(new DateTimeOffset(2026, 12, 21, 10, 0, 0, TimeSpan.Zero));
 
     /// <summary>
+    /// What Telegram said of the token last.
+    /// </summary>
+    private readonly BotTokenState _token;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="TelegramTransportTests"/> class.
+    /// </summary>
+    public TelegramTransportTests() => _token = new BotTokenState(_clock);
+
+    /// <summary>
     /// Gets the cancellation token of the test.
     /// </summary>
     private static CancellationToken Cancellation => TestContext.Current.CancellationToken;
@@ -46,6 +57,7 @@ public sealed class TelegramTransportTests : IDisposable
     [InlineData(403, """{"ok":false}""", 200, """{"outcome":"Blocked"}""", TelegramOutcome.Blocked)]
     [InlineData(404, """{"ok":false}""", 200, """{"outcome":"Refused"}""", TelegramOutcome.Refused)]
     [InlineData(429, """{"ok":false}""", 200, """{"outcome":"Unavailable"}""", TelegramOutcome.Unavailable)]
+    [InlineData(401, """{"ok":false,"error_code":401}""", 200, """{"outcome":"Unavailable"}""", TelegramOutcome.Unavailable)]
     [InlineData(500, "<html>", 502, "", TelegramOutcome.Unavailable)]
     public async Task Both_ways_tell_the_same_outcomes(int telegramStatus, string telegram, int gatewayStatus, string gateway, TelegramOutcome expected)
     {
@@ -142,6 +154,55 @@ public sealed class TelegramTransportTests : IDisposable
         Assert.Equal(2, _outside.Calls.Count);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_token_telegram_does_not_know_degrades_the_readiness_until_it_is_taken_again(bool isGateway)
+    {
+        // Review R17-02: the token is changed when it may have leaked, and until the new one is in place nobody was told.
+        ITelegramTransport transport = isGateway ? Gateway() : Direct();
+        var check = new BotTokenHealthCheck(_token);
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Cancellation)).Status);
+
+        // A Telegram that is down is nobody's to repair here.
+        _outside.Answer = _ => (HttpStatusCode.BadGateway, string.Empty);
+        Assert.Null(await transport.ReadUpdatesAsync(0, Cancellation));
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Cancellation)).Status);
+
+        if (isGateway)
+        {
+            _outside.AnswerHeaders["ODC-Outcome"] = "telegram_token_refused";
+        }
+
+        _outside.Answer = _ => isGateway ? (HttpStatusCode.BadGateway, string.Empty) : (HttpStatusCode.Unauthorized, """{"ok":false,"error_code":401}""");
+        Assert.Null(await transport.ReadUpdatesAsync(0, Cancellation));
+        var refused = await check.CheckHealthAsync(new HealthCheckContext(), Cancellation);
+        Assert.Equal(HealthStatus.Degraded, refused.Status);
+        Assert.Contains("401", refused.Description, StringComparison.Ordinal);
+
+        // A failure of another kind says nothing of the token, so the refusal stands.
+        _outside.AnswerHeaders.Clear();
+        _outside.Answer = _ => (HttpStatusCode.InternalServerError, string.Empty);
+        Assert.Null(await transport.ReadUpdatesAsync(0, Cancellation));
+        Assert.True(_token.IsRefused);
+
+        _outside.Answer = _ => (HttpStatusCode.OK, isGateway ? """{"updates":[]}""" : """{"ok":true,"result":[]}""");
+        Assert.NotNull(await transport.ReadUpdatesAsync(0, Cancellation));
+        Assert.Equal(HealthStatus.Healthy, (await check.CheckHealthAsync(new HealthCheckContext(), Cancellation)).Status);
+    }
+
+    [Fact]
+    public void A_refusal_of_the_token_nobody_repeated_is_forgotten()
+    {
+        // Whoever reads the commands asks at least every few minutes: a process that reads no more knows nothing of the token.
+        _token.Note(isRefused: true);
+        _clock.Advance(BotTokenState.Remembered - TimeSpan.FromSeconds(1));
+        Assert.True(_token.IsRefused);
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.False(_token.IsRefused);
+    }
+
     [Fact]
     public void A_wait_for_commands_ends_before_the_turn_of_the_reader()
         => Assert.InRange(GatewayTelegramTransport.PollLimit, TelegramApi.PollWait + TelegramApi.Timeout, TelegramPolling.Lease);
@@ -151,7 +212,7 @@ public sealed class TelegramTransportTests : IDisposable
     /// </summary>
     /// <returns>The transport.</returns>
     private DirectTelegramTransport Direct()
-        => new(_outside, Options.Create(new TelegramOptions { BotToken = "123456:not-a-real-token-of-any-bot", BotName = "odc_example_bot" }), new ChannelPauses(_clock), Reports(), _clock);
+        => new(_outside, Options.Create(new TelegramOptions { BotToken = "123456:not-a-real-token-of-any-bot", BotName = "odc_example_bot" }), new ChannelPauses(_clock), Reports(), _token, _clock);
 
     /// <summary>
     /// The way through the gateway.
@@ -161,7 +222,8 @@ public sealed class TelegramTransportTests : IDisposable
         => new(
             new GatewayClient(_outside, Options.Create(new GatewayOptions { Url = "https://gateway.test:8443" }), new LogThrottle(_clock), NullLogger<GatewayClient>.Instance),
             new ChannelPauses(_clock),
-            Reports());
+            Reports(),
+            _token);
 
     /// <summary>
     /// The lines of the log, which nobody reads here.

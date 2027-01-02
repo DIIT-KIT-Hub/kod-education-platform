@@ -1095,8 +1095,46 @@ export async function settle(page: Page): Promise<void> {
             { timeout: 8000 },
         )
         .catch(() => undefined);
+    // The menu that folds or unfolds (data-sidebar-moves) and whatever still moves in it: a label measured on its way is
+    // cut by the edge of the panel (review R17-03). An animation without an end (a spinner) is not waited for.
+    await page
+        .waitForFunction(
+            () => {
+                if (document.documentElement.hasAttribute("data-sidebar-moves")) {
+                    return false;
+                }
+
+                const sidebar = document.getElementById("app-sidebar");
+                const moving = [...(sidebar?.getAnimations({ subtree: true }) ?? []), ...(sidebar?.parentElement?.getAnimations() ?? [])];
+                return moving.every(
+                    (animation) => animation.playState !== "running" || animation.effect?.getComputedTiming().endTime === Infinity,
+                );
+            },
+            undefined,
+            { timeout: 3000 },
+        )
+        .catch(() => undefined);
     await page.evaluate(async () => {
         await document.fonts.ready;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+}
+
+/**
+ * What the sizes of a page hang on, for a finding nobody can explain from its numbers alone: the root font size, the
+ * window, and the width of the menu with the state it is in.
+ * @param page The page.
+ * @returns The facts in one line.
+ */
+export async function layoutFacts(page: Page): Promise<string> {
+    return page.evaluate(() => {
+        const root = document.documentElement;
+        const sidebar = document.getElementById("app-sidebar");
+        const menu = sidebar
+            ? `, menu ${sidebar.getBoundingClientRect().width.toFixed(1)}px ${root.getAttribute("data-sidebar") ?? "expanded"}`
+            : "";
+        const moves = root.hasAttribute("data-sidebar-moves") ? ", the menu is moving" : "";
+        const fonts = [...document.fonts].filter((font) => font.status !== "loaded").length;
+        return `root font ${getComputedStyle(root).fontSize}, window ${window.innerWidth}x${window.innerHeight} at ${window.devicePixelRatio}${menu}${moves}, ${fonts} fonts not loaded`;
     });
 }

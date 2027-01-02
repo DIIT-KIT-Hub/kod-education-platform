@@ -12,8 +12,8 @@
 # operator's commands: docker compose run --rm migrate COMMAND.
 #
 # Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. The stack ran on
-# 2026-12-26 (docs/STACK.md tells what was tried), before the authentication server was a container of its own;
-# "# verify:" marks what has not run yet.
+# 2026-12-26, the same day again with the authentication server as a container of its own, and with the gateway on
+# 2027-01-02 (docs/STACK.md tells what was tried and what was not).
 name: odc-stack
 
 x-hardening: &hardening
@@ -206,7 +206,6 @@ services:
   # Signs people in and issues the tokens: the addresses /api/v1/auth, /api/v1/profile (but the photo) and
   # /api/v1/sign-in-providers (deploy/nginx/odc.conf). The only holder of the key that signs access tokens; it opens no
   # stranger's file. The web process asks it over mutual TLS to renew a token, and nobody else can reach that port.
-  # verify: this container has not run yet.
   auth:
     <<: [*hardening, *odc-image, *odc-process]
     depends_on: &odc-dependencies
@@ -467,7 +466,6 @@ services:
   # Telegram, while it has no database, no key of the cabinet and no volume of its data. Only a client with the certificate
   # odc-worker is answered, and the gateway calls no container. Off unless asked for: the profile "gateway" together with
   # compose.gateway.yaml, which tells the cabinet of it.
-  # verify: has not run yet.
   gateway:
     <<: *hardening
     profiles: [gateway]

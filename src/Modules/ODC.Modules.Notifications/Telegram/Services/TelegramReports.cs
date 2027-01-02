@@ -33,11 +33,21 @@ internal sealed partial class TelegramReports(LogThrottle throttle, ILogger<Tele
     }
 
     /// <summary>
-    /// Tells that a message went without its button.
+    /// Tells that a message went without its button, and who refused the button.
     /// </summary>
-    public void WithoutButton()
+    /// <param name="byGateway">Whether the notification gateway refused it by its own settings; else Telegram did.</param>
+    public void WithoutButton(bool byGateway)
     {
-        if (throttle.Count("telegram:button") is { } count)
+        if (throttle.Count(byGateway ? "telegram:button:gateway" : "telegram:button") is not { } count)
+        {
+            return;
+        }
+
+        if (byGateway)
+        {
+            LogWithoutButtonByGateway(count);
+        }
+        else
         {
             LogWithoutButton(count);
         }
@@ -58,4 +68,11 @@ internal sealed partial class TelegramReports(LogThrottle throttle, ILogger<Tele
     /// <param name="count">How many such messages since the last line.</param>
     [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram refused a message with the button that opens the cabinet, so it goes without the button: Telegram may not take the address of Email:SiteUrl ({Count} since the last such line)")]
     private partial void LogWithoutButton(int count);
+
+    /// <summary>
+    /// Logs that the gateway let no button into a message.
+    /// </summary>
+    /// <param name="count">How many such messages since the last line.</param>
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The notification gateway refused the button that opens the cabinet, before Telegram saw the message, so it goes without the button: Telegram:LinkHosts of the gateway does not name the host of Email:SiteUrl, or that address is not https ({Count} since the last such line)")]
+    private partial void LogWithoutButtonByGateway(int count);
 }

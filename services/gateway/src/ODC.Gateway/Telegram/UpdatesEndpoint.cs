@@ -44,7 +44,10 @@ internal static class UpdatesEndpoint
 
         if (reading.Updates is not { } updates)
         {
-            Refusals.Refuse(context.Response, StatusCodes.Status502BadGateway, GatewayOutcomes.TelegramUnavailable, reading.RetryAfter);
+            // A token Telegram does not know is the operator's to replace, so the cabinet is told of it apart.
+            var outcome = reading.Status == StatusCodes.Status401Unauthorized ? GatewayOutcomes.TokenRefused : GatewayOutcomes.TelegramUnavailable;
+            RequestGate.Note(context, outcome);
+            Refusals.Refuse(context.Response, StatusCodes.Status502BadGateway, outcome, reading.RetryAfter);
             return;
         }
 

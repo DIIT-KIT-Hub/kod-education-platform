@@ -2,7 +2,8 @@
 # Installs the stack on one machine, step by step: checks the machine, asks what only the operator knows, writes .env,
 # builds the images, has stack-setup.sh make the keys, writes the two secrets of the operator and starts the stack.
 #
-#   sh install.sh            asks and installs; run again, it offers the answers of .env and changes only what is new
+#   sh install.sh            asks and installs; run again, it offers the answers of .env and changes only what is answered
+#                            otherwise: what the operator wrote into .env by hand stays, and every line that changes is shown
 #   sh install.sh check      only checks the machine and changes nothing; exit 1 when the stack cannot run here
 #
 #   --yes                           asks nothing: the answers are those of .env (an installation by a script, or a repeat)
@@ -28,7 +29,7 @@ mail_password_file=''
 telegram_token_file=''
 
 usage() {
-    sed -n '2,11p' "$here/install.sh" | sed 's/^# \{0,1\}//'
+    sed -n '2,12p' "$here/install.sh" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -190,6 +191,13 @@ check_machine() {
     fi
 }
 
+# closed: the input ended where an answer was awaited. Without this the first question was asked for ever (review R17-05).
+closed() {
+    printf '\n' >&2
+    echo "The input ended before every question was answered. Answer at a terminal, or run with --yes to take the answers of .env." >&2
+    exit 2
+}
+
 # ask QUESTION DEFAULT: an answer from the keyboard; an empty one, or --yes, is the default.
 ask() {
     if [ "$assume" = yes ]; then
@@ -203,7 +211,11 @@ ask() {
         printf '%s: ' "$1" >&2
     fi
 
-    IFS= read -r answer || answer=''
+    # A last line without its line break is still an answer; no line at all is nobody answering.
+    if ! IFS= read -r answer && [ -z "$answer" ]; then
+        closed
+    fi
+
     if [ -z "$answer" ]; then
         answer="$2"
     fi
@@ -245,12 +257,15 @@ ask_secret() {
         trap 'stty "$terminal"' EXIT
         trap 'exit 130' INT TERM
         stty -echo
-        IFS= read -r secret || secret=''
+        if ! IFS= read -r secret && [ -z "$secret" ]; then
+            closed
+        fi
+
         stty "$terminal"
         trap - EXIT INT TERM
         printf '\n' >&2
-    else
-        IFS= read -r secret || secret=''
+    elif ! IFS= read -r secret && [ -z "$secret" ]; then
+        closed
     fi
 }
 
@@ -336,9 +351,26 @@ while :; do
 done
 
 bind="$(current ODC_BIND)"
-if [ "${bind:-127.0.0.1}" = 0.0.0.0 ]; then everybody=yes; else everybody=no; fi
-ask_yes "Open the site to other machines (no: this machine alone, for a trial)" "$everybody"
-if [ "$answer" = yes ]; then bind=0.0.0.0; else bind=127.0.0.1; fi
+keep_bind=no
+case "${bind:-127.0.0.1}" in
+    127.0.0.1 | 0.0.0.0) ;;
+    *)
+        # An address of the operator's own choice, one interface of the machine: a repeat must not move the site away from
+        # it without a word (review R17-01).
+        if ! plain "$bind"; then
+            echo "ODC_BIND of .env is no address: $bind" >&2
+            exit 2
+        fi
+
+        ask_yes "The site listens on $bind, as .env says. Keep that address" yes
+        keep_bind="$answer"
+        ;;
+esac
+if [ "$keep_bind" = no ]; then
+    if [ "${bind:-127.0.0.1}" = 0.0.0.0 ]; then everybody=yes; else everybody=no; fi
+    ask_yes "Open the site to other machines (no: this machine alone, for a trial)" "$everybody"
+    if [ "$answer" = yes ]; then bind=0.0.0.0; else bind=127.0.0.1; fi
+fi
 
 state="$(current ODC_STATE)"
 ask "The folder of the keys and passwords (keep a copy of it apart from the backups)" "${state:-$here/state}"
@@ -352,8 +384,9 @@ if ! plain "$state"; then
     exit 2
 fi
 
-if [ "$memory" -lt "$reference_megabytes" ]; then small_default=yes; else small_default="$(was small no)"; fi
-ask_yes "Use the small layout for a machine of 8 GB (no: the reference for 16 GB)" "$small_default"
+# The memory decides only where nothing was chosen yet: a repeat keeps the layout .env names (review R17-01).
+if [ "$memory" -lt "$reference_megabytes" ]; then by_memory=yes; else by_memory=no; fi
+ask_yes "Use the small layout for a machine of 8 GB (no: the reference for 16 GB)" "$(was small "$by_memory")"
 small="$answer"
 ask_yes "Scan uploaded files for malware (ClamAV; the first download of its data takes ten minutes)" "$(was scan yes)"
 scan="$answer"
@@ -405,22 +438,45 @@ bot="$(current ODC_TELEGRAM_BOT)"
 bot_id="$(current ODC_TELEGRAM_BOT_ID)"
 token=''
 if [ "$telegram" = yes ]; then
-    ask "The user name of the bot, without @" "$bot"
-    bot="${answer#@}"
+    # What the cabinet and the gateway would refuse at their start is refused here, before anything is written (review
+    # R17-05): the rules are those of Notifications:Telegram:BotName and of TelegramToken.
+    while :; do
+        ask "The user name of the bot, without @" "$bot"
+        bot="${answer#@}"
+        case "$bot" in
+            *[!A-Za-z0-9_]*) bot_is=odd ;;
+            ?????*) if [ "${#bot}" -le 32 ]; then bot_is=fine; else bot_is=odd; fi ;;
+            *) bot_is=odd ;;
+        esac
+        [ "$bot_is" = odd ] || break
+        say "  The user name @BotFather gave the bot: 5 to 32 Latin letters, digits and _ (such as my_cabinet_bot)." >&2
+        [ "$assume" = no ] || exit 2
+    done
+
     ask_secret "The token of the bot" "$telegram_token_file"
     token="$secret"
     if [ -n "$token" ]; then
+        number="${token%%:*}"
+        key="${token#*:}"
         case "$token" in
             *[!0-9A-Za-z_:-]* | *:*:* | :* | *: | [!0-9]*) token_is=odd ;;
             [0-9]*:?*) token_is=fine ;;
             *) token_is=odd ;;
         esac
+        case "$number" in
+            *[!0-9]*) token_is=odd ;;
+        esac
+        if [ "${#number}" -gt 18 ] || [ "${#key}" -lt 20 ] || [ "${#key}" -gt 128 ]; then
+            token_is=odd
+        fi
+
+        key=''
         if [ "$token_is" = odd ]; then
-            echo "That is no token of @BotFather (a number, a colon and a key). Nothing was written." >&2
+            echo "That is no token of @BotFather (a number, a colon and a key of 20 signs or more). Nothing was written." >&2
             exit 2
         fi
 
-        bot_id="${token%%:*}"
+        bot_id="$number"
     fi
 
     if [ -z "$bot" ] || [ -z "$bot_id" ]; then
@@ -443,6 +499,8 @@ for value in "$smtp_host" "$smtp_port" "$smtp_user" "$mail_from" "$bot" "$push";
     fi
 done
 
+former_files="$files"
+former_profiles="$profiles"
 files=compose.yaml
 profiles=''
 add() {
@@ -455,6 +513,50 @@ add() {
 [ "$dashboards" = no ] || profiles="$profiles,dashboards"
 # Always the last one: it lowers the limits the other files set.
 [ "$small" = no ] || files="$files:compose.small.yaml"
+
+# What .env named beside the stack's own files and profiles is the operator's (a file of the site's own, the companions
+# of a trial) and stays where it stood (review R17-01): of the former lists only the stack's own parts that are no longer
+# chosen go, and a part chosen anew takes its place among the stack's, the small layout after the others.
+merged() {
+    printf '%s\n%s\n%s\n' "$1" "$2" "$3" | awk -v separator="$4" '
+        NR == 1 { former_count = split($0, former, separator); next }
+        NR == 2 { chosen_count = split($0, chosen, separator); next }
+        {
+            own_count = split($0, names, " ")
+            for (i = 1; i <= own_count; i++) own[names[i]] = 1
+            for (i = 1; i <= chosen_count; i++) wanted[chosen[i]] = 1
+            count = 0
+            if (chosen_count > 0 && chosen[1] == "compose.yaml") { out[++count] = chosen[1]; seen[chosen[1]] = 1 }
+            for (i = 1; i <= former_count; i++) {
+                name = former[i]
+                if (name == "" || (name in seen) || ((name in own) && !(name in wanted))) continue
+                out[++count] = name
+                seen[name] = 1
+            }
+            for (i = 1; i <= chosen_count; i++) {
+                name = chosen[i]
+                if (name == "" || (name in seen)) continue
+                at = 0
+                for (j = 1; j <= count; j++) {
+                    if ((out[j] in own) && (name == "compose.small.yaml" || out[j] != "compose.small.yaml")) at = j
+                }
+                for (j = count; j > at; j--) out[j + 1] = out[j]
+                out[at + 1] = name
+                count++
+                seen[name] = 1
+            }
+            line = ""
+            for (i = 1; i <= count; i++) line = line (i > 1 ? separator : "") out[i]
+            print line
+        }'
+}
+
+files="$(merged "$former_files" "$files" 'compose.yaml compose.scan.yaml compose.gateway.yaml compose.logs.yaml compose.small.yaml' :)"
+profiles="$(merged "$former_profiles" "$profiles" 'scan gateway logs dashboards' ,)"
+if ! plain "$files" || ! plain "$profiles"; then
+    echo "COMPOSE_FILE or COMPOSE_PROFILES of .env holds a space or a sign .env cannot keep as it is." >&2
+    exit 2
+fi
 
 say ""
 check_machine "$host" "$bind" "$state"
@@ -519,10 +621,53 @@ while IFS= read -r line || [ -n "$line" ]; do
     esac
 done < env.example > "$new"
 
+# What the operator wrote into .env that the sample does not name (the images of a registry of their own, which
+# compose.yaml reads) is theirs: it goes over as it stands, with the comment above it (review R17-01).
+own_header='# Settings of this machine the sample does not name, kept as they were.'
+if [ -f .env ]; then
+    own="$(awk -v header="$own_header" '
+        FNR == NR {
+            sample[$0] = 1
+            line = $0
+            sub(/^# /, "", line)
+            if (match(line, /^[A-Za-z_][A-Za-z0-9_]*=/)) known[substr(line, 1, RLENGTH - 1)] = 1
+            next
+        }
+        /^#/ {
+            if ($0 == header || ($0 in sample)) comments = ""; else comments = comments $0 "\n"
+            next
+        }
+        /^[A-Za-z_][A-Za-z0-9_]*=/ {
+            name = substr($0, 1, index($0, "=") - 1)
+            if (!(name in known)) printf "%s%s\n", comments, $0
+            comments = ""
+            next
+        }
+        { comments = "" }' env.example .env)"
+    if [ -n "$own" ]; then
+        printf '\n%s\n%s\n' "$own_header" "$own" >> "$new"
+    fi
+fi
+
 if [ -f .env ]; then
     if cmp -s .env "$new"; then
         say "The answers are those .env holds already."
     else
+        # Every line that changes is shown before it is written: .env holds no secret.
+        say ""
+        say "What changes in .env (- as it was, + as it will be):"
+        if command -v diff > /dev/null 2>&1; then
+            diff .env "$new" | sed -n -e 's/^< /  - /p' -e 's/^> /  + /p' || true
+        else
+            say "  (diff is not installed: compare the former file with the new one)"
+        fi
+
+        ask_yes "Write these changes" yes
+        if [ "$answer" = no ]; then
+            say "Nothing was written."
+            exit 1
+        fi
+
         kept=".env.before-$(date +%Y%m%d-%H%M%S)"
         cp -p .env "$kept"
         say "The former .env is kept as $kept."

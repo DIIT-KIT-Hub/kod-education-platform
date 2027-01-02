@@ -386,7 +386,7 @@ One process that does everything is the default and stays supported; everything 
   limits, the codes and the lease stay in Notifications. Both ways stand behind `ITelegramTransport` (`DirectTelegramTransport`,
   `GatewayTelegramTransport`) over the one Bot API of `src/ODC.Channels.Core`. `Gateway:Url` beside `Notifications:Telegram:BotToken` is refused at
   the start, and the bot's number is then `Notifications:Telegram:BotId` (a separate web process needs it with `BotName` too). One that does not answer pauses the channel and
-  degrades the readiness (`gateway`); Telegram itself degrades nothing. Never log an address or an exception of Telegram: the token is
+  degrades the readiness (`gateway`); Telegram itself degrades nothing, except a token it does not know: a 401 loses no message (`Unavailable`, tried again) and degrades the worker's readiness (`telegram-token`, `BotTokenState`) until an answer comes or for 15 minutes. Never log an address or an exception of Telegram: the token is
   in it. Another messenger ends there, its webhooks too.
 - **The backplane** (Valkey or Redis, `Realtime:Redis:*`; "Real time" below) carries the live messages: what the worker
   sends to a person reaches the browsers connected to a web process. While it is not connected, `/api/v1/live/negotiate`
@@ -1501,7 +1501,7 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   SHA-2, the pinned certificates in force; `KeyInfo` decides nothing; what was verified is the canonical text, parsed again):
   never read the posted document after it, never use `SignedXml` for the check. An assertion counts once (`TwoFactorRedemptions`). The
   link is the persistent `NameID` or the chosen attribute; in the place of `email_verified` stand the pinned certificates and the
-  provider's domains, so the address must not be the person's to change there. No encrypted assertions, no single logout, no
+  provider's domains, so the address must not be the person's to change there. The readiness is degraded (`sign-in-certificates`, `SamlCertificateWatch`, every process) from 30 days before the last pinned certificate of a provider in use ends. No encrypted assertions, no single logout, no
   refresh of metadata. `SamlAssertionTests` holds every check.
 - **Sign-in with an organization's directory** (LDAP, `Auth/Ldap` of Identity; an `IdentityProvider` of the kind `Directory`): on the
   usual page, with the address and the **directory's** password, which replaces the password, never the second factor. No account

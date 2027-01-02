@@ -45,6 +45,7 @@ internal static class GatewayApplication
         // Made by the container, so what has to be is disposed of with the service.
         var services = builder.Services;
         services.AddSingleton(settings.Telegram);
+        services.AddSingleton(new LinkHosts(settings.Telegram.GetLinkHostNames()));
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(_ => gate);
         services.AddSingleton(_ => new TelegramLanes(settings.Telegram.ConcurrentMessages));
