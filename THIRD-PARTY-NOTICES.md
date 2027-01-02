@@ -121,13 +121,22 @@ libraries. The texts of the licenses are in the `licenses` folder of the reposit
   versions may be chosen, which is how the libraries above that are LGPL-3.0 are used);
 - `licenses/LGPL-3.0.txt` — GNU Lesser General Public License, version 3 (the libraries above that are LGPL-3.0);
 - `licenses/GPL-3.0.txt` — GNU General Public License, version 3, which the LGPL-3.0 supplements;
-- `licenses/MPL-1.1.txt` — Mozilla Public License, version 1.1 (cairo);
+- `licenses/MPL-1.1.txt` — Mozilla Public License, version 1.1 (cairo, the Ukrainian dictionary);
 - the Alliance for Open Media Patent License 1.0 (aom): https://aomedia.org/license/patent-license/ .
 
 The source of the shipped binaries is available from the projects above (libvips-packaging builds each release from
 tagged sources); on request the operator of an ODC deployment passes the same references on to its users.
 
 A published build also contains this file and `LICENSE` at its root (`ODC.Web.csproj`).
+
+## The Ukrainian dictionary
+
+| Component | Where | License |
+| --- | --- | --- |
+| Hunspell dictionary of Ukrainian (`uk_UA`) 6.8.6 of the project VESUM (`dict_uk`), https://github.com/brown-uk/dict_uk/releases/tag/v6.8.6 | `src/ODC.Platform/Infrastructure/Morphology/hunspell-uk_UA.zip`, the published archive unmodified, embedded in `ODC.Platform` (the forms of words in the search) | GPL-3.0-or-later, LGPL-2.1-or-later or MPL-1.1; used here under MPL-1.1 (`licenses/MPL-1.1.txt`) |
+
+The archive holds the dictionary in its source form (`uk_UA.aff`, `uk_UA.dic`) with the notices of its authors. `supplement.txt`
+beside it is the cabinet's own and no part of the dictionary.
 
 ## Fonts
 

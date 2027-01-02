@@ -44,6 +44,8 @@ Rules of this project:
   processed or stored and never inside a transaction (root `CLAUDE.md`, "The malware scan"). `ITableReader`
   (`Infrastructure/Spreadsheets`: `LocalTableReader` in the `SpreadsheetLane`, or `RemoteTableReader` with `Processing:Url`;
   the parsing is `ODC.Processing.Core/Workbooks`) is the only way a table of a person is read.
+- **The forms of Ukrainian words** (`IWordForms`, `Infrastructure/Morphology`): the embedded Hunspell dictionary, read once per process:
+  as it starts where requests are answered (`WordFormsWarmup`), else when a word is first asked about; its README tells how to replace it, and nothing in the archive is ever edited.
 - **Files the cabinet makes of its data** (lists, sheets, protocols, templates) are written only by `IReportWriter`
   (`Infrastructure/Reporting`: rows in `ReportSpool` on the disk, the division of a long list in `ReportFileLimits`; the PDF writer in `Infrastructure/Pdf`; root `CLAUDE.md`, "Reports, exports and imports").
 - **Background jobs** (`Infrastructure/Jobs`): `AddReportJob` / `AddImportJob` register a kind, `IReportDesk` orders an

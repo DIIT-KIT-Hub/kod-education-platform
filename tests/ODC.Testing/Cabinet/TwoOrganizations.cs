@@ -338,6 +338,7 @@ internal sealed class TwoOrganizations : IDisposable
         services.AddSingleton<IAuditLogger, FakeAudit>();
         services.AddSingleton<IMarkdownRenderer, FakeMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
+        services.AddSingleton(SharedWordForms.Instance);
 
         // The exports write real files: a fake would hide a value the report service does not take.
         services.AddReporting();

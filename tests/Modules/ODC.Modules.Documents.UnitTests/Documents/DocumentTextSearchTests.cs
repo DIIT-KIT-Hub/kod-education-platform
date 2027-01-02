@@ -27,8 +27,8 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.UnitTests.Documents;
 
 /// <summary>
-/// The search in the texts of documents: the index follows the files, a word is found by its beginning, and nobody finds a
-/// word of a file they are not shown.
+/// The search in the texts of documents: the index follows the files, a word is found in any of its forms or by its
+/// beginning, a phrase as it stands, and nobody finds a word of a file they are not shown.
 /// </summary>
 /// <param name="database">The PostgreSQL test database of the class.</param>
 public sealed class DocumentTextSearchTests(PostgresDatabase database) : DocumentTestBase(database), IClassFixture<PostgresDatabase>
@@ -39,7 +39,7 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Every_word_is_looked_for_by_its_beginning_and_all_of_them_must_be_there()
+    public async Task All_the_words_must_be_there_and_half_a_word_is_looked_for_by_its_beginning()
     {
         var lease = await AddAsync("Договір оренди приміщення №15/2026-А, орендар зобов’язаний платити.");
         _ = await AddAsync("Договір поставки обладнання.");
@@ -53,6 +53,71 @@ public sealed class DocumentTextSearchTests(PostgresDatabase database) : Documen
         Assert.Equal(2, (await FindAsync("договір & | ! ( ) : * ' \\")).Count);
         Assert.Empty(await ListAsync(World.AuthorA, new ListDocumentsQuery { Search = "орендар" }));
         Assert.Equal([lease], (await ListAsync(World.AuthorA, new ListDocumentsQuery { Search = "орендар", Content = true, TypeId = BuiltInDocumentTypes.Order })).Select(static d => d.Id));
+    }
+
+    [Fact]
+    public async Task A_word_is_found_in_any_of_its_forms_and_not_in_another_word()
+    {
+        var contract = await AddAsync("Строк дії договору закінчився минулого року.");
+        var office = await AddAsync("Договірний відділ.");
+        var kindergarten = await AddAsync("Путівки для дітей, п’яти осіб.");
+        _ = await SearchIndex.RunAsync(World);
+
+        Assert.Equal([contract], await FindAsync("договір"));
+        Assert.Equal([contract], await FindAsync("договорами РІК"));
+        Assert.Equal([contract], await FindAsync("дoгoвip"));
+        Assert.Equal([kindergarten], await FindAsync("дитина п'ять"));
+        Assert.Equal([office], await FindAsync("договірна"));
+
+        // An asterisk, like half a word, asks for everything that begins so.
+        Assert.Equal(new[] { contract, office }.Order(), (await FindAsync("догов*")).Order());
+        Assert.Equal(new[] { contract, office }.Order(), (await FindAsync("догов")).Order());
+
+        var row = Assert.Single(await ListAsync(World.AuthorA, new ListDocumentsQuery { Search = "договір", Content = true }));
+        Assert.Equal("Строк дії \uE000договору\uE001 закінчився минулого року.", row.Snippet?.Text);
+    }
+
+    [Fact]
+    public async Task A_word_is_found_in_either_of_its_spellings_and_far_into_a_long_text()
+    {
+        // PostgreSQL keeps the place of a word up to the 16 383rd of a text: a word is found past it, with an apostrophe too.
+        var filler = string.Join(' ', Enumerable.Repeat("слово", 17_000));
+        var old = await AddAsync("Проект рішення ради.");
+        var late = await AddAsync($"{filler} Сторони виконали зобов’язання за новим проєктом.");
+        _ = await SearchIndex.RunAsync(World);
+
+        Assert.Equal(new[] { old, late }.Order(), (await FindAsync("проєкту")).Order());
+        Assert.Equal(new[] { old, late }.Order(), (await FindAsync("проектів")).Order());
+        Assert.Equal([late], await FindAsync("зобов'язань сторона"));
+        Assert.Equal([old], await FindAsync("«проект рішення»"));
+
+        // A phrase is looked for by the places of its words, so one that far is not found.
+        Assert.Empty(await FindAsync("«сторони виконали»"));
+    }
+
+    [Fact]
+    public async Task A_phrase_in_quotes_is_found_as_it_stands()
+    {
+        var phrase = await AddAsync("Звільнити на підставі наказу.");
+        var apart = await AddAsync("Підставі наказу бракує: на жаль, на цьому все.");
+        _ = await SearchIndex.RunAsync(World);
+
+        Assert.Equal([phrase], await FindAsync("\"на підставі наказу\""));
+        Assert.Equal([phrase], await FindAsync("«На підставі"));
+        Assert.Equal(new[] { phrase, apart }.Order(), (await FindAsync("на підставі наказу")).Order());
+        Assert.Empty(await FindAsync("«наказ»"));
+    }
+
+    [Fact]
+    public async Task The_form_that_was_typed_comes_before_the_others()
+    {
+        var typed = await AddAsync("Рішення про кошторисом.");
+        var other = await AddAsync("Рішення про кошториси.");
+        _ = await SearchIndex.RunAsync(World);
+
+        // The register puts a newer document first among equal ones, so both orders are asked for.
+        Assert.Equal([typed, other], await FindAsync("кошторисом"));
+        Assert.Equal([other, typed], await FindAsync("кошториси"));
     }
 
     [Fact]

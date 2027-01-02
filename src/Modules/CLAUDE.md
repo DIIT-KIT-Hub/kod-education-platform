@@ -95,7 +95,7 @@ Namespaces are the assembly's name followed by the folders (`ODC.Modules.Communi
   | `Documents/Import` | files signed elsewhere, with verdicts of their own |
   | `Documents/Contracts`, `Counterparties` | a contract's terms and reminders; records of the other side |
   | `Documents/Reassignment`, `Substitution`, `SignerGroups` | who acts instead of whom: `RouteActing` |
-  | `Documents/Search` | the texts of files, by their SHA-256, within `DocumentVisibility` |
+  | `Documents/Search` | the texts of files, by their SHA-256, within `DocumentVisibility`; the forms of a word are added to the query (`SearchTerms`) |
   | `Documents/Capture` | proposals for a card read from its file by rules, and checks that only warn; stores nothing |
   | `DocumentTypes`, `Packs`, `SavedRoutes` | what the organization prepares for its authors |
   | `Templates`, `Composition` | files the server makes: `AwaitsFile` until composed |

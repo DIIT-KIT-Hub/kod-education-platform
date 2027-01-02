@@ -47,27 +47,17 @@ internal static class SearchFolding
         });
 
     /// <summary>
-    /// Tells whether a word of a text begins with a searched one.
+    /// Writes a word in Cyrillic letters, for the dictionary: every Latin letter that looks like one counts as that letter,
+    /// and «ґ» stays, since there it is a letter of its own.
     /// </summary>
-    /// <param name="word">The word of the text.</param>
-    /// <param name="searched">The searched word, folded.</param>
-    /// <returns>Whether it does.</returns>
-    public static bool Begins(ReadOnlySpan<char> word, string searched)
-    {
-        ArgumentNullException.ThrowIfNull(searched);
-        if (word.Length < searched.Length)
+    /// <param name="word">The word.</param>
+    /// <returns>The word in lower case.</returns>
+    public static string ToCyrillic(ReadOnlySpan<char> word)
+        => string.Create(word.Length, word, static (written, source) =>
         {
-            return false;
-        }
-
-        for (var i = 0; i < searched.Length; i++)
-        {
-            if (Fold(word[i]) != searched[i])
+            for (var i = 0; i < source.Length; i++)
             {
-                return false;
+                written[i] = char.ToLowerInvariant(source[i]) == 'ґ' ? 'ґ' : Fold(source[i]);
             }
-        }
-
-        return true;
-    }
+        });
 }

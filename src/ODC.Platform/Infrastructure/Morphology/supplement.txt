@@ -1,0 +1,14 @@
+# Words whose forms the Ukrainian dictionary (hunspell-uk_UA.zip) keeps apart, mostly nouns whose plural has another stem.
+# A group a line, in lower case with the apostrophe ': every form of the word, written out. A word of a group is answered by
+# the group alone, so leave nothing out; every form stands in one group only.
+# A form that is more often another word goes after a bar: it is found with the group, but asked about itself it is what
+# the dictionary says («друга» is «другий», «оці» is «оцей»).
+# Before adding a group, check that the dictionary does not link the words already.
+дитина дитини дитині дитину дитиною дитино діти дітей дітям дітьми дітях
+дівчина дівчини дівчині дівчину дівчиною дівчино дівча дівчати дівчаті дівчам дівчата дівчат дівчатам дівчатами дівчатах
+друг другові другом друже друзі друзів друзям друзями друзях | друга другу
+небо неба небу небом небі небеса небес небесам небесами небесах
+око ока оку оком очі очей очам очима очах | оці
+# A part of words that is written in two ways, after a tilde: a word with either is looked for with both. The spelling
+# of 2019 writes «проєкт», and the documents of before it «проект».
+~ проєкт проект

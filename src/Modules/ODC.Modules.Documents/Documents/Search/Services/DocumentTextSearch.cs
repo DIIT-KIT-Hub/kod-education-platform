@@ -22,11 +22,12 @@ internal sealed class DocumentTextSearch(OrganizationDbContext db)
     private const int TextsAtOnce = 10;
 
     /// <summary>
-    /// The texts that hold every searched word.
+    /// The texts that hold everything searched. One that holds the words just as they were typed ranks higher than one with
+    /// other forms of them.
     /// </summary>
     /// <param name="visible">The documents the user sees, annexes among them.</param>
     /// <param name="withheld">The documents shown as they were last sent.</param>
-    /// <param name="terms">The words.</param>
+    /// <param name="terms">What is searched.</param>
     /// <param name="ownRows">Whether annexes have rows of their own; else an annex is found through its main document.</param>
     /// <returns>The query.</returns>
     public IQueryable<TextMatch> Find(IQueryable<Document> visible, IQueryable<Guid> withheld, SearchTerms terms, bool ownRows)
@@ -35,10 +36,27 @@ internal sealed class DocumentTextSearch(OrganizationDbContext db)
         ArgumentNullException.ThrowIfNull(withheld);
         ArgumentNullException.ThrowIfNull(terms);
         var query = terms.Query;
+        var exactQuery = terms.ExactQuery;
         var texts = db.DocumentTexts.AsNoTracking()
             .Where(t => EF.Property<NpgsqlTsVector>(t, DocumentTextConfiguration.ContentProperty).Matches(EF.Functions.ToTsQuery(DocumentTextConfiguration.Language, query)));
+
+        // The second rank costs another reading of the text's words, so it is asked for only when there are other forms.
+        var ranked = exactQuery is null
+            ? texts.Select(t => new
+            {
+                t.DocumentId,
+                t.FileSha256,
+                Rank = EF.Property<NpgsqlTsVector>(t, DocumentTextConfiguration.ContentProperty).Rank(EF.Functions.ToTsQuery(DocumentTextConfiguration.Language, query)),
+            })
+            : texts.Select(t => new
+            {
+                t.DocumentId,
+                t.FileSha256,
+                Rank = EF.Property<NpgsqlTsVector>(t, DocumentTextConfiguration.ContentProperty).Rank(EF.Functions.ToTsQuery(DocumentTextConfiguration.Language, query))
+                    + EF.Property<NpgsqlTsVector>(t, DocumentTextConfiguration.ContentProperty).Rank(EF.Functions.ToTsQuery(DocumentTextConfiguration.Language, exactQuery)),
+            });
         return visible.SelectMany(
-            d => texts.Where(t => t.DocumentId == d.Id
+            d => ranked.Where(t => t.DocumentId == d.Id
                 && ((t.FileSha256 == d.File.Sha256 && !withheld.Contains(d.Id)) || (t.FileSha256 == d.SentVersion!.File.Sha256 && withheld.Contains(d.Id)))),
             (d, t) => new TextMatch
             {
@@ -48,7 +66,7 @@ internal sealed class DocumentTextSearch(OrganizationDbContext db)
                 FileSha256 = t.FileSha256,
                 Order = d.PackageOrder,
                 Number = d.RegistrationNumber,
-                Rank = EF.Property<NpgsqlTsVector>(t, DocumentTextConfiguration.ContentProperty).Rank(EF.Functions.ToTsQuery(DocumentTextConfiguration.Language, query)),
+                Rank = t.Rank,
             });
     }
 
@@ -57,7 +75,7 @@ internal sealed class DocumentTextSearch(OrganizationDbContext db)
     /// first annex that holds them.
     /// </summary>
     /// <param name="matches">The matches of the search.</param>
-    /// <param name="terms">The words.</param>
+    /// <param name="terms">What is searched.</param>
     /// <param name="rowIds">The documents of the page.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The pieces of the documents found by their text.</returns>

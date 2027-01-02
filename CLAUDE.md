@@ -317,7 +317,7 @@ One process that does everything is the default and stays supported; everything 
   - `Worker`: the work belongs to the cabinet and the databases hold all it needs. The usual answer.
   - `Web`: it keeps something the requests need in this process's memory, or watches what only they use
     (`ConversionCheckService`, `LiveSignInCheckService`, `SignatureAgeService`, `SigningLibraryCheckService`,
-    `TrustListRefreshService`, `UnscannedUploadsNotice`).
+    `TrustListRefreshService`, `UnscannedUploadsNotice`, `WordFormsWarmup`).
   - `Auth`: it watches what only the process that issues the tokens has (`JwtKeyMonitor`).
   - `Every`: it finishes what this very process remembers (`DeferredOrganizationsService`, and `BrokerService`, which is
     registered only with `Broker:Host`).
@@ -2652,7 +2652,7 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     or official. 409 `letterhead_taken`, `letterhead_in_use`, 400 `letterhead_limit`.
 - **Search in the texts** (`Documents/Search`, `document_texts`): a text belongs to a file (document and SHA-256), so a version not shown
   to the reader never matches; the query starts from the documents they see, and a guest does not search. Extracted by
-  `DocumentIndexingService` (1 MB a file, configuration `simple`: words found by their beginning), in the database unencrypted,
+  `DocumentIndexingService` (1 MB a file, configuration `simple`), in the database unencrypted,
   never logged or audited, nor are the words searched. Snippets are plain text with U+E000 and U+E001 around the hits.
   A row is written only while the document names the file, and a file that went with its document or was replaced is passed over;
   one the document still names is a lost file: a warning, tried again 10 times (`SearchedFiles`).
@@ -2661,6 +2661,15 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     row, a key written twice, a stream whose length is wrong — what scanners write — are read, and a file protected only from
     copying is opened with the empty password (`PdfCipher`: RC4, AES-128, AES-256); one that asks a password stays
     `encrypted`. Never read so where something is decided by the file: a signature's check keeps the strict reading.
+  - **The forms of a word are added to the query, never to the index** (`SearchTerms`, `IWordForms` of the platform): a word of the
+    Ukrainian dictionary is looked for in every form, any other (a name, a number, half a word) and one with an asterisk by its
+    beginning, a phrase in quotes as it was typed (`<->`, so only within the 16 383 words whose places PostgreSQL keeps; the
+    parts of a word with an apostrophe are asked for with `&` and found anywhere); a text with the typed form ranks higher
+    (`ExactQuery`). The dictionary is
+    Hunspell's `uk_UA`, embedded as its authors publish it with a supplement of what it does not link («дитина», «діти»): one
+    copy per process, read in the background as a process that answers requests starts (`WordFormsWarmup`; elsewhere at the
+    first search), nothing on the PostgreSQL server, and a new version indexes nothing again.
+    Replace it by the steps of `src/ODC.Platform/Infrastructure/Morphology/README.md`; `SnippetText` marks what the query finds.
   - **The search takes look-alike letters for one another** (`SearchFolding`, in the index's expression and in the typed words
     alike): «ґ» as «г», a Latin letter as the Cyrillic one its capital looks like. A change of it is a migration (the generated
     column `content`).

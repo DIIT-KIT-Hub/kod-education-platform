@@ -27,6 +27,7 @@ public sealed class BackgroundWorkTests
         ["SigningLibraryCheckService"] = WorkPlace.Web,
         ["TrustListRefreshService"] = WorkPlace.Web,
         ["UnscannedUploadsNotice"] = WorkPlace.Web,
+        ["WordFormsWarmup"] = WorkPlace.Web,
     };
 
     /// <summary>
@@ -54,6 +55,7 @@ public sealed class BackgroundWorkTests
         ["TrustListRefreshService"] = "The trust list stays current, whoever signs next.",
         ["UnscannedUploadsNotice"] = "It says one line at the start.",
         ["WebhookDeliveryService"] = "It delivers what was queued before the maintenance.",
+        ["WordFormsWarmup"] = "It only reads the dictionary of the search into memory at the start.",
     };
 
     [Theory]

@@ -34,16 +34,16 @@ internal static class SnippetText
     private const int MaxMatches = 1000;
 
     /// <summary>
-    /// Cuts the pieces: around the first match, and around the first match of another word the first piece does not show.
+    /// Cuts the pieces: around the first match, and around the first match of another term the first piece does not show.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <param name="terms">The searched words.</param>
-    /// <returns>The pieces as one line, or <see langword="null"/> when no word is found.</returns>
+    /// <param name="terms">What is searched.</param>
+    /// <returns>The pieces as one line, or <see langword="null"/> when nothing of it is found.</returns>
     public static string? Cut(string text, SearchTerms terms)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(terms);
-        var matches = Find(text, terms.Words);
+        var matches = Find(text, terms.Terms);
         if (matches.Count == 0)
         {
             return null;
@@ -66,40 +66,155 @@ internal static class SnippetText
     }
 
     /// <summary>
-    /// Finds the words of the text that begin with a searched one.
+    /// Finds the words of the text that were searched, in one pass over it.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <param name="words">The searched words.</param>
-    /// <returns>Where they stand, with the number of the searched word.</returns>
-    private static List<(int Start, int End, int Word)> Find(string text, IReadOnlyList<string> words)
+    /// <param name="terms">What is searched.</param>
+    /// <returns>Where they stand, with the number of the term.</returns>
+    private static List<(int Start, int End, int Word)> Find(string text, IReadOnlyList<SearchTerm> terms)
     {
+        var (words, runs, beginnings) = Arrange(terms);
+        var wordsBySpan = words.GetAlternateLookup<ReadOnlySpan<char>>();
+        var runsBySpan = runs.GetAlternateLookup<ReadOnlySpan<char>>();
         var matches = new List<(int Start, int End, int Word)>();
+        Span<char> buffer = stackalloc char[SearchTerms.MaxWordLength];
         var at = 0;
-        while (at < text.Length && matches.Count < MaxMatches)
+        while (matches.Count < MaxMatches && NextWord(text, at) is { } place)
         {
-            if (!SearchTerms.IsWordCharacter(text[at]))
-            {
-                at++;
-                continue;
-            }
+            at = place.End;
+            var word = Fold(text, place, buffer);
 
-            var start = at;
-            while (at < text.Length && SearchTerms.IsWordCharacter(text[at]))
+            // A run of words first: «п'ять» is marked whole, though its «п» may be a term of its own.
+            if (runsBySpan.TryGetValue(word, out var candidates) && FindRun(text, place, candidates) is { Count: > 0 } run)
             {
-                at++;
+                matches.AddRange(run);
+                at = run[^1].End;
             }
-
-            for (var word = 0; word < words.Count; word++)
+            else if (place.End - place.Start <= SearchTerms.MaxWordLength && wordsBySpan.TryGetValue(word, out var term))
             {
-                if (SearchFolding.Begins(text.AsSpan(start, at - start), words[word]))
+                matches.Add((place.Start, place.End, term));
+            }
+            else
+            {
+                foreach (var (beginning, number) in beginnings)
                 {
-                    matches.Add((start, at, word));
-                    break;
+                    if (word.StartsWith(beginning, StringComparison.Ordinal))
+                    {
+                        matches.Add((place.Start, place.End, number));
+                        break;
+                    }
                 }
             }
         }
 
         return matches;
+    }
+
+    /// <summary>
+    /// Arranges what is searched so that a word of the text is compared once, however many forms there are.
+    /// </summary>
+    /// <param name="terms">What is searched.</param>
+    /// <returns>The single words with their terms, the runs of words by their first one, and the beginnings of words.</returns>
+    private static (Dictionary<string, int> Words, Dictionary<string, List<(IReadOnlyList<string> Words, int Term)>> Runs, List<(string Beginning, int Term)> Beginnings) Arrange(IReadOnlyList<SearchTerm> terms)
+    {
+        var words = new Dictionary<string, int>(StringComparer.Ordinal);
+        var runs = new Dictionary<string, List<(IReadOnlyList<string> Words, int Term)>>(StringComparer.Ordinal);
+        var beginnings = new List<(string Beginning, int Term)>();
+        for (var term = 0; term < terms.Count; term++)
+        {
+            foreach (var alternative in terms[term].Alternatives)
+            {
+                if (terms[term].IsPrefix)
+                {
+                    beginnings.Add((alternative[0], term));
+                }
+                else if (alternative.Count == 1)
+                {
+                    _ = words.TryAdd(alternative[0], term);
+                }
+                else
+                {
+                    if (!runs.TryGetValue(alternative[0], out var sameStart))
+                    {
+                        sameStart = [];
+                        runs.Add(alternative[0], sameStart);
+                    }
+
+                    sameStart.Add((alternative, term));
+                }
+            }
+        }
+
+        return (words, runs, beginnings);
+    }
+
+    /// <summary>
+    /// Finds the longest searched run of words that begins at a word of the text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="first">The word.</param>
+    /// <param name="candidates">The runs that begin with it.</param>
+    /// <returns>The words of the run, none when no run stands there.</returns>
+    private static List<(int Start, int End, int Word)> FindRun(string text, (int Start, int End) first, List<(IReadOnlyList<string> Words, int Term)> candidates)
+    {
+        var longest = new List<(int Start, int End, int Word)>();
+        Span<char> buffer = stackalloc char[SearchTerms.MaxWordLength];
+        foreach (var (words, term) in candidates)
+        {
+            var run = new List<(int Start, int End, int Word)> { (first.Start, first.End, term) };
+            while (run.Count < words.Count && NextWord(text, run[^1].End) is { } next && Fold(text, next, buffer).SequenceEqual(words[run.Count].AsSpan()))
+            {
+                run.Add((next.Start, next.End, term));
+            }
+
+            if (run.Count == words.Count && run.Count > longest.Count)
+            {
+                longest = run;
+            }
+        }
+
+        return longest;
+    }
+
+    /// <summary>
+    /// Finds the next word of the text.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="from">Where to look from.</param>
+    /// <returns>Where the word stands, or <see langword="null"/> when there is none.</returns>
+    private static (int Start, int End)? NextWord(string text, int from)
+    {
+        var start = from;
+        while (start < text.Length && !SearchTerms.IsWordCharacter(text[start]))
+        {
+            start++;
+        }
+
+        var end = start;
+        while (end < text.Length && SearchTerms.IsWordCharacter(text[end]))
+        {
+            end++;
+        }
+
+        return end == start ? null : (start, end);
+    }
+
+    /// <summary>
+    /// Folds a word of the text like the searched ones.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="place">Where the word stands.</param>
+    /// <param name="buffer">Where to write; what does not fit is left out, as of a searched word.</param>
+    /// <returns>The folded word.</returns>
+    private static ReadOnlySpan<char> Fold(string text, (int Start, int End) place, Span<char> buffer)
+    {
+        var length = Math.Min(place.End - place.Start, buffer.Length);
+        for (var i = 0; i < length; i++)
+        {
+            buffer[i] = SearchFolding.Fold(text[place.Start + i]);
+        }
+
+        return buffer[..length];
     }
 
     /// <summary>

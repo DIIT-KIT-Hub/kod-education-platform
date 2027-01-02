@@ -30,6 +30,7 @@ namespace ODC.Modules.Documents.Documents.Register.Services;
 /// <param name="currentUser">The current user.</param>
 /// <param name="visibility">Which documents the user sees.</param>
 /// <param name="textSearch">Searches the texts of the documents.</param>
+/// <param name="wordForms">The forms of Ukrainian words.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class DocumentRegister(
     OrganizationDbContext db,
@@ -37,6 +38,7 @@ internal sealed class DocumentRegister(
     ICurrentUser currentUser,
     DocumentVisibility visibility,
     DocumentTextSearch textSearch,
+    IWordForms wordForms,
     TimeProvider timeProvider)
 {
     /// <summary>
@@ -83,7 +85,7 @@ internal sealed class DocumentRegister(
         var withheld = await visibility.GetWithheldAsync(cancellationToken);
 
         // What is searched is what the user sees, the annexes too: one is found through its main document's row.
-        var terms = request.Content == true ? SearchTerms.Parse(request.Search) : null;
+        var terms = request.Content == true ? SearchTerms.Parse(request.Search, wordForms) : null;
         var matches = terms is null ? null : textSearch.Find(documents, withheld, terms, ownRows: request.ShowAnnexes == true);
 
         // An annex has no row of its own unless it is asked for: its main document stands for the whole package.

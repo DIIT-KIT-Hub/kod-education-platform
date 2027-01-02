@@ -20,6 +20,7 @@ using ODC.Platform.Infrastructure.Identity.TwoFactor;
 using ODC.Platform.Infrastructure.Jobs;
 using ODC.Platform.Infrastructure.Maintenance;
 using ODC.Platform.Infrastructure.Media;
+using ODC.Platform.Infrastructure.Morphology;
 using ODC.Platform.Infrastructure.Outbox;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Infrastructure.Persistence.Interceptors;
@@ -258,6 +259,8 @@ public static class DependencyInjection
             services.AddSingleton<DatabaseSizes>();
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
+            services.AddSingleton<IWordForms, WordForms>();
+            services.AddBackgroundWork<WordFormsWarmup>(WorkPlace.Web, DuringMaintenance.Continues);
             services.AddProcessing(configuration);
             services.AddGateway(configuration);
             services.AddReporting();

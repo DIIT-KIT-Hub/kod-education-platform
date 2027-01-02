@@ -432,6 +432,7 @@ internal sealed class DocumentWorld : IDisposable
         services.AddSingleton<IAuditLogger>(Audit);
         services.AddSingleton<IMarkdownRenderer, PlainMarkdown>();
         services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
+        services.AddSingleton(SharedWordForms.Instance);
         services.AddSingleton<ISignatureVerifier>(Verifier);
         services.AddSingleton<ISignatureInspector>(Inspector);
         services.AddSingleton(Options.Create(Import));

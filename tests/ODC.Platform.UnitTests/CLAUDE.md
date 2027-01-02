@@ -171,6 +171,7 @@ dotnet test tests/ODC.Platform.UnitTests -c Lead --no-build
   last one kept while the master is silent), `MaintenanceAdministrationTests` (one open window, the revision, the audit entries of
   an administrator and of the operator, the start noted and an automatic end settled once among several processes — the process
   of the tests is `MaintenanceProcess`) and `MaintenancePauseTests` (routine work waits and resumes spread out));
+- the forms of Ukrainian words (`WordFormsTests`: the pinned archive of the dictionary, known words, what it does not know);
 - the sanitizer, upload safety (content signatures, image limits, Markdown attributes, U+0000, the temporary-file sweep);
 - security (`RateLimitShareTests`: a server's share of the limits, RATE-N1; `SecurityTests`: headers, HSTS and CSP, the photo requirement, permission policies, the current user; `ClientAddressTests`: the
   networks a client is counted by and `Retry-After` — RATE-09, RATE-11 —; `PasskeySettingsTests`);

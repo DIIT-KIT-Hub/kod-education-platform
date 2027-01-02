@@ -9,7 +9,7 @@ namespace ODC.Modules.Documents.Documents.Search.Persistence;
 /// <summary>
 /// Maps the texts of the documents. PostgreSQL keeps the searched form of a text itself: a generated column
 /// (<see cref="ContentProperty"/>) with an index, of the configuration <c>simple</c>, which only lowers the case: PostgreSQL
-/// has no dictionary of Ukrainian, so the forms of a word are found by its beginning.
+/// has no dictionary of Ukrainian, so the forms of a word are added to the query instead (<see cref="Services.SearchTerms"/>).
 /// </summary>
 internal sealed class DocumentTextConfiguration : IEntityTypeConfiguration<DocumentText>
 {

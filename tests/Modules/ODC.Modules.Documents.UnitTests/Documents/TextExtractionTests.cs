@@ -193,36 +193,22 @@ public sealed class TextExtractionTests
         Assert.Equal(ExtractedText.Failed(TextFailureCodes.Storage), await extraction.ExtractAsync("a.txt", static _ => throw new FileNotFoundException(), token));
     }
 
-    [Theory]
-    [InlineData("Договір оренди", "договір:* & оренди:*")]
-    [InlineData("d & !f | (g) <-> j:* '", "d:* & f:* & g:* & j:*")]
-    [InlineData("комп'ютер КОМП", "комп:* & ютер:*")]
-    [InlineData("01-02/2026", "01:* & 02:* & 2026:*")]
-    [InlineData("1 2 3 4 5 6 7 8 9 d f g", "1:* & 2:* & 3:* & 4:* & 5:* & 6:* & 7:* & 8:* & 9:* & d:*")]
-
-    // The letters a scan and a keyboard mix up count as one: «ґ» as «г», a Latin letter as the Cyrillic one its capital looks like.
-    [InlineData("Ґудзь PHOKПП OPH", "гудзь:* & рнокпп:* & орн:*")]
-    [InlineData("Contract bank", "соnтrаст:* & ваnк:*")]
-    [InlineData("&|!:*()\\", null)]
-    [InlineData(null, null)]
-    public void The_words_of_a_search_hold_no_operators(string? search, string? query) => Assert.Equal(query, SearchTerms.Parse(search)?.Query);
-
     [Fact]
     public void A_snippet_marks_the_words_and_shows_another_piece_for_a_word_far_away()
     {
         var filler = string.Join(' ', Enumerable.Repeat("текст", 100));
-        var snippet = SnippetText.Cut($"{filler} Договору {filler} орендар {filler}", SearchTerms.Parse("договор оренд")!)!;
+        var snippet = SnippetText.Cut($"{filler} Договору {filler} орендар {filler}", SearchTerms.Parse("договір оренд*", SharedWordForms.Instance)!)!;
 
         Assert.Contains("\uE000Договору\uE001", snippet, StringComparison.Ordinal);
         Assert.Contains("\uE000орендар\uE001", snippet, StringComparison.Ordinal);
         Assert.StartsWith("…текст", snippet, StringComparison.Ordinal);
         Assert.EndsWith("текст…", snippet, StringComparison.Ordinal);
         Assert.InRange(snippet.Length, 100, 400);
-        Assert.Equal("\uE000Оренда\uE001 землі", SnippetText.Cut("Оренда землі", SearchTerms.Parse("оренд")!));
-        Assert.Null(SnippetText.Cut(filler, SearchTerms.Parse("немає")!));
+        Assert.Equal("\uE000Оренда\uE001 землі", SnippetText.Cut("Оренда землі", SearchTerms.Parse("оренд", SharedWordForms.Instance)!));
+        Assert.Null(SnippetText.Cut(filler, SearchTerms.Parse("немає", SharedWordForms.Instance)!));
 
         // The words are marked as the index finds them: by the letters that count as one.
-        Assert.Equal("\uE000Гудзь\uE001 та \uE000OPH\uE001", SnippetText.Cut("Гудзь та OPH", SearchTerms.Parse("ґудзь орн")!));
+        Assert.Equal("\uE000Гудзь\uE001 та \uE000OPH\uE001", SnippetText.Cut("Гудзь та OPH", SearchTerms.Parse("ґудзь орн", SharedWordForms.Instance)!));
     }
 
     [Theory]
