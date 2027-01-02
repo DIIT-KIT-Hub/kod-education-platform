@@ -18,6 +18,7 @@ using ODC.Modules.Documents.CaseFiles.Preservation.Options;
 using ODC.Modules.Documents.CaseFiles.Preservation.Services;
 using ODC.Modules.Documents.CaseFiles.Queries.ExportCaseArchive;
 using ODC.Modules.Documents.CaseFiles.Services;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Modules.Documents.Documents.Persistence;
 using ODC.Modules.Documents.Documents.Services;
 using ODC.Modules.Documents.Signing.Services;
@@ -95,6 +96,9 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
             services.AddSingleton(_authority.Trust);
             services.AddSingleton<IValidationDataSource>(_evidence);
             services.AddSingleton<ICadesCopyVerifier>(verifier);
+            services.AddSingleton<IXadesCopyVerifier>(verifier);
+            services.AddSingleton<INationalSignatures>(new NoNationalLibrary());
+            services.AddSingleton(_xml);
             services.AddSingleton<IFileStorage>(_storage);
         };
     }
@@ -442,6 +446,43 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
         Assert.Single(World.Audit.Actions(), AuditActions.LongTermCopyRenewed);
     }
 
+    [Theory]
+    [InlineData(SignatureFormat.XAdES, "B-B", 1, "-long-term.xml")]
+    [InlineData(SignatureFormat.AsicS, "B-B", 1, "-long-term.asics")]
+    [InlineData(SignatureFormat.AsicS, "BES", 2, "-long-term.asics")]
+    [InlineData(SignatureFormat.AsicE, "B-B", 2, "-long-term.asice")]
+    public async Task An_XML_file_and_a_container_get_a_time_stamp_for_every_signature(SignatureFormat format, string level, int signers, string ending)
+    {
+        World.LongTermCopies.Formats = "XAdES,AsicS,AsicE";
+        var document = await ClosedAsync(1, format, level, (content, first, second) => Signed(format, level, content, [.. new[] { first, second }.Take(signers)]));
+
+        _ = await RunAsync();
+
+        Assert.Equal(signers, _server.Asked.Count);
+        var copy = Assert.Single((await StateAsync(document)).Copies);
+        Assert.Equal((format, signers, true, null), (copy.Format, copy.StampCount, copy.IsAvailable, copy.Failure));
+        var file = (await Member(Keeper).SendAsync(new GetLongTermCopyFileQuery(document, copy.SignatureId))).Ok();
+        await file.Content.DisposeAsync();
+        Assert.EndsWith(ending, file.FileName, StringComparison.Ordinal);
+
+        await RenewAsync(document);
+        var row = await RowAsync(document);
+        Assert.Equal((2 * signers, null), (row.StampCount, row.Failure));
+    }
+
+    [Fact]
+    public async Task An_ASiC_E_container_with_CAdES_inside_gets_no_copy_and_says_so()
+    {
+        World.LongTermCopies.Formats = "PAdES,CAdES,XAdES,AsicS,AsicE";
+        var document = await ClosedAsync(1, SignatureFormat.AsicE, "BES", static (content, first, _) => Signed(SignatureFormat.AsicE, "BES", content, first));
+
+        _ = await RunAsync();
+
+        Assert.Empty(_server.Asked);
+        Assert.False(await Dated.LongTermCopies.AnyAsync(Token));
+        Assert.Equal(LongTermCopyAbsence.FormatNotSupported, (await StateAsync(document)).Absence);
+    }
+
     [Fact]
     public async Task The_limit_of_a_day_counts_the_time_stamps_and_not_the_files()
     {
@@ -500,7 +541,8 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
         Assert.True(without.Validate(null, new LongTermCopyOptions { Enabled = true }).Failed);
         Assert.True(with.Validate(null, new LongTermCopyOptions { Enabled = true }).Succeeded);
         Assert.True(with.Validate(null, new LongTermCopyOptions { Enabled = true, Formats = "PAdES, CAdES" }).Succeeded);
-        Assert.True(with.Validate(null, new LongTermCopyOptions { Enabled = true, Formats = "XAdES" }).Failed);
+        Assert.True(with.Validate(null, new LongTermCopyOptions { Enabled = true, Formats = "XAdES, AsicS, AsicE" }).Succeeded);
+        Assert.True(with.Validate(null, new LongTermCopyOptions { Enabled = true, Formats = "PAdES, JAdES" }).Failed);
         Assert.True(with.Validate(null, new LongTermCopyOptions { Enabled = true, Formats = string.Empty }).Failed);
     }
 
@@ -513,6 +555,27 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
         _pdf.Dispose();
         _xml.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// A signature file of a format, as another program would make it.
+    /// </summary>
+    /// <param name="format">XAdES or an ASiC container.</param>
+    /// <param name="level">The level, which tells what the container holds.</param>
+    /// <param name="content">The document.</param>
+    /// <param name="signers">The certificates of the signers with their keys.</param>
+    /// <returns>The file.</returns>
+    private static byte[] Signed(SignatureFormat format, string level, byte[] content, params X509Certificate2[] signers)
+    {
+        var at = DocumentWorld.Start.AddMinutes(-1);
+        if (format == SignatureFormat.XAdES)
+        {
+            return XadesFixture.File(XadesFixture.Signature(signers[0], [("наказ.txt", content)], new XadesOptions { SigningTime = at }));
+        }
+
+        return SignatureChain.InsideOf(level) == SignatureFormat.CAdES
+            ? SignedElsewhere.Asic("наказ.txt", content, SignedElsewhere.Cades(content, detached: true, signers))
+            : SignedElsewhere.XmlAsic(format, content, at, signers);
     }
 
     /// <summary>
@@ -579,7 +642,18 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
     /// </summary>
     /// <param name="count">How many documents.</param>
     /// <returns>The last document.</returns>
-    private async Task<Guid> ClosedCadesAsync(int count)
+    private Task<Guid> ClosedCadesAsync(int count)
+        => ClosedAsync(count, SignatureFormat.CAdES, "BES", static (content, first, second) => SignedElsewhere.Cades(content, detached: true, first, second));
+
+    /// <summary>
+    /// A closed case with documents whose signature files are real ones.
+    /// </summary>
+    /// <param name="count">How many documents.</param>
+    /// <param name="format">The format of the signatures.</param>
+    /// <param name="level">Their level.</param>
+    /// <param name="sign">Makes the signature file of a document with the certificates of two people.</param>
+    /// <returns>The last document.</returns>
+    private async Task<Guid> ClosedAsync(int count, SignatureFormat format, string level, Func<byte[], X509Certificate2, X509Certificate2, byte[]> sign)
     {
         _evidence.Answer = certificate => StatusFixture.Response(StatusFixture.Basic(_authority, _authority.Root, certificate, World.Clock.Now));
         var now = World.Clock.Now;
@@ -591,11 +665,11 @@ public sealed class LongTermCopyTests : CaseFileTestBase, IClassFixture<Postgres
         {
             document = await SignedAsync();
             var content = World.Files.Stored[await KeyAsync(document)];
-            var signature = SignedElsewhere.Cades(content, detached: true, first, second);
+            var signature = sign(content, first, second);
             World.Files.Stored[await SignatureKeyAsync(document)] = signature;
             var sha256 = Convert.ToHexStringLower(SHA256.HashData(signature));
             _ = await Dated.Database.ExecuteSqlAsync(
-                $"UPDATE document_signatures SET format = 'CAdES', level = 'BES', file_size = {signature.LongLength}, file_sha256 = {sha256} WHERE document_id = {document}",
+                $"UPDATE document_signatures SET format = {format.ToString()}, level = {level}, file_size = {signature.LongLength}, file_sha256 = {sha256} WHERE document_id = {document}",
                 Token);
             await FileAsync(document, caseFile);
         }

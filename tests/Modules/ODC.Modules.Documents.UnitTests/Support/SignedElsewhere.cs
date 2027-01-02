@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using ODC.Modules.Documents.Documents.Domain;
 
 namespace ODC.Modules.Documents.UnitTests.Support;
 
@@ -63,13 +64,41 @@ internal static class SignedElsewhere
     /// <param name="signature">The detached signature.</param>
     /// <returns>The container.</returns>
     public static byte[] Asic(string name, byte[] content, byte[] signature)
+        => Container(CompressionLevel.Optimal, ("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), (name, content), ("META-INF/signature.p7s", signature));
+
+    /// <summary>
+    /// An ASiC container of one file with XAdES signatures, all in one signatures file.
+    /// </summary>
+    /// <param name="format">ASiC-S or ASiC-E.</param>
+    /// <param name="content">The file.</param>
+    /// <param name="at">The signing time the signatures state.</param>
+    /// <param name="signers">The certificates of the signers with their keys.</param>
+    /// <returns>The container.</returns>
+    public static byte[] XmlAsic(SignatureFormat format, byte[] content, DateTimeOffset at, params X509Certificate2[] signers)
+    {
+        var isSimple = format == SignatureFormat.AsicS;
+        var signatures = signers.Select((s, i) => XadesFixture.Signature(s, [("наказ.txt", content)], new XadesOptions { Id = $"S{i}", SigningTime = at })).ToArray();
+        return Container(
+            CompressionLevel.Optimal,
+            ("mimetype", Encoding.ASCII.GetBytes(isSimple ? "application/vnd.etsi.asic-s+zip" : "application/vnd.etsi.asic-e+zip")),
+            ("наказ.txt", content),
+            (isSimple ? "META-INF/signatures.xml" : "META-INF/signatures001.xml", XadesFixture.SignaturesFile(signatures)));
+    }
+
+    /// <summary>
+    /// A ZIP container.
+    /// </summary>
+    /// <param name="level">How its entries are compressed.</param>
+    /// <param name="entries">The entries.</param>
+    /// <returns>The container.</returns>
+    public static byte[] Container(CompressionLevel level, params (string Name, byte[] Content)[] entries)
     {
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
         {
-            foreach (var (entry, bytes) in new[] { ("mimetype", Encoding.ASCII.GetBytes("application/vnd.etsi.asic-s+zip")), (name, content), ("META-INF/signature.p7s", signature) })
+            foreach (var (entry, bytes) in entries)
             {
-                using var stream = zip.CreateEntry(entry).Open();
+                using var stream = zip.CreateEntry(entry, level).Open();
                 stream.Write(bytes);
             }
         }

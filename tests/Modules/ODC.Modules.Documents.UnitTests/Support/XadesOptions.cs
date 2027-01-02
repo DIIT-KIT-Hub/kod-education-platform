@@ -60,6 +60,21 @@ internal sealed record XadesOptions
     public string? Method { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether the signature is written without its key information.
+    /// </summary>
+    public bool WithoutKeyInfo { get; init; }
+
+    /// <summary>
+    /// Gets the unsigned properties written after the signature time-stamp (XML with the prefixes <c>xades</c> and <c>ds</c>).
+    /// </summary>
+    public string Unsigned { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the objects written after all others, which no reference points at (XML with the prefix <c>ds</c>).
+    /// </summary>
+    public string MoreObjects { get; init; } = string.Empty;
+
+    /// <summary>
     /// Gets what makes the signature time-stamp token of the canonical signature value, if any.
     /// </summary>
     public Func<byte[], byte[]>? Stamp { get; init; }

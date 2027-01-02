@@ -210,6 +210,7 @@ public sealed class DocumentsModule : IModule
         services.AddSingleton<ISignatureVerifier, DocumentSignatureVerifier>();
         services.AddSingleton<ISignatureInspector, DocumentSignatureVerifier>();
         services.AddSingleton<ICadesCopyVerifier, DocumentSignatureVerifier>();
+        services.AddSingleton<IXadesCopyVerifier, DocumentSignatureVerifier>();
 
         // The signatures of documents: one at a time per person (refused before the upload is read), the server's lane.
         services.AddOptions<RateLimiterOptions>().Configure(static options =>

@@ -11,10 +11,10 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Copies.Options;
 internal sealed class LongTermCopySettings(IOptions<PreservationOptions> preservation) : IValidateOptions<LongTermCopyOptions>
 {
     /// <summary>
-    /// The formats there is a builder for. The default setting names PAdES alone: CAdES is turned on by the operator once a copy was
-    /// tried with the authority that will stamp them and with the programs that will verify them.
+    /// The formats there is a builder for (<see cref="HasBuilder"/>). The default setting names PAdES alone: the others are turned on by
+    /// the operator, each once a copy was tried with the authority that will stamp them and with the programs that will verify them.
     /// </summary>
-    internal static readonly IReadOnlyList<SignatureFormat> Supported = [SignatureFormat.PAdES, SignatureFormat.CAdES];
+    internal static readonly IReadOnlyList<SignatureFormat> Supported = [SignatureFormat.PAdES, SignatureFormat.CAdES, SignatureFormat.XAdES, SignatureFormat.AsicS, SignatureFormat.AsicE];
 
     /// <inheritdoc />
     public ValidateOptionsResult Validate(string? name, LongTermCopyOptions options)
@@ -34,6 +34,14 @@ internal sealed class LongTermCopySettings(IOptions<PreservationOptions> preserv
             ? ValidateOptionsResult.Fail($"{LongTermCopyOptions.SectionName}:Enabled needs {PreservationOptions.SectionName}:AuthorityUrl, the http or https address of a time-stamping service by its DNS name.")
             : ValidateOptionsResult.Success;
     }
+
+    /// <summary>
+    /// Whether signatures of a supported format and a level are extended: all but an ASiC-E with CAdES inside.
+    /// </summary>
+    /// <param name="format">The format.</param>
+    /// <param name="level">The level, which tells what a container holds.</param>
+    /// <returns>Whether they are.</returns>
+    internal static bool HasBuilder(SignatureFormat format, string? level) => format != SignatureFormat.AsicE || SignatureChain.InsideOf(level ?? string.Empty) != SignatureFormat.CAdES;
 
     /// <summary>
     /// Reads the formats of the settings.

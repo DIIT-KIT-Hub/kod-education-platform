@@ -25,6 +25,11 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
     private static readonly List<SignatureFormat> Cumulative = [.. Enum.GetValues<SignatureFormat>().Where(SignatureChain.IsCumulative)];
 
     /// <summary>
+    /// The levels of a container with CAdES inside (<see cref="SignatureChain.InsideOf"/>).
+    /// </summary>
+    private static readonly List<string> CadesLevels = [SignatureChain.CadesArchive, .. SignatureChain.CadesLevels];
+
+    /// <summary>
     /// The cases whose files are extended: closed or transferred, but for those an approved act may be carried out on any day
     /// (<see cref="DestructionAct.ExecutionDays"/>), unless a hold stops it. An act that waits for its approvals, or whose time to
     /// be carried out is over, may stay so for years and stops nothing; a case being destroyed is closed no more.
@@ -160,8 +165,10 @@ internal sealed class LongTermCopySchedule(OrganizationDbContext db, LegalHolds 
     /// <returns>The signatures.</returns>
     private IQueryable<DocumentSignature> Candidates(List<SignatureFormat> formats)
     {
+        // An ASiC-E with CAdES inside has no builder: taken here, such files would fill every batch and hold the others back.
         var signatures = db.DocumentSignatures;
         return signatures.Where(s => formats.Contains(s.Format) && s.Check == SignatureCheck.Server
+            && (s.Format != SignatureFormat.AsicE || s.Level == null || !CadesLevels.Contains(s.Level))
             && (!Cumulative.Contains(s.Format) || !signatures.Any(l => l.DocumentId == s.DocumentId && l.CreatedAt > s.CreatedAt)));
     }
 }

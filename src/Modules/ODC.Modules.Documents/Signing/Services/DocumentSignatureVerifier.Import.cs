@@ -656,7 +656,12 @@ internal sealed partial class DocumentSignatureVerifier
             return damaged;
         }
 
-        var (plain, _) = await LevelOfAsync(found, evidence, stamping.At is not null, cancellationToken);
+        var (plain, _, levelProblem) = await LevelOfAsync(found, evidence, stamping.At is not null, cancellationToken);
+        if (levelProblem is not null)
+        {
+            return levelProblem;
+        }
+
         var level = SignatureLevels.CadesArchived(plain, found.Validation, archived, certificate);
         var reason = FirstOf(
             foreign is null ? ImportReason.None : ImportReason.UnknownIssuer,

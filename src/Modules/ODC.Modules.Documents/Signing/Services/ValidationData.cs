@@ -55,11 +55,6 @@ internal sealed record ValidationData
     public bool HasAuthorityData { get; init; }
 
     /// <summary>
-    /// Gets the archive time-stamps of a XAdES signature (their tokens).
-    /// </summary>
-    public IReadOnlyList<byte[]> ArchiveStamps { get; init; } = [];
-
-    /// <summary>
     /// Reads what a signer of a CMS signature carries.
     /// </summary>
     /// <param name="signer">The signer.</param>

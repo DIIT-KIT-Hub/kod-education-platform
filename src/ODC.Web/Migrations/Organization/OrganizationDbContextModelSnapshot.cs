@@ -18,7 +18,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231101902_JobRequestSeal";
+    public override string LastMigrationId => "20270102020039_LongTermCopiesOfXadesAndAsic";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1990,7 +1990,7 @@ partial class OrganizationDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_long_term_copies_file", "num_nulls(storage_key, sha256, size, first_stamped_at, last_stamped_at, authority, authority_valid_until, renew_at) IN (0, 8)");
 
-                        t.HasCheckConstraint("ck_long_term_copies_form", "\"form\" IN ('PadesDocumentTimeStamp', 'CadesArchiveV3')");
+                        t.HasCheckConstraint("ck_long_term_copies_form", "\"form\" IN ('PadesDocumentTimeStamp', 'CadesArchiveV3', 'XadesArchiveTimeStamp', 'AsicXadesArchiveTimeStamp', 'AsicCadesArchiveV3')");
 
                         t.HasCheckConstraint("ck_long_term_copies_format", "\"format\" IN ('CAdES', 'XAdES', 'PAdES', 'AsicS', 'AsicE')");
 

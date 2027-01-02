@@ -103,7 +103,7 @@ export function Content() {
             <ul>
                 <li>the server administrator turned long-term copies on;</li>
                 <li>the document is in a closed file that is kept longer than the signatures can be verified without a copy;</li>
-                <li>the cabinet supports the signature format: a PDF with the signature inside and, if turned on, CAdES.</li>
+                <li>the cabinet supports the signature format: a PDF with the signature inside and, if turned on, CAdES, XAdES and ASiC.</li>
             </ul>
             <p>
                 Open the document and find the <Ui>Long-term storage</Ui> section. There you can download the original and the copy and see

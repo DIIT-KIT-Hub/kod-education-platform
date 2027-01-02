@@ -19,6 +19,11 @@ internal static class LongTermCopyServices
         services.AddSingleton<IValidateOptions<LongTermCopyOptions>, LongTermCopySettings>();
         services.AddScoped<ILongTermCopyBuilder, PadesCopyBuilder>();
         services.AddScoped<ILongTermCopyBuilder, CadesCopyBuilder>();
+        services.AddScoped<ILongTermCopyBuilder, XadesCopyBuilder>();
+        services.AddScoped<CadesCopyFile>();
+        services.AddScoped<XadesCopyFile>();
+        services.AddScoped<ILongTermCopyBuilder>(static provider => ActivatorUtilities.CreateInstance<AsicCopyBuilder>(provider, provider.GetRequiredService<XadesCopyFile>()));
+        services.AddScoped<ILongTermCopyBuilder>(static provider => ActivatorUtilities.CreateInstance<AsicCopyBuilder>(provider, provider.GetRequiredService<CadesCopyFile>()));
         services.AddScoped<LongTermCopyGathering>();
         services.AddScoped<LongTermCopySchedule>();
         services.AddScoped<LongTermCopyStamper>();

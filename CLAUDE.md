@@ -2662,7 +2662,11 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
     (`CadesArchiveStamp`, `archive-time-stamp-v3`): validation data and one time-stamp per signer are spliced between the
     file's bytes, never through `SignedCms`, and `CmsAddition` proves that nothing else changed; the verifier computes every such
     stamp itself, the level is `E-A`, never B-LTA, no route asks for it, and the signing path refuses such a copy
-    (`signature_chain`): only `ICadesCopyVerifier` takes it. A version is stored, read back and verified before a row names it;
+    (`signature_chain`): only `ICadesCopyVerifier` takes it. **XAdES and ASiC** (`XadesArchiveStamp`, `AsicContainer`): the server
+    computes what an `xadesv141:ArchiveTimeStamp` covers (`XadesSignature.ArchiveInput`), and only one over those bytes counts for
+    B-LTA; a copy gets data and one time-stamp per signature spliced into the text, never serialized again, which
+    `XadesAddition` proves, and a container keeps every entry but its signature file byte for byte. ASiC-E with CAdES and ДСТУ
+    stamps get no copy; `Copies:Formats` is PAdES alone by default, each other format is turned on after a trial. A version is stored, read back and verified before a row names it;
     nothing is stamped without an answer that the certificates stand, or after the last stamp's certificate ended (`Lapsed`). Not
     in `EvidenceFiles`: a copy changes at every renewal; it is destroyed with its document. `casefiles.copy-*`; health check
     `documents-long-term-copies`. No text may say "valid forever", "qualified preservation" or anything about the EU.

@@ -114,20 +114,24 @@ internal static class XadesFixture
         var value = Sign(signer, ecdsa, Canonical(signedInfo, exclusive: true));
         var signatureValue = $"<ds:SignatureValue xmlns:ds=\"{Ds}\" Id=\"SV-{id}\">{Convert.ToBase64String(value)}</ds:SignatureValue>";
 
-        var unsigned = string.Empty;
+        var unsigned = o.Unsigned;
         if (o.Stamp is { } stamp)
         {
             var token = stamp(Canonical(signatureValue, exclusive: true));
-            unsigned = "<xades:UnsignedProperties><xades:UnsignedSignatureProperties><xades:SignatureTimeStamp>"
-                + $"<ds:CanonicalizationMethod Algorithm=\"{ExclusiveC14N}\"/><xades:EncapsulatedTimeStamp>{Convert.ToBase64String(token)}</xades:EncapsulatedTimeStamp>"
-                + "</xades:SignatureTimeStamp></xades:UnsignedSignatureProperties></xades:UnsignedProperties>";
+            unsigned = $"<xades:SignatureTimeStamp><ds:CanonicalizationMethod Algorithm=\"{ExclusiveC14N}\"/><xades:EncapsulatedTimeStamp>{Convert.ToBase64String(token)}</xades:EncapsulatedTimeStamp>"
+                + "</xades:SignatureTimeStamp>" + unsigned;
+        }
+
+        if (unsigned.Length > 0)
+        {
+            unsigned = $"<xades:UnsignedProperties><xades:UnsignedSignatureProperties>{unsigned}</xades:UnsignedSignatureProperties></xades:UnsignedProperties>";
         }
 
         var carried = string.Concat(new[] { signer }.Concat(o.Carried).Select(static c => $"<ds:X509Certificate>{Convert.ToBase64String(c.RawData)}</ds:X509Certificate>"));
-        return $"<ds:Signature xmlns:ds=\"{Ds}\" Id=\"{id}\">{signedInfo}{signatureValue}"
-            + $"<ds:KeyInfo><ds:X509Data>{carried}</ds:X509Data></ds:KeyInfo>"
+        var keyInfo = o.WithoutKeyInfo ? string.Empty : $"<ds:KeyInfo><ds:X509Data>{carried}</ds:X509Data></ds:KeyInfo>";
+        return $"<ds:Signature xmlns:ds=\"{Ds}\" Id=\"{id}\">{signedInfo}{signatureValue}{keyInfo}"
             + $"<ds:Object><xades:QualifyingProperties xmlns:xades=\"{XadesNamespace}\" Target=\"#{id}\">{properties}{unsigned}</xades:QualifyingProperties></ds:Object>"
-            + objects + "</ds:Signature>";
+            + objects + o.MoreObjects + "</ds:Signature>";
     }
 
     /// <summary>
@@ -161,6 +165,66 @@ internal static class XadesFixture
         + string.Concat(signatures) + "</asic:XAdESSignatures>");
 
     /// <summary>
+    /// What an archive time-stamp of the only signature of a file must stamp (ETSI EN 319 132-1 §5.5.2), put together here part by
+    /// part without the code of the server.
+    /// </summary>
+    /// <param name="file">The file, of a signature written by <see cref="Signature"/>.</param>
+    /// <param name="files">The signed files.</param>
+    /// <param name="exclusive">Whether the time-stamp names the exclusive canonicalization (else canonical XML 1.0).</param>
+    /// <param name="options">How the signature was written.</param>
+    /// <param name="before">How many unsigned properties stand before the time-stamp (all when null).</param>
+    /// <returns>The bytes.</returns>
+    public static byte[] ArchiveInput(byte[] file, IReadOnlyList<(string Name, byte[] Data)> files, bool exclusive, XadesOptions? options = null, int? before = null)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ArgumentNullException.ThrowIfNull(files);
+        var o = options ?? new XadesOptions();
+        var document = new XmlDocument { PreserveWhitespace = true, XmlResolver = null };
+        using (var stream = new MemoryStream(file))
+        {
+            document.Load(stream);
+        }
+
+        var signature = document.GetElementsByTagName("Signature", Ds).OfType<XmlElement>().Single();
+        List<XmlElement> Parts(string name) => [.. signature.ChildNodes.OfType<XmlElement>().Where(e => e.LocalName == name)];
+
+        // The object of the properties is written first, those of the files after it.
+        var objects = Parts("Object");
+        var signed = objects[0].GetElementsByTagName("SignedProperties", XadesNamespace).OfType<XmlElement>().Single();
+        var unsigned = objects[0].GetElementsByTagName("UnsignedSignatureProperties", XadesNamespace).OfType<XmlElement>().SelectMany(static e => e.ChildNodes.OfType<XmlElement>()).ToList();
+        List<byte[]> parts = [];
+        if (o.Enveloping && !o.Base64)
+        {
+            parts.AddRange(objects.Skip(1).Take(files.Count).Select(e => InContext(e, exclusive)));
+        }
+        else
+        {
+            parts.AddRange(files.Select(static f => f.Data));
+        }
+
+        parts.Add(InContext(signed, exclusive: true));
+        List<XmlElement> elements = [.. Parts("SignedInfo"), .. Parts("SignatureValue"), .. Parts("KeyInfo"), .. unsigned.Take(before ?? unsigned.Count), .. objects.Skip(1)];
+        parts.AddRange(elements.Select(e => InContext(e, exclusive)));
+        return [.. parts.SelectMany(static p => p)];
+    }
+
+    /// <summary>
+    /// A file whose only signature got an archive time-stamp as its last unsigned property (it must have one already).
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="token">The token.</param>
+    /// <param name="exclusive">Whether the time-stamp names the exclusive canonicalization (else it names none).</param>
+    /// <param name="space">The namespace of the time-stamp.</param>
+    /// <returns>The file with the time-stamp.</returns>
+    public static byte[] WithArchiveStamp(byte[] file, byte[] token, bool exclusive, string space = "http://uri.etsi.org/01903/v1.4.1#")
+    {
+        const string End = "</xades:UnsignedSignatureProperties>";
+        var method = exclusive ? $"<ds:CanonicalizationMethod Algorithm=\"{ExclusiveC14N}\"/>" : string.Empty;
+        var stamp = $"<a:ArchiveTimeStamp xmlns:a=\"{space}\">{method}<xades:EncapsulatedTimeStamp>{Convert.ToBase64String(token)}</xades:EncapsulatedTimeStamp></a:ArchiveTimeStamp>";
+        return Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(file).Replace(End, stamp + End, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     /// The canonical form of an element written as text with the namespaces it uses.
     /// </summary>
     /// <param name="xml">The element.</param>
@@ -176,6 +240,26 @@ internal static class XadesFixture
         using var bytes = new MemoryStream();
         output.CopyTo(bytes);
         return bytes.ToArray();
+    }
+
+    /// <summary>
+    /// The canonical form of an element where it stands: canonical XML 1.0 keeps every namespace declared around it.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="exclusive">Whether the canonicalization is exclusive.</param>
+    /// <returns>The octets.</returns>
+    private static byte[] InContext(XmlElement element, bool exclusive)
+    {
+        var copy = (XmlElement)element.CloneNode(deep: true);
+        for (var around = element.ParentNode as XmlElement; around is not null && !exclusive; around = around.ParentNode as XmlElement)
+        {
+            foreach (var declared in around.Attributes.OfType<XmlAttribute>().Where(a => a.Name.StartsWith("xmlns", StringComparison.Ordinal) && !copy.HasAttribute(a.Name)))
+            {
+                _ = copy.SetAttributeNode((XmlAttribute)declared.CloneNode(deep: true));
+            }
+        }
+
+        return Canonical(copy.OuterXml, exclusive);
     }
 
     /// <summary>

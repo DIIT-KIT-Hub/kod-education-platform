@@ -102,7 +102,7 @@ internal sealed class GetLongTermCopiesHandler(
 
         var formats = await db.DocumentSignatures.AsNoTracking()
             .Where(s => s.DocumentId == id && s.Check == SignatureCheck.Server)
-            .Select(static s => s.Format)
+            .Select(static s => new { s.Format, s.Level })
             .Distinct()
             .ToListAsync(cancellationToken);
         if (formats.Count == 0)
@@ -110,7 +110,8 @@ internal sealed class GetLongTermCopiesHandler(
             return LongTermCopyAbsence.NotSigned;
         }
 
-        if (LongTermCopySettings.FormatsOf(options.Value) is not { } extended || !formats.Exists(extended.Contains))
+        if (LongTermCopySettings.FormatsOf(options.Value) is not { } extended
+            || !formats.Exists(s => extended.Contains(s.Format) && LongTermCopySettings.HasBuilder(s.Format, s.Level)))
         {
             return LongTermCopyAbsence.FormatNotSupported;
         }

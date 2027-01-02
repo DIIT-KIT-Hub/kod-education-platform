@@ -27,7 +27,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// decoded once for the whole check, and a reference of the signed properties' type (or to signed properties) that
 /// points at anything but the signature's own signed properties fails the signature before anything of it is processed.
 /// </summary>
-internal sealed class XadesSignature
+internal sealed partial class XadesSignature
 {
     /// <summary>
     /// The XML-DSig namespace.
@@ -533,47 +533,7 @@ internal sealed class XadesSignature
     public Coverage? Cover(Binding binding)
     {
         ArgumentNullException.ThrowIfNull(binding);
-        if (_signedProperties is null)
-        {
-            return null;
-        }
-
-        var octets = new List<byte[]>(References.Count);
-        var propertiesCovered = false;
-        foreach (var reference in References)
-        {
-            Budget.Step();
-            byte[]? covered;
-            if (binding.Data.TryGetValue(reference, out var file))
-            {
-                covered = file;
-            }
-            else if (reference.Uri is { } uri && uri.StartsWith('#') && _document.Target(uri) is { } target)
-            {
-                // A reference of the signed properties' type stands for them and nothing else: one pointing elsewhere fails
-                // the signature before its element is processed (review R3-V02, R3-W05).
-                if (IsSignedProperties(reference, target) && target != _signedProperties)
-                {
-                    return null;
-                }
-
-                covered = Octets(target, reference.Transforms);
-                propertiesCovered |= target == _signedProperties;
-            }
-            else
-            {
-                return null;
-            }
-
-            if (covered is null)
-            {
-                return null;
-            }
-
-            octets.Add(covered);
-        }
-
-        return propertiesCovered && Canonical(_signedInfo, _canonicalization, _document) is { } signedInfo ? new Coverage(octets, signedInfo) : null;
+        return Resolve(binding, null) is { } octets && Canonical(_signedInfo, _canonicalization, _document) is { } signedInfo ? new Coverage(octets, signedInfo) : null;
     }
 
     /// <summary>
@@ -660,8 +620,8 @@ internal sealed class XadesSignature
         StampParts() is { } parts && TimeStampTokens.IsBare(parts.Token) ? parts : null;
 
     /// <summary>
-    /// Reads the validation data of the signature: its certificate and revocation values and its archive time-stamps, which
-    /// stand among its unsigned properties.
+    /// Reads the validation data of the signature: its certificate and revocation values, which stand among its unsigned
+    /// properties. Its archive time-stamps are read apart (<see cref="ArchiveStamps"/>).
     /// </summary>
     /// <returns>The data.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
@@ -677,7 +637,6 @@ internal sealed class XadesSignature
         {
             HasCertificates = properties.Exists(static p => p.LocalName == "CertificateValues" && Descendants(p, "EncapsulatedX509Certificate").Any()),
             Revocation = Decoded(properties, "RevocationValues", "EncapsulatedOCSPValue", "EncapsulatedCRLValue"),
-            ArchiveStamps = Decoded(properties, "ArchiveTimeStamp", "EncapsulatedTimeStamp"),
         };
     }
 
@@ -1012,9 +971,7 @@ internal sealed class XadesSignature
             return null;
         }
 
-        var canonicalization = Child(stamp, "CanonicalizationMethod", Ds);
-        var covered = canonicalization is null ? Canonical(value, C14N, null, _document) : Canonical(value, canonicalization, _document);
-        return covered is null ? null : (token, covered);
+        return CanonicalBy(value, Child(stamp, "CanonicalizationMethod", Ds)) is { } covered ? (token, covered) : null;
     }
 
     /// <summary>
@@ -1034,17 +991,82 @@ internal sealed class XadesSignature
     }
 
     /// <summary>
+    /// Canonicalizes an element of the file by a method, or by canonical XML 1.0 when none is named.
+    /// </summary>
+    /// <param name="element">The element.</param>
+    /// <param name="method">The method element, or <see langword="null"/>.</param>
+    /// <returns>The octets, or <see langword="null"/> for an algorithm not understood.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private byte[]? CanonicalBy(XmlElement element, XmlElement? method)
+        => method is null ? Canonical(element, C14N, null, _document) : Canonical(element, method, _document);
+
+    /// <summary>
+    /// The octets of every reference, in order: an outside one and the enveloped one are the files of the binding, the others
+    /// their element after its transforms. A reference whose transforms leave elements and not octets is canonicalized: by
+    /// canonical XML 1.0 for its digest (XML-DSig), by the method an archive time-stamp names for that time-stamp.
+    /// </summary>
+    /// <param name="binding">What the outside references stand for.</param>
+    /// <param name="nodesBy">The canonicalization of an archive time-stamp, or <see langword="null"/> for canonical XML 1.0.</param>
+    /// <returns>The octets, or <see langword="null"/> as <see cref="Cover"/> says.</returns>
+    /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
+    private List<byte[]>? Resolve(Binding binding, XmlElement? nodesBy)
+    {
+        if (_signedProperties is null)
+        {
+            return null;
+        }
+
+        var octets = new List<byte[]>(References.Count);
+        var propertiesCovered = false;
+        foreach (var reference in References)
+        {
+            Budget.Step();
+            byte[]? covered;
+            if (binding.Data.TryGetValue(reference, out var file))
+            {
+                covered = nodesBy is not null && reference is { Uri: "", Transforms.Count: 1 } ? Enveloped(reference.Transforms, nodesBy) : file;
+            }
+            else if (reference.Uri is { } uri && uri.StartsWith('#') && _document.Target(uri) is { } target)
+            {
+                // A reference of the signed properties' type stands for them and nothing else: one pointing elsewhere fails
+                // the signature before its element is processed (review R3-V02, R3-W05).
+                if (IsSignedProperties(reference, target) && target != _signedProperties)
+                {
+                    return null;
+                }
+
+                covered = Octets(target, reference.Transforms, nodesBy);
+                propertiesCovered |= target == _signedProperties;
+            }
+            else
+            {
+                return null;
+            }
+
+            if (covered is null)
+            {
+                return null;
+            }
+
+            octets.Add(covered);
+        }
+
+        return propertiesCovered ? octets : null;
+    }
+
+    /// <summary>
     /// The octets a reference to an element covers: its text decoded (the base64 transform; an object of the signature
     /// is decoded once for the check), else the element canonicalized (by its one canonicalization transform, else
-    /// canonical XML 1.0).
+    /// by the method given, else canonical XML 1.0).
     /// </summary>
     /// <param name="target">The element.</param>
     /// <param name="transforms">The reference's transforms.</param>
+    /// <param name="nodesBy">The canonicalization of an element no transform made octets of, or <see langword="null"/>.</param>
     /// <returns>The octets, or <see langword="null"/> for transforms not understood.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
-    private byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms) => transforms switch
+    private byte[]? Octets(XmlElement target, IReadOnlyList<XmlElement> transforms, XmlElement? nodesBy) => transforms switch
     {
-        [] => Canonical(target, C14N, null, _document),
+        [] => CanonicalBy(target, nodesBy),
         [var only] when only.GetAttribute("Algorithm") == Base64Transform => target.ParentNode == Element ? Held(target) : Base64(target.InnerText, Budget),
         [var only] => Canonical(target, only, _document),
         _ => null,
@@ -1055,10 +1077,11 @@ internal sealed class XadesSignature
     /// signature, canonicalized as the transforms after the enveloped one say (canonical XML 1.0 when none does).
     /// </summary>
     /// <param name="transforms">The reference's transforms.</param>
+    /// <param name="nodesBy">The canonicalization to use instead of the one the transforms say, or <see langword="null"/>.</param>
     /// <returns>The octets, or <see langword="null"/> when the transforms are not those of an enveloped signature, or
     /// the signature is the document itself.</returns>
     /// <exception cref="XadesLimitException">The work goes beyond a limit.</exception>
-    private byte[]? Enveloped(IReadOnlyList<XmlElement> transforms)
+    private byte[]? Enveloped(IReadOnlyList<XmlElement> transforms, XmlElement? nodesBy = null)
     {
         var document = _document.Xml;
         if (transforms is not [var first, ..] || first.GetAttribute("Algorithm") != EnvelopedTransform
@@ -1072,7 +1095,7 @@ internal sealed class XadesSignature
         var copy = (XmlDocument)document.CloneNode(deep: true);
         var same = copy.GetElementsByTagName("Signature", Ds).OfType<XmlElement>().ElementAt(position);
         same.ParentNode!.RemoveChild(same);
-        return CanonicalAfter(copy.DocumentElement!, transforms, _document);
+        return nodesBy is null ? CanonicalAfter(copy.DocumentElement!, transforms, _document) : Canonical(copy.DocumentElement!, nodesBy, _document);
     }
 
     /// <summary>

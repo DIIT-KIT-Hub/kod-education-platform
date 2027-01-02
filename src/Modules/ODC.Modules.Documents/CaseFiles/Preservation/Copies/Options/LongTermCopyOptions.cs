@@ -39,8 +39,8 @@ public sealed class LongTermCopyOptions
     public int BatchSize { get; set; } = 20;
 
     /// <summary>
-    /// Gets or sets how many time-stamps one organization may take in 24 hours: a provider may charge for each. A CAdES file takes
-    /// one for every signer.
+    /// Gets or sets how many time-stamps one organization may take in 24 hours: a provider may charge for each. A file takes
+    /// one for every signature it holds, a PDF one for all.
     /// </summary>
     [Range(1, 100_000)]
     public int StampsPerDay { get; set; } = 500;

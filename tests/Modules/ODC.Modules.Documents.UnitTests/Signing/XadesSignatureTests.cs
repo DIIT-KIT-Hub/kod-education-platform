@@ -708,12 +708,9 @@ public sealed class XadesSignatureTests : IDisposable
         Assert.Equal("B-T", LevelOf(Signature(stamped: true)));
         Assert.Equal("B-T", LevelOf(With(Certificates())));
         Assert.Equal("B-LT", LevelOf(With(Certificates(), Answers())));
-        Assert.Equal("B-LTA", LevelOf(With(Certificates(), Answers(), Encapsulated("ArchiveTimeStamp", "EncapsulatedTimeStamp", TimeStamps.Token(Annex, service, Now)))));
 
-        // An archive time-stamp nobody trusts adds nothing.
-        using var stranger = new TestAuthority("Чужий ЦСК");
-        using var foreign = TimeStamps.Service(stranger, Now);
-        Assert.Equal("B-LT", LevelOf(With(Certificates(), Answers(), Encapsulated("ArchiveTimeStamp", "EncapsulatedTimeStamp", TimeStamps.Token(Annex, foreign, Now)))));
+        // The archive time-stamp of the earlier namespace is computed by other rules and raises no level (XadesArchiveTests have the rest).
+        Assert.Equal("B-LT", LevelOf(With(Certificates(), Answers(), Encapsulated("ArchiveTimeStamp", "EncapsulatedTimeStamp", TimeStamps.Token(Annex, service, Now)))));
         Assert.Equal("signature_level", Code(Verifier().Verify(Evidence(XadesFixture.File(Signature(stamped: false))) with { Level = "B-T" })));
     }
 

@@ -114,6 +114,47 @@ internal static class CadesArchiveStamp
     }
 
     /// <summary>
+    /// The whole OCSP answer (<c>OCSPResponse</c>) of one that may be basic.
+    /// </summary>
+    /// <param name="answer">The answer, whole or basic.</param>
+    /// <returns>The whole one, or <see langword="null"/> when it is no successful answer.</returns>
+    public static byte[]? WholeAnswerOf(byte[] answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        if (!IsWhole(answer) || OcspAnswer.Read(answer) is null)
+        {
+            return null;
+        }
+
+        return new AsnReader(answer, AsnEncodingRules.BER).ReadSequence().PeekTag().HasSameClassAndValue(Asn1Tag.Enumerated) ? answer : Successful(answer);
+    }
+
+    /// <summary>
+    /// Whether bytes are a certificate and nothing after it.
+    /// </summary>
+    /// <param name="encoded">The bytes.</param>
+    /// <returns>Whether they are.</returns>
+    public static bool IsCertificate(byte[] encoded)
+    {
+        try
+        {
+            using var certificate = X509CertificateLoader.LoadCertificate(encoded);
+            return certificate.RawData.AsSpan().SequenceEqual(encoded);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether bytes are a revocation list and nothing after it.
+    /// </summary>
+    /// <param name="encoded">The bytes.</param>
+    /// <returns>Whether they are.</returns>
+    public static bool IsRevocationList(byte[] encoded) => IsWhole(encoded) && RevocationList.Read(encoded) is not null;
+
+    /// <summary>
     /// Why a file may get no archive time-stamps at all.
     /// </summary>
     /// <param name="file">The file.</param>
@@ -162,7 +203,7 @@ internal static class CadesArchiveStamp
     private static CmsLayout? Extend(CmsLayout file, CadesArchiveMaterial material, string digestOid)
     {
         var answers = material.OcspAnswers.Select(static a => RevocationEntryOf(a)).ToList();
-        if (!material.Certificates.All(IsCertificate) || !material.RevocationLists.All(static l => IsWhole(l) && RevocationList.Read(l) is not null) || answers.Contains(null))
+        if (!material.Certificates.All(IsCertificate) || !material.RevocationLists.All(IsRevocationList) || answers.Contains(null))
         {
             return null;
         }
@@ -187,24 +228,6 @@ internal static class CadesArchiveStamp
     }
 
     /// <summary>
-    /// Whether bytes are a certificate and nothing after it.
-    /// </summary>
-    /// <param name="encoded">The bytes.</param>
-    /// <returns>Whether they are.</returns>
-    private static bool IsCertificate(byte[] encoded)
-    {
-        try
-        {
-            using var certificate = X509CertificateLoader.LoadCertificate(encoded);
-            return certificate.RawData.AsSpan().SequenceEqual(encoded);
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
     /// Whether bytes are one sequence and nothing after it.
     /// </summary>
     /// <param name="encoded">The bytes.</param>
@@ -219,12 +242,11 @@ internal static class CadesArchiveStamp
     /// <returns>The entry, or <see langword="null"/> when it is no successful answer.</returns>
     private static byte[]? RevocationEntryOf(byte[] answer)
     {
-        if (!IsWhole(answer) || OcspAnswer.Read(answer) is null)
+        if (WholeAnswerOf(answer) is not { } response)
         {
             return null;
         }
 
-        var response = new AsnReader(answer, AsnEncodingRules.BER).ReadSequence().PeekTag().HasSameClassAndValue(Asn1Tag.Enumerated) ? answer : Successful(answer);
         return BerValue.Write(BerValue.SecondContextTag, isIndefinite: false, [CadesArchive.EncodeOid(CadesArchive.OcspResponseOid), response]);
     }
 

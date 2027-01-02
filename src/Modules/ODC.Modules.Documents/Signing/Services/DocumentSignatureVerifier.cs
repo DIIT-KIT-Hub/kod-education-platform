@@ -1515,7 +1515,12 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             return refusal;
         }
 
-        var (level, archiveUnrecognised) = await LevelOfAsync(found, evidence, stampedAt is not null, cancellationToken);
+        var (level, archiveUnrecognised, levelProblem) = await LevelOfAsync(found, evidence, stampedAt is not null, cancellationToken);
+        if (levelProblem is not null)
+        {
+            return levelProblem;
+        }
+
         if (evidence.Level is { } required && !SignatureChain.IsAtLeast(level, required))
         {
             // A stamp whose authority did not answer is no low signature: the same file may pass in a minute.
@@ -1714,72 +1719,24 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
     /// <param name="evidence">The evidence.</param>
     /// <param name="stamped">Whether a trusted time-stamp stands on it.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The level, and whether it would be higher had the service of an archive time-stamp been recognised.</returns>
-    private async Task<(string Level, bool Unrecognised)> LevelOfAsync(Found found, SignatureEvidence evidence, bool stamped, CancellationToken cancellationToken)
+    /// <returns>The level, and whether it would be higher had the service of an archive time-stamp been recognised; or why it cannot
+    /// be told now (the server is busy with other XML signatures).</returns>
+    private async Task<(string Level, bool Unrecognised, Error? Problem)> LevelOfAsync(Found found, SignatureEvidence evidence, bool stamped, CancellationToken cancellationToken)
     {
         if (found.Xml is null && evidence.Format != SignatureFormat.PAdES)
         {
-            return (SignatureLevels.Cades(stamped, found.Validation, found.Certificate), false);
+            return (SignatureLevels.Cades(stamped, found.Validation, found.Certificate), false, null);
         }
 
         var longTerm = stamped && (found.Xml is null || found.Validation.HasCertificates) && found.Validation.Covers(found.Certificate);
         var (archived, unrecognised) = (found.DocumentStamped, false);
-        if (longTerm && !archived)
+        Error? problem = null;
+        if (longTerm && !archived && found.Xml is { } xml)
         {
-            (archived, unrecognised) = await IsArchivedAsync(found.Validation.ArchiveStamps, evidence.Priority, cancellationToken);
+            (archived, unrecognised, problem) = await IsArchivedAsync(xml, evidence.Priority, cancellationToken);
         }
 
-        return (SignatureLevels.Baseline(stamped, longTerm, longTerm && archived), unrecognised);
-    }
-
-    /// <summary>
-    /// Whether an archive time-stamp of a XAdES signature is one of a trusted authority: its own signature and its authority are
-    /// verified. What it stamps (the whole signature with its validation data, in the form of the standard) is not computed
-    /// again here: the level tells which protection the signature carries, and nothing the server decides rests on it.
-    /// </summary>
-    /// <param name="tokens">The archive time-stamps.</param>
-    /// <param name="priority">Whose turn comes first for the provider's library.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether one is; and, when none is, whether one was valid but of an authority that is not recognised.</returns>
-    private async Task<(bool Archived, bool Unrecognised)> IsArchivedAsync(IReadOnlyList<byte[]> tokens, NationalSignaturePriority priority, CancellationToken cancellationToken)
-    {
-        var unrecognised = false;
-        foreach (var token in tokens)
-        {
-            if (TimeStampTokens.IsNational(token) is not { } isNational)
-            {
-                continue;
-            }
-
-            if (isNational)
-            {
-                var answer = await national.VerifyTimeStampAsync(token, null, priority, cancellationToken);
-                if (answer == NationalSignatureResult.Verified)
-                {
-                    return (true, false);
-                }
-
-                unrecognised |= answer is NationalSignatureResult.Untrusted or NationalSignatureResult.Revoked;
-                continue;
-            }
-
-            var listed = trust.AllListed();
-            if (TimeStampTokens.Verify(token, null, listed) is not { } stamp)
-            {
-                unrecognised |= TimeStampTokens.IsBare(token) && !TimeStampTokens.IsOfListedService(token, listed);
-                continue;
-            }
-
-            var result = await TrustOfAsync(stamp, cancellationToken);
-            if (result == CertificateTrustResult.Trusted)
-            {
-                return (true, false);
-            }
-
-            unrecognised |= result is CertificateTrustResult.Untrusted or CertificateTrustResult.Revoked;
-        }
-
-        return (false, unrecognised);
+        return (SignatureLevels.Baseline(stamped, longTerm, longTerm && archived), unrecognised, problem);
     }
 
     /// <summary>

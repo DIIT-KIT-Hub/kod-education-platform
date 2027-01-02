@@ -267,8 +267,9 @@ internal sealed partial class LongTermCopyStamper(
             return LongTermCopyDraft.Failed(lacking) with { IsCopyDamaged = isDamaged };
         }
 
+        // A container holds its files itself.
         byte[]? document = null;
-        if (task.Format == SignatureFormat.CAdES)
+        if (task.Format is SignatureFormat.CAdES or SignatureFormat.XAdES)
         {
             document = await ReadAsync(task.Document.StorageKey, task.Document.Sha256, cancellationToken);
         }

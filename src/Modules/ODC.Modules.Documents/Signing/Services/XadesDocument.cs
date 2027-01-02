@@ -13,7 +13,7 @@ namespace ODC.Modules.Documents.Signing.Services;
 /// <see cref="Inserted"/> tells which signatures a signatures file of an appended container gained over its previous
 /// version, which it must keep whole — every earlier signature and all around it (review R3-V03).
 /// </summary>
-internal sealed class XadesDocument
+internal sealed partial class XadesDocument
 {
     /// <summary>
     /// The namespace of the <c>xml:</c> attributes.
