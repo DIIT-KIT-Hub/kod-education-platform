@@ -1,36 +1,18 @@
-using System.Globalization;
+using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
-using ODC.Modules.Notifications.Delivery.Services;
-using ODC.Modules.Notifications.Telegram.Options;
-using ODC.Platform.Infrastructure.Telemetry;
 
-namespace ODC.Modules.Notifications.Telegram.Services;
+namespace ODC.Channels.Core.Telegram;
 
 /// <summary>
-/// Calls the Bot API of Telegram, the only address this channel contacts. The token of the bot is a part of every address, so
-/// neither an address nor the message of an exception is ever logged or passed on: only the method and the status are.
+/// Calls the Bot API of Telegram. The token of the bot is a part of every address, so neither an address nor the message of an
+/// exception is ever passed on: only the status of an answer is.
 /// </summary>
-/// <param name="clients">The HTTP clients.</param>
-/// <param name="options">The bot.</param>
-/// <param name="pauses">Leaves Telegram alone for a while after a failure.</param>
-/// <param name="throttle">Keeps a failure that repeats from filling the log.</param>
+/// <param name="clients">Gives the HTTP client, set up by <see cref="Prepare"/>.</param>
+/// <param name="token">Gives the token, of the form <see cref="TelegramToken.IsValid"/> checks.</param>
 /// <param name="time">The clock.</param>
-/// <param name="logger">The logger.</param>
-internal sealed partial class TelegramClient(
-    IHttpClientFactory clients,
-    IOptions<TelegramOptions> options,
-    ChannelPauses pauses,
-    LogThrottle throttle,
-    TimeProvider time,
-    ILogger<TelegramClient> logger)
+public sealed class TelegramApi(Func<HttpClient> clients, Func<string> token, TimeProvider time)
 {
-    /// <summary>
-    /// The name of the HTTP client.
-    /// </summary>
-    public const string ClientName = "telegram";
-
     /// <summary>
     /// The host of the Bot API.
     /// </summary>
@@ -67,22 +49,30 @@ internal sealed partial class TelegramClient(
     private static readonly string[] Wanted = ["message"];
 
     /// <summary>
+    /// Sets up the client of the Bot API. Every call has a deadline of its own: waiting for a command lasts longer than
+    /// sending a message.
+    /// </summary>
+    /// <param name="client">The client.</param>
+    public static void Prepare(HttpClient client)
+    {
+        ArgumentNullException.ThrowIfNull(client);
+        client.Timeout = System.Threading.Timeout.InfiniteTimeSpan;
+        client.MaxResponseContentBufferSize = MaxAnswer;
+    }
+
+    /// <summary>
     /// Waits for the next commands of the bot.
     /// </summary>
     /// <param name="offset">The first update not read yet; Telegram forgets those before it.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The updates, or <see langword="null"/> when Telegram did not answer.</returns>
-    public async Task<IReadOnlyList<TelegramUpdate>?> ReadUpdatesAsync(long offset, CancellationToken cancellationToken)
+    /// <returns>The updates, or why there are none.</returns>
+    public async Task<TelegramReading> ReadUpdatesAsync(long offset, CancellationToken cancellationToken)
     {
         var body = new { Offset = offset, Limit = PollLimit, Timeout = (int)PollWait.TotalSeconds, AllowedUpdates = Wanted };
         var (status, answer) = await CallAsync("getUpdates", body, PollWait + Timeout, cancellationToken);
-        if (status == StatusCodes.Status200OK && answer is { ValueKind: JsonValueKind.Object } found && found.TryGetProperty("result", out var result))
-        {
-            return Read(result);
-        }
-
-        Report("getUpdates", status);
-        return null;
+        return status == (int)HttpStatusCode.OK && answer is { ValueKind: JsonValueKind.Object } found && found.TryGetProperty("result", out var result)
+            ? new TelegramReading(Read(result), status)
+            : new TelegramReading(null, status, WaitOf(answer));
     }
 
     /// <summary>
@@ -90,72 +80,41 @@ internal sealed partial class TelegramClient(
     /// </summary>
     /// <param name="chatId">The chat.</param>
     /// <param name="text">The text, plain.</param>
-    /// <param name="button">The button under it, if any: its text and address.</param>
+    /// <param name="button">The button under it, if any.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>How it ended.</returns>
-    public async Task<TelegramOutcome> SendAsync(long chatId, string text, (string Text, string Url)? button, CancellationToken cancellationToken)
+    public async Task<TelegramSending> SendAsync(long chatId, string text, TelegramButton? button, CancellationToken cancellationToken)
     {
-        if (pauses.IsPaused(Host))
-        {
-            return TelegramOutcome.Unavailable;
-        }
-
         var message = new Dictionary<string, object>
         {
             ["chat_id"] = chatId,
             ["text"] = text,
             ["link_preview_options"] = new Dictionary<string, bool> { ["is_disabled"] = true },
         };
-        if (button is { } shown)
+        if (button is not null)
         {
-            var key = new Dictionary<string, string> { ["text"] = shown.Text, ["url"] = shown.Url };
+            var key = new Dictionary<string, string> { ["text"] = button.Text, ["url"] = button.Url };
             message["reply_markup"] = new Dictionary<string, object> { ["inline_keyboard"] = new[] { new[] { key } } };
         }
 
         var (status, answer) = await CallAsync("sendMessage", message, Timeout, cancellationToken);
         switch (status)
         {
-            case StatusCodes.Status200OK:
-                return TelegramOutcome.Taken;
-            case StatusCodes.Status403Forbidden:
-                return TelegramOutcome.Blocked;
-            case StatusCodes.Status400BadRequest when button is not null:
+            case (int)HttpStatusCode.OK:
+                return new TelegramSending(TelegramOutcome.Taken, status);
+            case (int)HttpStatusCode.Forbidden:
+                return new TelegramSending(TelegramOutcome.Blocked, status);
+            case (int)HttpStatusCode.BadRequest when button is not null:
                 // Telegram takes a button only to an address it finds good, and a cabinet inside an organization's network or
                 // on a developer's machine has none: the message says what happened all the same, so it goes without the
                 // button. Whatever else was wrong with it is refused a second time and ends as before.
-                if (throttle.Count("telegram:button") is { } count)
-                {
-                    LogWithoutButton(logger, count);
-                }
-
-                return await SendAsync(chatId, text, null, cancellationToken);
-            case StatusCodes.Status429TooManyRequests or >= 500 or 0:
-                pauses.Pause(Host, WaitOf(answer));
-                Report("sendMessage", status);
-                return TelegramOutcome.Unavailable;
+                return await SendAsync(chatId, text, null, cancellationToken) with { IsWithoutButton = true };
+            case (int)HttpStatusCode.TooManyRequests or >= 500 or 0:
+                return new TelegramSending(TelegramOutcome.Unavailable, status, WaitOf(answer));
             default:
-                Report("sendMessage", status);
-                return TelegramOutcome.Refused;
+                return new TelegramSending(TelegramOutcome.Refused, status);
         }
     }
-
-    /// <summary>
-    /// Logs a call that failed.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="method">The method of the Bot API.</param>
-    /// <param name="reason">The status, or that there was no answer.</param>
-    /// <param name="count">How many such failures since the last line.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram did not carry out {Method}: {Reason} ({Count} since the last such line)")]
-    private static partial void LogFailed(ILogger logger, string method, string reason, int count);
-
-    /// <summary>
-    /// Logs that a message is tried again without its button.
-    /// </summary>
-    /// <param name="logger">The logger.</param>
-    /// <param name="count">How many such messages since the last line.</param>
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Telegram refused a message with the button that opens the cabinet, so it goes without the button: Telegram may not take the address of Email:SiteUrl ({Count} since the last such line)")]
-    private static partial void LogWithoutButton(ILogger logger, int count);
 
     /// <summary>
     /// Reads the updates of an answer.
@@ -203,7 +162,8 @@ internal sealed partial class TelegramClient(
             && parameters.ValueKind == JsonValueKind.Object
             && parameters.TryGetProperty("retry_after", out var seconds)
             && seconds.ValueKind == JsonValueKind.Number
-            && seconds.TryGetInt32(out var wait))
+            && seconds.TryGetInt32(out var wait)
+            && wait > 0)
         {
             return TimeSpan.FromSeconds(wait);
         }
@@ -226,11 +186,11 @@ internal sealed partial class TelegramClient(
         var status = 0;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"https://{Host}/bot{options.Value.BotToken}/{method}"))
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri($"https://{Host}/bot{token()}/{method}"))
             {
                 Content = JsonContent.Create(body, body.GetType(), options: Json),
             };
-            using var response = await clients.CreateClient(ClientName).SendAsync(request, HttpCompletionOption.ResponseContentRead, either.Token);
+            using var response = await clients().SendAsync(request, HttpCompletionOption.ResponseContentRead, either.Token);
             status = (int)response.StatusCode;
             var bytes = await response.Content.ReadAsByteArrayAsync(either.Token);
             return (status, JsonElement.Parse(bytes));
@@ -242,20 +202,6 @@ internal sealed partial class TelegramClient(
         catch (Exception exception) when (exception is HttpRequestException or IOException or SocketException or JsonException)
         {
             return (status, null);
-        }
-    }
-
-    /// <summary>
-    /// Logs a failure, one line a minute per method.
-    /// </summary>
-    /// <param name="method">The method.</param>
-    /// <param name="status">The status, 0 without an answer.</param>
-    private void Report(string method, int status)
-    {
-        if (throttle.Count($"telegram:{method}") is { } count)
-        {
-            var reason = status == 0 ? "no answer" : status.ToString(CultureInfo.InvariantCulture);
-            LogFailed(logger, method, reason, count);
         }
     }
 }

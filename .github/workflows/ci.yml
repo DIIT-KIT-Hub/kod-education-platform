@@ -137,6 +137,10 @@ jobs:
       - id: build_processing
         if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
         run: dotnet build services/processing/ODC.Processing.slnx -c Release
+      # And the notification gateway another one (services/gateway).
+      - id: build_gateway
+        if: ${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}
+        run: dotnet build services/gateway/ODC.Gateway.slnx -c Release
       # The built document tests for the job "samples", which builds nothing beside its secret.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: ${{ !cancelled() && steps.build_unit.outcome == 'success' && env.ODC_TRUSTED_RUN == 'true' }}
@@ -164,8 +168,9 @@ jobs:
           # A failure of the command itself (no restore, no feed) fails the step too, not only a vulnerable package.
           set -euo pipefail
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
-          # The processing service has a solution and packages of its own.
+          # Each service has a solution and packages of its own.
           dotnet list services/processing/ODC.Processing.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt
+          dotnet list services/gateway/ODC.Gateway.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
       # The IIT library's Linux modules come with the build (iit/ next to the tests). LD_LIBRARY_PATH names that folder
       # here as deploy/odc.service names the release's iit folder in production: the library's loader (libosi.so)
@@ -194,10 +199,14 @@ jobs:
       - name: Tests of the processing service (TRX)
         if: ${{ !cancelled() && steps.build_processing.outcome == 'success' }}
         run: dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx
+      # The real gateway the same way, with a function in the place of Telegram: nothing leaves the machine.
+      - name: Tests of the notification gateway (TRX)
+        if: ${{ !cancelled() && steps.build_gateway.outcome == 'success' }}
+        run: dotnet test services/gateway/tests/ODC.Gateway.Tests -c Release --no-build --results-directory TestResults/gateway --report-trx
       # The failed tests as annotations of the run (readable without signing in, unlike the job's log).
       - name: Failed tests (annotations)
         if: failure()
-        run: node .github/tests/trx-annotations.mjs TestResults/unit/*/*.trx TestResults/integration/*.trx TestResults/processing/*.trx
+        run: node .github/tests/trx-annotations.mjs TestResults/unit/*/*.trx TestResults/integration/*.trx TestResults/processing/*.trx TestResults/gateway/*.trx
       # Every run merged line by line (a line counts when any run covered it); generated code and migrations are left
       # out. The minimums only catch a fall; the gate writes what it measured into the run's summary. It runs whenever
       # both builds succeeded, also after failed tests (review R7-Y01): a failed test still writes its run's report, so the

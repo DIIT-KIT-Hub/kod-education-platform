@@ -94,6 +94,8 @@ dotnet test tests/Modules/ODC.Modules.People.UnitTests -c Release --no-build    
 dotnet test tests/ODC.IntegrationTests -c Release --no-build   # кілька хвилин
 dotnet build services/processing/ODC.Processing.slnx -c Lead   # служба обробки файлів: окреме рішення
 dotnet test services/processing/tests/ODC.Processing.Tests -c Lead --no-build
+dotnet build services/gateway/ODC.Gateway.slnx -c Lead         # шлюз сповіщень: теж окреме рішення
+dotnet test services/gateway/tests/ODC.Gateway.Tests -c Lead --no-build
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
 cd src/ODC.Client && pnpm build && pnpm e2e:server   # окремий термінал: ізольований сервер на https://localhost:7181
 cd src/ODC.Client && pnpm e2e                        # Playwright: сценарії у браузері, ~15 хв

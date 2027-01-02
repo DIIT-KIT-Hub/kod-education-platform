@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What speaks to the messengers (docs/adr/0013-notification-gateway.md): the client of Telegram's Bot API and the
+       protocol between the notification gateway and the cabinet. It references nothing of the cabinet, no package, and logs
+       nothing: the module Notifications uses it in its own process, services/gateway in a process of its own, and each says
+       what happened in its own words. -->
+
+  <Import Project="../TestAssemblies.props" />
+
+</Project>

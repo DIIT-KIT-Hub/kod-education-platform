@@ -231,12 +231,13 @@ public static void MapChats(this IEndpointRouteBuilder endpoints)
 - The settings of several processes are checked with the others: `SettingsValidation.OrganizationSettings` (`Servers`,
   `AuthServers`, `Processes`, the role), `JwtSettings` (the private key for who issues, public ones alone for a web process), `RealtimeSettings` (Redis with more than one process), `BrokerSettings` (a host name alone, an
   account, TLS to another machine, a readable authority), `OutboxSettings` (`Broker` needs `Broker:Host`), the
-  platform's `ProcessingSettings` (https without a path, three readable files).
+  platform's `ProcessingSettings` and `GatewaySettings` (https without a path, three readable files), `TelegramSettings` of Notifications (the bot's
+  token or the gateway, never both).
 - **Health checks** are registered where what they watch is used, tagged `HealthCheckTags.Ready`:
 
   | Where | Checks |
   | --- | --- |
-  | every process | `databases`, `backups`, `log`, `documents-destruction`, `documents-evidence` and `documents-long-term-copies` (each of the last three asks the organizations' databases once a minute where no round of the process counted: `OrganizationAlertsHealthCheck`); with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`) |
+  | every process | `databases`, `backups`, `log`, `documents-destruction`, `documents-evidence` and `documents-long-term-copies` (each of the last three asks the organizations' databases once a minute where no round of the process counted: `OrganizationAlertsHealthCheck`); with their settings `live-backplane` (`BackplaneHealthCheck`), `broker` (`BrokerHealthCheck`: not connected, or a pointer refused within the last minute), `processing` (`ProcessingHealthCheck`), `gateway` (`GatewayHealthCheck`) |
   | where the cabinet is served | `storage`, `antivirus` (`AntivirusHealthCheck`), `signing` |
   | where the tokens are issued | `jwt-key` |
   | a web process beside an authentication server | `auth-server` (`AuthServerHealthCheck`) |

@@ -27,7 +27,7 @@
 [ADR 0009](adr/0009-services-around-the-monolith.md) і [ADR 0010](adr/0010-authentication-server.md).
 
 У пробі й на сервері з цієї теки шаблони `.docx` не стають PDF: LibreOffice в образі кабінету немає. Він є в образі служби
-обробки (`services/processing`).
+обробки (`services/processing`). Сповіщення в Telegram кабінет тут надсилає сам; окремий шлюз (`services/gateway`) є у стеку.
 
 На машині з 8 ГБ пам'яті не збирайте образів, поки працює стек: збірці забракло пам'яті. Спершу зупиніть його.
 

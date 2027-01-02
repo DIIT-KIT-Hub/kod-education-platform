@@ -1,4 +1,5 @@
 using System.Reflection;
+using ODC.Channels.Core.Telegram;
 using ODC.Platform.Endpoints;
 using ODC.Processing.Core.Images;
 using ODC.SharedKernel.Domain;
@@ -7,8 +8,8 @@ using ODC.Web.Composition;
 namespace ODC.Testing.Server;
 
 /// <summary>
-/// The assemblies of the server (docs/ARCHITECTURE.md): the shared kernel, the leaf library that parses files, the
-/// platform, every module with its contracts and the host. Tests that scan the compiled code scan all of them, so a rule holds wherever the code moves.
+/// The assemblies of the server (docs/ARCHITECTURE.md): the shared kernel, the leaf libraries that speak to
+/// messengers and parse files, the platform, every module with its contracts and the host. Tests that scan the compiled code scan all of them, so a rule holds wherever the code moves.
 /// </summary>
 internal static class ServerAssemblies
 {
@@ -16,6 +17,11 @@ internal static class ServerAssemblies
     /// Gets the shared kernel (<c>ODC.SharedKernel</c>).
     /// </summary>
     public static Assembly Kernel => typeof(Entity).Assembly;
+
+    /// <summary>
+    /// Gets the leaf library the notification gateway shares with the cabinet (<c>ODC.Channels.Core</c>).
+    /// </summary>
+    public static Assembly ChannelsCore => typeof(TelegramApi).Assembly;
 
     /// <summary>
     /// Gets the leaf library the processing service shares with the cabinet (<c>ODC.Processing.Core</c>).
@@ -45,7 +51,7 @@ internal static class ServerAssemblies
     /// <summary>
     /// Gets every assembly of the server.
     /// </summary>
-    public static IReadOnlyList<Assembly> All => field ??= [Kernel, ProcessingCore, Platform, .. Contracts, .. Modules, Host];
+    public static IReadOnlyList<Assembly> All => field ??= [Kernel, ChannelsCore, ProcessingCore, Platform, .. Contracts, .. Modules, Host];
 
     /// <summary>
     /// Lists every type of the server.
@@ -83,7 +89,7 @@ internal static class ServerAssemblies
     }
 
     /// <summary>
-    /// Lists the source folders of the server's projects (the kernel, the leaf library, the platform, every module and contracts project,
+    /// Lists the source folders of the server's projects (the kernel, the leaf libraries, the platform, every module and contracts project,
     /// the host).
     /// </summary>
     /// <returns>The paths.</returns>
@@ -93,6 +99,7 @@ internal static class ServerAssemblies
         return
         [
             Path.Combine(src, "ODC.SharedKernel"),
+            Path.Combine(src, "ODC.Channels.Core"),
             Path.Combine(src, "ODC.Processing.Core"),
             Path.Combine(src, "ODC.Platform"),
             .. Directory.EnumerateDirectories(Path.Combine(src, "Modules")).Order(StringComparer.Ordinal),

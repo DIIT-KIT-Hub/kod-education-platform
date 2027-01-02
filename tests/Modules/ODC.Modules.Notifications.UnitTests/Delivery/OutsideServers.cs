@@ -19,6 +19,11 @@ internal sealed class OutsideServers : HttpMessageHandler, IHttpClientFactory
     public Func<Call, (HttpStatusCode Status, string Body)> Answer { get; set; } = static _ => (HttpStatusCode.Created, string.Empty);
 
     /// <summary>
+    /// Gets the headers of every answer.
+    /// </summary>
+    public Dictionary<string, string> AnswerHeaders { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Gets or sets a value indicating whether the servers do not answer at all.
     /// </summary>
     public bool AreDown { get; set; }
@@ -42,7 +47,13 @@ internal sealed class OutsideServers : HttpMessageHandler, IHttpClientFactory
         }
 
         var (status, body) = Answer(call);
-        return new HttpResponseMessage(status) { Content = new StringContent(body) };
+        var response = new HttpResponseMessage(status) { Content = new StringContent(body) };
+        foreach (var (name, value) in AnswerHeaders)
+        {
+            response.Headers.Add(name, value);
+        }
+
+        return response;
     }
 
     /// <summary>

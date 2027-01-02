@@ -12,7 +12,7 @@ dotnet test tests/ODC.ArchitectureTests -c Lead --no-build
 
 ## What is tested
 
-- `ModuleArchitectureTests` (project and assembly references per layer: the kernel nothing of the cabinet, the platform
+- `ModuleArchitectureTests` (project and assembly references per layer: the kernel and the two leaf libraries nothing of the cabinet, a service of `services/` those libraries alone, the platform
   and the contracts only the kernel, a module the platform and contracts, the host everything; the host takes a module
   only through its module class; `InternalsVisibleTo` only for the tests; every module registered with its contracts;
   namespaces start with the assembly's name; handlers/endpoints of the modules internal and sealed, every request with

@@ -21,4 +21,5 @@ dotnet test tests/Modules/ODC.Modules.Notifications.UnitTests -c Lead --no-build
   digest (its hour, one a day, another server's claim), the settings, the unsubscribe tokens and an erased account;
 - the browsers (`Push/`: the vector of RFC 8291 and the VAPID token, which subscriptions are taken, whose they are, what the
   answers of a push service do) and Telegram (`Telegram/`: the one-time code, the bot's commands, whose turn it is to read
-  them, what a message may say), on `DeliveryCabinet` with `OutsideServers` in place of every server outside.
+  them, what a message may say; `TelegramTransportTests`: the process itself and the notification gateway tell the same
+  outcomes), on `DeliveryCabinet` with `OutsideServers` in place of every server outside.

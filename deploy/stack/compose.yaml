@@ -7,8 +7,8 @@
 #   docker compose run --rm setup
 #   docker compose up --detach --wait
 #
-# Profiles: none — proxy, auth, web, worker, migrate, processing, db, rabbitmq, valkey; "scan" with compose.scan.yaml — clamd,
-# freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
+# Profiles: none — proxy, auth, web, worker, migrate, processing, db, rabbitmq, valkey; "gateway" with compose.gateway.yaml —
+# gateway, which alone speaks to Telegram; "scan" with compose.scan.yaml — clamd, freshclam; "logs" with compose.logs.yaml — opensearch, opensearch-init, fluent-bit; "dashboards" beside "logs". The
 # operator's commands: docker compose run --rm migrate COMMAND.
 #
 # Secrets are files of state/ (stack-setup.sh), mounted only where they are read, never a variable. The stack ran on
@@ -351,8 +351,8 @@ services:
     mem_limit: 2560m
     cpus: 4
 
-  # Runs the background work: reactions, e-mail, push, Telegram, webhooks, backups. It holds no key that signs tokens and
-  # serves nothing but /health on 8081.
+  # Runs the background work: reactions, e-mail, push, webhooks, backups. It holds no key that signs tokens and serves
+  # nothing but /health on 8081. Telegram it reaches only through the gateway (compose.gateway.yaml): it has no token.
   worker:
     <<: [*hardening, *odc-image, *odc-process]
     depends_on:
@@ -368,8 +368,6 @@ services:
       Outbox__Delivery: Inline
       Broker__UserName: odc_worker
       Email__UserName: ${ODC_SMTP_USER:-}
-      # With the token in state/secrets/worker/Notifications__Telegram__BotToken: both or neither.
-      Notifications__Telegram__BotName: ${ODC_TELEGRAM_BOT:-}
       # The texts of scans for the search are recognized in the processing service, asked by the work that indexes the
       # files. Off unless ODC_RECOGNITION says true: a page takes seconds of a processor there.
       Processing__Url: https://processing:8443
@@ -389,8 +387,6 @@ services:
         target: Realtime__Redis__ConnectionString
       - source: smtp_password
         target: Email__Password
-      - source: telegram_token
-        target: Notifications__Telegram__BotToken
       - source: worker_client_key
         target: /etc/odc/processing-client.key
     configs:
@@ -412,7 +408,7 @@ services:
       - *odc-backups
       - *db-socket
       - logs-worker:/var/log/odc
-    networks: [bus, live, proc, egress-worker]
+    networks: [bus, live, proc, gate, egress-worker]
     mem_limit: 1280m
     cpus: 2
 
@@ -464,6 +460,59 @@ services:
     mem_limit: 1g
     cpus: 2
     pids_limit: 256
+    ulimits: { core: 0 }
+    restart: unless-stopped
+
+  # Speaks to Telegram for the worker (services/gateway): it alone holds the token of the bot and it alone has a way to
+  # Telegram, while it has no database, no key of the cabinet and no volume of its data. Only a client with the certificate
+  # odc-worker is answered, and the gateway calls no container. Off unless asked for: the profile "gateway" together with
+  # compose.gateway.yaml, which tells the cabinet of it.
+  # verify: has not run yet.
+  gateway:
+    <<: *hardening
+    profiles: [gateway]
+    image: ${ODC_GATEWAY_IMAGE:-odc-gateway:stack}
+    pull_policy: never
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: services/gateway/Dockerfile
+    user: "1654:1654"
+    environment:
+      Tls__CertificatePath: /etc/odc/tls.crt
+      Tls__KeyPath: /etc/odc/tls.key
+      Tls__ClientAuthorityPath: /etc/odc/ca.crt
+      # The worker alone sends the notifications and reads the commands.
+      Tls__AllowedClients__0: odc-worker
+      # A file that is empty or holds no token stops the start.
+      Telegram__BotTokenPath: /etc/odc/telegram-token
+      # A button under a message leads to this site or nowhere.
+      Telegram__LinkHosts__0: ${ODC_HOST:?name the site in .env}
+      Logs__FilePath: /var/log/odc/gateway-.log
+    secrets:
+      - source: gateway_key
+        target: /etc/odc/tls.key
+      - source: telegram_token
+        target: /etc/odc/telegram-token
+    configs:
+      - source: stack_ca
+        target: /etc/odc/ca.crt
+      - source: gateway_certificate
+        target: /etc/odc/tls.crt
+    healthcheck:
+      # As for processing: only whether the port is open. The worker's own readiness check asks the gateway.
+      test: ["CMD", "/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8443"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+    tmpfs: ["/tmp:mode=1777,nosuid,nodev,size=16m"]
+    volumes:
+      - logs-gateway:/var/log/odc
+    networks: [gate, egress-gateway]
+    mem_limit: 256m
+    cpus: 1
+    pids_limit: 128
     ulimits: { core: 0 }
     restart: unless-stopped
 
@@ -827,6 +876,8 @@ networks:
   bus: { internal: true }
   live: { internal: true }
   proc: { internal: true }
+  # The worker and the gateway alone.
+  gate: { internal: true }
   # The web process and clamd. Files go to it without encryption, so it is named by its address, which is fixed: while clamd
   # is stopped Docker's DNS server would pass its name to the resolver of the machine (review R8-E02).
   scan:
@@ -849,6 +900,7 @@ networks:
   egress-auth:
   egress-web:
   egress-worker:
+  egress-gateway:
   egress-av:
   # Only so that the port on 127.0.0.1 is published: without address translation it leads nowhere.
   egress-dashboards:
@@ -864,6 +916,7 @@ volumes:
   logs-web:
   logs-worker:
   logs-processing:
+  logs-gateway:
   logs-operator:
   rabbitmq-data:
   clamav-definitions:
@@ -890,8 +943,9 @@ secrets:
   worker_broker_password: { file: "${ODC_STATE:-./state}/secrets/worker/Broker__Password" }
   worker_backplane: { file: "${ODC_STATE:-./state}/secrets/worker/Realtime__Redis__ConnectionString" }
   smtp_password: { file: "${ODC_STATE:-./state}/secrets/worker/Email__Password" }
-  telegram_token: { file: "${ODC_STATE:-./state}/secrets/worker/Notifications__Telegram__BotToken" }
   processing_key: { file: "${ODC_STATE:-./state}/tls/processing.key" }
+  gateway_key: { file: "${ODC_STATE:-./state}/tls/gateway.key" }
+  telegram_token: { file: "${ODC_STATE:-./state}/secrets/gateway/telegram_token" }
   rabbitmq_key: { file: "${ODC_STATE:-./state}/tls/rabbitmq.key" }
   rabbitmq_definitions: { file: "${ODC_STATE:-./state}/rabbitmq/definitions.json" }
   valkey_key: { file: "${ODC_STATE:-./state}/tls/valkey.key" }
@@ -915,6 +969,7 @@ configs:
   web_client_certificate: { file: "${ODC_STATE:-./state}/tls/web.crt" }
   worker_client_certificate: { file: "${ODC_STATE:-./state}/tls/worker.crt" }
   processing_certificate: { file: "${ODC_STATE:-./state}/tls/processing.crt" }
+  gateway_certificate: { file: "${ODC_STATE:-./state}/tls/gateway.crt" }
   rabbitmq_certificate: { file: "${ODC_STATE:-./state}/tls/rabbitmq.crt" }
   valkey_certificate: { file: "${ODC_STATE:-./state}/tls/valkey.crt" }
   opensearch_certificate: { file: "${ODC_STATE:-./state}/tls/opensearch.crt" }

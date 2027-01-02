@@ -12,11 +12,11 @@ namespace ODC.Modules.Notifications.Telegram.Services;
 /// connection for the whole wait at Telegram.
 /// </summary>
 /// <param name="scopes">Creates the scopes of the work.</param>
-/// <param name="client">Calls Telegram.</param>
+/// <param name="transport">The way to Telegram.</param>
 /// <param name="options">The bot.</param>
 /// <param name="time">The clock.</param>
 /// <param name="logger">The logger.</param>
-internal sealed partial class TelegramPolling(IServiceScopeFactory scopes, TelegramClient client, IOptions<TelegramOptions> options, TimeProvider time, ILogger<TelegramPolling> logger)
+internal sealed partial class TelegramPolling(IServiceScopeFactory scopes, ITelegramTransport transport, IOptions<TelegramOptions> options, TimeProvider time, ILogger<TelegramPolling> logger)
 {
     /// <summary>
     /// How long a turn lasts without a renewal: longer than a request to Telegram may take.
@@ -40,7 +40,7 @@ internal sealed partial class TelegramPolling(IServiceScopeFactory scopes, Teleg
             return TelegramRound.NotMine;
         }
 
-        if (await client.ReadUpdatesAsync(offset, cancellationToken) is not { } updates)
+        if (await transport.ReadUpdatesAsync(offset, cancellationToken) is not { } updates)
         {
             return TelegramRound.Failed;
         }

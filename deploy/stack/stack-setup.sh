@@ -6,9 +6,9 @@
 # or, as root on a Linux host with OpenSSL 3: ODC_HOST=cabinet.example.org ODC_STATE=/path sh stack-setup.sh
 #
 # state/ca            ca.crt, ca.key: the authority of the containers' own TLS; site-ca.crt: what a browser has to trust
-# state/tls           <name>.crt, <name>.key: servers rabbitmq, valkey, processing, auth, opensearch; clients web, worker,
+# state/tls           <name>.crt, <name>.key: servers rabbitmq, valkey, processing, gateway, auth, opensearch; clients web, worker,
 #                     opensearch-admin; site, the proxy's; jwt-public-key.pem, the public half of the token signing key
-# state/secrets       a folder per reader (shared, auth, web, worker, db, logs, fluent-bit), a file per value, called like the setting
+# state/secrets       a folder per reader (shared, auth, web, worker, gateway, db, logs, fluent-bit), a file per value, called like the setting
 # state/rabbitmq      definitions.json with salted hashes of the passwords
 # state/valkey        users.acl with hashes of the passwords
 # state/maintenance   the switch of the proxy: a file maintenance.on here closes the site (docs/STACK.md, «Обслуговування»)
@@ -47,8 +47,8 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 work="$(mktemp -d "$PWD/.new.XXXXXX")"
 
-# The accounts inside the images. PostgreSQL and RabbitMQ: 999:999; Valkey: 999:1000; the cabinet, the processing service
-# and Fluent Bit (which reads the cabinet's logs): 1654:1654; OpenSearch and Dashboards: 1000:1000. nginx reads as root.
+# The accounts inside the images. PostgreSQL and RabbitMQ: 999:999; Valkey: 999:1000; the cabinet, the processing service,
+# the gateway and Fluent Bit (which reads the cabinet's logs): 1654:1654; OpenSearch and Dashboards: 1000:1000. nginx reads as root.
 database=999:999
 broker=999:999
 valkey=999:1000
@@ -138,6 +138,7 @@ leaf() {
 leaf rabbitmq "$broker" rabbitmq serverAuth DNS:rabbitmq
 leaf valkey "$valkey" valkey serverAuth DNS:valkey
 leaf processing "$cabinet" processing serverAuth DNS:processing
+leaf gateway "$cabinet" gateway serverAuth DNS:gateway
 # The authentication server, as the web process calls it to renew a token.
 leaf auth "$cabinet" auth serverAuth DNS:auth
 # OpenSearch uses one certificate for its address and between nodes, where it is a client too. opensearch.yml names the two
@@ -145,7 +146,7 @@ leaf auth "$cabinet" auth serverAuth DNS:auth
 leaf opensearch "$search" opensearch serverAuth,clientAuth DNS:opensearch,DNS:localhost
 # The administrator of OpenSearch's security, a certificate and no password (init.sh alone has it).
 leaf opensearch-admin "$search" opensearch-admin clientAuth
-# Who asks the processing service (Tls:AllowedClients names them); the web process asks the authentication server with the same
+# Who asks the processing service and the gateway (Tls:AllowedClients of each names them); the web process asks the authentication server with the same
 # certificate (Authentication:Server:AllowedClients).
 leaf web "$cabinet" odc-web clientAuth
 leaf worker "$cabinet" odc-worker clientAuth
@@ -343,6 +344,30 @@ add_auth() {
     echo "Made: the accounts of the authentication server; the token signing key is its own now."
 }
 
+# The token of the Telegram bot, which the gateway alone holds: a file that is empty until the operator writes it, so that the
+# container can be made. A state made before the gateway kept the token with the worker's secrets: it moves.
+telegram_token() {
+    former=secrets/worker/Notifications__Telegram__BotToken
+    if [ ! -e secrets/gateway/telegram_token ]; then
+        mkdir -p secrets/gateway
+        chmod 0755 secrets/gateway
+        if [ -s "$former" ]; then
+            cp "$former" "$work/telegram_token"
+            echo "Moved: the token of the Telegram bot, to secrets/gateway. Take compose.gateway.yaml and the profile \"gateway\" (docs/STACK.md)."
+        else
+            : > "$work/telegram_token"
+        fi
+
+        give "$cabinet" "$work/telegram_token"
+        mv "$work/telegram_token" secrets/gateway/telegram_token
+    fi
+
+    # Also what a run cut off after the move left behind; a token written there later by mistake stays to be seen.
+    if [ -e "$former" ] && { [ ! -s "$former" ] || [ "$(text "$former")" = "$(text secrets/gateway/telegram_token)" ]; }; then
+        rm -f "$former"
+    fi
+}
+
 # ---- The passwords, with everything that repeats them or their hashes: made together or not at all.
 made=0
 for part in secrets rabbitmq valkey; do
@@ -376,6 +401,7 @@ STEPS
     fi
 
     public_key
+    telegram_token
     echo "The passwords exist already: left as they are."
     exit 0
 elif [ "$made" -ne 0 ]; then
@@ -407,9 +433,8 @@ openssl pkcs12 -export -inkey "$work/dp.key" -in "$work/dp.crt" \
 # The key that signs the access tokens: the authentication server alone has it (the web process gets its public half below).
 quiet openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$new/secrets/auth/jwt-signing-key.pem"
 
-# What only the operator knows; empty until they write it. Only the worker has them.
+# What only the operator knows; empty until they write it. Only the worker has it (the token of a bot: telegram_token).
 : > "$new/secrets/worker/Email__Password"
-: > "$new/secrets/worker/Notifications__Telegram__BotToken"
 
 for role in auth web worker; do
     service_accounts "$new/secrets/$role" "$role"
@@ -439,6 +464,7 @@ for part in secrets rabbitmq valkey; do
 done
 
 public_key
+telegram_token
 
 echo "Made: the passwords, the connection strings, the Data Protection certificate and the token signing key."
 echo "Keep a copy of this folder apart from the backups: without it neither the database nor the backups open."

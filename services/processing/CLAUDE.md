@@ -17,7 +17,7 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
 
 ## Rules
 
-- **Of the cabinet it references `src/ODC.Processing.Core` alone** (`ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library`).
+- **Of the cabinet it references `src/ODC.Processing.Core` alone** (`ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_libraries`).
   The leaf library holds the encoding, the launch of the converter, the lanes, the protocol and the pinned authority: a
   change of a limit or a header is made there once, for both sides.
 - **One way in** (`Hosting/ProcessingApplication`): port 8443, HTTP/2, a client certificate of the configured authority with

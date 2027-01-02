@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using ODC.Channels.Core.Telegram;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Delivery.Dtos;
 using ODC.Modules.Notifications.Delivery.Services;
@@ -16,11 +17,11 @@ namespace ODC.Modules.Notifications.Telegram.Services;
 /// identifier of the notification, which opens nothing without a sign-in.
 /// </summary>
 /// <param name="master">The master database.</param>
-/// <param name="client">Calls Telegram.</param>
+/// <param name="transport">The way to Telegram.</param>
 /// <param name="links">Takes the link of whoever blocked the bot back.</param>
 /// <param name="messages">The limits of the messages.</param>
 /// <param name="email">The address of the cabinet.</param>
-internal sealed class TelegramMessages(MasterDbContext master, TelegramClient client, TelegramLinks links, ChannelMessages messages, IOptions<EmailOptions> email)
+internal sealed class TelegramMessages(MasterDbContext master, ITelegramTransport transport, TelegramLinks links, ChannelMessages messages, IOptions<EmailOptions> email)
 {
     /// <summary>
     /// Sends a notification to the chat of its recipient.
@@ -49,7 +50,7 @@ internal sealed class TelegramMessages(MasterDbContext master, TelegramClient cl
         {
             var (text, button) = EmailLayout.InLanguage(recipient.Language, () => (NotificationTitles.Of(notification.Kind, notification.Count), Texts.T("Відкрити кабінет")));
             var url = $"{email.Value.SiteUrl.TrimEnd('/')}{NotificationLinks.OpenPath}{notification.Id}";
-            outcome = await client.SendAsync(link.ChatId, text, (button, url), cancellationToken);
+            outcome = await transport.SendAsync(link.ChatId, text, new TelegramButton(button, url), cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -9,8 +9,8 @@ code.
 Every project has its own `CLAUDE.md` with its layout, rules and pitfalls — read the one of the project you touch:
 `src/ODC.Web` (the host and the guide to the server's code: vertical slices, mediator, domain events),
 `src/ODC.Platform`, `src/ODC.SharedKernel`, `src/Modules` (the modules and their contracts), `src/ODC.Client`,
-`tests/` (the guide all test projects share) and every project in it, `services/processing` (a process of its own with a
-solution of its own). The architecture and its decisions: `docs/ARCHITECTURE.md`,
+`tests/` (the guide all test projects share) and every project in it, `services/processing` and `services/gateway` (each a
+process of its own with a solution of its own). The architecture and its decisions: `docs/ARCHITECTURE.md`,
 `docs/adr/`.
 
 Naming: the solution is `OrganizationalDocumentsCabinet.slnx` (the English expansion of the logo), projects are `ODC.*`
@@ -45,6 +45,9 @@ dotnet test tests/ODC.IntegrationTests -c Lead --no-build
 # The processing service has a solution of its own, which neither build above holds; its tests need no database.
 dotnet build services/processing/ODC.Processing.slnx -c Lead
 dotnet test services/processing/tests/ODC.Processing.Tests -c Lead --no-build
+# So has the notification gateway.
+dotnet build services/gateway/ODC.Gateway.slnx -c Lead
+dotnet test services/gateway/tests/ODC.Gateway.Tests -c Lead --no-build
 # RealBrokerTests (tests/ODC.Platform.UnitTests) need a real RabbitMQ: ODC_TEST_BROKER holds the AMQP address of a
 # virtual host of the tests alone, never the cabinet's; without it they are skipped (tests/CLAUDE.md).
 
@@ -141,10 +144,10 @@ raise the minimums in `ci.yml` when coverage grows; a report a failed run did no
 coverage runs with `.github/coverage/coverage.settings.xml`, dynamic instrumentation only: the static one rewrites the
 assemblies the tests read, review R7-B02), with a RabbitMQ service beside the database for `RealBrokerTests` (the very
 image of `deploy/stack/compose.yaml`, pinned by digest, which `workflows.test.mjs` holds equal; a user and a virtual
-host of the tests alone, named in `ODC_TEST_BROKER`), builds `services/processing/ODC.Processing.slnx` and runs its
-tests (without coverage; both lines are gates of `workflow-rules.mjs`; the job installs Tesseract with the Ukrainian and
+host of the tests alone, named in `ODC_TEST_BROKER`), builds `services/processing/ODC.Processing.slnx` and `services/gateway/ODC.Gateway.slnx` and runs their
+tests (without coverage; their lines are gates of `workflow-rules.mjs`; the job installs Tesseract with the Ukrainian and
 English data, Poppler's tools and the Liberation fonts for them), and lists
-vulnerable NuGet packages (of the cabinet's solution and of the processing service's), before the tests (the job has 90
+vulnerable NuGet packages (of the cabinet's solution and of both services'), before the tests (the job has 90
 minutes, the unit tests 60 of them: review R7-E01) — the integration tests, the coverage gate and the package list run after failed steps too,
 on their builds' outcome, the second build after a first one that failed, and every check of the client job after one
 that failed (`!cancelled()`, review R7-X04) —; the deployment job reads `deploy/` with the pinned nginx (`nginx -t`)
@@ -225,6 +228,8 @@ src/ODC.Platform        Messaging (our own mediator: IRequestHandler<,> injected
 src/ODC.Processing.Core  The leaf library the cabinet and the processing service share: encoding (libvips), the launch
                         of the converter and of other programs, reading tables (XLSX, CSV), lanes, protocol, limits,
                         the pinned authority. References nothing of the cabinet.
+src/ODC.Channels.Core   The leaf library the cabinet and the notification gateway share: Telegram's Bot API and the gateway's
+                        protocol. References nothing of the cabinet.
 src/Modules/ODC.Modules.<Module>   Organizations, People (structure, users, roles, audit log), Identity (sign-in,
                         activation, profile), Documents (documents, signatures, signing relay, trust list, home page,
                         packages, registration, resolutions, acquaintance, cases, contracts, counterparties, templates),
@@ -239,6 +244,7 @@ src/ODC.Web             The host: Program, Hosting (DI, pipeline), Logging, Spa,
 src/ODC.Client          React SPA at / (see "React client").
 services/processing     The processing service: images, .docx files, scans and tables in a process of its own (its
                         own solution).
+services/gateway        The notification gateway: alone holds the bot's token and speaks to Telegram (its own solution).
 deploy/container        The cabinet in one container for a trial (its image is the stack's too); deploy/stack: the
                         Compose stack of web, worker, processing, PostgreSQL, RabbitMQ, Valkey, nginx, scanner and logs.
 tests/Modules/ODC.Modules.<Module>.UnitTests   A module's domain rules and slices through the real pipeline (PostgreSQL).
@@ -373,6 +379,15 @@ One process that does everything is the default and stays supported; everything 
   is degraded. **A new consumer of strangers' bytes goes there, not into the cabinet's process**: a parser with a bug
   then meets no database, no key and no way out. Size, type, signature, quota and the malware scan stay in the cabinet
   before anything is sent, and its answer is checked here (`RenditionCheck`, `ConvertedPdf`).
+- **The notification gateway** (`services/gateway`, its own guide there, ADR 0013; `Gateway:*`): with `Gateway:Url` set it alone holds
+  the token of the Telegram bot and alone speaks to Telegram, over the transport of the processing service (port 8443, mutual TLS, `ProcessingHandler`):
+  `POST /v1/telegram/updates` (a long poll; the offset travels with it), `POST /v1/telegram/messages`, `GET /health/live`. **The cabinet
+  calls it, never the reverse; it has no database, remembers nothing and decides nothing**: what a message may say, the person's choice, the
+  limits, the codes and the lease stay in Notifications. Both ways stand behind `ITelegramTransport` (`DirectTelegramTransport`,
+  `GatewayTelegramTransport`) over the one Bot API of `src/ODC.Channels.Core`. `Gateway:Url` beside `Notifications:Telegram:BotToken` is refused at
+  the start, and the bot's number is then `Notifications:Telegram:BotId` (a separate web process needs it with `BotName` too). One that does not answer pauses the channel and
+  degrades the readiness (`gateway`); Telegram itself degrades nothing. Never log an address or an exception of Telegram: the token is
+  in it. Another messenger ends there, its webhooks too.
 - **The backplane** (Valkey or Redis, `Realtime:Redis:*`; "Real time" below) carries the live messages: what the worker
   sends to a person reaches the browsers connected to a web process. While it is not connected, `/api/v1/live/negotiate`
   answers 503 `realtime_unavailable` with `Retry-After` (`LiveBackplaneMiddleware`) and the pages try again.
@@ -385,7 +400,7 @@ One process that does everything is the default and stays supported; everything 
 - **The stack** (`deploy/stack/compose.yaml`, held by `StackSamplesTests`): the web process takes requests only on its
   address in the proxy's network and on the loopback, the worker's health only on the loopback, so a container taken
   over in another network cannot send requests past the proxy and its limits. The processing service admits `odc-web` and
-  `odc-worker`. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
+  `odc-worker`, the gateway (the profile `gateway` with `compose.gateway.yaml`, off by default) `odc-worker` alone. The web process is given the address of `auth` in the back channel's network (`extra_hosts`): the two share
   several networks, and Docker answers a name with an address of any of them (found live: the renewals were refused). A secret is a file mounted where it is read, never a variable. `stack-egress.sh` writes the firewall rules
   of the containers' ways out and closes the machine itself to every network of the project, the internal ones too (the
   gateway of each is an address of the machine: security test S11-01). A network that is not internal and has no ports of
@@ -1575,7 +1590,7 @@ packages, the dotnet tools (`dotnet-tools.json`), pnpm (`packageManager`) and th
 is three days old (pnpm `minimumReleaseAge` with `trustPolicy: no-downgrade`, NuGet `minPublishAgeHours`, Dependabot
 `cooldown`). `nuget.config` clears every other source and maps all packages to nuget.org (`NuGetConfigTests`, audit
 OPS-06). Dependabot proposes the images of the Dockerfiles and the Compose files too (`deploy/container`,
-`deploy/stack`, `services/processing`); one `ci.yml` also names is changed there by hand in the same pull request, or
+`deploy/stack`, `services/processing`, `services/gateway`); one `ci.yml` also names is changed there by hand in the same pull request, or
 the tests of the workflows fail. Restores write `packages.lock.json` (commit
 them; CI restores in locked mode) and the client keeps `pnpm-lock.yaml`. Prereleases only where no stable release exists; a major
 version that needs a newer SDK than the installed one (a .NET release candidate) waits for that SDK.
@@ -1911,12 +1926,12 @@ when it was never activated, else the notice of the reset with its button; its w
   `TelegramNotificationChannel` stand beside the e-mail's), a value of `NotificationChannel` and a column of the
   preferences.
 - **Push and Telegram** (`Notifications/Push`, `Telegram`; off until `Notifications:Push:Subject` / `Telegram:BotToken` with
-  `BotName` are set): `Immediately` or `Off` per category, never a digest, by default what asks something of the person, once they
+  `BotName` are set; with `Gateway:Url` the gateway holds the token): `Immediately` or `Off` per category, never a digest, by default what asks something of the person, once they
   connected the channel; the item and hour limits of e-mail hold per channel (`notification_messages`, written under a lock before
   the sending). **No channel quotes content.** A push message is encrypted for its browser (RFC 8291) and names the item, of a chat
   only that there are messages; a Telegram message says a general kind and has a button to `/notifications/open/{id}`, never a
   title, number, organization or name; one Telegram refuses with a 400 goes once more without the button (it takes no button to
-  `localhost` or to a name of an inner network: `TelegramClient.SendAsync`). A browser's address must be on `AllowedHosts`, https on 443, through `PublicAddresses`,
+  `localhost` or to a name of an inner network: `TelegramApi.SendAsync`). A browser's address must be on `AllowedHosts`, https on 443, through `PublicAddresses`,
   checked again before every message (`push_service_unknown`, `push_keys_invalid`, `push_limit`: 10 browsers); 404, 410 or 20 failures
   remove it. The VAPID key is the platform's secret `web-push`: losing it ends every subscription. The bot is polled
   (`TelegramPollingService`, a lease in `telegram_bots`); a link's code works once within 10 minutes under the same security stamp,

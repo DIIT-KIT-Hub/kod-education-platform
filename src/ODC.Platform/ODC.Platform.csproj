@@ -40,7 +40,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The encoding of images and the client of the processing service (Infrastructure/Media, Infrastructure/Processing). -->
+    <!-- The protocol of the notification gateway (Infrastructure/Gateway), then the encoding of images and the client of the
+         processing service (Infrastructure/Media, Infrastructure/Processing). -->
+    <ProjectReference Include="..\ODC.Channels.Core\ODC.Channels.Core.csproj" />
     <ProjectReference Include="..\ODC.Processing.Core\ODC.Processing.Core.csproj" />
     <ProjectReference Include="..\ODC.SharedKernel\ODC.SharedKernel.csproj" />
   </ItemGroup>

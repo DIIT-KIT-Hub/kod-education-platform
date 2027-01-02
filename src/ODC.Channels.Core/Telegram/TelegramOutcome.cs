@@ -1,9 +1,9 @@
-namespace ODC.Modules.Notifications.Telegram.Services;
+namespace ODC.Channels.Core.Telegram;
 
 /// <summary>
 /// How Telegram answered a message of the bot.
 /// </summary>
-internal enum TelegramOutcome
+public enum TelegramOutcome
 {
     /// <summary>It took the message.</summary>
     Taken = 0,

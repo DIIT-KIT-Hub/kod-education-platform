@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
+using ODC.Channels.Core.Telegram;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Delivery.Endpoints;
 using ODC.Modules.Notifications.Delivery.Options;
@@ -17,6 +18,7 @@ using ODC.Modules.Notifications.Telegram.Domain;
 using ODC.Modules.Notifications.Telegram.Endpoints;
 using ODC.Modules.Notifications.Telegram.Options;
 using ODC.Modules.Notifications.Telegram.Services;
+using ODC.Platform.Infrastructure.Gateway;
 using ODC.Platform.Infrastructure.Net;
 using ODC.Platform.Infrastructure.Tenancy.Members;
 using ODC.Platform.Modules;
@@ -130,22 +132,23 @@ public sealed class NotificationsModule : IModule
     }
 
     /// <summary>
-    /// Adds the bot in Telegram: the client of its API, the links and the reading of its commands.
+    /// Adds the bot in Telegram: the way to it (this process itself or the notification gateway), the links and the reading of its
+    /// commands.
     /// </summary>
     /// <param name="services">The services.</param>
     private static void AddTelegram(IServiceCollection services)
     {
         services.AddOptions<TelegramOptions>().BindConfiguration(TelegramOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
-
-        // Every call has a deadline of its own (TelegramClient): waiting for a command lasts longer than sending a message.
-        services.AddHttpClient(TelegramClient.ClientName, static client =>
-            {
-                client.Timeout = Timeout.InfiniteTimeSpan;
-                client.MaxResponseContentBufferSize = TelegramClient.MaxAnswer;
-            })
+        services.AddSingleton<IValidateOptions<TelegramOptions>, TelegramSettings>();
+        services.AddHttpClient(DirectTelegramTransport.ClientName, TelegramApi.Prepare)
             .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(CreateHandler);
-        services.AddSingleton<TelegramClient>();
+        services.AddSingleton<TelegramReports>();
+        services.AddSingleton<DirectTelegramTransport>();
+        services.AddSingleton<GatewayTelegramTransport>();
+        services.AddSingleton<ITelegramTransport>(static provider => provider.GetRequiredService<IOptions<GatewayOptions>>().Value.IsConfigured
+            ? provider.GetRequiredService<GatewayTelegramTransport>()
+            : provider.GetRequiredService<DirectTelegramTransport>());
         services.AddSingleton<TelegramReplyLimiter>();
         services.AddSingleton<TelegramPolling>();
         services.AddScoped<TelegramLinks>();

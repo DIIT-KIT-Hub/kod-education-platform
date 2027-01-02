@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!-- The notification gateway (services/gateway/CLAUDE.md): it alone holds the tokens of the bots and speaks to the
+       messengers. Of the cabinet it references the two leaf libraries alone, never the kernel, the platform or a module
+       (ModuleArchitectureTests): ODC.Channels.Core has the Bot API and the protocol, ODC.Processing.Core the mutual TLS and
+       the lanes. -->
+
+  <ItemGroup>
+    <PackageReference Include="Serilog.AspNetCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\..\src\ODC.Channels.Core\ODC.Channels.Core.csproj" />
+    <ProjectReference Include="..\..\..\..\src\ODC.Processing.Core\ODC.Processing.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ODC.Gateway.Tests" />
+  </ItemGroup>
+
+</Project>

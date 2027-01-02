@@ -5,6 +5,8 @@
   <Import Project="../../ODC.Server.props" />
 
   <ItemGroup>
+    <!-- The Bot API and the protocol of the notification gateway (Telegram). -->
+    <ProjectReference Include="..\..\ODC.Channels.Core\ODC.Channels.Core.csproj" />
     <ProjectReference Include="..\..\ODC.Platform\ODC.Platform.csproj" />
     <ProjectReference Include="..\ODC.Modules.Notifications.Contracts\ODC.Modules.Notifications.Contracts.csproj" />
     <ProjectReference Include="..\ODC.Modules.Communication.Contracts\ODC.Modules.Communication.Contracts.csproj" />

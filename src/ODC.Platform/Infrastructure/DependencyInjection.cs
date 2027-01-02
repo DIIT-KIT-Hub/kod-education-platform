@@ -7,6 +7,7 @@ using ODC.Platform.Infrastructure.Auditing;
 using ODC.Platform.Infrastructure.Broker;
 using ODC.Platform.Infrastructure.Email;
 using ODC.Platform.Infrastructure.Files;
+using ODC.Platform.Infrastructure.Gateway;
 using ODC.Platform.Infrastructure.Identity.Accounts;
 using ODC.Platform.Infrastructure.Identity.Authentication;
 using ODC.Platform.Infrastructure.Identity.BackChannel;
@@ -258,6 +259,7 @@ public static class DependencyInjection
             services.AddSingleton<IMarkdownRenderer, MarkdigRenderer>();
             services.AddSingleton<IRichTextSanitizer, RichTextSanitizer>();
             services.AddProcessing(configuration);
+            services.AddGateway(configuration);
             services.AddReporting();
             services.AddSingleton<VipsImageProcessor>();
             services.AddSingleton<RemoteImageProcessor>();

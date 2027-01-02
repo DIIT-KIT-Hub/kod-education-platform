@@ -12,6 +12,7 @@ tests; what every project shares is below, what each one tests is in its own `CL
 | `ODC.IntegrationTests` | the whole cabinet over HTTP; one project, since every test runs the one host with all its modules |
 | `ODC.Testing` | no tests: the support the others share |
 | `services/processing/tests/ODC.Processing.Tests` | the processing service, in its own solution (below): no filter or solution here holds it |
+| `services/gateway/tests/ODC.Gateway.Tests` | the notification gateway, in its own solution too |
 
 ```bash
 # Every project but the integration tests (UnitTests.slnf), one after another: each run takes the memory of a server.
@@ -117,7 +118,8 @@ since nobody signs without it).
   - `LogStackSamplesTests`: Fluent Bit reads only the cabinet's files, no other container can write as the cabinet,
     nothing is lost silently, the masks and the mapping, the rights of OpenSearch's accounts, no default password, the
     retention;
-  - `ProcessingImageTests`: the service's image stands on the bases of the cabinet's, runs as 1654 and opens one port.
+  - `ProcessingImageTests`: the images of the processing service and of the gateway stand on the bases of the cabinet's, run as
+    1654 and open one port.
 - `WorkerHostTests` (there too) starts the host as a worker: the health alone, no signing key, each role's checks;
   `AuthHostTests` as an authentication server and as a web process beside one: who maps which addresses, who has the
   signing key. `BackChannelListenerTests` (`ODC.Web.UnitTests/BackChannel`) open the back channel with real TLS:
@@ -126,6 +128,8 @@ since nobody signs without it).
 - The processing service is tested in `services/processing/tests/ODC.Processing.Tests`
   (`services/processing/CLAUDE.md`), its client in `ODC.Platform.UnitTests/Infrastructure/Processing`; both read
   `tests/fixtures/processing`. Its tests of the recognition run the real Tesseract and Poppler, which CI installs.
+- The notification gateway is tested in `services/gateway/tests/ODC.Gateway.Tests` (`services/gateway/CLAUDE.md`), its settings in
+  `ODC.Platform.UnitTests/Infrastructure/Gateway`, the cabinet's two ways to Telegram in `TelegramTransportTests` of Notifications.
 
 ## Helpers
 

@@ -1,25 +1,29 @@
 namespace ODC.Web.UnitTests.Hosting;
 
 /// <summary>
-/// The image of the processing service (services/processing/Dockerfile) stands on the same bases as the cabinet's.
+/// The images of the services (<c>services/*/Dockerfile</c>) stand on the same bases as the cabinet's.
 /// </summary>
 public sealed class ProcessingImageTests
 {
-    [Fact]
-    public void Both_images_have_the_same_pinned_bases()
+    [Theory]
+    [InlineData("processing")]
+    [InlineData("gateway")]
+    public void Every_image_has_the_same_pinned_bases(string name)
     {
         var cabinet = Bases("deploy/container/Dockerfile");
-        var service = Bases("services/processing/Dockerfile");
+        var service = Bases($"services/{name}/Dockerfile");
 
         Assert.Equal(2, service.Count);
-        Assert.All(service, name => Assert.Contains(name, cabinet));
-        Assert.All(service, static name => Assert.Contains("@sha256:", name, StringComparison.Ordinal));
+        Assert.All(service, image => Assert.Contains(image, cabinet));
+        Assert.All(service, static image => Assert.Contains("@sha256:", image, StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void The_service_runs_as_nobody_special_and_opens_one_port()
+    [Theory]
+    [InlineData("processing")]
+    [InlineData("gateway")]
+    public void The_service_runs_as_nobody_special_and_opens_one_port(string name)
     {
-        var lines = File.ReadAllLines(Path.Combine(ServerAssemblies.RepositoryRoot(), "services", "processing", "Dockerfile"));
+        var lines = File.ReadAllLines(Path.Combine(ServerAssemblies.RepositoryRoot(), "services", name, "Dockerfile"));
 
         Assert.Equal("USER 1654:1654", Assert.Single(lines, static line => line.StartsWith("USER ", StringComparison.Ordinal)));
         Assert.Equal("EXPOSE 8443", Assert.Single(lines, static line => line.StartsWith("EXPOSE ", StringComparison.Ordinal)));

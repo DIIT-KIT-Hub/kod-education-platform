@@ -132,16 +132,17 @@ public sealed class ModuleArchitectureTests
     }
 
     [Fact]
-    public void A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library()
+    public void A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_libraries()
     {
-        // A service that parses other people's files must not carry the cabinet's code, its database or its keys along.
+        // A service that parses other people's files or speaks to other people's servers must not carry the cabinet's code, its
+        // database or its keys along: the leaf libraries are all it gets.
         var services = Path.Combine(ServerAssemblies.RepositoryRoot(), "services");
         var projects = Directory.EnumerateFiles(services, "*.csproj", SearchOption.AllDirectories).ToList();
         var own = projects.Select(static p => Path.GetFileNameWithoutExtension(p)).ToHashSet(StringComparer.Ordinal);
         var violations =
             from project in projects
             from reference in ProjectReferences(Path.GetDirectoryName(project)!)
-            where reference != "ODC.Processing.Core" && !own.Contains(reference)
+            where reference is not ("ODC.Processing.Core" or "ODC.Channels.Core") && !own.Contains(reference)
             select $"{Path.GetFileNameWithoutExtension(project)} → {reference}";
         var backwards =
             from project in ServerAssemblies.SourceProjects()
@@ -380,11 +381,12 @@ public sealed class ModuleArchitectureTests
         return project switch
         {
             "ODC.SharedKernel" => false,
-            "ODC.Processing.Core" => false,
-            "ODC.Platform" => reference is "ODC.SharedKernel" or "ODC.Processing.Core",
+            "ODC.Processing.Core" or "ODC.Channels.Core" => false,
+            "ODC.Platform" => reference is "ODC.SharedKernel" or "ODC.Processing.Core" or "ODC.Channels.Core",
             "ODC.Web" => true,
             _ when project.EndsWith(".Contracts", StringComparison.Ordinal) => reference == "ODC.SharedKernel",
             "ODC.Modules.Documents" => reference is "ODC.SharedKernel" or "ODC.Platform" or "ODC.Processing.Core" || contracts,
+            "ODC.Modules.Notifications" => reference is "ODC.SharedKernel" or "ODC.Platform" or "ODC.Channels.Core" || contracts,
             _ when project.StartsWith("ODC.Modules.", StringComparison.Ordinal) => reference is "ODC.SharedKernel" or "ODC.Platform" || contracts,
             _ => throw new InvalidOperationException($"Unknown project {project}: give it a layer here."),
         };

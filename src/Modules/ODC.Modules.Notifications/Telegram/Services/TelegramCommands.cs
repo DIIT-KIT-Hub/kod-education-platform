@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using ODC.Channels.Core.Telegram;
 using ODC.Modules.Notifications.Telegram.Persistence;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Shared.Email;
@@ -12,9 +13,9 @@ namespace ODC.Modules.Notifications.Telegram.Services;
 /// </summary>
 /// <param name="master">The master database.</param>
 /// <param name="links">The links.</param>
-/// <param name="client">Sends the answers.</param>
+/// <param name="transport">Sends the answers.</param>
 /// <param name="limiter">How often a chat is answered.</param>
-internal sealed class TelegramCommands(MasterDbContext master, TelegramLinks links, TelegramClient client, TelegramReplyLimiter limiter)
+internal sealed class TelegramCommands(MasterDbContext master, TelegramLinks links, ITelegramTransport transport, TelegramReplyLimiter limiter)
 {
     /// <summary>
     /// The command that links a chat.
@@ -93,7 +94,7 @@ internal sealed class TelegramCommands(MasterDbContext master, TelegramLinks lin
         if (limiter.TryAnswer(chatId))
         {
             // An answer that did not get through is not sent again: the person sees nothing came and writes once more.
-            _ = await client.SendAsync(chatId, EmailLayout.InLanguage(Languages.Normalize(language), compose), null, cancellationToken);
+            _ = await transport.SendAsync(chatId, EmailLayout.InLanguage(Languages.Normalize(language), compose), null, cancellationToken);
         }
     }
 }

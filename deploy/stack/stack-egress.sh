@@ -9,7 +9,8 @@
 #
 #   egress-auth     identity providers, directories over TLS, the check of breached passwords:     ODC_EGRESS_AUTH_PORTS
 #   egress-web      the trust service providers, the publisher of the trust list:                  ODC_EGRESS_WEB_PORTS
-#   egress-worker   the mail server, webhooks, push services, Telegram, time-stamps:               ODC_EGRESS_WORKER_PORTS
+#   egress-worker   the mail server, webhooks, push services, time-stamps:                         ODC_EGRESS_WORKER_PORTS
+#   egress-gateway  Telegram (only with the profile "gateway"):                                    ODC_EGRESS_GATEWAY_PORTS
 #   egress-av       the mirrors of the malware definitions:                                        ODC_EGRESS_AV_PORTS
 #   every other network that is not "internal" (edge, egress-dashboards, egress-forward, a companion's): nothing. They
 #   exist so that a port is published, and Docker translates no address of theirs; without a rule a packet of theirs
@@ -58,6 +59,8 @@ web_ports="$(setting ODC_EGRESS_WEB_PORTS)"
 web_ports="${web_ports:-80,443,8080,43221,43222}"
 worker_ports="$(setting ODC_EGRESS_WORKER_PORTS)"
 worker_ports="${worker_ports:-80,443,465,587,8443}"
+gateway_ports="$(setting ODC_EGRESS_GATEWAY_PORTS)"
+gateway_ports="${gateway_ports:-443}"
 av_ports="$(setting ODC_EGRESS_AV_PORTS)"
 av_ports="${av_ports:-443}"
 private="$(setting ODC_EGRESS_PRIVATE)"
@@ -98,7 +101,7 @@ networks_of_project() {
 # Whether a network, by its full name, is one whose ports this script names.
 has_ports() {
     case "$1" in
-        "${project}_egress-auth" | "${project}_egress-web" | "${project}_egress-worker" | "${project}_egress-av") return 0 ;;
+        "${project}_egress-auth" | "${project}_egress-web" | "${project}_egress-worker" | "${project}_egress-gateway" | "${project}_egress-av") return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -220,7 +223,8 @@ check() {
         fi
     done
 
-    if ! as_set egress-auth "$auth_ports" || ! as_set egress-web "$web_ports" || ! as_set egress-worker "$worker_ports" || ! as_set egress-av "$av_ports"; then
+    if ! as_set egress-auth "$auth_ports" || ! as_set egress-web "$web_ports" || ! as_set egress-worker "$worker_ports" \
+        || ! as_set egress-gateway "$gateway_ports" || ! as_set egress-av "$av_ports"; then
         echo "The rules in force are not those of the settings (ODC_EGRESS_* of the shell and of $here/.env): run \"stack-egress.sh apply\" again." >&2
         exit 1
     fi
@@ -268,6 +272,7 @@ case "${1:-}" in
         allow egress-auth "$auth_ports"
         allow egress-web "$web_ports"
         allow egress-worker "$worker_ports"
+        allow egress-gateway "$gateway_ports"
         allow egress-av "$av_ports"
         close_others
         close_host

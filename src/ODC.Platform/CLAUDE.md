@@ -103,6 +103,10 @@ Rules of this project:
   which becomes `ProcessingErrors.Unavailable` (503 `processing_unavailable`). `RemoteImageProcessor` checks every
   rendition (`RenditionCheck`) and logs one it refuses as critical: whoever answers so is not our service. The routes,
   headers and limits are in `src/ODC.Processing.Core/Protocol`, one definition for both sides.
+- **The client of the notification gateway** (`Infrastructure/Gateway`, off without `Gateway:Url`): `GatewayClient.AskAsync<TRequest, TBody>(route, body, …)`
+  over the same `ProcessingHandler`; the status 0 is a gateway that did not answer. It knows no messenger: the records are in
+  `src/ODC.Channels.Core/Protocol`, the meaning of an answer in the module Notifications. The settings are checked by
+  `GatewaySettings`, the readiness by `GatewayHealthCheck`.
 - **The start** (`Infrastructure/Persistence/Seeding/DatabaseInitializer`): refuses a server older than
   PostgreSQL 19 (`MasterLocks.TakeAsync`, by the version it tells on connecting, before any query: review R5-A01), migrates
   the master as its owner, then prepares the master's application role (`PrepareMasterRoleAsync`; the operator's commands run it too, under the start's lock `MasterLocks.Start`, only adding what is missing: `RepairMasterRoleAsync`, reviews R4-X03, R5-Z05) before anything
@@ -117,7 +121,7 @@ Rules of this project:
   tests only. Integration events of the platform's own (`LeftOrganization`, `GuestsAdmitted`) live in `Shared/Domain`.
 - The interface translations of every project live here (`Shared/Localization/en/*.json`, embedded by
   `Directory.Build.props`).
-- References the shared kernel, `src/ODC.Processing.Core` (which brings NetVips, ClosedXML and CsvHelper) and the packages of the infrastructure
+- References the shared kernel, `src/ODC.Channels.Core`, `src/ODC.Processing.Core` (which brings NetVips, ClosedXML and CsvHelper) and the packages of the infrastructure
   (EF Core and Npgsql, Identity, Data Protection, JWT, MailKit, HtmlSanitizer, Markdig, OpenAPI,
   QRCoder, AWSSDK.S3, DnsClient, RabbitMQ.Client); imports `src/ODC.Server.props` (ASP.NET Core and the web
   SDK's global usings).

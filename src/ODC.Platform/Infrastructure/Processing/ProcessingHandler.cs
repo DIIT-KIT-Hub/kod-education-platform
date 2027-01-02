@@ -6,8 +6,9 @@ using ODC.Processing.Core.Security;
 namespace ODC.Platform.Infrastructure.Processing;
 
 /// <summary>
-/// Makes the connection to the processing service: straight to its address, with this process's certificate, to a server
-/// whose certificate the one configured authority issued for that very name.
+/// Makes the connection to the processing service, and to the notification gateway, which is reached the same way: straight to
+/// its address, with this process's certificate, to a server whose certificate the one configured authority issued for that
+/// very name.
 /// </summary>
 internal static class ProcessingHandler
 {
@@ -17,9 +18,19 @@ internal static class ProcessingHandler
     /// <param name="options">The settings, checked at the start.</param>
     /// <returns>The handler.</returns>
     public static SocketsHttpHandler Create(ProcessingOptions options)
+        => Create(options.ClientCertificatePath, options.ClientCertificateKeyPath, options.CertificateAuthorityPath);
+
+    /// <summary>
+    /// Makes a handler for a service of the operator's own.
+    /// </summary>
+    /// <param name="certificatePath">The PEM file of the certificate this process shows.</param>
+    /// <param name="keyPath">The PEM file of its key.</param>
+    /// <param name="authorityPath">The PEM file of the one authority that may have issued the service's certificate.</param>
+    /// <returns>The handler.</returns>
+    public static SocketsHttpHandler Create(string certificatePath, string keyPath, string authorityPath)
     {
-        var certificate = PemCertificates.LoadWithKey(options.ClientCertificatePath, options.ClientCertificateKeyPath);
-        var authority = PinnedAuthority.Load(options.CertificateAuthorityPath);
+        var certificate = PemCertificates.LoadWithKey(certificatePath, keyPath);
+        var authority = PinnedAuthority.Load(authorityPath);
         return new SocketsHttpHandler
         {
             AllowAutoRedirect = false,

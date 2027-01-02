@@ -10,6 +10,7 @@ using ODC.Modules.Notifications.Delivery.Services;
 using ODC.Modules.Notifications.Notifications.Domain;
 using ODC.Modules.Notifications.Push.Options;
 using ODC.Modules.Notifications.Telegram.Options;
+using ODC.Platform.Infrastructure.Gateway;
 using ODC.Platform.Infrastructure.Telemetry;
 using ODC.Platform.Infrastructure.Tenancy.Across;
 using ODC.Platform.Shared.Auditing;
@@ -63,7 +64,12 @@ internal sealed class DeliveryCabinet : IDisposable
     public TelegramOptions Telegram { get; init; } = new();
 
     /// <summary>
-    /// Gets the servers outside the cabinet: the push services and Telegram.
+    /// Gets the settings of the notification gateway (none unless a test names one).
+    /// </summary>
+    public GatewayOptions Gateway { get; } = new();
+
+    /// <summary>
+    /// Gets the servers outside the cabinet: the push services, Telegram and the gateway.
     /// </summary>
     public OutsideServers Outside { get; } = new();
 
@@ -117,6 +123,8 @@ internal sealed class DeliveryCabinet : IDisposable
         services.AddSingleton(Options.Create(Limits));
         services.AddSingleton(Options.Create(Push));
         services.AddSingleton(Options.Create(Telegram));
+        services.AddSingleton(Options.Create(Gateway));
+        services.AddSingleton<GatewayClient>();
         services.AddSingleton<IHttpClientFactory>(Outside);
         services.AddSingleton<LogThrottle>();
         services.AddSingleton<IAcrossOrganizations>(provider => new SingleOrganization(provider) { Incomplete = IsSilent });

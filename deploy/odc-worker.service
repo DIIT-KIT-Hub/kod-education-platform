@@ -46,7 +46,8 @@ Environment=DOTNET_EnableDiagnostics=0
 LoadCredentialEncrypted=ConnectionStrings__Database:/etc/odc/credentials/ConnectionStrings__Database
 LoadCredentialEncrypted=ConnectionStrings__Administration:/etc/odc/credentials/ConnectionStrings__Administration
 LoadCredentialEncrypted=DataProtection__CertificatePassword:/etc/odc/credentials/DataProtection__CertificatePassword
-# The worker sends the e-mail (and the messages of Telegram: add Notifications__Telegram__BotToken when there is a bot).
+# The worker sends the e-mail (and the messages of Telegram: add Notifications__Telegram__BotToken when there is a bot and no
+# notification gateway, which holds the token instead).
 LoadCredentialEncrypted=Email__Password:/etc/odc/credentials/Email__Password
 LoadCredentialEncrypted=Realtime__Redis__ConnectionString:/etc/odc/credentials-worker/Realtime__Redis__ConnectionString
 # The worker's own account of the broker (odc_worker reads the pointers, odc_web and odc_auth only write them). Without a broker remove it.

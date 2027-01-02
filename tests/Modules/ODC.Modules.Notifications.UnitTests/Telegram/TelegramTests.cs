@@ -1,6 +1,8 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using ODC.Channels.Core.Telegram;
 using ODC.Modules.Notifications.Delivery.Domain;
 using ODC.Modules.Notifications.Telegram.Commands.CreateTelegramInvitation;
 using ODC.Modules.Notifications.Telegram.Commands.UnlinkTelegram;
@@ -9,6 +11,8 @@ using ODC.Modules.Notifications.Telegram.Persistence;
 using ODC.Modules.Notifications.Telegram.Queries.GetTelegramSettings;
 using ODC.Modules.Notifications.Telegram.Services;
 using ODC.Modules.Notifications.UnitTests.Delivery;
+using ODC.Platform.Infrastructure.Gateway;
+using ODC.Platform.Modules;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.Platform.Shared.Domain.Users;
 
@@ -276,18 +280,67 @@ public sealed class TelegramTests : IClassFixture<PostgresDatabase>, IDisposable
     }
 
     [Theory]
-    [InlineData(Token, "odc_example_bot", true)]
-    [InlineData(null, null, true)]
-    [InlineData(Token, null, false)]
-    [InlineData("123456", "odc_example_bot", false)]
-    [InlineData("123456:not-a-real/../token-of-any-bot", "odc_example_bot", false)]
-    [InlineData(Token, "@odc_example_bot", false)]
-    public void The_settings_are_checked_and_never_repeated(string? token, string? name, bool isValid)
+    [InlineData(Token, "odc_example_bot", 0, true)]
+    [InlineData(null, null, 0, true)]
+    [InlineData(Token, null, 0, false)]
+    [InlineData("123456", "odc_example_bot", 0, false)]
+    [InlineData("123456:not-a-real/../token-of-any-bot", "odc_example_bot", 0, false)]
+    [InlineData(Token, "@odc_example_bot", 0, false)]
+    [InlineData(null, "odc_example_bot", 123456, true)]
+    [InlineData(null, "odc_example_bot", 0, false)]
+    [InlineData(null, "odc_example_bot", -1, false)]
+    [InlineData(null, null, 123456, false)]
+    [InlineData(Token, "odc_example_bot", 654321, false)]
+    public void The_settings_are_checked_and_never_repeated(string? token, string? name, long id, bool isValid)
     {
-        var errors = new TelegramOptions { BotToken = token, BotName = name }.Validate(new System.ComponentModel.DataAnnotations.ValidationContext(new object())).ToList();
+        var errors = new TelegramOptions { BotToken = token, BotName = name, BotId = id }.Validate(new System.ComponentModel.DataAnnotations.ValidationContext(new object())).ToList();
 
         Assert.Equal(isValid, errors.Count == 0);
         Assert.All(errors, error => Assert.DoesNotContain(token ?? "?", error.ErrorMessage, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false, Token, 0, ProcessRole.All, true)]
+    [InlineData(false, null, 0, ProcessRole.Worker, true)]
+    [InlineData(true, null, 123456, ProcessRole.Worker, true)]
+    [InlineData(true, null, 123456, ProcessRole.All, true)]
+    [InlineData(true, Token, 0, ProcessRole.Worker, false)]
+    [InlineData(true, null, 0, ProcessRole.Worker, false)]
+    [InlineData(false, null, 123456, ProcessRole.Worker, false)]
+    [InlineData(false, null, 123456, ProcessRole.All, false)]
+    [InlineData(false, null, 123456, ProcessRole.Web, true)]
+    public void A_process_has_the_token_or_the_gateway_and_never_both(bool hasGateway, string? token, long id, ProcessRole role, bool isValid)
+    {
+        // A web process only offers the link to the bot: it needs its name and its number, and no way to Telegram.
+        var gateway = Options.Create(new GatewayOptions { Url = hasGateway ? "https://gateway.test:8443" : string.Empty });
+        var options = new TelegramOptions { BotToken = token, BotId = id, BotName = token is null && id == 0 ? null : "odc_example_bot" };
+
+        var result = new TelegramSettings(gateway, new CurrentProcessRole(role)).Validate(null, options);
+
+        Assert.Equal(isValid, result.Succeeded);
+        Assert.DoesNotContain(Token, result.FailureMessage ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Through_the_gateway_a_cabinet_without_a_token_links_a_chat_and_sends()
+    {
+        _cabinet.Telegram.BotToken = null;
+        _cabinet.Telegram.BotId = 123456;
+        _cabinet.Gateway.Url = "https://gateway.test:8443";
+        var code = await InviteAsync(_cabinet.Person);
+        _cabinet.Outside.Answer = call => (HttpStatusCode.OK, call.Address.AbsolutePath.EndsWith("/updates", StringComparison.Ordinal)
+            ? $$$"""{"updates":[{"updateId":7,"chatId":{{{Chat}}},"chatType":"private","languageCode":"uk","text":"/start {{{code}}}"}]}"""
+            : """{"outcome":"Taken"}""");
+
+        Assert.Equal(TelegramRound.Done, await _cabinet.Services().Get<TelegramPolling>().RunOnceAsync(Cancellation));
+        _cabinet.Plan(NotificationChannel.Telegram);
+        Assert.Equal(1, await _cabinet.DeliverAsync());
+
+        Assert.True(await _cabinet.World.Master.TelegramLinks.AnyAsync(l => l.ChatId == Chat, Cancellation));
+        var bot = await _cabinet.World.Master.TelegramBots.AsNoTracking().SingleAsync(Cancellation);
+        Assert.Equal((123456L, 8L), (bot.BotId, bot.NextUpdateId));
+        Assert.Equal("Документ очікує Вашого підпису", TextOf(_cabinet.Outside.Calls[^1]));
+        Assert.All(_cabinet.Outside.Calls, static call => Assert.Equal("gateway.test", call.Address.Host));
     }
 
     /// <summary>

@@ -775,6 +775,9 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
+      "odc.channels.core": {
+        "type": "Project"
+      },
       "odc.modules.communication": {
         "type": "Project",
         "dependencies": {
@@ -840,6 +843,7 @@
       "odc.modules.notifications": {
         "type": "Project",
         "dependencies": {
+          "ODC.Channels.Core": "[1.0.0, )",
           "ODC.Modules.Communication.Contracts": "[1.0.0, )",
           "ODC.Modules.Documents.Contracts": "[1.0.0, )",
           "ODC.Modules.Notifications.Contracts": "[1.0.0, )",
@@ -882,7 +886,6 @@
         "type": "Project",
         "dependencies": {
           "AWSSDK.S3": "[4.1.100.2, )",
-          "ClosedXML": "[0.105.1, )",
           "DnsClient": "[1.8.0, )",
           "EFCore.NamingConventions": "[11.0.0, )",
           "HtmlSanitizer": "[11.0.90, )",
@@ -893,6 +896,7 @@
           "Microsoft.AspNetCore.OpenApi": "[11.0.1, )",
           "Microsoft.IdentityModel.JsonWebTokens": "[8.25.0, )",
           "Npgsql.EntityFrameworkCore.PostgreSQL": "[11.0.0, )",
+          "ODC.Channels.Core": "[1.0.0, )",
           "ODC.Processing.Core": "[1.0.0, )",
           "ODC.SharedKernel": "[1.0.0, )",
           "QRCoder": "[1.10.0, )",

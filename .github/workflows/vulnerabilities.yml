@@ -34,9 +34,11 @@ jobs:
           set -euo pipefail
           dotnet restore OrganizationalDocumentsCabinet.slnx -p:NuGetAudit=false
           dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt
-          # The processing service has a solution and packages of its own.
+          # Each service has a solution and packages of its own.
           dotnet restore services/processing/ODC.Processing.slnx -p:NuGetAudit=false
           dotnet list services/processing/ODC.Processing.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt
+          dotnet restore services/gateway/ODC.Gateway.slnx -p:NuGetAudit=false
+          dotnet list services/gateway/ODC.Gateway.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt
           ! grep -q "has the following vulnerable packages" vulnerable.txt
 
   npm:

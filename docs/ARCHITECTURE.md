@@ -31,12 +31,14 @@ CQRS (розділ 6), запити мають детальний журнал, 
 | --- | --- | --- |
 | `src/ODC.SharedKernel` | `Entity`, `AuditableEntity`, `Result`/`Error`, `Guard`, доменні й інтеграційні події, маркери запитів (`IRequest`/`ICommand`/`IQuery`), атрибути й каталог дозволів (`Permissions`, `[RequirePermission]`, `[NoPermission]`), переклади `Texts`/`Languages`, моделі, сторінки, адреси зображень `MediaUrls` | ні на що свого (BCL і фреймворк ASP.NET Core — лише заради `AuthorizeAttribute`) |
 | `src/Modules/ODC.Modules.<Module>.Contracts` (7) | інтерфейси фактів, запити, записи, інтеграційні події модуля | лише ядро |
-| `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, брокер (`Infrastructure/Broker`), фонові завдання (`Infrastructure/Jobs`), сервіс звітів і PDF (`Infrastructure/Reporting`, `Pdf`), сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро, `ODC.Processing.Core` |
+| `src/ODC.Platform` | конвеєр (`Messaging`), правила API (`Endpoints`), безпека, контексти EF і тенантність, ідентичність і токени, файли, медіа, пошта, аудит, outbox, брокер (`Infrastructure/Broker`), фонові завдання (`Infrastructure/Jobs`), сервіс звітів і PDF (`Infrastructure/Reporting`, `Pdf`), сутності платформи (`Shared/Domain`), спільні служби (`Shared`), `IModule`, `ModuleData`, `ModuleCatalog`, `IModuleSeed`, старт баз (`DatabaseInitializer`), переклади (`Shared/Localization/en`) | ядро, `ODC.Processing.Core`, `ODC.Channels.Core` |
+| `src/ODC.Channels.Core` | Bot API Telegram (межі, строки, читання команд) і протокол шлюзу сповіщень: спільні для кабінету й шлюзу | ні на що свого |
 | `src/ODC.Processing.Core` | обробка чужих файлів: кодування зображень (libvips → AVIF), запуск LibreOffice, формат розпізнаного тексту, перевірка готових зображень, протокол і межі служби обробки, закріплений центр сертифікації | ні на що свого |
-| `src/Modules/ODC.Modules.<Module>` (7) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується; Documents — ще й `ODC.Processing.Core` |
+| `src/Modules/ODC.Modules.<Module>` (7) | реалізація модуля: слайси, сутності, конфігурації EF, реакції, засів, реєстрація (`<Module>Module`) | платформа й контракти модулів, якими він користується; Documents — ще й `ODC.Processing.Core`, Notifications — `ODC.Channels.Core` |
 | `src/ODC.Web` | хост: `Program`, конвеєр ASP.NET Core і SPA (`Hosting`), SignalR (`Realtime`), склад модулів (`Composition/ApplicationModules` — у порядку залежностей), міграції обох баз, нативні модулі IIT, бібліотека підпису в `wwwroot` | платформа й усі модулі |
 | `src/ODC.Client` | React SPA, розрізана за функціями так само | — |
 | `services/processing/src/ODC.Processing` | окрема служба обробки файлів («Служба обробки файлів» нижче) | лише `ODC.Processing.Core` |
+| `services/gateway/src/ODC.Gateway` | окремий шлюз каналів сповіщень («Шлюз сповіщень» нижче) | лише `ODC.Channels.Core` і `ODC.Processing.Core` |
 
 Спільне для платформи й модулів (ASP.NET Core і глобальні `using` веб-SDK) — `src/ODC.Server.props`. **Простір імен —
 назва збірки й далі тек** (`ODC.Modules.Communication.Chats`, `ODC.Platform.Infrastructure.Tenancy`). **Внутрішнє будь-якої
@@ -47,15 +49,16 @@ CQRS (розділ 6), запити мають детальний журнал, 
 `activation`, `eusign-proxy`, `exchange`, `integration-changes`). Живі повідомлення модулі шлють через порт платформи `ILiveMessages`, який хост реалізує хабом SignalR; через `ILiveSignIns` платформа закриває з'єднання завершених входів; між кількома процесами живі повідомлення передає сервер із протоколом Redis (`Realtime/BackplaneExtensions`; у стеку — Valkey);
 хаб типів модулів не знає (сигнал «друкує» питає контракт `GetChatMemberIdsQuery`).
 
-### Монорепозиторій на два рішення
+### Монорепозиторій на три рішення
 
-- `OrganizationalDocumentsCabinet.slnx` — кабінет, `services/processing/ODC.Processing.slnx` — служба обробки файлів. Версії
+- `OrganizationalDocumentsCabinet.slnx` — кабінет, `services/processing/ODC.Processing.slnx` — служба обробки файлів,
+  `services/gateway/ODC.Gateway.slnx` — шлюз каналів сповіщень. Версії
   пакетів, аналізатори й правила коду спільні, з кореня репозиторію.
-- Служба бере від кабінету лише бібліотеку `src/ODC.Processing.Core`, яка входить в обидва рішення. Ядра, платформи й модулів
+- Служба обробки бере від кабінету лише бібліотеку `src/ODC.Processing.Core`, а шлюз — її (заради взаємного TLS) і `src/ODC.Channels.Core`. Ядра, платформи й модулів
   у ній немає: процес, що розбирає чужі байти, не повинен мати навіть коду, який знає бази й ключі. Спільне ж —
   кодування, запуск перетворювача, межі й протокол — написано один раз, тож кабінет без служби робить те саме у своєму
   процесі, а обидва боки не розходяться в протоколі. Межу тримає
-  `ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library`.
+  `ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_libraries`.
 
 ### Ролі процесу
 
@@ -94,6 +97,14 @@ CQRS (розділ 6), запити мають детальний журнал, 
   процес обчислює сам із цього рядка й годинника (`MaintenanceState`). Запити перевіряє одна брама, `MaintenanceMiddleware`;
   адреса, що працює попри обслуговування, називає причину (`WorksWhileReadOnly`, `WorksDuringMaintenance`). Кожна фонова служба під час
   реєстрації каже, чи вона тоді триває, чи чекає: `AddBackgroundWork<T>(WorkPlace.…, DuringMaintenance.Continues | Pauses)`.
+
+### Шлюз сповіщень
+
+Токен бота Telegram і розмову з Telegram можна винести з процесу, що тримає бази й ключі. З `Gateway:Url` це робить
+`services/gateway` ([ADR 0013](adr/0013-notification-gateway.md)); без нього кабінет говорить з Telegram сам, тим самим кодом
+(`ODC.Channels.Core`). У модулі Notifications обидва шляхи стоять за `ITelegramTransport` (`DirectTelegramTransport`,
+`GatewayTelegramTransport`), клієнт шлюзу — `ODC.Platform/Infrastructure/Gateway`. Кличе лише кабінет; шлюз не має бази, нічого не
+пам'ятає й не вирішує, кому що казати. Протокол і межі — `services/gateway/CLAUDE.md`.
 
 ### Служба обробки файлів
 
@@ -396,7 +407,7 @@ ODC.Modules.<Module>.Contracts/
 | `ModuleArchitectureTests.Only_the_tests_see_the_internals_of_a_server_assembly` | `InternalsVisibleTo` лише для тестів |
 | `ModuleArchitectureTests.Every_module_project_is_a_registered_module_with_its_contracts` | кожен проєкт модуля зареєстровано, у кожного є контракти, простір імен і збірка відповідають назві |
 | `ModuleArchitectureTests.Every_type_lives_in_the_namespace_of_its_assembly` | простір імен типу починається з назви збірки |
-| `ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_library` | служба з `services/` посилається лише на `ODC.Processing.Core` |
+| `ModuleArchitectureTests.A_separate_service_takes_nothing_of_the_cabinet_but_the_leaf_libraries` | служба з `services/` посилається лише на бібліотеки `ODC.Processing.Core` і `ODC.Channels.Core` |
 | `ModuleArchitectureTests` (решта) | обробники й кінцеві точки модулів `internal sealed`, кожен запит має дозвіл чи причину без нього, рівно один обробник і реєстрацію, а обробник беруть лише за інтерфейсом; команди з `[RequiresStepUp]` — рівно названі в тесті, а адміністративна команда без нього має причину; `Domain/` без EF, HTTP, конвеєра й інших модулів |
 | `LayerArchitectureTests` | усередині платформи: `Shared` знає з інфраструктури лише контексти, `Shared` і `Infrastructure` не знають `Endpoints` |
 | `TenancyArchitectureTests` | правила тенантності тримає компілятор (`Microsoft.CodeAnalysis.BannedApiAnalyzers`, `src/BannedSymbols.txt` і `src/BannedSymbols.Outside.txt`; виняток — `#pragma warning disable RS0030` з причиною): базу організації будує лише її адміністрування, організацію обирають лише конвеєр і scope сервера, до приватної теки веде лише сховище, модулі й хост не знають з'єднань і секретів; тест перевіряє, що кожен проєкт читає списки і що кожен запис називає наявний символ |

@@ -3,10 +3,11 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    # The processing service has a solution and lock files of its own, which a walk from the root's solution never meets.
+    # Each service has a solution and lock files of its own, which a walk from the root's solution never meets.
     directories:
       - /
       - /services/processing
+      - /services/gateway
     schedule:
       interval: weekly
     cooldown:
@@ -36,12 +37,13 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
-  # The images the Dockerfiles stand on. The cabinet's and the processing service's share their bases (ProcessingImageTests),
-  # so both change in one pull request; the .NET ones also follow global.json.
+  # The images the Dockerfiles stand on. The cabinet's and the services' share their bases (ProcessingImageTests),
+  # so all change in one pull request; the .NET ones also follow global.json.
   - package-ecosystem: docker
     directories:
       - /deploy/container
       - /services/processing
+      - /services/gateway
     schedule:
       interval: weekly
     cooldown:

@@ -18,6 +18,7 @@ Valkey, ClamAV, OpenSearch із Fluent Bit і проксі nginx. Чому по�
 | Файл | Навіщо |
 | --- | --- |
 | `compose.yaml` | усі контейнери з лімітами сервера на 16 ГБ |
+| `compose.gateway.yaml` + профіль `gateway` | сповіщення в Telegram через окремий шлюз; типово вимкнено |
 | `compose.scan.yaml` + профіль `scan` | перевірка файлів на шкідливий код (ClamAV) |
 | `compose.logs.yaml` + профіль `logs` (і `dashboards`) | журнали в OpenSearch |
 | `compose.small.yaml` | ліміти машини на 8 ГБ; завжди останній файл |
@@ -35,7 +36,7 @@ Valkey, ClamAV, OpenSearch із Fluent Bit і проксі nginx. Чому по�
    0777, а кабінет відмовляє ключу підпису, який можуть читати інші.
 2. `cp env.example .env`; назвіть сайт, першого адміністратора, поштовий сервер, файли й профілі.
 3. `docker compose build`, потім `docker compose run --rm setup`.
-4. Запишіть пароль поштового сервера у `state/secrets/worker/Email__Password` (і токен бота поруч). Файли належать
+4. Запишіть пароль поштового сервера у `state/secrets/worker/Email__Password` (токен бота — «Telegram» нижче). Файли належать
    обліковому запису 1654, тому записуйте від імені root. Порожній файл означає «немає».
 5. Додайте `state/ca/site-ca.crt` до довірених у браузері або покладіть справжній сертифікат у `state/tls/site.crt` і
    `site.key`.
@@ -57,6 +58,19 @@ COMPOSE_PROFILES=scan,logs,dashboards
 **Імпорт таблиць.** Файли XLSX і CSV перевіряє та імпортує `worker`, а читає їх служба `processing`, по одному; `compose.yaml`
 приймає таблиці лише від `odc-worker` (`Workbooks__AllowedClients__0`). Усі вивантаження теж виконує `worker`.
 
+**Telegram.** Токен бота тримає лише контейнер `gateway` ([ADR 0013](adr/0013-notification-gateway.md)): у процесів кабінету його немає. Шлюз
+вимкнено, доки його не попросять:
+
+1. `docker compose run --rm setup` (у наявному стані він додасть сертифікат шлюзу й файл токена, нічого іншого не змінюючи).
+2. Запишіть токен від @BotFather у `state/secrets/gateway/telegram_token`; власник файлу — 1654, режим 0400.
+3. У `.env` додайте `compose.gateway.yaml` до `COMPOSE_FILE` (перед `compose.small.yaml`) і `gateway` до `COMPOSE_PROFILES`, задайте
+   `ODC_TELEGRAM_BOT` (ім'я без `@`) і `ODC_TELEGRAM_BOT_ID` (число перед двокрапкою в токені).
+4. `docker compose build`, `docker compose up --detach --wait`, а тоді `sh stack-egress.sh apply`: з'явилися нові мережі.
+
+Файл без профілю Compose відхиляє, як і `compose.scan.yaml`. Порожній файл токена зупиняє лише шлюз: кабінет працює, а `worker` повідомляє
+`Degraded` (`gateway`). **Хто мав бота раніше**, виконує ті самі кроки: токен із `secrets/worker` переносить `setup`, а без
+`compose.gateway.yaml` сповіщення в Telegram не йдуть. Прив'язані чати лишаються.
+
 **Розпізнавання тексту.** `ODC_RECOGNITION=true` у `.env` вмикає пошук у сканах: воркер надсилає їх службі `processing`,
 яка читає сторінки програмою Tesseract, українською та англійською. Типово вимкнено: сторінка забирає секунди
 процесора. На машині з 8 ГБ підніміть тоді ліміт `processing` до 1 ГБ.
@@ -70,9 +84,10 @@ COMPOSE_PROFILES=scan,logs,dashboards
 | `proxy` | `edge` (опубліковано: 443) | ключ сайту |
 | `auth` | `edge`, `bus`, `live`, `auth-link`, `egress-auth`, сокет бази | облікові записи баз, сертифікат в'язки ключів, **ключ підпису токенів доступу**, ключ TLS службового каналу |
 | `web` | `edge`, `bus`, `live`, `proc`, `scan`, `auth-link`, `egress-web`, сокет бази | облікові записи баз, сертифікат в'язки ключів, відкрита половина ключа токенів, клієнтський сертифікат для `processing` і `auth` |
-| `worker` | `bus`, `live`, `proc`, `egress-worker`, сокет бази | облікові записи баз, сертифікат в'язки ключів, пароль пошти, токен бота, власний клієнтський сертифікат для `processing` |
+| `worker` | `bus`, `live`, `proc`, `gate`, `egress-worker`, сокет бази | облікові записи баз, сертифікат в'язки ключів, пароль пошти, власний клієнтський сертифікат для `processing` і `gateway` |
 | `migrate` | жодної, сокет бази | облікові записи баз, сертифікат в'язки ключів |
 | `processing` | `proc` | свій ключ TLS |
+| `gateway` (профіль) | `gate`, `egress-gateway` | свій ключ TLS, **токен бота Telegram** |
 | `db` | жодної | дані |
 | `rabbitmq` / `valkey` | `bus` / `live` | геші паролів, ключ TLS |
 | `clamd` / `freshclam` | `scan` / `egress-av` | бази сигнатур, які пише лише `freshclam` |
@@ -140,9 +155,13 @@ sh stack-egress.sh apply     # додати правила; show — показ�
 | --- | --- | --- |
 | `egress-auth` | 443, 636, 8443: постачальники входу, каталоги (`ldaps`), перевірка паролів на витоки; для StartTLS додайте 389 | `ODC_EGRESS_AUTH_PORTS` |
 | `egress-web` | 80, 443, 8080, 43221, 43222: надавачі довірчих послуг, видавець списку довіри | `ODC_EGRESS_WEB_PORTS` |
-| `egress-worker` | 80, 443, 465, 587, 8443: пошта, вебхуки, push, Telegram, позначки часу | `ODC_EGRESS_WORKER_PORTS` |
+| `egress-worker` | 80, 443, 465, 587, 8443: пошта, вебхуки, push, позначки часу | `ODC_EGRESS_WORKER_PORTS` |
+| `egress-gateway` | 443: Telegram | `ODC_EGRESS_GATEWAY_PORTS` |
 | `egress-av` | 443: дзеркала ClamAV | `ODC_EGRESS_AV_PORTS` |
 | кожна інша невнутрішня мережа: `edge`, `egress-dashboards`, `egress-forward`, мережа супутника | жодного: назовні з моста не виходить нічого, відповіді на опублікований порт і рух усередині мережі проходять | — |
+
+Правила відкривають порти, а не імена: 443 потрібен `worker` для вебхуків і push, тож саме від Telegram вони його не закривають, хоча
+токена й потреби в ньому в `worker` немає.
 
 **DNS лишається відкритим.** На імена контейнерам відповідає DNS Docker (127.0.0.11), який передає невідомі резолверу машини,
 і це йде від самої машини, а не від контейнера: правила цього не бачать. Захоплений контейнер мережі, яка не є внутрішньою,
@@ -270,6 +289,7 @@ sudo rm state/maintenance/maintenance.on
 | `web` | 1024, 4 процесори | 357 | 2560, 4 | 6144, 8 |
 | `worker` | 640 | 222 | 1280 | 2048 |
 | `processing` | 512, одне зображення за раз; з `ODC_RECOGNITION=true` — 1024 | 38 (до 512 під час перетворення) | 1024 | 2048 |
+| `gateway` (профіль, у суму не входить) | 128 | не виміряно | 256 | 256 |
 | `rabbitmq` / `valkey` / `proxy` | 384 / 64 / 64 | 157 / 20 / 14 | 512 / 96 / 128 | 1024 / 256 / 128 |
 | `clamd` / `freshclam` | 2048 / 256 | 1025 / 16–56 | 2560 / 1280 | 4096 / 1536 |
 | `opensearch` / купа | 1280 / 512 МБ | 1100 | 2048 / 1 ГБ | 6144 / 3 ГБ |
@@ -391,6 +411,9 @@ sudo rm state/maintenance/maintenance.on
 
 ## Не перевірено
 
+- Шлюз сповіщень `gateway` у стеку: `compose.gateway.yaml`, сертифікат і перенесення токена в `stack-setup.sh`, правило
+  `egress-gateway` і читання його журналу Fluent Bit не запускали. Сам образ зібрано й контейнер перевірено наживо окремо від
+  стека, зі справжнім ботом і кабінетом одним процесом (`docs/OPEN-QUESTIONS.md`).
 - Перемикач обслуговування в самому стеку: файл у `state/maintenance`, яку створює `setup`, і монтування цієї теки в
   контейнер `proxy`. Наживо перевірено лише зразок `deploy/nginx/odc.conf` в окремому контейнері nginx 1.30.9: `nginx -t`,
   з файлом `maintenance.on` — 503 без перезавантаження nginx (сторінка для переходів, problem JSON із кодом `maintenance`

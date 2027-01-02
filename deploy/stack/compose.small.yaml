@@ -57,6 +57,11 @@ services:
     tmpfs: !override ["/work:mode=0700,uid=1654,gid=1654,nosuid,nodev,size=128m", "/tmp:mode=1777,nosuid,nodev,size=16m"]
     mem_limit: 512m
 
+  gateway:
+    environment:
+      DOTNET_gcServer: "0"
+    mem_limit: 128m
+
   rabbitmq:
     mem_limit: 384m
 

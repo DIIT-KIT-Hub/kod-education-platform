@@ -70,6 +70,7 @@ const namedSteps = {
         build_unit: "dotnet build tests/UnitTests.slnf -c Release -p:SkipClientBuild=true",
         build_integration: "dotnet build tests/ODC.IntegrationTests/ODC.IntegrationTests.csproj -c Release -p:SkipClientBuild=true",
         build_processing: "dotnet build services/processing/ODC.Processing.slnx -c Release",
+        build_gateway: "dotnet build services/gateway/ODC.Gateway.slnx -c Release",
     },
     "ci.yml/client": { install: "pnpm install --frozen-lockfile" },
     "release.yml/gate": { gate: "node .github/release/release-gate.mjs \"$TAG\"" },
@@ -157,10 +158,11 @@ const testBroker = {
     variables: { RABBITMQ_DEFAULT_USER: "odc-ci", RABBITMQ_DEFAULT_PASS: "odc-ci-only", RABBITMQ_DEFAULT_VHOST: "odc-tests" },
 };
 
-/** The list of vulnerable packages of the cabinet's solution and of the processing service's, and the search in it. */
+/** The list of vulnerable packages of the cabinet's solution and of each service's, and the search in it. */
 const packageLists = {
     cabinet: "dotnet list OrganizationalDocumentsCabinet.slnx package --vulnerable --include-transitive | tee vulnerable.txt",
     processing: "dotnet list services/processing/ODC.Processing.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt",
+    gateway: "dotnet list services/gateway/ODC.Gateway.slnx package --vulnerable --include-transitive | tee -a vulnerable.txt",
     search: "! grep -q \"has the following vulnerable packages\" vulnerable.txt",
 };
 
@@ -231,9 +233,11 @@ export const gates = [
     { job: "ci.yml/server", line: `dotnet test tests/ODC.IntegrationTests -c Release --no-build --results-directory TestResults/integration --report-trx ${coverage}`, condition: "${{ !cancelled() && steps.build_integration.outcome == 'success' }}" },
     { job: "ci.yml/server", line: "dotnet build services/processing/ODC.Processing.slnx -c Release", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
     { job: "ci.yml/server", line: "dotnet test services/processing/tests/ODC.Processing.Tests -c Release --no-build --results-directory TestResults/processing --report-trx", condition: "${{ !cancelled() && steps.build_processing.outcome == 'success' }}" },
+    { job: "ci.yml/server", line: "dotnet build services/gateway/ODC.Gateway.slnx -c Release", condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' }}" },
+    { job: "ci.yml/server", line: "dotnet test services/gateway/tests/ODC.Gateway.Tests -c Release --no-build --results-directory TestResults/gateway --report-trx", condition: "${{ !cancelled() && steps.build_gateway.outcome == 'success' }}" },
     { job: "ci.yml/server", line: coverageGates[0], script: coverageStep, condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}", variables: { GENERATED: "/obj/|/Migrations/|.g.cs$|/tests/" } },
     { job: "ci.yml/server", line: coverageGates[1], script: coverageStep, condition: "${{ !cancelled() && steps.build_unit.outcome == 'success' && steps.build_integration.outcome == 'success' }}" },
-    { job: "ci.yml/server", line: packageLists.search, condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}", script: ["set -euo pipefail", packageLists.cabinet, packageLists.processing, packageLists.search] },
+    { job: "ci.yml/server", line: packageLists.search, condition: "${{ !cancelled() && steps.build_unit.outcome != 'skipped' && steps.build_integration.outcome != 'skipped' }}", script: ["set -euo pipefail", packageLists.cabinet, packageLists.processing, packageLists.gateway, packageLists.search] },
     { job: "ci.yml/samples", line: writesVariables },
     { job: "ci.yml/samples", line: "sudo sysctl -q -w kernel.yama.ptrace_scope=2", condition: trusted },
     { job: "ci.yml/samples", line: "dotnet \"$TESTS/ODC.Modules.Documents.UnitTests.dll\" --results-directory TestResults/samples --report-trx --filter-class ODC.Modules.Documents.UnitTests.Signing.SignatureSampleTests ODC.Modules.Documents.UnitTests.Signing.DstuSampleTests", condition: trusted, variables: { TESTS: "tests/Modules/ODC.Modules.Documents.UnitTests/bin/Release/net11.0" } },
@@ -272,6 +276,8 @@ export const gates = [
             packageLists.cabinet,
             "dotnet restore services/processing/ODC.Processing.slnx -p:NuGetAudit=false",
             packageLists.processing,
+            "dotnet restore services/gateway/ODC.Gateway.slnx -p:NuGetAudit=false",
+            packageLists.gateway,
             packageLists.search,
         ],
     },

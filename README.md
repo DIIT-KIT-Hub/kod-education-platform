@@ -100,6 +100,7 @@ src/
 │                       реєстр організацій, зображення, аудит), EF Core/PostgreSQL і бази організацій, Identity
 │                       (обов'язкова 2FA, ключ ES256, JWT), поштова черга, сховища файлів і зображень (AVIF), аудит,
 │                       transactional outbox. Модулів не знає.
+├─ ODC.Channels.Core    Bot API Telegram і протокол шлюзу сповіщень: спільні для кабінету й шлюзу.
 ├─ ODC.Processing.Core  Обробка чужих файлів (зображення, .docx → PDF): спільна для кабінету й окремої служби.
 ├─ Modules/
 │  ├─ ODC.Modules.<Модуль>            Organizations (організації), People (структура, користувачі, ролі, журнал аудиту),
@@ -115,6 +116,7 @@ src/
                         → features (auth, documents, news, structure, profile, admin, help…)
                         → app (маршрути, захист сторінок, оболонка).
 services/processing     Служба обробки файлів: власне рішення ODC.Processing.slnx, без бази й ключів кабінету.
+services/gateway        Шлюз сповіщень: один тримає токен бота Telegram; власне рішення ODC.Gateway.slnx, без бази.
 tests/
 ├─ Modules/ODC.Modules.<Модуль>.UnitTests  Тести модуля: доменні правила, сценарії через увесь конвеєр (на PostgreSQL).
 ├─ ODC.Platform.UnitTests Платформа: конвеєр, доменні події, outbox, JWT, пошта, файли, бази організацій.

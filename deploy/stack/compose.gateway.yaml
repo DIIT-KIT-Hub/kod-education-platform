@@ -1,0 +1,27 @@
+# Notifications in Telegram, beside compose.yaml and with the profile "gateway": this file tells the cabinet of the bot and
+# the worker where the gateway is, so without it nobody is offered Telegram. Taking the file without the profile is refused
+# by Compose ("depends on undefined service"). The token is the file state/secrets/gateway/telegram_token; no process of the
+# cabinet holds it.
+services:
+  # Only offers the link to the bot and keeps what a person chose: it calls neither the gateway nor Telegram.
+  web:
+    environment: &bot
+      Notifications__Telegram__BotName: ${ODC_TELEGRAM_BOT:?name the bot in .env}
+      Notifications__Telegram__BotId: ${ODC_TELEGRAM_BOT_ID:?give the number of the bot in .env}
+
+  worker:
+    depends_on:
+      # Started and no more: a gateway without a token holds up nothing but Telegram.
+      gateway: { condition: service_started }
+    environment:
+      <<: *bot
+      Gateway__Url: https://gateway:8443
+      # The certificate the worker shows the processing service.
+      Gateway__ClientCertificatePath: /etc/odc/processing-client.crt
+      Gateway__ClientCertificateKeyPath: /etc/odc/processing-client.key
+      Gateway__CertificateAuthorityPath: /etc/odc/ca.crt
+
+  # With the profile "logs".
+  fluent-bit:
+    volumes:
+      - logs-gateway:/var/log/odc/gateway:ro

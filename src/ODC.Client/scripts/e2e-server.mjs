@@ -215,9 +215,10 @@ const environment = {
     // People without an account sign by an invitation: off until an operator turns it on.
     Documents__External__Enabled: "true",
     // The user secrets may name the developer's bot, and one bot answers one poller: a second server asking for its
-    // updates takes them from the cabinet the developer runs. A run that checks the bot names the token itself.
-    Notifications__Telegram__BotToken: process.env.E2E_TELEGRAM_TOKEN ?? "",
-    Notifications__Telegram__BotName: process.env.E2E_TELEGRAM_TOKEN ? (process.env.E2E_TELEGRAM_BOT ?? "") : "",
+    // updates takes them from the cabinet the developer runs. A run that checks the bot names the token itself, or the
+    // gateway that holds it (Gateway__* of the environment with Notifications__Telegram__BotId: the server has no token then).
+    Notifications__Telegram__BotToken: process.env.Gateway__Url ? "" : (process.env.E2E_TELEGRAM_TOKEN ?? ""),
+    Notifications__Telegram__BotName: process.env.E2E_TELEGRAM_TOKEN || process.env.Gateway__Url ? (process.env.E2E_TELEGRAM_BOT ?? "") : "",
     // All specs sign in, enrol and activate from one address, one after another, and the limit of the account forms
     // (RateLimits:AnonymousAccount for each step of the sign-in from an address, RateLimits:Account for a signed-in person)
     // counts them together: a fast run went past it and a step met 429 that has nothing to do with it (review R7-A02). 600
