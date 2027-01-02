@@ -617,7 +617,9 @@ the sign-in steps (`signInStepKeys`) belong to one password step: every right pa
 - **A grid is a table at every width** (`DataGrid` of `shared/ui`; the owner's decision of 2026-12-27: rows never become
   cards). From 320 px it scrolls sideways by swipe inside its own frame — edge shadows show that there is more
   (`shared/lib/scrollEdges.ts`), and the frame, named by `caption`, takes the keyboard's focus while it overflows —, and
-  the page itself never scrolls sideways. The row's title (`primary`) stands first and stays in sight meanwhile. Its
+  the page itself never scrolls sideways. The row's title (`primary`) stands first and stays in sight meanwhile, and so
+  does the column of a row's buttons at the other side; what takes the focus in a column between them comes into view
+  beside them, never under them (`--stays-before`, `--stays-after`, measured by `watchScrollEdges`: WCAG 2.4.11). Its
   rules reach only its own rows (child selectors), so a table in a dialog opened from a cell keeps its own look.
   **The heading stays in sight while the page scrolls** (the owner's wish of 2026-12-29), under `--ds-sticky-top`, which the
   shell sets to the height of its bars and a dialog to 0. It is CSS alone: `thead` is `sticky`, and the area scrolls one way
@@ -860,7 +862,10 @@ pnpm e2e                    # all specs; pnpm e2e e2e/chats.spec.ts for one; E2E
   nested discussion, reactions, sorting, unpublishing, deleting), `requests` (submitted, answered by support, closed),
   `admin` (people: invitation, block, password reset; import; roles; unit types and units; an organization's life;
   the audit log), `experience` (English, the manual and its search, the theme, the person's colours, the skip link, the phone layout),
-  `exchange` (an export from the button to the number in the menu and the file).
+  `exchange` (an export from the button to the number in the menu and the file), `accessibility` (axe-core on every
+  route without an identifier against WCAG 2.2 A and AA in both themes, and a walk with Tab: the focus moves on and is
+  never hidden whole; `A11Y_WIDTHS`, `A11Y_THEMES`, `A11Y_ROUTES` ask for more or less, the report goes to
+  `test-results/accessibility`; what a program cannot judge, and the known gaps: `docs/ACCESSIBILITY.md`).
 - CI: the `e2e` job (PostgreSQL 19, `pnpm build`, the server in Release, `pnpm e2e`; the report, failure screenshots
   and the server's logs as artifacts).
 

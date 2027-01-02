@@ -709,6 +709,8 @@ describe("DataGrid", () => {
             expect(handle).toHaveAttribute("aria-orientation", "vertical");
             expect(handle).toHaveAttribute("tabindex", "0");
             expect(handle).toHaveAttribute("aria-valuemin", "88");
+            // A separator that takes the focus always has a value (nothing is laid out here, so it is 0).
+            expect(handle).toHaveAttribute("aria-valuenow", "0");
         });
         // Nobody resized anything: the browser lays the table out by its content.
         expect(screen.getByRole("table", { name: "Документи" })).not.toHaveAttribute("data-sized");

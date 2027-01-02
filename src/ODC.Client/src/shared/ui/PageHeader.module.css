@@ -79,8 +79,11 @@
     color: var(--ds-color-text-subtle);
 }
 .breadcrumbs a {
-    /* A target of at least 24 px (WCAG 2.2, 2.5.8). */
-    padding-block: 0.125rem;
+    /*
+     * A target of at least 24 px (WCAG 2.2, 2.5.8), also where the crumbs wrap and the lines stand close: the line of
+     * the text is 19.5 px high, and 2 px at each side left it half a pixel short.
+     */
+    padding-block: 0.1875rem;
     text-decoration: none;
     font-weight: 600;
 }

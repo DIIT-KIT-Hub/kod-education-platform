@@ -430,6 +430,18 @@ export function DataGrid<T>({
         }
     }
 
+    // A separator that takes the focus must always say its value (WAI-ARIA requires aria-valuenow of it): until the person
+    // resizes anything, a handle says the width its column has as it comes to the page, and again at every focus.
+    const tellAtFirst = useCallback(
+        (handle: HTMLSpanElement | null) => {
+            if (handle && !widths) {
+                const width = handle.closest("th")?.getBoundingClientRect().width ?? 0;
+                handle.setAttribute("aria-valuenow", String(widthValue(width / rootFontSize())));
+            }
+        },
+        [widths],
+    );
+
     // Follows the area that scrolls sideways while it is on the page (React calls the returned function when it leaves).
     const follow = useCallback(
         (scroller: HTMLDivElement | null) => (scroller ? watchScrollEdges(scroller, captionId) : undefined),
@@ -501,6 +513,7 @@ export function DataGrid<T>({
                                                 // WAI-ARIA): the arrows move it, so it is a stop of the Tab key and answers the pointer.
                                                 // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
                                                 <span
+                                                    ref={tellAtFirst}
                                                     role="separator"
                                                     aria-orientation="vertical"
                                                     aria-label={t`Ширина стовпця: ${column.title}`}

@@ -18197,8 +18197,8 @@ msgid "Перетягніть файли або натисніть, щоб об�
 msgstr "Drop files here or click to choose"
 
 #: src/shared/ui/PhotoPicker.tsx
-msgid "Перетягніть фото та змініть масштаб, щоб обличчя було в колі."
-msgstr "Drag and zoom the photo so the face is inside the circle."
+msgid "Перетягніть фото або натисніть на місце, яке має бути в центрі, та змініть масштаб, щоб обличчя було в колі."
+msgstr "Drag the photo, or press the place that should be in the middle, and zoom so the face is inside the circle."
 
 #: src/features/admin/pages/AuditPage.tsx
 #: src/features/documents/pages/ControlBoardPage.tsx

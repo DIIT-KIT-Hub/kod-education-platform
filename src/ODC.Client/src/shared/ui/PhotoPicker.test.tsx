@@ -103,6 +103,32 @@ describe("PhotoPicker", () => {
         expect(selections).toHaveLength(count);
     });
 
+    it("brings a pressed place to the middle for whoever cannot drag", async () => {
+        const page = renderPicker();
+        await chooseLoaded(page);
+        const frame = screen.getByRole("img", { name: "Попередній перегляд фото" });
+
+        // The photo is 400 px wide in a frame of 200, shown from 100: a press 50 px right of the middle moves it by 50.
+        fireEvent.pointerDown(frame, { pointerId: 1, clientX: 150, clientY: 100 });
+        fireEvent.pointerUp(frame, { pointerId: 1, clientX: 150, clientY: 100 });
+        expect(lastCrop()).toEqual({ left: 0.375, top: 0, width: 0.5, height: 1 });
+
+        // A hand that trembles by a pixel still presses, and the photo never leaves the frame.
+        fireEvent.pointerDown(frame, { pointerId: 2, clientX: 199, clientY: 100 });
+        fireEvent.pointerMove(frame, { pointerId: 2, clientX: 200, clientY: 101 });
+        fireEvent.pointerUp(frame, { pointerId: 2, clientX: 200, clientY: 101 });
+        expect(lastCrop()).toEqual({ left: 0.5, top: 0, width: 0.5, height: 1 });
+
+        // A drag ends where it was let go, and a press that was called off moves nothing.
+        fireEvent.pointerDown(frame, { pointerId: 3, clientX: 100, clientY: 100 });
+        fireEvent.pointerMove(frame, { pointerId: 3, clientX: 140, clientY: 100 });
+        fireEvent.pointerUp(frame, { pointerId: 3, clientX: 140, clientY: 100 });
+        expect(lastCrop()).toEqual({ left: 0.4, top: 0, width: 0.5, height: 1 });
+        fireEvent.pointerDown(frame, { pointerId: 4, clientX: 10, clientY: 100 });
+        fireEvent.pointerCancel(frame, { pointerId: 4, clientX: 10, clientY: 100 });
+        expect(lastCrop()).toEqual({ left: 0.4, top: 0, width: 0.5, height: 1 });
+    });
+
     it("zooms with the slider, the keys and the wheel between one and four times", async () => {
         const page = renderPicker();
         await chooseLoaded(page);

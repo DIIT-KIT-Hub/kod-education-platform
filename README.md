@@ -22,6 +22,7 @@ _English name: **ODC — Organizational Documents Cabinet**. Рішення — 
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | локальний запуск, демо-дані, міграції, тести, переклади, довідка, конвенції коду |
 | [docs/CLIENT.md](docs/CLIENT.md) | React-клієнт і дизайн-система |
 | [docs/UI-REVIEW.md](docs/UI-REVIEW.md) | огляд інтерфейсу |
+| [docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md) | доступність: внутрішня перевірка за WCAG 2.2 AA, відомі відхилення, проєкт заяви |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | налаштування (`appsettings.json`) і логи |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | розгортання в продакшн: перелік, секрети, systemd, nginx, ключі |
 | [docs/CONTAINERS.md](docs/CONTAINERS.md) | кабінет у контейнері: проба на одній машині й робота на сервері |

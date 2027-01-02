@@ -38,6 +38,11 @@ export interface PhotoPickerProps {
 }
 
 /**
+ * How far, in pixels, a pointer may wander between its press and its release and still count as a press, not a drag.
+ */
+const tapSlack = 4;
+
+/**
  * The position of the image in the round frame.
  */
 interface Placement {
@@ -55,7 +60,8 @@ interface Placement {
 
 /**
  * Chooses a profile photo and its square: the photo is shown in a round frame where it can be dragged (pointer or
- * arrow keys) and zoomed (slider, wheel, + and -). Nothing is uploaded here.
+ * arrow keys), centred on a pressed place (a press without a move) and zoomed (slider, wheel, + and -). Nothing is
+ * uploaded here.
  * @param props The props.
  * @returns The picker.
  */
@@ -198,15 +204,26 @@ export function PhotoPicker({ onChange, disabled }: PhotoPickerProps) {
         target.setPointerCapture(event.pointerId);
         const state = placement.current;
         const start = { x: event.clientX - state.x, y: event.clientY - state.y };
+        const pressed = { x: event.clientX, y: event.clientY };
+        let moved = false;
         const move = (next: globalThis.PointerEvent) => {
+            moved ||= Math.hypot(next.clientX - pressed.x, next.clientY - pressed.y) > tapSlack;
             state.x = next.clientX - start.x;
             state.y = next.clientY - start.y;
             render(chosen);
         };
-        const stop = () => {
+        const stop = (last: globalThis.PointerEvent) => {
             target.removeEventListener("pointermove", move);
             target.removeEventListener("pointerup", stop);
             target.removeEventListener("pointercancel", stop);
+            // A press without a move brings the pressed place to the middle: whoever cannot drag (WCAG 2.2, 2.5.7) still
+            // chooses what the circle shows, a press at a time.
+            if (last.type === "pointerup" && !moved) {
+                const box = target.getBoundingClientRect();
+                state.x += state.size / 2 - (pressed.x - box.left);
+                state.y += state.size / 2 - (pressed.y - box.top);
+                render(chosen);
+            }
         };
         target.addEventListener("pointermove", move);
         target.addEventListener("pointerup", stop);
@@ -279,7 +296,7 @@ export function PhotoPicker({ onChange, disabled }: PhotoPickerProps) {
                         />
                         <Icon icon={ZoomIn} size="sm" />
                     </label>
-                    <p className={styles.help}>{t`Перетягніть фото та змініть масштаб, щоб обличчя було в колі.`}</p>
+                    <p className={styles.help}>{t`Перетягніть фото або натисніть на місце, яке має бути в центрі, та змініть масштаб, щоб обличчя було в колі.`}</p>
                 </div>
             )}
             <FileDrop

@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { moreAfterAttribute, moreBeforeAttribute, watchScrollEdges } from "./scrollEdges";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { moreAfterAttribute, moreBeforeAttribute, staysAfterProperty, staysBeforeProperty, watchScrollEdges } from "./scrollEdges";
 
 /**
  * A frame with an area that scrolls sideways, laid out by hand: happy-dom lays nothing out.
@@ -65,6 +65,82 @@ describe("watchScrollEdges", () => {
         scrollTo(scroller, 600);
         expect(frame.hasAttribute(moreBeforeAttribute)).toBe(true);
         expect(frame.hasAttribute(moreAfterAttribute)).toBe(false);
+    });
+
+    it("says how much of each side the columns that stay in place take", () => {
+        const { scroller } = makeArea(900, 300);
+        const table = document.createElement("table");
+        table.innerHTML = "<thead><tr><th>Назва</th><th>Код</th><th>Дії</th></tr></thead>";
+        scroller.append(table);
+        const cells = [...table.querySelectorAll("th")];
+        const [first, second, last] = [cells[0] as HTMLElement, cells[1] as HTMLElement, cells[2] as HTMLElement];
+        first.style.cssText = "position: sticky; left: 0px";
+        last.style.cssText = "position: sticky; right: 0px";
+        first.getBoundingClientRect = () => DOMRect.fromRect({ width: 180, height: 40 });
+        second.getBoundingClientRect = () => DOMRect.fromRect({ width: 400, height: 40 });
+        last.getBoundingClientRect = () => DOMRect.fromRect({ width: 96.5, height: 40 });
+
+        const stop = watchScrollEdges(scroller, "caption");
+        expect(scroller.style.getPropertyValue(staysBeforeProperty)).toBe("180px");
+        expect(scroller.style.getPropertyValue(staysAfterProperty)).toBe("96.5px");
+
+        stop();
+        expect(scroller.style.getPropertyValue(staysBeforeProperty)).toBe("");
+        expect(scroller.style.getPropertyValue(staysAfterProperty)).toBe("");
+    });
+
+    it("brings what the keyboard focused out from under a column that stays, and leaves a pressed thing where it is", () => {
+        const { scroller } = makeArea(900, 300);
+        scroller.innerHTML = "<table><thead><tr><th><button>Назва</button></th><th><button>Дії</button></th></tr></thead></table>";
+        const [name, actions] = [...scroller.querySelectorAll("th")];
+        (actions as HTMLElement).style.cssText = "position: sticky; right: 0px";
+        (actions as HTMLElement).getBoundingClientRect = () => DOMRect.fromRect({ width: 96, height: 40 });
+        const button = name?.querySelector("button") as HTMLElement;
+        const scrolled = vi.fn();
+        button.scrollIntoView = scrolled;
+        const byKeyboard = vi.spyOn(button, "matches");
+        const stop = watchScrollEdges(scroller, "caption");
+
+        byKeyboard.mockReturnValue(false);
+        button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        expect(scrolled).not.toHaveBeenCalled();
+
+        byKeyboard.mockReturnValue(true);
+        button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        expect(scrolled).toHaveBeenCalledExactlyOnceWith({ block: "nearest", inline: "nearest", behavior: "smooth" });
+        expect(byKeyboard).toHaveBeenLastCalledWith(":focus-visible");
+
+        // The area itself took the focus: it is scrolled by the arrows, nothing is brought anywhere.
+        scroller.scrollIntoView = scrolled;
+        vi.spyOn(scroller, "matches").mockReturnValue(true);
+        scroller.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        expect(scrolled).toHaveBeenCalledTimes(1);
+
+        stop();
+        button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        expect(scrolled).toHaveBeenCalledTimes(1);
+    });
+
+    it("scrolls nothing in an area none of whose columns stays", () => {
+        const { scroller } = makeArea(900, 300);
+        scroller.innerHTML = "<table><thead><tr><th><button>Назва</button></th></tr></thead></table>";
+        const button = scroller.querySelector("button") as HTMLElement;
+        const scrolled = vi.fn();
+        button.scrollIntoView = scrolled;
+        vi.spyOn(button, "matches").mockReturnValue(true);
+
+        watchScrollEdges(scroller, "caption");
+        button.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+        expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("leaves the whole width to an area none of whose columns stays", () => {
+        const { scroller } = makeArea(900, 300);
+        scroller.innerHTML = "<table><thead><tr><th>Назва</th><th>Код</th></tr></thead></table>";
+
+        watchScrollEdges(scroller, "caption");
+        expect(scroller.style.getPropertyValue(staysBeforeProperty)).toBe("0px");
+        expect(scroller.style.getPropertyValue(staysAfterProperty)).toBe("0px");
     });
 
     it("stops following and takes the edges away", () => {

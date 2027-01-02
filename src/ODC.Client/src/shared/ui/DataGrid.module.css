@@ -454,6 +454,16 @@
         opacity: 1;
     }
 
+    /*
+     * What takes the focus in a column that scrolls comes into view beside the columns that stay, never under them
+     * (WCAG 2.4.11): `watchScrollEdges` measures how much of each side they take and scrolls what the keyboard focused
+     * by these margins, since a browser moves by itself only to what lies outside the area.
+     */
+    .table > * > tr > :not([data-sticky], .actions) :is(a, button, input, select, [tabindex]) {
+        scroll-margin-left: var(--stays-before, 0px);
+        scroll-margin-right: var(--stays-after, 0px);
+    }
+
     /* The column that stays carries the edge, so the frame draws none on that side. */
     .grid[data-more-before]:has(> .scroll > .table > thead > tr > [data-sticky])::before,
     .grid[data-more-after]:has(> .scroll > .table > thead > tr > .actions)::after {

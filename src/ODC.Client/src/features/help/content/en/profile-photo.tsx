@@ -15,7 +15,10 @@ export function Content() {
                 <li>
                     Click <Ui>Choose or drop a photo</Ui> and pick a JPEG, PNG, WebP, AVIF or GIF file up to 15 MB.
                 </li>
-                <li>Drag the photo in the round frame until your face is in the middle. On a keyboard, use the arrow keys.</li>
+                <li>
+                    Drag the photo in the round frame until your face is in the middle, or press the place that should become the middle. On
+                    a keyboard, use the arrow keys.
+                </li>
                 <li>
                     Zoom in or out with the <Ui>Zoom</Ui> slider.
                 </li>
