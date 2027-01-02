@@ -98,6 +98,8 @@ internal sealed partial class DocumentActivity(OrganizationDbContext db, ICurren
         DocumentFileKind.Signature => "файл підпису",
         DocumentFileKind.AnnulledSignature => "файл анульованого підпису",
         DocumentFileKind.ImportedContainer => "оригінал імпортованого файлу",
+        DocumentFileKind.EuropeanEtsiReport => "звіт ETSI про перевірку за списками довіри ЄС",
+        DocumentFileKind.EuropeanPdfReport => "звіт PDF про перевірку за списками довіри ЄС",
         DocumentFileKind.LongTermCopy => "довгострокова копія",
         _ => "версія документа з анульованим підписом",
     };

@@ -6,9 +6,9 @@ using ODC.Processing.Core.Security;
 namespace ODC.Platform.Infrastructure.Processing;
 
 /// <summary>
-/// Makes the connection to the processing service, and to the notification gateway, which is reached the same way: straight to
-/// its address, with this process's certificate, to a server whose certificate the one configured authority issued for that
-/// very name.
+/// Makes the connection to the processing service, and to the notification gateway and the European validation service, which are
+/// reached the same way: straight to its address, with this process's certificate, to a server whose certificate the one
+/// configured authority issued for that very name.
 /// </summary>
 internal static class ProcessingHandler
 {

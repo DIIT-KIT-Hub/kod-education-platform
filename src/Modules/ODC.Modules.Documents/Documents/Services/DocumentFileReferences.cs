@@ -13,7 +13,7 @@ using ODC.Platform.Infrastructure.Files;
 namespace ODC.Modules.Documents.Documents.Services;
 
 /// <summary>
-/// Which stored files the rows of this module name: the files of documents and imports, signatures with their long-term copies, templates and those of the
+/// Which stored files the rows of this module name: the files of documents and imports with the reports about these, signatures with their long-term copies, templates and those of the
 /// signing tool. What none of them names is deleted a month after it was written (<c>StoredFileOrphanService</c>).
 /// </summary>
 /// <remarks>
@@ -49,6 +49,7 @@ internal sealed class DocumentFileReferences : IStoredFileReferences
             db.Set<AnnulledSignature>().Select(static s => s.File.StorageKey),
             db.Set<AnnulledSignature>().Select(static s => s.SignedFile.StorageKey),
             db.Set<DocumentImport>().Select(static i => i.Container.StorageKey),
+            db.Set<EuropeanReport>().Select(static r => r.File.StorageKey),
             db.Set<DocumentTemplate>().Select(static t => t.File.StorageKey),
             db.Set<SignedFile>().Select(static f => f.Signature.StorageKey),
             db.Set<SignedFileOriginal>().Select(static o => o.File.StorageKey),

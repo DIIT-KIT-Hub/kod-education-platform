@@ -16,6 +16,7 @@ namespace ODC.Modules.Documents.Documents.Import.Dtos;
 /// <param name="Format">The format of the signatures.</param>
 /// <param name="CanRecheck">Whether the reader may have the signatures checked again.</param>
 /// <param name="Signatures">The signatures in the order of the file.</param>
+/// <param name="EuropeanReports">The reports of the last check by the trusted lists of the EU, if one was made.</param>
 public sealed record DocumentImportDto(
     UserRefDto ImportedBy,
     DateTimeOffset ImportedAt,
@@ -26,4 +27,5 @@ public sealed record DocumentImportDto(
     string FileSha256,
     SignatureFormat Format,
     bool CanRecheck,
-    IReadOnlyList<ImportedSignatureDto> Signatures);
+    IReadOnlyList<ImportedSignatureDto> Signatures,
+    EuropeanReportsDto? EuropeanReports);

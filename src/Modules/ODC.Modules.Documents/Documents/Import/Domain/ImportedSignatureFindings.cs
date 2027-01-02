@@ -22,6 +22,19 @@ public sealed record ImportedSignatureFindings(
     ImportReason Reason)
 {
     /// <summary>
+    /// Gets the SHA-256 of the signature's value (lower-case hexadecimal), by which a tool outside the cabinet names the same
+    /// signature; <see langword="null"/> when it could not be read. It is not kept.
+    /// </summary>
+    public string? ValueSha256 { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the signature is one to check by the trusted lists of the EU: the cabinet confirmed that the
+    /// certificate signed these bytes, by ECDSA or RSA with SHA-2, and the Ukrainian list does not name its issuer. Whatever
+    /// rests on the national algorithms and is not trusted is <see cref="ImportReason.NotConfirmed"/>, never this.
+    /// </summary>
+    public bool AsksEuropeanLists => Reason == ImportReason.UnknownIssuer;
+
+    /// <summary>
     /// Gets a value indicating whether the server confirmed that this very certificate signed these very bytes, whatever it
     /// found of the certificate itself.
     /// </summary>

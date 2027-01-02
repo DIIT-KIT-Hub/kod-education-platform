@@ -6,9 +6,9 @@ using ODC.Modules.Documents.Documents.Import.Domain;
 namespace ODC.Modules.Documents.Documents.Import.Persistence;
 
 /// <summary>
-/// Maps the imports with their signatures.
+/// Maps the imports with their signatures and the reports about them.
 /// </summary>
-internal sealed class DocumentImportConfiguration : IEntityTypeConfiguration<DocumentImport>, IEntityTypeConfiguration<ImportedSignature>
+internal sealed class DocumentImportConfiguration : IEntityTypeConfiguration<DocumentImport>, IEntityTypeConfiguration<ImportedSignature>, IEntityTypeConfiguration<EuropeanReport>
 {
     /// <summary>
     /// The unique index of the received files: one file is one document of the organization.
@@ -46,6 +46,11 @@ internal sealed class DocumentImportConfiguration : IEntityTypeConfiguration<Doc
             .HasForeignKey(static i => i.ImportedById)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasMany(static i => i.EuropeanReports)
+            .WithOne()
+            .HasForeignKey(static r => r.ImportId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.HasMany(static i => i.Signatures)
             .WithOne()
             .HasForeignKey(static s => s.ImportId)
@@ -61,9 +66,16 @@ internal sealed class DocumentImportConfiguration : IEntityTypeConfiguration<Doc
 
             // The full number of an outsider is never kept: only its last digits.
             table.HasCheckConstraint("ck_document_imported_signatures_tax_id", "cert_tax_id LIKE '******%' AND length(cert_tax_id) <= 10");
+
+            // A conclusion stands only where the check was made.
+            table.HasCheckConstraint("ck_document_imported_signatures_european", "(european_check IS NOT DISTINCT FROM 'Made') = (european_indication IS NOT NULL)");
         });
         builder.HasIndex(static s => new { s.ImportId, s.Order }).IsUnique();
         builder.Property(static s => s.Level).HasMaxLength(DocumentSignature.LevelMaxLength);
+        builder.Property(static s => s.EuropeanIndication).HasMaxLength(EuropeanFindings.TextMaxLength);
+        builder.Property(static s => s.EuropeanSubIndication).HasMaxLength(EuropeanFindings.TextMaxLength);
+        builder.Property(static s => s.EuropeanQualification).HasMaxLength(EuropeanFindings.TextMaxLength);
+        builder.Property(static s => s.EuropeanLevel).HasMaxLength(EuropeanFindings.TextMaxLength);
         builder.ComplexProperty(static s => s.Certificate, static c =>
         {
             c.Property(static x => x.SubjectFullName).HasColumnName("cert_subject").HasMaxLength(256);
@@ -73,6 +85,22 @@ internal sealed class DocumentImportConfiguration : IEntityTypeConfiguration<Doc
             c.Property(static x => x.SerialNumber).HasColumnName("cert_serial").HasMaxLength(128);
             c.Property(static x => x.ValidFrom).HasColumnName("cert_valid_from");
             c.Property(static x => x.ValidTo).HasColumnName("cert_valid_to");
+        });
+    }
+
+    /// <inheritdoc />
+    public void Configure(EntityTypeBuilder<EuropeanReport> builder)
+    {
+        builder.ToTable("document_import_reports");
+        builder.HasIndex(static r => new { r.ImportId, r.Kind }).IsUnique();
+        builder.ComplexProperty(static r => r.File, static file =>
+        {
+            file.Property(static f => f.FileName).HasColumnName("file_name").HasMaxLength(StoredFile.FileNameMaxLength);
+            file.Property(static f => f.ContentType).HasColumnName("file_content_type").HasMaxLength(StoredFile.ContentTypeMaxLength);
+            file.Property(static f => f.Size).HasColumnName("file_size");
+            file.Property(static f => f.Sha256).HasColumnName("file_sha256").HasMaxLength(64).IsFixedLength();
+            file.Property(static f => f.StorageKey).HasColumnName("file_storage_key").HasMaxLength(StoredFile.StorageKeyMaxLength);
+            file.Ignore(static f => f.IsPdf);
         });
     }
 }

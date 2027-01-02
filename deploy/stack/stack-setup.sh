@@ -6,7 +6,7 @@
 # or, as root on a Linux host with OpenSSL 3: ODC_HOST=cabinet.example.org ODC_STATE=/path sh stack-setup.sh
 #
 # state/ca            ca.crt, ca.key: the authority of the containers' own TLS; site-ca.crt: what a browser has to trust
-# state/tls           <name>.crt, <name>.key: servers rabbitmq, valkey, processing, gateway, auth, opensearch; clients web, worker,
+# state/tls           <name>.crt, <name>.key: servers rabbitmq, valkey, processing, gateway, validation, auth, opensearch; clients web, worker,
 #                     opensearch-admin; site, the proxy's; jwt-public-key.pem, the public half of the token signing key
 # state/secrets       a folder per reader (shared, auth, web, worker, gateway, db, logs, fluent-bit), a file per value, called like the setting
 # state/rabbitmq      definitions.json with salted hashes of the passwords
@@ -48,7 +48,7 @@ trap 'exit 129' HUP
 work="$(mktemp -d "$PWD/.new.XXXXXX")"
 
 # The accounts inside the images. PostgreSQL and RabbitMQ: 999:999; Valkey: 999:1000; the cabinet, the processing service,
-# the gateway and Fluent Bit (which reads the cabinet's logs): 1654:1654; OpenSearch and Dashboards: 1000:1000. nginx reads as root.
+# the gateway, the validation service and Fluent Bit (which reads the cabinet's logs): 1654:1654; OpenSearch and Dashboards: 1000:1000. nginx reads as root.
 database=999:999
 broker=999:999
 valkey=999:1000
@@ -139,6 +139,7 @@ leaf rabbitmq "$broker" rabbitmq serverAuth DNS:rabbitmq
 leaf valkey "$valkey" valkey serverAuth DNS:valkey
 leaf processing "$cabinet" processing serverAuth DNS:processing
 leaf gateway "$cabinet" gateway serverAuth DNS:gateway
+leaf validation "$cabinet" validation serverAuth DNS:validation
 # The authentication server, as the web process calls it to renew a token.
 leaf auth "$cabinet" auth serverAuth DNS:auth
 # OpenSearch uses one certificate for its address and between nodes, where it is a client too. opensearch.yml names the two
@@ -146,7 +147,7 @@ leaf auth "$cabinet" auth serverAuth DNS:auth
 leaf opensearch "$search" opensearch serverAuth,clientAuth DNS:opensearch,DNS:localhost
 # The administrator of OpenSearch's security, a certificate and no password (init.sh alone has it).
 leaf opensearch-admin "$search" opensearch-admin clientAuth
-# Who asks the processing service and the gateway (Tls:AllowedClients of each names them); the web process asks the authentication server with the same
+# Who asks the processing service, the gateway and the validation service (Tls:AllowedClients of each names them); the web process asks the authentication server with the same
 # certificate (Authentication:Server:AllowedClients).
 leaf web "$cabinet" odc-web clientAuth
 leaf worker "$cabinet" odc-worker clientAuth

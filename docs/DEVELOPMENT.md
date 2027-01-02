@@ -96,6 +96,7 @@ dotnet build services/processing/ODC.Processing.slnx -c Lead   # служба о
 dotnet test services/processing/tests/ODC.Processing.Tests -c Lead --no-build
 dotnet build services/gateway/ODC.Gateway.slnx -c Lead         # шлюз сповіщень: теж окреме рішення
 dotnet test services/gateway/tests/ODC.Gateway.Tests -c Lead --no-build
+mvn -B -s services/validation/settings.xml -f services/validation/pom.xml verify   # перевірка за списками ЄС: JDK 21, Maven 3.9+
 cd src/ODC.Client && pnpm typecheck && pnpm lint && pnpm test
 cd src/ODC.Client && pnpm build && pnpm e2e:server   # окремий термінал: ізольований сервер на https://localhost:7181
 cd src/ODC.Client && pnpm e2e                        # Playwright: сценарії у браузері, ~15 хв

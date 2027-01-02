@@ -40,6 +40,7 @@ internal sealed class GetDocumentImportHandler(OrganizationDbContext db, Documen
             import.Container.Sha256,
             import.Format,
             await desk.MayManageAsync(document, cancellationToken),
-            [.. import.Signatures.OrderBy(static s => s.Order).Select(static s => ImportedSignatureDto.Of(s))]);
+            [.. import.Signatures.OrderBy(static s => s.Order).Select(static s => ImportedSignatureDto.Of(s))],
+            EuropeanReportsDto.Of(import.EuropeanReports));
     }
 }

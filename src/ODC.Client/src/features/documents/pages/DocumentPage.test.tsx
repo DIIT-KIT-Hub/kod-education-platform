@@ -1759,6 +1759,7 @@ describe("DocumentPage", () => {
                     reason: "NotInForce",
                 },
             ],
+            europeanReports: null,
         });
         const checks = mockApi("post", "/api/v1/documents/{id}/import/checks", 204);
         const { user } = renderDocument();
@@ -1778,5 +1779,86 @@ describe("DocumentPage", () => {
 
         expect(await screen.findByText("Підписи перевірено знову")).toBeInTheDocument();
         expect(checks).toHaveLength(1);
+    });
+
+    it("shows what the report by the EU trusted lists concluded as the report's own words, with both reports", async () => {
+        mockDocument(makeDocument({ status: "Signed", origin: "Imported" }));
+        const signature = {
+            organization: null,
+            taxId: null,
+            issuer: "QTSP CA",
+            serialNumber: "1A",
+            validFrom: "2024-01-01T00:00:00Z",
+            validTo: "2028-01-01T00:00:00Z",
+            isSeal: false,
+            level: "B-LT",
+            signedAt: "2026-11-01T08:00:00Z",
+            timeSource: "TimeStamp",
+            verdict: "Indeterminate",
+            reason: "UnknownIssuer",
+        } as const;
+        mockApi("get", "/api/v1/documents/{id}/import", {
+            importedBy: makeUserRef({ id: "user-1", fullName: "Шевченко Тарас Григорович" }),
+            importedAt: "2026-11-05T08:00:00Z",
+            checkedAt: "2026-11-05T08:00:00Z",
+            documentDate: null,
+            fileName: "contract.pdf",
+            fileSize: 4096,
+            fileSha256: "ef".repeat(32),
+            format: "PAdES",
+            canRecheck: false,
+            signatures: [
+                {
+                    ...signature,
+                    signerName: "MARIA EXAMPLE",
+                    european: {
+                        state: "Made",
+                        indication: "TOTAL_PASSED",
+                        subIndication: null,
+                        qualification: "QESig",
+                        level: "PAdES-BASELINE-LT",
+                        signedAt: "2026-11-01T08:00:00Z",
+                        timeSource: "TimeStamp",
+                    },
+                },
+                {
+                    ...signature,
+                    signerName: "JOHN EXAMPLE",
+                    serialNumber: "1B",
+                    european: {
+                        state: "NotMade",
+                        indication: null,
+                        subIndication: null,
+                        qualification: null,
+                        level: null,
+                        signedAt: null,
+                        timeSource: null,
+                    },
+                },
+            ],
+            europeanReports: {
+                madeAt: "2026-11-05T08:00:00Z",
+                listsAt: "2026-11-05T06:00:00Z",
+                etsiSize: 20480,
+                pdfSize: 40960,
+            },
+        });
+        renderDocument();
+        await loaded();
+
+        expect(await screen.findByText("За списками довіри ЄС звіт перевірки визначив: TOTAL_PASSED")).toBeInTheDocument();
+        expect(screen.getByText("QESig")).toBeInTheDocument();
+        expect(screen.getByText("Перевірку за списками довіри ЄС не виконано.")).toBeInTheDocument();
+        // The cabinet's own verdict stays what it was.
+        expect(screen.getAllByText("Підтверджено не все")).toHaveLength(2);
+        expect(screen.queryByText("Перевірено")).not.toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Звіт у PDF" })).toHaveAttribute(
+            "href",
+            "/api/v1/documents/doc-1/import/european-reports/pdf",
+        );
+        expect(screen.getByRole("link", { name: "Звіт ETSI в XML" })).toHaveAttribute(
+            "href",
+            "/api/v1/documents/doc-1/import/european-reports/etsi",
+        );
     });
 });

@@ -20,6 +20,7 @@ deploy/container/*
 # Results of builds, tests and runs on the machine: the image builds its own.
 **/bin
 **/obj
+**/target
 **/node_modules
 **/dist
 **/coverage

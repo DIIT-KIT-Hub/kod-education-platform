@@ -13,7 +13,13 @@ import { DescriptionList } from "@/shared/ui/DescriptionList";
 import { PersonName } from "@/shared/ui/PersonName";
 import { SkeletonList } from "@/shared/ui/Skeleton";
 import { toast } from "@/shared/ui/Toast";
-import { documentImportApi, documentImportQuery, importedFileUrl } from "@/features/documents/api/documentImportApi";
+import {
+    documentImportApi,
+    documentImportQuery,
+    europeanEtsiReportUrl,
+    europeanPdfReportUrl,
+    importedFileUrl,
+} from "@/features/documents/api/documentImportApi";
 import { refreshDocuments } from "@/features/documents/api/documentsApi";
 import { VerificationProtocolLink } from "./DocumentPaperLinks";
 import { ImportedSignatures } from "./ImportedSignatures";
@@ -58,6 +64,31 @@ export function ImportNote({ documentId }: { readonly documentId: string }) {
                                     {found.fileSha256}
                                 </span>,
                             ],
+                        ]}
+                    />
+                </Card>
+            )}
+            {found?.europeanReports && (
+                <Card
+                    title={t`Звіти за списками довіри ЄС`}
+                    subtitle={t`Їх склав засіб перевірки EU DSS англійською мовою. Це його висновки, а не висновки кабінету.`}
+                    actions={
+                        <>
+                            <ButtonLink href={europeanPdfReportUrl(documentId)} download="" variant="secondary" icon={Download}>
+                                {t`Звіт у PDF`}
+                            </ButtonLink>
+                            <ButtonLink href={europeanEtsiReportUrl(documentId)} download="" variant="secondary" icon={Download}>
+                                {t`Звіт ETSI в XML`}
+                            </ButtonLink>
+                        </>
+                    }
+                >
+                    <DescriptionList
+                        items={[
+                            [t`Коли перевірено`, formatDateTime(found.europeanReports.madeAt)],
+                            [t`Списки довіри станом на`, formatDateTime(found.europeanReports.listsAt)],
+                            [t`Розмір PDF`, formatFileSize(found.europeanReports.pdfSize)],
+                            [t`Розмір XML`, formatFileSize(found.europeanReports.etsiSize)],
                         ]}
                     />
                 </Card>

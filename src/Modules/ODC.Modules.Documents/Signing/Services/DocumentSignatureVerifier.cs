@@ -739,6 +739,7 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
             NationalStamp = NationalStampOf(signer),
             BareStamp = BareStampOf(signer),
             Carried = CarriedCertificates.OfCms(reduced),
+            Value = signer.GetSignature(),
             Validation = ValidationData.Of(signer),
             Archive = signer.UnsignedAttributes.Cast<CryptographicAttributeObject>().Any(static a => a.Oid.Value == CadesArchive.StampOid) ? new Archived(cms, index, data) : null,
         };
@@ -1802,6 +1803,11 @@ internal sealed partial class DocumentSignatureVerifier(ICertificateTrust trust,
         /// Gets the XML signature (XAdES) and what it signs, for a signature of that kind.
         /// </summary>
         public XmlSigned? Xml { get; init; }
+
+        /// <summary>
+        /// Gets the value of a CMS signature; that of an XML one is in <see cref="Xml"/>.
+        /// </summary>
+        public byte[]? Value { get; init; }
 
         /// <summary>
         /// Gets every certificate the signature carries anywhere, or <see langword="null"/> when they cannot be read.

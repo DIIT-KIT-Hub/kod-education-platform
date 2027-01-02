@@ -19,6 +19,7 @@ Valkey, ClamAV, OpenSearch із Fluent Bit і проксі nginx. Чому по�
 | --- | --- |
 | `compose.yaml` | усі контейнери з лімітами сервера на 16 ГБ |
 | `compose.gateway.yaml` + профіль `gateway` | сповіщення в Telegram через окремий шлюз; типово вимкнено |
+| `compose.validation.yaml` + профіль `validation` | перевірка імпортованих документів за списками довіри ЄС; типово вимкнено |
 | `compose.scan.yaml` + профіль `scan` | перевірка файлів на шкідливий код (ClamAV) |
 | `compose.logs.yaml` + профіль `logs` (і `dashboards`) | журнали в OpenSearch |
 | `compose.small.yaml` | ліміти машини на 8 ГБ; завжди останній файл |
@@ -83,6 +84,18 @@ COMPOSE_PROFILES=scan,logs,dashboards
 `Degraded` (`gateway`). **Хто мав бота раніше**, виконує ті самі кроки: токен із `secrets/worker` переносить `setup`, а без
 `compose.gateway.yaml` сповіщення в Telegram не йдуть. Прив'язані чати лишаються.
 
+**Перевірка за списками довіри ЄС.** Контейнер `validation` (EU DSS, [ADR 0014](adr/0014-european-validation-service.md)) перевіряє імпортовані документи, видавця підпису яких кабінет
+не знає. Типово вимкнено; потребує ще 2 ГБ пам'яті (1280 МБ на машині з 8 ГБ, де разом із журналами чи сканером її забракне) — це оцінка, її не
+виміряно:
+
+1. `docker compose run --rm setup` додасть сертифікат служби, нічого іншого не змінюючи.
+2. У `.env` додайте `compose.validation.yaml` до `COMPOSE_FILE` (перед `compose.small.yaml`) і `validation` до `COMPOSE_PROFILES`.
+3. `docker compose build`, `docker compose up --detach --wait`, а тоді `sh stack-egress.sh apply`: з'явилися нові мережі.
+
+Перший запуск завантажує списки всіх країн, і доти `web` повідомляє `Degraded` (`validation`). Вони лежать у томі `validation-lists`, який можна
+видалити: служба завантажить їх знову. І перше завантаження, і перезапуск на збережених списках тривають близько пів хвилини; перевірка стану
+контейнера (`/health/live`) зеленіє раніше, ніж служба готова перевіряти.
+
 **Розпізнавання тексту.** `ODC_RECOGNITION=true` у `.env` вмикає пошук у сканах: воркер надсилає їх службі `processing`,
 яка читає сторінки програмою Tesseract, українською та англійською. Типово вимкнено: сторінка забирає секунди
 процесора. На машині з 8 ГБ підніміть тоді ліміт `processing` до 1 ГБ.
@@ -95,11 +108,12 @@ COMPOSE_PROFILES=scan,logs,dashboards
 | --- | --- | --- |
 | `proxy` | `edge` (опубліковано: 443) | ключ сайту |
 | `auth` | `edge`, `bus`, `live`, `auth-link`, `egress-auth`, сокет бази | облікові записи баз, сертифікат в'язки ключів, **ключ підпису токенів доступу**, ключ TLS службового каналу |
-| `web` | `edge`, `bus`, `live`, `proc`, `scan`, `auth-link`, `egress-web`, сокет бази | облікові записи баз, сертифікат в'язки ключів, відкрита половина ключа токенів, клієнтський сертифікат для `processing` і `auth` |
+| `web` | `edge`, `bus`, `live`, `proc`, `valid`, `scan`, `auth-link`, `egress-web`, сокет бази | облікові записи баз, сертифікат в'язки ключів, відкрита половина ключа токенів, клієнтський сертифікат для `processing`, `validation` і `auth` |
 | `worker` | `bus`, `live`, `proc`, `gate`, `egress-worker`, сокет бази | облікові записи баз, сертифікат в'язки ключів, пароль пошти, власний клієнтський сертифікат для `processing` і `gateway` |
 | `migrate` | жодної, сокет бази | облікові записи баз, сертифікат в'язки ключів |
 | `processing` | `proc` | свій ключ TLS |
 | `gateway` (профіль) | `gate`, `egress-gateway` | свій ключ TLS, **токен бота Telegram** |
+| `validation` (профіль) | `valid`, `egress-validation` | свій ключ TLS, списки довіри ЄС (загальнодоступні) |
 | `db` | жодної | дані |
 | `rabbitmq` / `valkey` | `bus` / `live` | геші паролів, ключ TLS |
 | `clamd` / `freshclam` | `scan` / `egress-av` | бази сигнатур, які пише лише `freshclam` |
@@ -169,6 +183,7 @@ sh stack-egress.sh apply     # додати правила; show — показ�
 | `egress-web` | 80, 443, 8080, 43221, 43222: надавачі довірчих послуг, видавець списку довіри | `ODC_EGRESS_WEB_PORTS` |
 | `egress-worker` | 80, 443, 465, 587, 8443: пошта, вебхуки, push, позначки часу | `ODC_EGRESS_WORKER_PORTS` |
 | `egress-gateway` | 443: Telegram | `ODC_EGRESS_GATEWAY_PORTS` |
+| `egress-validation` | 80, 443: списки довіри ЄС, служби OCSP і списки відкликаних сертифікатів | `ODC_EGRESS_VALIDATION_PORTS` |
 | `egress-av` | 443: дзеркала ClamAV | `ODC_EGRESS_AV_PORTS` |
 | кожна інша невнутрішня мережа: `edge`, `egress-dashboards`, `egress-forward`, мережа супутника | жодного: назовні з моста не виходить нічого, відповіді на опублікований порт і рух усередині мережі проходять | — |
 
@@ -302,6 +317,7 @@ sudo rm state/maintenance/maintenance.on
 | `worker` | 640 | 222 | 1280 | 2048 |
 | `processing` | 512, одне зображення за раз; з `ODC_RECOGNITION=true` — 1024 | 38 (до 512 під час перетворення) | 1024 | 2048 |
 | `gateway` (профіль, у суму не входить) | 128 | не виміряно | 256 | 256 |
+| `validation` (профіль, у суму не входить) | 1280, одна перевірка за раз | 580–790 (поза стеком, зі списками 31 країни) | 2048 | 2048 |
 | `rabbitmq` / `valkey` / `proxy` | 384 / 64 / 64 | 157 / 20 / 14 | 512 / 96 / 128 | 1024 / 256 / 128 |
 | `clamd` / `freshclam` | 2048 / 256 | 1025 / 16–56 | 2560 / 1280 | 4096 / 1536 |
 | `opensearch` / купа | 1280 / 512 МБ | 1100 | 2048 / 1 ГБ | 6144 / 3 ГБ |
@@ -423,6 +439,9 @@ sudo rm state/maintenance/maintenance.on
 
 ## Не перевірено
 
+- Служба `validation` у самому стеку: `compose.validation.yaml`, сертифікат зі `stack-setup.sh`, правило `egress-validation` і її журнал у
+  Fluent Bit. Образ і саму службу перевірено 02.01.2027 окремим контейнером зі справжніми списками довіри, разом із кабінетом поза
+  стеком (`docs/OPEN-QUESTIONS.md`).
 - Шлюз сповіщень `gateway`: перенесення токена зі старого місця в `stack-setup.sh` і читання його журналу Fluent Bit не
   запускали. Сам шлюз у стеку (`compose.gateway.yaml`, сертифікат, файл токена, правило `egress-gateway`) перевірено 02.01.2027
   зі справжнім ботом, разом із майстром встановлення (`docs/OPEN-QUESTIONS.md`).

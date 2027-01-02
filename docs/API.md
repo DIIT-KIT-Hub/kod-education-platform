@@ -102,6 +102,8 @@
 | `/documents/{id}/history` | `GET` |
 | `/documents/{id}/import` | `GET` |
 | `/documents/{id}/import/checks` | `POST` |
+| `/documents/{id}/import/european-reports/etsi` | `GET` |
+| `/documents/{id}/import/european-reports/pdf` | `GET` |
 | `/documents/{id}/import/file` | `GET` |
 | `/documents/{id}/links` | `GET`, `POST` |
 | `/documents/{id}/links/{linkId}` | `DELETE` |

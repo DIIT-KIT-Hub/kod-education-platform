@@ -17,7 +17,8 @@ namespace ODC.Modules.Documents.CaseFiles.Preservation.Services;
 /// The files of a case an evidence record covers (scoped): each document, each signature that counts and each received file
 /// of an import, every stored file once. Annulled signatures count for nothing and are left out. The
 /// long-term copies are left out on purpose, though <c>DestroyedFiles</c> knows them: a copy changes at every renewal, while the
-/// record covers what stays as it was; the copy carries time-stamps of its own.
+/// record covers what stays as it was; the copy carries time-stamps of its own. So are the reports about an import by the trusted
+/// lists of the EU: a later check replaces them, and the received file they speak of is covered.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="storage">The private files.</param>

@@ -52,6 +52,7 @@ public sealed partial class DestructionBoundaryTests
                 "DocumentImport.Container",
                 "DocumentSignature.File",
                 "DocumentTemplate.File",
+                "EuropeanReport.File",
                 "SentVersion.File",
                 "SignedFile.Signature",
                 "SignedFileOriginal.File",

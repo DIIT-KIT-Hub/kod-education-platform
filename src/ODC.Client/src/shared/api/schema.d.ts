@@ -3622,9 +3622,7 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/samlmetadata+xml": string;
-                    };
+                    content?: never;
                 };
             };
         };
@@ -3652,10 +3650,16 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: {
+            requestBody: {
                 content: {
+                    "multipart/form-data": {
+                        SAMLResponse?: string;
+                    } & {
+                        RelayState?: string;
+                    };
                     "application/x-www-form-urlencoded": {
                         SAMLResponse?: string;
+                    } & {
                         RelayState?: string;
                     };
                 };
@@ -10462,6 +10466,76 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/documents/{id}/import/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/import/european-reports/etsi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/documents/{id}/import/european-reports/pdf": {
         parameters: {
             query?: never;
             header?: never;
@@ -21541,6 +21615,7 @@ export interface components {
             canRecheck: boolean;
             /** @description The signatures in the order of the file. */
             signatures: components["schemas"]["ImportedSignatureDto"][];
+            europeanReports: null | components["schemas"]["EuropeanReportsDto"];
         };
         /** @description A link of a document as its card shows it. */
         DocumentLinkDto: {
@@ -22429,6 +22504,57 @@ export interface components {
             /** @description The code as it was typed or pasted. */
             code: string;
         };
+        /**
+         * @description The check of an imported signature by the trusted lists of the EU: what the report of a tool outside the cabinet concluded, in
+         *     its own terms. It is not a verdict of the cabinet.
+         */
+        EuropeanCheckDto: {
+            /** @description Whether the check was made. */
+            state: components["schemas"]["EuropeanCheckState"];
+            /** @description The main indication of ETSI EN 319 102-1, as the report names it. */
+            indication: null | string;
+            /** @description Its sub-indication. */
+            subIndication: null | string;
+            /** @description What the report calls the qualification. */
+            qualification: null | string;
+            /** @description The format with the level. */
+            level: null | string;
+            /**
+             * Format: date-time
+             * @description The signing time the report gives.
+             */
+            signedAt: null | string;
+            timeSource: null | components["schemas"]["ImportTimeSource"];
+        };
+        /**
+         * @description What became of the check of an imported signature by the trusted lists of the EU, which a tool outside the cabinet makes.
+         *     Only a signature whose issuer the Ukrainian list does not name is checked so; the others have none of these.
+         * @enum {unknown}
+         */
+        EuropeanCheckState: "NotMade" | "Made";
+        /** @description The two reports of a check by the trusted lists of the EU. */
+        EuropeanReportsDto: {
+            /**
+             * Format: date-time
+             * @description When the file was checked.
+             */
+            madeAt: string;
+            /**
+             * Format: date-time
+             * @description When the trusted lists used were fetched.
+             */
+            listsAt: string;
+            /**
+             * Format: int64
+             * @description The size of the validation report by ETSI TS 119 102-2 (XML), in bytes.
+             */
+            etsiSize: number;
+            /**
+             * Format: int64
+             * @description The size of the PDF report, in bytes.
+             */
+            pdfSize: number;
+        };
         /** @enum {unknown} */
         EvidenceDigest: "Sha256" | "Sha384" | "Sha512";
         /** @enum {unknown} */
@@ -22728,6 +22854,7 @@ export interface components {
             verdict: components["schemas"]["ImportVerdict"];
             /** @description Why it is not simply valid. */
             reason: components["schemas"]["ImportReason"];
+            european?: null | components["schemas"]["EuropeanCheckDto"];
         };
         /** @description One document of an import as the form sends it: `Items[0].File`, `Items[0].Title`. */
         ImportItemInputDto: {
@@ -22788,7 +22915,7 @@ export interface components {
             problems: components["schemas"]["ImportProblem"][];
             /**
              * @description What else the import did or left to the person who ordered it, a sentence each in their language: whom it
-             *     wrote to, for one. They name nobody.
+             *                 wrote to, for one. They name nobody.
              */
             notes?: null | string[];
         };
@@ -26685,9 +26812,15 @@ export interface components {
             ssoUrl: string;
             /** @description The certificates whose keys may sign the provider's answers, as base64 or PEM. */
             certificates: string[];
-            /** @description The attribute with the identifier of a person that never changes (left out: the persistent `NameID`). */
+            /**
+             * @description The attribute with the identifier of a person that never changes (left out: the persistent
+             *                 `NameID`).
+             */
             subjectAttribute: null | string;
-            /** @description The attribute with the e-mail address (left out: the `NameID` of the format `emailAddress`). */
+            /**
+             * @description The attribute with the e-mail address (left out: the `NameID` of the format
+             *                 `emailAddress`).
+             */
             emailAttribute: null | string;
         };
         /** @description A saved route. */
@@ -27393,9 +27526,15 @@ export interface components {
             id: string;
             /** @description The name on the button of the sign-in page. */
             name: string;
-            /** @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a SAML provider its entity ID. */
+            /**
+             * @description The issuer; of a directory its address (`ldaps://`, or `ldap://` with StartTLS), of a
+             *                 SAML provider its entity ID.
+             */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML provider. */
+            /**
+             * @description The identifier the provider gave the cabinet; of a directory its service account; empty of a SAML
+             *                 provider.
+             */
             clientId: string;
             /** @description The e-mail domains, in the alphabetical order. */
             domains: string[];
@@ -27429,7 +27568,10 @@ export interface components {
              *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
+            /**
+             * @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider
+             *                 nothing.
+             */
             clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
@@ -27459,6 +27601,7 @@ export interface components {
             items: components["schemas"]["SignInProviderDto"][];
             /** @description The directories the operator lets the server connect to; without any, directories are off. */
             directoryHosts: string[];
+            /** @description What every provider of SAML 2.0 is told of the cabinet. */
             saml: components["schemas"]["SamlServiceDto"];
         };
         /**
@@ -28509,7 +28652,10 @@ export interface components {
              *                 `ldap://host` with StartTLS; of a SAML provider its entity ID.
              */
             issuer: string;
-            /** @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider nothing. */
+            /**
+             * @description The identifier the provider gave the cabinet; of a directory the name of the service account, of a SAML provider
+             *                 nothing.
+             */
             clientId: null | string;
             /**
              * @description The secret the provider gave the cabinet, or the password of the service account; left out of a change, the former one stays (unless the
@@ -29430,6 +29576,9 @@ export type DocumentViewsDto = components['schemas']['DocumentViewsDto'];
 export type DuplicateRegistrationDto = components['schemas']['DuplicateRegistrationDto'];
 export type EmailConfirmationDto = components['schemas']['EmailConfirmationDto'];
 export type EnterInvitationCodeRequestDto = components['schemas']['EnterInvitationCodeRequestDto'];
+export type EuropeanCheckDto = components['schemas']['EuropeanCheckDto'];
+export type EuropeanCheckState = components['schemas']['EuropeanCheckState'];
+export type EuropeanReportsDto = components['schemas']['EuropeanReportsDto'];
 export type EvidenceDigest = components['schemas']['EvidenceDigest'];
 export type EvidenceFailure = components['schemas']['EvidenceFailure'];
 export type EvidenceProblem = components['schemas']['EvidenceProblem'];

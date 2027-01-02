@@ -37,13 +37,21 @@ updates:
       interval: weekly
     cooldown:
       default-days: 3
+  # The libraries of the European validation service (EU DSS). A release of DSS may change its conclusions: read its notes.
+  - package-ecosystem: maven
+    directory: /services/validation
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
   # The images the Dockerfiles stand on. The cabinet's and the services' share their bases (ProcessingImageTests),
-  # so all change in one pull request; the .NET ones also follow global.json.
+  # so all change in one pull request; the .NET ones also follow global.json. The validation service alone stands on Java's.
   - package-ecosystem: docker
     directories:
       - /deploy/container
       - /services/processing
       - /services/gateway
+      - /services/validation
     schedule:
       interval: weekly
     cooldown:

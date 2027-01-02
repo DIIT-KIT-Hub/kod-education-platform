@@ -1,5 +1,7 @@
 using ODC.Modules.Documents.Documents.Import.Commands.ImportDocuments;
 using ODC.Modules.Documents.Documents.Import.Commands.RecheckImport;
+using ODC.Modules.Documents.Documents.Import.Queries.DownloadEuropeanEtsiReport;
+using ODC.Modules.Documents.Documents.Import.Queries.DownloadEuropeanPdfReport;
 using ODC.Modules.Documents.Documents.Import.Queries.DownloadImportContainer;
 using ODC.Modules.Documents.Documents.Import.Queries.GetDocumentImport;
 using ODC.Platform.Endpoints;
@@ -27,6 +29,8 @@ internal static class DocumentImportEndpoints
             .RequirePermission(Permissions.Documents.View)
             .MapEndpoint<GetDocumentImportEndpoint>()
             .MapEndpoint<DownloadImportContainerEndpoint>()
+            .MapEndpoint<DownloadEuropeanEtsiReportEndpoint>()
+            .MapEndpoint<DownloadEuropeanPdfReportEndpoint>()
             .MapEndpoint<RecheckImportEndpoint>();
     }
 }

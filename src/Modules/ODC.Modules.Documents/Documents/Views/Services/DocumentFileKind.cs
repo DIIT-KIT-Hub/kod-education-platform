@@ -22,4 +22,10 @@ internal enum DocumentFileKind
 
     /// <summary>The long-term copy of a signature's file.</summary>
     LongTermCopy = 5,
+
+    /// <summary>The ETSI validation report of an imported file by the trusted lists of the EU.</summary>
+    EuropeanEtsiReport = 6,
+
+    /// <summary>The same check's report as a PDF.</summary>
+    EuropeanPdfReport = 7,
 }

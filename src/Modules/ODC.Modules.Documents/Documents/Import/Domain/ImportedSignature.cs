@@ -74,6 +74,62 @@ public sealed class ImportedSignature : Entity
     public ImportReason Reason { get; private set; }
 
     /// <summary>
+    /// Gets what became of the check by the trusted lists of the EU; <see langword="null"/> when this signature is not checked so.
+    /// </summary>
+    public EuropeanCheckState? EuropeanCheck { get; private set; }
+
+    /// <summary>
+    /// Gets the main indication of that check, in the tool's words.
+    /// </summary>
+    public string? EuropeanIndication { get; private set; }
+
+    /// <summary>
+    /// Gets its sub-indication.
+    /// </summary>
+    public string? EuropeanSubIndication { get; private set; }
+
+    /// <summary>
+    /// Gets what the tool calls the qualification.
+    /// </summary>
+    public string? EuropeanQualification { get; private set; }
+
+    /// <summary>
+    /// Gets the format with the level the tool found.
+    /// </summary>
+    public string? EuropeanLevel { get; private set; }
+
+    /// <summary>
+    /// Gets the signing time the tool reports.
+    /// </summary>
+    public DateTimeOffset? EuropeanSignedAt { get; private set; }
+
+    /// <summary>
+    /// Gets what tells that time.
+    /// </summary>
+    public ImportTimeSource? EuropeanTimeSource { get; private set; }
+
+    /// <summary>
+    /// Takes what the check by the trusted lists of the EU concluded. The cabinet's own verdict stays as it is.
+    /// </summary>
+    /// <param name="state">What became of the check; <see langword="null"/>: this signature is not checked so.</param>
+    /// <param name="findings">The conclusion, only of a check that was made.</param>
+    internal void RecordEuropean(EuropeanCheckState? state, EuropeanFindings? findings)
+    {
+        if ((state == EuropeanCheckState.Made) != (findings is not null))
+        {
+            throw new ArgumentException("A check that was made has a conclusion, any other has none.", nameof(findings));
+        }
+
+        EuropeanCheck = state;
+        EuropeanIndication = findings?.Indication;
+        EuropeanSubIndication = findings?.SubIndication;
+        EuropeanQualification = findings?.Qualification;
+        EuropeanLevel = findings?.Level;
+        EuropeanSignedAt = findings?.SignedAt;
+        EuropeanTimeSource = findings?.TimeSource;
+    }
+
+    /// <summary>
     /// Takes what a check found.
     /// </summary>
     /// <param name="findings">What was found.</param>

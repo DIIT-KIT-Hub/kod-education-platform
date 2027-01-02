@@ -3202,6 +3202,11 @@ msgstr "Decided not to consider the appeal"
 msgid "Вирішує, чи можна знищити документи."
 msgstr "Decides whether the documents may be destroyed."
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Висновок звіту за списками ЄС"
+msgstr "Conclusion of the EU lists report"
+
 #: src/shared/i18n/display.ts
 msgid "Високий"
 msgstr "High"
@@ -5137,6 +5142,11 @@ msgstr "Source"
 msgctxt "audit-field"
 msgid "Джерело часу"
 msgstr "Time source"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Джерело часу за звітом за списками ЄС"
+msgstr "Source of the time by the EU lists report"
 
 #: src/features/documents/lib/verification.ts
 msgid "Джерело часу не збережено"
@@ -7882,6 +7892,10 @@ msgstr "Days of notice for non-renewal"
 msgid "За скільки часу до початку"
 msgstr "How long before the start"
 
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "За списками довіри ЄС звіт перевірки визначив: {indication}"
+msgstr "By the EU trusted lists, the validation report concluded: {indication}"
+
 #: src/features/admin/components/MaintenanceForm.tsx
 msgid "За тиждень"
 msgstr "A week before"
@@ -9488,6 +9502,10 @@ msgstr "Compare them with the paper you have."
 msgid "Звіт"
 msgstr "Report"
 
+#: src/features/documents/components/ImportNote.tsx
+msgid "Звіт ETSI в XML"
+msgstr "ETSI report in XML"
+
 #: src/shared/i18n/display.ts
 msgctxt "audit"
 msgid "Звіт за дорученням надіслано"
@@ -9512,6 +9530,11 @@ msgstr "Report on an assignment accepted"
 msgctxt "document-history"
 msgid "Звіт за дорученням прийнято"
 msgstr "Report on an assignment accepted"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-entity"
+msgid "Звіт за списками довіри ЄС"
+msgstr "EU trusted lists report"
 
 #: src/features/documents/pages/ControlBoardPage.tsx
 msgid "Звіт на розгляді"
@@ -9575,6 +9598,14 @@ msgstr "Report on citizens' appeals"
 msgctxt "audit"
 msgid "Звіт про звернення громадян експортовано"
 msgstr "Report on citizens' appeals exported"
+
+#: src/features/documents/components/ImportNote.tsx
+msgid "Звіт у PDF"
+msgstr "PDF report"
+
+#: src/features/documents/components/ImportNote.tsx
+msgid "Звіти за списками довіри ЄС"
+msgstr "Reports by the EU trusted lists"
 
 #: src/features/documents/components/AnnulDocument.tsx
 msgid "Згоду дають ті, хто підписав документ, а якщо його лише погоджували — ті, хто погодив. У цьому документі таких сторін немає: печатка організації стороною не вважається."
@@ -10691,6 +10722,10 @@ msgstr "They were made on the previous file. The signers will sign the new one."
 msgid "Їх накладено на попередній файл. Якщо після Ваших змін файл стане іншим, підписи буде анульовано (вони лишаться в картці), а підписанти підписуватимуть новий файл."
 msgstr "They were made on the previous file. If your changes make the file different, the signatures will be annulled (they stay on the card) and the signers will sign the new file."
 
+#: src/features/documents/components/ImportNote.tsx
+msgid "Їх склав засіб перевірки EU DSS англійською мовою. Це його висновки, а не висновки кабінету."
+msgstr "They were made by the EU DSS validation tool, in English. These are its conclusions, not the cabinet's."
+
 #: src/features/contracts/pages/ContractsPage.tsx
 msgid "Його бачать працівники організації. Договори, до яких Вас додано, шукайте серед документів."
 msgstr "Only people who work in the organization can see it. Look for the contracts you were added to among the documents."
@@ -11026,6 +11061,15 @@ msgstr "Category"
 msgctxt "audit-entity"
 msgid "Категорія новин"
 msgstr "News category"
+
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "Кваліфікація за звітом"
+msgstr "Qualification by the report"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Кваліфікація за звітом за списками ЄС"
+msgstr "Qualification by the EU lists report"
 
 #: src/features/documents/lib/verification.ts
 msgid "Кваліфікована позначка часу в підписі, перевірена сервером"
@@ -11785,6 +11829,10 @@ msgstr "When the recipient asks for the simple container."
 msgid "Коли отримувач просить файл .p7s."
 msgstr "When the recipient asks for a .p7s file."
 
+#: src/features/documents/components/ImportNote.tsx
+msgid "Коли перевірено"
+msgstr "Checked at"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Коли підписаний файл приймає реєстр або інша система, що працює з XML."
 msgstr "When the signed file goes to a registry or another system that works with XML."
@@ -11834,6 +11882,11 @@ msgstr "When to start"
 msgctxt "audit-field"
 msgid "Коли присвоюється номер"
 msgstr "When the number is given"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Коли складено"
+msgstr "Made at"
 
 #: src/features/profile/components/ColorsCard.tsx
 msgid "Колір тексту"
@@ -17798,6 +17851,11 @@ msgstr "Check found a damaged file"
 msgid "Перевірка документа"
 msgstr "Document verification"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Перевірка за списками довіри ЄС"
+msgstr "Check by the EU trusted lists"
+
 #: src/features/signing/pages/SigningPages.tsx
 msgid "Перевірка підпису"
 msgstr "Signature verification"
@@ -17816,6 +17874,10 @@ msgstr "Verifying a signature"
 msgctxt "audit-entity"
 msgid "Перевірка цілості документа"
 msgstr "Integrity check of a document"
+
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "Перевірку за списками довіри ЄС не виконано."
+msgstr "The check by the EU trusted lists was not made."
 
 #: src/features/integrations/components/WebhooksTab.tsx
 msgid "Перевірку надіслано"
@@ -22160,6 +22222,11 @@ msgctxt "audit-field"
 msgid "Рівень підпису документа"
 msgstr "Document signature level"
 
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Рівень підпису за звітом за списками ЄС"
+msgstr "Signature level by the EU lists report"
+
 #: src/features/casefiles/pages/CaseFileEditorPage.tsx
 #: src/features/casefiles/pages/CaseFilePage.tsx
 #: src/features/casefiles/pages/CaseFilesPage.tsx
@@ -22401,6 +22468,14 @@ msgstr "Size"
 msgctxt "audit-field"
 msgid "Розмір"
 msgstr "Size"
+
+#: src/features/documents/components/ImportNote.tsx
+msgid "Розмір PDF"
+msgstr "PDF size"
+
+#: src/features/documents/components/ImportNote.tsx
+msgid "Розмір XML"
+msgstr "XML size"
 
 #: src/features/admin/pages/OrganizationPage.tsx
 msgid "Розмір бази"
@@ -23381,6 +23456,15 @@ msgstr "First send the applicant a written notice with the reasons. The cabinet 
 #: src/features/appeals/components/ExtendDialog.tsx
 msgid "Спершу повідомте заявника про продовження та його причину. Найпізніший строк — {to}."
 msgstr "First tell the applicant of the extension and its reason. The latest deadline is {to}."
+
+#: src/features/documents/components/ImportNote.tsx
+msgid "Списки довіри станом на"
+msgstr "Trusted lists as of"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Списки довіри станом на"
+msgstr "Trusted lists as of"
 
 #: src/features/documents/pages/ResolutionsPage.tsx
 msgid "Списки доручень"
@@ -25959,6 +26043,15 @@ msgstr "Total employees"
 msgid "Уся справа"
 msgstr "The whole file"
 
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "Уточнення у звіті"
+msgstr "Sub-indication in the report"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Уточнення у звіті за списками ЄС"
+msgstr "Sub-indication in the EU lists report"
+
 #: src/features/external/pages/AboutEmailsPage.tsx
 msgid "Уточніть у своєї організації"
 msgstr "Ask your organization"
@@ -26495,6 +26588,10 @@ msgstr "Format"
 msgid "Формат і алгоритми підпису зможе прочитати європейська програма перевірки, а дані для довгострокової перевірки будуть у самому файлі."
 msgstr "European validation software will be able to read the format and the algorithms of the signature, and the data for long-term validation will be inside the file."
 
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "Формат і рівень за звітом"
+msgstr "Format and level by the report"
+
 #: src/features/signing/components/SigningSupport.tsx
 msgid "Формат ключів окремих надавачів, зокрема ЦСК «Україна»."
 msgstr "A key format of certain providers, including the CA “Ukraine” (ЦСК «Україна»)."
@@ -26861,6 +26958,10 @@ msgstr "Who stopped tracking assignments in the chosen period, when and why."
 #: src/shared/session/adminSections.ts
 msgid "Хто, коли й що змінив: права, облікові записи, документи."
 msgstr "Who changed what and when: permissions, accounts, documents."
+
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "Це висновок засобу перевірки EU DSS, наведений його термінами. Результат перевірки самого кабінету вказано вище, і цей висновок його не змінює."
+msgstr "This is the conclusion of the EU DSS validation tool, in its own terms. The cabinet's own result is given above, and this conclusion does not change it."
 
 #: src/shared/contracts/ContractTermsDialog.tsx
 msgid "Це відомості для реєстру й нагадувань. Файл документа не зміниться."
@@ -27263,6 +27364,15 @@ msgstr "Signing time"
 msgctxt "audit-field"
 msgid "Час підписання"
 msgstr "Signed at"
+
+#: src/features/documents/components/EuropeanCheck.tsx
+msgid "Час підписання за звітом"
+msgstr "Signing time by the report"
+
+#: src/shared/i18n/auditNames.ts
+msgctxt "audit-field"
+msgid "Час підписання за звітом за списками ЄС"
+msgstr "Signing time by the EU lists report"
 
 #: src/shared/signing/signatureRows.ts
 msgid "Час підпису"

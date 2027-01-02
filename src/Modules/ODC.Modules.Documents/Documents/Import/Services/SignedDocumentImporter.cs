@@ -30,6 +30,7 @@ namespace ODC.Modules.Documents.Documents.Import.Services;
 /// <param name="storage">The private storage.</param>
 /// <param name="scan">Looks for malware.</param>
 /// <param name="numbers">Gives the registration numbers.</param>
+/// <param name="european">Has signatures checked by the trusted lists of the EU.</param>
 /// <param name="audit">The audit trail.</param>
 /// <param name="timeProvider">The clock.</param>
 internal sealed class SignedDocumentImporter(
@@ -40,6 +41,7 @@ internal sealed class SignedDocumentImporter(
     IFileStorage storage,
     UploadScan scan,
     IDocumentNumberGenerator numbers,
+    EuropeanChecks european,
     IAuditLogger audit,
     TimeProvider timeProvider)
 {
@@ -100,7 +102,8 @@ internal sealed class SignedDocumentImporter(
         }
 
         var beside = original is null ? null : new InspectedFile(Path.GetFileName(original.FileName), await ReadAsync(original.Content, original.Length, cancellationToken));
-        var inspected = await InspectAsync(new SignedContainer(Path.GetFileName(signed.FileName), content, beside, timeProvider.GetUtcNow()), cancellationToken);
+        var source = new SignedContainer(Path.GetFileName(signed.FileName), content, beside, timeProvider.GetUtcNow());
+        var inspected = await InspectAsync(source, cancellationToken);
         if (!inspected.IsSuccess)
         {
             return inspected.Error;
@@ -136,7 +139,7 @@ internal sealed class SignedDocumentImporter(
             contents.Add(described.Value);
         }
 
-        return new ImportDraft(signed, digest, found, contents);
+        return new ImportDraft(signed, digest, found, contents, source);
     }
 
     /// <summary>
@@ -158,7 +161,9 @@ internal sealed class SignedDocumentImporter(
     }
 
     /// <summary>
-    /// Registers the document of an inspected file with its annexes.
+    /// Registers the document of an inspected file with its annexes. Signatures whose issuer the Ukrainian list does not name are
+    /// checked by the trusted lists of the EU first, outside every lane and transaction; whatever becomes of that check, the
+    /// document is registered.
     /// </summary>
     /// <param name="draft">The file.</param>
     /// <param name="details">What the document is registered with.</param>
@@ -169,8 +174,10 @@ internal sealed class SignedDocumentImporter(
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(details);
 
+        var check = await european.CheckAsync(draft.Source, draft.Container.Signatures, cancellationToken);
+
         // The space of every file is held until the document is saved (audit RATE-01).
-        var reserved = await files.ReserveAsync(details.AuthorId, draft.Upload with { Length = draft.Size }, cancellationToken);
+        var reserved = await files.ReserveAsync(details.AuthorId, draft.Upload with { Length = draft.Size + check.Size }, cancellationToken);
         if (!reserved.IsSuccess)
         {
             return reserved.Error;
@@ -202,7 +209,8 @@ internal sealed class SignedDocumentImporter(
                     stored.Add(new StoredFile(content.File.Name, content.ContentType, inner.Size, inner.Sha256, inner.StorageKey));
                 }
 
-                return await RegisterAsync(draft, details, container, stored, cancellationToken);
+                var reports = await european.StoreAsync(check, keys, cancellationToken);
+                return await RegisterAsync(draft, details, new StoredImport(container, stored, check, reports), cancellationToken);
             });
 
             isSaved = result.IsSuccess;
@@ -305,11 +313,10 @@ internal sealed class SignedDocumentImporter(
     /// </summary>
     /// <param name="draft">The file.</param>
     /// <param name="details">What the document is registered with.</param>
-    /// <param name="container">The received file as it is kept.</param>
-    /// <param name="stored">Its documents as they are kept.</param>
+    /// <param name="stored">What was stored for it.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The document, or the refusal of a file somebody imported meanwhile.</returns>
-    private async Task<Result<Document>> RegisterAsync(ImportDraft draft, ImportDetails details, StoredFile container, List<StoredFile> stored, CancellationToken cancellationToken)
+    private async Task<Result<Document>> RegisterAsync(ImportDraft draft, ImportDetails details, StoredImport stored, CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
         {
@@ -321,14 +328,15 @@ internal sealed class SignedDocumentImporter(
                     {
                         // The strategy may run the body again after a broken connection: nothing of the time before counts.
                         Forget();
-                        var documents = await BuildAsync(details, stored, ct);
+                        var documents = await BuildAsync(details, stored.Documents, ct);
                         var main = documents[0];
                         var now = timeProvider.GetUtcNow();
-                        var import = new DocumentImport(main.Id, draft.Container.Format, container, details.AuthorId, now, details.DocumentDate);
+                        var import = new DocumentImport(main.Id, draft.Container.Format, stored.Container, details.AuthorId, now, details.DocumentDate);
                         import.Record(draft.Container.Signatures, now);
+                        _ = stored.Check.ApplyTo(import, stored.Reports, now);
                         db.Documents.AddRange(documents);
                         db.DocumentImports.Add(import);
-                        audit.Add(AuditActions.DocumentImported, nameof(Document), main.Id.ToString(), $"{main.RegistrationNumber}: {draft.Container.Format}; {Count(import.Signatures.Select(static s => s.Verdict))}");
+                        audit.Add(AuditActions.DocumentImported, nameof(Document), main.Id.ToString(), $"{main.RegistrationNumber}: {draft.Container.Format}; {Count(import.Signatures.Select(static s => s.Verdict))}{EuropeanChecks.Describe(import)}");
                         await db.SaveChangesAsync(ct);
                         return main;
                     },

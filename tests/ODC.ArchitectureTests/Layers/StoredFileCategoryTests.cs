@@ -60,6 +60,7 @@ public sealed partial class StoredFileCategoryTests
                 "chat_attachments.storage_key",
                 "chat_attachments.thumbnail_key",
                 "destroyed_files.storage_key",
+                "document_import_reports.file_storage_key",
                 "document_imports.file_storage_key",
                 "document_sent_versions.file_storage_key",
                 "document_signatures.file_storage_key",

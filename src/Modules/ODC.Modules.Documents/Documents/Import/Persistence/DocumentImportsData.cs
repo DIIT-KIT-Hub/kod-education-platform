@@ -20,5 +20,10 @@ internal static class DocumentImportsData
         /// Gets their signatures.
         /// </summary>
         public DbSet<ImportedSignature> ImportedSignatures => db.Set<ImportedSignature>();
+
+        /// <summary>
+        /// Gets the reports of their checks by the trusted lists of the EU.
+        /// </summary>
+        public DbSet<EuropeanReport> EuropeanReports => db.Set<EuropeanReport>();
     }
 }

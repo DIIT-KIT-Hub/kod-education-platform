@@ -21,6 +21,8 @@ internal static class DocumentImportServices
         services.AddSingleton<ImportLimits>();
         services.AddScoped<SignedDocumentImporter>();
         services.AddScoped<DocumentImports>();
+        services.AddScoped<EuropeanChecks>();
+        services.AddScoped<EuropeanReportFiles>();
 
         services.AddOptions<ImportRateLimitOptions>().BindConfiguration(RateLimitOptions.SectionName).ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<RateLimiterOptions>().Configure<IOptions<ImportRateLimitOptions>>(static (options, settings) =>

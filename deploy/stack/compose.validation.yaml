@@ -1,0 +1,19 @@
+# The check of imported documents by the trusted lists of the EU, beside compose.yaml and with the profile "validation": this file
+# tells the web process where the service is, so without it nothing is checked so and the card says that the check was not
+# made. Taking the file without the profile is refused by Compose ("depends on undefined service").
+services:
+  web:
+    depends_on:
+      # Started and no more: the first start fetches the lists for some minutes, and an import never waits for the service.
+      validation: { condition: service_started }
+    environment:
+      Validation__Url: https://validation:8443
+      # The certificate the web process shows the processing service.
+      Validation__ClientCertificatePath: /etc/odc/processing-client.crt
+      Validation__ClientCertificateKeyPath: /etc/odc/processing-client.key
+      Validation__CertificateAuthorityPath: /etc/odc/ca.crt
+
+  # With the profile "logs".
+  fluent-bit:
+    volumes:
+      - logs-validation:/var/log/odc/validation:ro

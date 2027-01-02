@@ -19,6 +19,8 @@ namespace ODC.Modules.Documents.Documents.Import.Dtos;
 /// <param name="TimeSource">What tells that time.</param>
 /// <param name="Verdict">The verdict.</param>
 /// <param name="Reason">Why it is not simply valid.</param>
+/// <param name="European">The check by the trusted lists of the EU, for a signature that is checked so; it is a tool's conclusion, not
+/// the cabinet's.</param>
 public sealed record ImportedSignatureDto(
     string SignerName,
     string? Organization,
@@ -32,7 +34,8 @@ public sealed record ImportedSignatureDto(
     DateTimeOffset? SignedAt,
     ImportTimeSource TimeSource,
     ImportVerdict Verdict,
-    ImportReason Reason)
+    ImportReason Reason,
+    EuropeanCheckDto? European = null)
 {
     /// <summary>
     /// Describes what an inspection found.
@@ -48,7 +51,7 @@ public sealed record ImportedSignatureDto(
     /// <param name="kept">The signature.</param>
     /// <returns>The same for an answer.</returns>
     internal static ImportedSignatureDto Of(ImportedSignature kept)
-        => Of(kept.Certificate, kept.IsSeal, kept.Level, (kept.SignedAt, kept.TimeSource), (kept.Verdict, kept.Reason));
+        => Of(kept.Certificate, kept.IsSeal, kept.Level, (kept.SignedAt, kept.TimeSource), (kept.Verdict, kept.Reason)) with { European = EuropeanCheckDto.Of(kept) };
 
     /// <summary>
     /// Puts the parts together.

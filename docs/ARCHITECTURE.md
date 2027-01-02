@@ -106,6 +106,13 @@ CQRS (розділ 6), запити мають детальний журнал, 
 `GatewayTelegramTransport`), клієнт шлюзу — `ODC.Platform/Infrastructure/Gateway`. Кличе лише кабінет; шлюз не має бази, нічого не
 пам'ятає й не вирішує, кому що казати. Протокол і межі — `services/gateway/CLAUDE.md`.
 
+### Перевірка за списками довіри ЄС
+
+Із `Validation:Url` вебпроцес під час імпорту питає `services/validation` ([ADR 0014](adr/0014-european-validation-service.md)) про підписи, видавця яких кабінет не
+знає. Це EU DSS на Java, окремий процес без бази й ключів; збирає його Maven, а не рішення .NET. Клієнт —
+`ODC.Platform/Infrastructure/Validation` (`IEuropeanValidator`), у модулі Documents — `EuropeanChecks` в `Documents/Import`. Висновок і звіти
+зберігаються поруч із власним результатом кабінету й не змінюють його. Протокол і межі — `services/validation/CLAUDE.md`.
+
 ### Служба обробки файлів
 
 Зображення, .docx і таблиці для імпорту (XLSX, CSV) — чужі байти. З `Processing:Url` їх розбирає `services/processing`: процес

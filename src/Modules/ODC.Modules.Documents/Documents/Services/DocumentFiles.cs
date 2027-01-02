@@ -49,6 +49,9 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
                 .Select(static v => new { v.File.StorageKey, v.File.Size }))
             .Union(db.Set<DocumentTemplate>().Where(t => t.UploadedById == author).Select(static t => new { t.File.StorageKey, t.File.Size }))
             .Union(db.Set<DocumentImport>().Where(i => i.ImportedById == author).Select(static i => new { i.Container.StorageKey, i.Container.Size }))
+            .Union(db.Set<EuropeanReport>()
+                .Where(r => db.Set<DocumentImport>().Any(i => i.Id == r.ImportId && i.ImportedById == author))
+                .Select(static r => new { r.File.StorageKey, r.File.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0,
         async cancellationToken => await db.Documents
             .Select(static d => new { d.File.StorageKey, d.File.Size })
@@ -56,6 +59,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
             .Union(db.SentVersions.Select(static v => new { v.File.StorageKey, v.File.Size }))
             .Union(db.Set<DocumentTemplate>().Select(static t => new { t.File.StorageKey, t.File.Size }))
             .Union(db.Set<DocumentImport>().Select(static i => new { i.Container.StorageKey, i.Container.Size }))
+            .Union(db.Set<EuropeanReport>().Select(static r => new { r.File.StorageKey, r.File.Size }))
             .SumAsync(static f => (long?)f.Size, cancellationToken) ?? 0);
 
     /// <summary>
@@ -121,7 +125,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
     }
 
     /// <summary>
-    /// Finds the files living documents, signatures, sent versions, imported containers, long-term copies or templates still use.
+    /// Finds the files living documents, signatures, sent versions, imported containers, the reports about them, long-term copies or templates still use.
     /// </summary>
     /// <param name="keys">The storage keys.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
@@ -135,6 +139,7 @@ internal sealed class DocumentFiles(OrganizationDbContext db, StorageQuota quota
         used.UnionWith(await db.AnnulledSignatures.Where(s => keys.Contains(s.File.StorageKey)).Select(static s => s.File.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.AnnulledSignatures.Where(s => keys.Contains(s.SignedFile.StorageKey)).Select(static s => s.SignedFile.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.Set<DocumentImport>().Where(i => keys.Contains(i.Container.StorageKey)).Select(static i => i.Container.StorageKey).ToListAsync(cancellationToken));
+        used.UnionWith(await db.Set<EuropeanReport>().Where(r => keys.Contains(r.File.StorageKey)).Select(static r => r.File.StorageKey).ToListAsync(cancellationToken));
         used.UnionWith(await db.LongTermCopies.Where(c => c.StorageKey != null && keys.Contains(c.StorageKey)).Select(static c => c.StorageKey!).ToListAsync(cancellationToken));
         used.UnionWith(await db.LongTermCopies.Where(c => c.PreviousStorageKey != null && keys.Contains(c.PreviousStorageKey)).Select(static c => c.PreviousStorageKey!).ToListAsync(cancellationToken));
         used.UnionWith(await db.Set<DocumentTemplate>().Where(t => keys.Contains(t.File.StorageKey)).Select(static t => t.File.StorageKey).ToListAsync(cancellationToken));
