@@ -3,7 +3,10 @@
 version: 2
 updates:
   - package-ecosystem: nuget
-    directory: /
+    # The processing service has a solution and lock files of its own, which a walk from the root's solution never meets.
+    directories:
+      - /
+      - /services/processing
     schedule:
       interval: weekly
     cooldown:
