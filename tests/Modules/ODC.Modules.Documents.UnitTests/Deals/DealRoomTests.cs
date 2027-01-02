@@ -8,6 +8,7 @@ using ODC.Modules.Documents.Deals.Persistence;
 using ODC.Modules.Documents.Deals.Queries.GetDealRoom;
 using ODC.Modules.Documents.Deals.Queries.ListDealRooms;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomsEverywhere;
+using ODC.Modules.Documents.Deals.Queries.ListDealRoomUnits;
 using ODC.Platform.Shared.Domain.Audit;
 using ODC.SharedKernel.Results;
 
@@ -77,6 +78,29 @@ public sealed class DealRoomTests(PostgresDatabase database) : DealRoomTestBase(
         Assert.Equal(ErrorType.Forbidden, (await Member(World.RegistrarA).SendAsync(elsewhere)).Failure());
         Assert.Equal(ErrorType.Validation, (await Member(Lead).SendAsync(new CreateDealRoomCommand("Угода", null, null, [Guid.CreateVersion7()]))).Failure());
         Assert.Empty(await World.Db.DealRooms.ToListAsync(Token));
+    }
+
+    [Fact]
+    public async Task The_units_offered_for_a_room_are_those_whose_deals_the_person_keeps()
+    {
+        // A position keeps the deals of its whole organization, the nested ones with it, as the creation of a room checks.
+        var ofLead = await Member(Lead).SendAsync(new ListDealRoomUnitsQuery());
+        Assert.Contains(ofLead, u => u.Id == World.World.A.Id && u.IsOrganization && u.Depth == 0);
+        Assert.Contains(ofLead, u => u.Id == World.World.AHr.Id && u.Depth == 1);
+        Assert.Contains(ofLead, u => u.Id == World.World.SDev.Id);
+
+        var ofNested = await Member(LeadOfS).SendAsync(new ListDealRoomUnitsQuery());
+        Assert.Contains(ofNested, u => u.Id == World.World.SDev.Id);
+        Assert.DoesNotContain(ofNested, u => u.Id == World.World.A.Id || u.Id == World.World.AHr.Id);
+
+        // Every unit offered takes a room, and no other does.
+        foreach (var unit in ofNested)
+        {
+            Assert.NotEqual(Guid.Empty, (await Member(LeadOfS).SendAsync(new CreateDealRoomCommand("Угода", null, unit.Id, []))).Ok());
+        }
+
+        Assert.Equal(ErrorType.Validation, (await Member(LeadOfS).SendAsync(new CreateDealRoomCommand("Угода", null, World.World.AHr.Id, []))).Failure());
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => Member(World.ReaderA).SendAsync(new ListDealRoomUnitsQuery()));
     }
 
     [Fact]

@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Communication.Chats.Persistence;
 using ODC.Modules.Communication.Contracts.Services;
+using ODC.Modules.Documents.Counterparties.Queries.ListCounterpartyOptions;
 using ODC.Modules.Documents.Deals.Commands.AddDealRoomMembers;
+using ODC.Modules.Documents.Deals.Commands.CreateDealRoom;
 using ODC.Modules.Documents.Deals.Commands.RemoveDealRoomMember;
 using ODC.Modules.Documents.Deals.Commands.SetDealRoomMemberRole;
 using ODC.Modules.Documents.Deals.Commands.UpdateDealRoom;
@@ -9,9 +11,11 @@ using ODC.Modules.Documents.Deals.Domain;
 using ODC.Modules.Documents.Deals.EventHandlers;
 using ODC.Modules.Documents.Deals.Persistence;
 using ODC.Modules.Documents.Deals.Queries.GetDealRoom;
+using ODC.Modules.Documents.Deals.Queries.ListDealRoomMemberCandidates;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomMembers;
 using ODC.Modules.Documents.Deals.Services;
 using ODC.Platform.Shared.Auditing;
+using ODC.Platform.Shared.Domain.Access;
 using ODC.Platform.Shared.Domain.Users;
 using ODC.SharedKernel.Access;
 using ODC.SharedKernel.Results;
@@ -44,6 +48,46 @@ public sealed class DealRoomMemberTests(PostgresDatabase database) : DealRoomTes
         Assert.Equal(Lead.Id, people[0].User.Id);
         Assert.True(Assert.Single(people, p => p.User.Id == partner.Id).IsGuest);
         await AssertChatFollowsAsync(id);
+    }
+
+    [Fact]
+    public async Task A_lead_finds_whom_to_let_in_without_the_right_to_write_documents()
+    {
+        var keepers = new Role("deal-keeper", "deal-keeper", null, isSystem: false);
+        keepers.SetPermissions([Permissions.Documents.View, Permissions.Chats.Use, Permissions.Deals.Manage]);
+        World.World.Master.Roles.Add(keepers);
+        await World.World.Master.SaveChangesAsync(Token);
+        var keeper = World.Person("deal.only@example.com", "Павленко", "Поліна", World.World.AHr, keepers);
+        var partner = await PartnerAsync();
+        var id = (await Member(keeper).SendAsync(new CreateDealRoomCommand("Оренда складу", null, null, []))).Ok();
+
+        async Task<List<Guid>> FindAsync(string term, DealRoomRole role = DealRoomRole.Member)
+            => [.. (await Member(keeper).SendAsync(new ListDealRoomMemberCandidatesQuery(id, term, role))).Ok().Select(static p => p.Id)];
+
+        // People of the organization by a part of the name, in any order of the words; a lead only among who keeps deals.
+        Assert.Equal([World.ReaderA.Id], await FindAsync("Ірина Іван"));
+        Assert.Empty(await FindAsync("Іваненко", DealRoomRole.Lead));
+        Assert.Equal([Lead.Id], await FindAsync("Лисенко", DealRoomRole.Lead));
+
+        // Nobody who cannot open documents, nobody by one letter, and nobody who is in the room already.
+        Assert.Empty(await FindAsync("Коваль"));
+        Assert.Empty(await FindAsync("І"));
+        Assert.Empty(await FindAsync("Павленко"));
+        Done(await Member(keeper).SendAsync(new AddDealRoomMembersCommand(id, [World.ReaderA.Id], DealRoomRole.Member)));
+        Assert.Empty(await FindAsync("Іваненко"));
+
+        // A person of another organization only by the whole address, and never to lead.
+        Assert.Empty(await FindAsync("partner@"));
+        Assert.Equal([partner.Id], await FindAsync("partner@example.com"));
+        Assert.Empty(await FindAsync("partner@example.com", DealRoomRole.Lead));
+        Done(await Member(keeper).SendAsync(new AddDealRoomMembersCommand(id, [partner.Id], DealRoomRole.Member)));
+        Assert.Empty(await FindAsync("partner@example.com"));
+
+        // Only who leads the room asks; the counterparties of a deal are picked without the right to write documents too.
+        Assert.Equal(ErrorType.Forbidden, (await Member(World.ReaderA).SendAsync(new ListDealRoomMemberCandidatesQuery(id, "Бондар"))).Failure());
+        Assert.Equal(ErrorType.Forbidden, (await Guest(partner).SendAsync(new ListDealRoomMemberCandidatesQuery(id, "Бондар"))).Failure());
+        Assert.Equal(ErrorType.NotFound, (await Member(LeadOfS).SendAsync(new ListDealRoomMemberCandidatesQuery(id, "Бондар"))).Failure());
+        Assert.Empty(await Member(keeper).SendAsync(new ListCounterpartyOptionsQuery("немає такого")));
     }
 
     [Fact]

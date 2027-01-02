@@ -353,10 +353,12 @@
 | `/deal-room-exports` | `POST` |
 | `/deal-rooms` | `GET`, `POST` |
 | `/deal-rooms/everywhere` | `GET` |
+| `/deal-rooms/units` | `GET` |
 | `/deal-rooms/{id}` | `GET`, `PUT` |
 | `/deal-rooms/{id}/document-candidates` | `GET` |
 | `/deal-rooms/{id}/documents` | `GET`, `POST` |
 | `/deal-rooms/{id}/documents/{documentId}` | `PUT`, `DELETE` |
+| `/deal-rooms/{id}/member-candidates` | `GET` |
 | `/deal-rooms/{id}/members` | `GET`, `POST` |
 | `/deal-rooms/{id}/members/{userId}` | `PUT`, `DELETE` |
 | `/deal-rooms/{id}/offers` | `GET`, `POST` |

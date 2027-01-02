@@ -16,10 +16,12 @@ using ODC.Modules.Documents.Deals.Queries.GetDealRoom;
 using ODC.Modules.Documents.Deals.Queries.GetDealRoomTimeline;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomDocumentCandidates;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomDocuments;
+using ODC.Modules.Documents.Deals.Queries.ListDealRoomMemberCandidates;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomMembers;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomOffers;
 using ODC.Modules.Documents.Deals.Queries.ListDealRooms;
 using ODC.Modules.Documents.Deals.Queries.ListDealRoomsEverywhere;
+using ODC.Modules.Documents.Deals.Queries.ListDealRoomUnits;
 using ODC.Platform.Endpoints;
 
 namespace ODC.Modules.Documents.Deals.Endpoints;
@@ -40,11 +42,13 @@ internal static class DealRoomsEndpoints
             .WithTags("DealRooms")
             .MapEndpoint<ListDealRoomsEndpoint>()
             .MapEndpoint<ListDealRoomsEverywhereEndpoint>()
+            .MapEndpoint<ListDealRoomUnitsEndpoint>()
             .MapEndpoint<CreateDealRoomEndpoint>()
             .MapEndpoint<GetDealRoomEndpoint>()
             .MapEndpoint<UpdateDealRoomEndpoint>()
             .MapEndpoint<SetDealRoomStateEndpoint>()
             .MapEndpoint<ListDealRoomMembersEndpoint>()
+            .MapEndpoint<ListDealRoomMemberCandidatesEndpoint>()
             .MapEndpoint<AddDealRoomMembersEndpoint>()
             .MapEndpoint<SetDealRoomMemberRoleEndpoint>()
             .MapEndpoint<RemoveDealRoomMemberEndpoint>()
