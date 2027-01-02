@@ -37,4 +37,12 @@ public sealed class RecognitionOptions
     /// </summary>
     [Range(1, 100_000)]
     public int FilesPerDay { get; set; } = 200;
+
+    /// <summary>
+    /// Gets or sets how many pages of one scan are read at most. The service reads a part in one request (its own limits
+    /// of pages and time), and the worker asks for the next part until the scan ends, this many pages are read or the text
+    /// is as long as the search keeps of a file.
+    /// </summary>
+    [Range(1, 5000)]
+    public int MaxPages { get; set; } = 300;
 }

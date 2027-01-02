@@ -263,7 +263,7 @@ internal sealed partial class DocumentIndexer(
                 is_truncated = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.is_truncated ELSE EXCLUDED.is_truncated END,
                 source = CASE WHEN kept.source = {recognized} AND EXCLUDED.recognize_at IS NOT NULL THEN kept.source ELSE EXCLUDED.source END,
                 extracted_at = EXCLUDED.extracted_at, extractor_version = EXCLUDED.extractor_version, attempts = 0, next_attempt_at = NULL,
-                recognize_at = EXCLUDED.recognize_at, recognition_attempts = 0
+                recognize_at = EXCLUDED.recognize_at, recognition_attempts = 0, recognized_pages = 0
             """,
             cancellationToken);
     }

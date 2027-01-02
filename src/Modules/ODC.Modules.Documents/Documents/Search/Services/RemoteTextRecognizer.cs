@@ -21,12 +21,23 @@ internal sealed partial class RemoteTextRecognizer(ProcessingClient client, IOpt
     public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => client.IsAliveAsync(cancellationToken);
 
     /// <inheritdoc />
-    public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, CancellationToken cancellationToken)
-        => SendAsync(content, length, [], TimeSpan.FromSeconds(options.Value.TimeoutSeconds), keepsLines: false, cancellationToken);
+    public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, int firstPage, int maxPages, CancellationToken cancellationToken)
+        => SendAsync(
+            content,
+            length,
+            [new(ProcessingHeaders.FirstPage, firstPage.ToString(CultureInfo.InvariantCulture)), new(ProcessingHeaders.MaxPages, maxPages.ToString(CultureInfo.InvariantCulture))],
+            TimeSpan.FromSeconds(options.Value.TimeoutSeconds),
+            keepsLines: false,
+            cancellationToken);
 
     /// <inheritdoc />
-    public Task<RecognitionAnswer> RecognizeLinesAsync(Stream content, long length, int maxPages, TimeSpan timeLimit, CancellationToken cancellationToken)
-        => SendAsync(content, length, [new(ProcessingHeaders.MaxPages, maxPages.ToString(CultureInfo.InvariantCulture))], timeLimit, keepsLines: true, cancellationToken);
+    public async Task<RecognitionAnswer> RecognizeLinesAsync(Stream content, long length, int maxPages, TimeSpan timeLimit, CancellationToken cancellationToken)
+    {
+        var answer = await SendAsync(content, length, [new(ProcessingHeaders.MaxPages, maxPages.ToString(CultureInfo.InvariantCulture))], timeLimit, keepsLines: true, cancellationToken);
+
+        // A card is proposed from the first pages alone: whatever follows them was left out.
+        return answer with { IsTruncated = answer.IsTruncated || answer.NextPage > 0, NextPage = 0 };
+    }
 
     /// <summary>
     /// Logs an answer that is not in the format.
@@ -58,7 +69,7 @@ internal sealed partial class RemoteTextRecognizer(ProcessingClient client, IOpt
             case ProcessingResult.Done when RecognitionFrame.Read(answer.Content) is { } recognized:
                 var text = new TextCollector(DocumentText.MaxTextBytes, keepsLines);
                 text.Append(RecognizedWords.Mend(recognized.Text));
-                return new RecognitionAnswer(RecognitionVerdict.Recognized, text.Finish(), recognized.IsTruncated || text.IsFull);
+                return new RecognitionAnswer(RecognitionVerdict.Recognized, text.Finish(), recognized.IsTruncated || text.IsFull, text.IsFull ? 0 : recognized.NextPage);
             case ProcessingResult.Done:
                 LogUnreadable();
                 return new RecognitionAnswer(RecognitionVerdict.Unavailable);

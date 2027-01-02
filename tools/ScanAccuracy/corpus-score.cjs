@@ -36,10 +36,10 @@ function words(text) {
 }
 
 /**
- * Reads a recognition's frame.
+ * Reads a recognition's frame: of the protocol's second version, which names the page to go on with, or of the first.
  * @param {string} file The frame's file.
- * @returns {{ text: string, pages: number, isTruncated: boolean } | null} The text, the pages read and whether the scan holds
- * more; null when it is no frame.
+ * @returns {{ text: string, pages: number, isTruncated: boolean, next: number } | null} The text, the pages read, whether
+ * something of them was left out and the page another request goes on with (0: none); null when it is no frame.
  */
 function readFrame(file) {
     if (!fs.existsSync(file)) {
@@ -47,9 +47,50 @@ function readFrame(file) {
     }
 
     const frame = fs.readFileSync(file);
-    return frame.length >= 16 && frame.subarray(0, 4).toString("latin1") === "ODCT"
-        ? { text: frame.subarray(16).toString("utf8"), pages: frame.readInt32BE(8), isTruncated: frame.readInt32BE(12) === 1 }
-        : null;
+    if (frame.length < 16 || frame.subarray(0, 4).toString("latin1") !== "ODCT") {
+        return null;
+    }
+
+    const header = frame.readUInt32BE(4) >= 2 ? 20 : 16;
+    return frame.length < header
+        ? null
+        : { text: frame.subarray(header).toString("utf8"), pages: frame.readInt32BE(8), isTruncated: frame.readInt32BE(12) === 1, next: header === 20 ? frame.readInt32BE(16) : 0 };
+}
+
+/** The letters the cabinet's search takes for one another (SearchFolding). */
+const foldFrom = "abcehikmoptxyґ";
+const foldTo = "авсенікмортхуг";
+
+/**
+ * Folds a word as the cabinet's search does.
+ * @param {string} word The word, lower-case.
+ * @returns {string} The word the search sees.
+ */
+function fold(word) {
+    let result = "";
+    for (const letter of word) {
+        const at = foldFrom.indexOf(letter);
+        result += at < 0 ? letter : foldTo[at];
+    }
+
+    return result;
+}
+
+/** The Latin letters that look like Cyrillic ones, each case by itself, and those they look like (RecognizedWords). */
+const latinTwins = "ABCEHIKMOPTXYaceikopxy";
+const cyrillicTwins = "АВСЕНІКМОРТХУасеікорху";
+
+/**
+ * Mends a recognized text as the cabinet does before it keeps it (RecognizedWords.Mend).
+ * @param {string} text The text as the recognizer read it.
+ * @returns {string} The text with the number signs and the words of two scripts mended.
+ */
+function mend(text) {
+    return text
+        .replace(/(?<![\p{L}\p{Nd}])(?:N[eoо°º]|[МХ][ое]|[MX][oe])\.?[ ]?(?=\d)/gu, "№ ")
+        .replace(/\p{L}+/gu, word => /[\u0400-\u04FF]/.test(word) && /[ABCEHIKMOPTXYaceikopxy]/.test(word) && !/[^\u0400-\u04FFABCEHIKMOPTXYaceikopxy]/.test(word)
+            ? [...word].map(letter => { const at = latinTwins.indexOf(letter); return at < 0 ? letter : cyrillicTwins[at]; }).join("")
+            : word);
 }
 
 /**
@@ -237,8 +278,9 @@ score.reader = {
  * The answers of the recognizer to a list.
  * @param {string} listName The list.
  * @param {string} folder The folder of its answers.
- * @returns {{ name: string, path: string, status: string, seconds: number, text: string | null, pages: number, isTruncated: boolean }[]}
- * The answers given so far.
+ * @returns {{ name: string, path: string, status: string, seconds: number, text: string | null, pages: number, isTruncated: boolean,
+ * requests: number, slowest: number, ended: string }[]} The answers given so far. One read in parts is joined as the cabinet
+ * joins it: `status` is the code of its last request, `ended` says why no other followed.
  */
 function answers(listName, folder) {
     return list(listName).flatMap(item => {
@@ -247,15 +289,58 @@ function answers(listName, folder) {
             return [];
         }
 
-        const [code, seconds] = status.trim().split("\t");
-        const frame = code === "200" ? readFrame(path.join(out, folder, `${item.name}.frame`)) : null;
-        return [{ ...item, status: code, seconds: Number(seconds), text: frame?.text ?? null, pages: frame?.pages ?? 0, isTruncated: frame?.isTruncated ?? false }];
+        const lines = status.trim().split("\n").map(line => line.split("\t"));
+        if (lines[0].length < 3) {
+            // One request: the first pages alone, or an answer of the protocol's first version.
+            const [code, seconds] = lines[0];
+            const frame = code === "200" ? readFrame(path.join(out, folder, `${item.name}.frame`)) : null;
+            return [{
+                ...item, status: code, seconds: Number(seconds), text: frame?.text ?? null, pages: frame?.pages ?? 0, isTruncated: frame?.isTruncated ?? false,
+                requests: 1, slowest: Number(seconds), ended: code !== "200" ? `refused ${code}` : frame?.isTruncated ? "cut" : "whole",
+            }];
+        }
+
+        const texts = [];
+        let [pages, isTruncated, seconds, slowest, ended, last] = [0, false, 0, 0, "whole", "200"];
+        for (const [first, code, took] of lines) {
+            seconds += Number(took);
+            slowest = Math.max(slowest, Number(took));
+            last = code;
+            const frame = code === "200" ? readFrame(path.join(out, folder, `${item.name}.${first}.frame`)) : null;
+            if (frame === null) {
+                ended = `refused ${code} at page ${first}`;
+                isTruncated ||= texts.length > 0;
+                break;
+            }
+
+            texts.push(frame.text);
+            pages += frame.pages;
+            isTruncated ||= frame.isTruncated;
+            if (frame.next > pagesOfOneScan) {
+                [ended, isTruncated] = ["the pages of one scan", true];
+            } else if (frame.next === 0 && Buffer.byteLength(frame.text) >= 1024 * 1024 - 8) {
+                [ended, isTruncated] = ["the text of one answer", true];
+            }
+        }
+
+        const text = texts.length > 0 ? texts.join("\f") : null;
+        if (text !== null && Buffer.byteLength(text) > 1024 * 1024) {
+            [ended, isTruncated] = ["the text the search keeps", true];
+        }
+
+        return [{ ...item, status: last, seconds, text, pages, isTruncated, requests: lines.length, slowest, ended }];
     });
 }
 
+/** How many pages of one scan the cabinet reads (Documents:Search:Recognition:MaxPages). */
+const pagesOfOneScan = 300;
+
 // 3. The recognizer where the text is known.
 const check = answers("check.tsv", "ocr-check");
-const known = { compared: 0, found: [], worst: [], ghe: { inText: 0, read: 0 }, number: { inText: 0, read: 0 }, latin: {}, latinWords: 0, pages: 0, truncated: 0 };
+const known = {
+    compared: 0, found: [], foundBySearch: [], worst: [], ghe: { inText: 0, read: 0, foundBySearch: 0 }, number: { inText: 0, read: 0, afterMending: 0 },
+    latin: {}, latinWords: 0, mixed: { read: 0, afterMending: 0 }, pages: 0, truncated: 0,
+};
 for (const answer of check) {
     if (!references.has(answer.name) || answer.text === null) {
         continue;
@@ -274,6 +359,13 @@ for (const answer of check) {
     const found = [...reference].filter(word => recognized.has(word)).length / reference.size;
     known.compared++;
     known.found.push(found);
+
+    // What the cabinet keeps and how its search compares: the text mended, both sides folded.
+    const mended = mend(answer.text);
+    const kept = new Set(words(mended).map(fold));
+    known.foundBySearch.push([...reference].filter(word => kept.has(fold(word))).length / reference.size);
+    known.mixed.read += words(answer.text).filter(word => /[a-z]/.test(word) && /\p{Script=Cyrillic}/u.test(word)).length;
+    known.mixed.afterMending += words(mended).filter(word => /[a-z]/.test(word) && /\p{Script=Cyrillic}/u.test(word)).length;
     if (found < 0.9) {
         known.worst.push(`${answer.name}\t${found.toFixed(3)}\t${reference.size}\t${recognized.size}\t${answer.path}`);
     }
@@ -282,11 +374,13 @@ for (const answer of check) {
         if (word.includes("ґ")) {
             known.ghe.inText++;
             known.ghe.read += recognized.has(word) ? 1 : 0;
+            known.ghe.foundBySearch += kept.has(fold(word)) ? 1 : 0;
         }
     }
 
     known.number.inText += (original.match(/№/g) ?? []).length;
     known.number.read += (answer.text.match(/№/g) ?? []).length;
+    known.number.afterMending += (mended.match(/№/g) ?? []).length;
 
     // Words the recognizer wrote in Latin letters though the page has them in Cyrillic.
     for (const word of recognized) {
@@ -309,6 +403,10 @@ score.recognizedWhereTextIsKnown = {
     wordsFoundMedian: percentile(known.found, 0.5),
     wordsFoundP10: percentile(known.found, 0.1),
     below90: known.found.filter(value => value < 0.9).length,
+    wordsFoundBySearchMean: known.foundBySearch.reduce((a, b) => a + b, 0) / Math.max(1, known.foundBySearch.length),
+    wordsFoundBySearchMedian: percentile(known.foundBySearch, 0.5),
+    wordsOfMixedScripts: known.mixed,
+    endings: countBy(check, answer => answer.ended.replace(/ at page \d+$/, "")),
     wordsWithGhe: known.ghe,
     numberSigns: known.number,
     wordsReadInLatin: known.latinWords,
@@ -317,61 +415,88 @@ score.recognizedWhereTextIsKnown = {
 };
 
 // 4. The recognizer on real scans.
-const scans = answers("scans.tsv", "ocr");
-const real = { share: [], empty: 0, worst: [], latin: {}, latinWords: 0, mixed: 0, words: 0, pages: 0, truncated: 0 };
-for (const answer of scans) {
-    if (answer.text === null) {
-        continue;
-    }
-
-    real.pages += answer.pages;
-    real.truncated += answer.isTruncated ? 1 : 0;
-    const all = words(answer.text).filter(word => word.length >= 4);
-    if (all.length < 20) {
-        real.empty++;
-        continue;
-    }
-
-    const share = all.filter(word => vocabulary.has(word)).length / all.length;
-    real.share.push(share);
-    real.words += all.length;
-    if (share < 0.6) {
-        real.worst.push(`${answer.name}\t${share.toFixed(3)}\t${all.length}\t${answer.path}`);
-    }
-
-    for (const word of all) {
-        if (/[a-z]/.test(word) && /\p{Script=Cyrillic}/u.test(word)) {
-            real.mixed++;
+/**
+ * Scores the answers about real scans.
+ * @param {ReturnType<typeof answers>} scans The answers.
+ * @param {number} listed How many were asked for.
+ * @param {string} worstFile Where the scans with few known words are listed.
+ * @returns {object} The score.
+ */
+function scoreScans(scans, listed, worstFile) {
+    const real = { share: [], empty: 0, worst: [], latin: {}, latinWords: 0, mixed: 0, mixedAfterMending: 0, words: 0, pages: 0, truncated: 0, numbers: 0, numbersAfterMending: 0 };
+    for (const answer of scans) {
+        if (answer.text === null) {
+            continue;
         }
 
-        const twin = /^[a-z']+$/.test(word) && !vocabulary.has(word) ? asCyrillic(word) : null;
-        if (twin !== null && vocabulary.has(twin)) {
-            real.latinWords++;
-            real.latin[twin] = (real.latin[twin] ?? 0) + 1;
+        real.pages += answer.pages;
+        real.truncated += answer.isTruncated ? 1 : 0;
+        const mended = mend(answer.text);
+        real.numbers += (answer.text.match(/№/g) ?? []).length;
+        real.numbersAfterMending += (mended.match(/№/g) ?? []).length;
+        real.mixedAfterMending += words(mended).filter(word => /[a-z]/.test(word) && /\p{Script=Cyrillic}/u.test(word)).length;
+        const all = words(answer.text).filter(word => word.length >= 4);
+        if (all.length < 20) {
+            real.empty++;
+            continue;
+        }
+
+        const share = all.filter(word => vocabulary.has(word)).length / all.length;
+        real.share.push(share);
+        real.words += all.length;
+        if (share < 0.6) {
+            real.worst.push(`${answer.name}\t${share.toFixed(3)}\t${all.length}\t${answer.pages}\t${answer.path}`);
+        }
+
+        for (const word of all) {
+            if (/[a-z]/.test(word) && /\p{Script=Cyrillic}/u.test(word)) {
+                real.mixed++;
+            }
+
+            const twin = /^[a-z']+$/.test(word) && !vocabulary.has(word) ? asCyrillic(word) : null;
+            if (twin !== null && vocabulary.has(twin)) {
+                real.latinWords++;
+                real.latin[twin] = (real.latin[twin] ?? 0) + 1;
+            }
         }
     }
+
+    fs.writeFileSync(path.join(out, worstFile), real.worst.sort().join("\n"));
+    fs.writeFileSync(
+        path.join(out, worstFile.replace("worst-", "unanswered-")),
+        scans.filter(answer => answer.text === null || !answer.ended.startsWith("whole")).map(answer => `${answer.name}\t${answer.ended}\t${answer.pages}\t${Math.round(answer.seconds)}\t${answer.path}`).sort().join("\n"));
+    const read = scans.filter(answer => answer.text !== null);
+    return {
+        listed,
+        answered: scans.length,
+        statuses: countBy(scans, answer => answer.status),
+        endings: countBy(scans, answer => answer.ended.replace(/ at page \d+$/, "")),
+        pages: real.pages,
+        pagesOfAScan: { median: percentile(read.map(answer => answer.pages), 0.5), p90: percentile(read.map(answer => answer.pages), 0.9), most: Math.max(0, ...read.map(answer => answer.pages)) },
+        readInOneRequest: read.filter(answer => answer.requests === 1).length,
+        requestsOfAScan: { p90: percentile(read.map(answer => answer.requests), 0.9), most: Math.max(0, ...read.map(answer => answer.requests)) },
+        over50Pages: read.filter(answer => answer.pages > 50).length,
+        truncated: real.truncated,
+        withNextToNoText: real.empty,
+        scored: real.share.length,
+        knownWordsMean: real.share.reduce((a, b) => a + b, 0) / Math.max(1, real.share.length),
+        knownWordsMedian: percentile(real.share, 0.5),
+        knownWordsP10: percentile(real.share, 0.1),
+        below60: real.share.filter(value => value < 0.6).length,
+        wordsOfMixedScripts: `${real.mixed} of ${real.words}; ${real.mixedAfterMending} after mending`,
+        numberSigns: `${real.numbers} read; ${real.numbersAfterMending} after mending`,
+        wordsReadInLatin: real.latinWords,
+        mostOftenReadInLatin: Object.fromEntries(Object.entries(real.latin).sort((a, b) => b[1] - a[1]).slice(0, 25)),
+        secondsOfAScanMedian: percentile(scans.map(answer => answer.seconds), 0.5),
+        secondsOfAScanP90: percentile(scans.map(answer => answer.seconds), 0.9),
+        secondsOfARequestLongest: Math.max(0, ...scans.map(answer => answer.slowest)),
+        secondsAPage: real.pages > 0 ? read.reduce((sum, answer) => sum + answer.seconds, 0) / real.pages : 0,
+        secondsTotal: Math.round(scans.reduce((sum, answer) => sum + answer.seconds, 0)),
+    };
 }
 
-fs.writeFileSync(path.join(out, "worst-recognized-scans.tsv"), real.worst.sort().join("\n"));
-score.recognizedScans = {
-    listed: list("scans.tsv").length,
-    answered: scans.length,
-    statuses: countBy(scans, answer => answer.status),
-    pages: real.pages,
-    truncated: real.truncated,
-    withNextToNoText: real.empty,
-    scored: real.share.length,
-    knownWordsMean: real.share.reduce((a, b) => a + b, 0) / Math.max(1, real.share.length),
-    knownWordsMedian: percentile(real.share, 0.5),
-    knownWordsP10: percentile(real.share, 0.1),
-    below60: real.share.filter(value => value < 0.6).length,
-    wordsOfMixedScripts: `${real.mixed} of ${real.words}`,
-    wordsReadInLatin: real.latinWords,
-    mostOftenReadInLatin: Object.fromEntries(Object.entries(real.latin).sort((a, b) => b[1] - a[1]).slice(0, 25)),
-    secondsMedian: percentile(scans.map(answer => answer.seconds), 0.5),
-    secondsP90: percentile(scans.map(answer => answer.seconds), 0.9),
-    secondsTotal: Math.round(scans.reduce((sum, answer) => sum + answer.seconds, 0)),
-};
+score.recognizedScans = scoreScans(answers("scans-full.tsv", "ocr-full"), list("scans-full.tsv").length, "worst-recognized-scans.tsv");
+score.recognizedFirstPages = scoreScans(answers("scans.tsv", "ocr"), list("scans.tsv").length, "worst-recognized-first-pages.tsv");
 
 score.vocabulary = vocabulary.size;
 fs.writeFileSync(path.join(out, "score.json"), JSON.stringify(score, null, 2));

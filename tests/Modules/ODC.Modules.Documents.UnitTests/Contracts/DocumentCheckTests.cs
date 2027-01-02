@@ -132,7 +132,7 @@ public sealed class DocumentCheckTests : ContractTestBase, IClassFixture<Postgre
         public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
         /// <inheritdoc />
-        public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, CancellationToken cancellationToken)
+        public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, int firstPage, int maxPages, CancellationToken cancellationToken)
             => Task.FromResult(new RecognitionAnswer(RecognitionVerdict.Unavailable));
 
         /// <inheritdoc />

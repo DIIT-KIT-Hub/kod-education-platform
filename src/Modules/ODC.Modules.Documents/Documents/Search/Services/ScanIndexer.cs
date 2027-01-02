@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 using Microsoft.Extensions.Options;
@@ -61,7 +62,8 @@ internal sealed partial class ScanIndexer(
     private static readonly TimeSpan Reserve = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Reads one scan, that of the newest document first.
+    /// Reads one scan, or the next part of a long one, that of the newest document first. A scan begun within the day is
+    /// already among the files of the day, so its next parts go on when the day is used up: a long scan is not left half read.
     /// </summary>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether to go on with this organization; <see langword="false"/> when nothing waits, the files of the day are
@@ -69,8 +71,8 @@ internal sealed partial class ScanIndexer(
     public async Task<bool> RunAsync(CancellationToken cancellationToken)
     {
         var since = time.GetUtcNow() - TimeSpan.FromDays(1);
-        if (await db.DocumentTexts.CountAsync(t => t.RecognizedAt > since, cancellationToken) >= options.Value.FilesPerDay
-            || await ClaimAsync(cancellationToken) is not { } scan)
+        var isDayUsedUp = await db.DocumentTexts.CountAsync(t => t.RecognizedAt > since, cancellationToken) >= options.Value.FilesPerDay;
+        if (await ClaimAsync(isDayUsedUp ? since : null, cancellationToken) is not { } scan)
         {
             return false;
         }
@@ -130,15 +132,55 @@ internal sealed partial class ScanIndexer(
     private static bool IsTooLong(PostgresException exception) => exception.SqlState == PostgresErrorCodes.ProgramLimitExceeded;
 
     /// <summary>
+    /// Joins what the parts before read with a new part, within what the search keeps of a file.
+    /// </summary>
+    /// <param name="earlier">The text of the parts before, if any.</param>
+    /// <param name="part">The text of the new part.</param>
+    /// <returns>The text, and whether it is full.</returns>
+    private static (string Text, bool IsFull) Join(string? earlier, string part)
+    {
+        if (string.IsNullOrEmpty(earlier))
+        {
+            return (part, false);
+        }
+
+        if (part.Length == 0)
+        {
+            return (earlier, false);
+        }
+
+        var room = DocumentText.MaxTextBytes - Encoding.UTF8.GetByteCount(earlier) - 1;
+        if (room >= Encoding.UTF8.GetByteCount(part))
+        {
+            return ($"{earlier} {part}", false);
+        }
+
+        var (length, bytes) = (0, 0);
+        foreach (var rune in part.EnumerateRunes())
+        {
+            if (bytes + rune.Utf8SequenceLength > room)
+            {
+                break;
+            }
+
+            bytes += rune.Utf8SequenceLength;
+            length += rune.Utf16SequenceLength;
+        }
+
+        return ($"{earlier} {part[..length]}".TrimEnd(), true);
+    }
+
+    /// <summary>
     /// Takes a scan: of two processes that found the same one, only one changes its moment.
     /// </summary>
+    /// <param name="begunSince">When the files of the day are used up, the moment since which a scan must have been begun to go on.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The scan as it is now, or <see langword="null"/> when none waits.</returns>
-    private async Task<PendingScan?> ClaimAsync(CancellationToken cancellationToken)
+    private async Task<PendingScan?> ClaimAsync(DateTimeOffset? begunSince, CancellationToken cancellationToken)
     {
         for (var attempt = 0; attempt < MaxClaims; attempt++)
         {
-            if (await FindAsync(cancellationToken) is not { } scan)
+            if (await FindAsync(begunSince, cancellationToken) is not { } scan)
             {
                 return null;
             }
@@ -163,15 +205,24 @@ internal sealed partial class ScanIndexer(
     /// <summary>
     /// Finds a scan that waits: the file of the newest document, else one that was last sent.
     /// </summary>
+    /// <param name="begunSince">When set, only a scan whose first part was read since that moment.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The scan.</returns>
-    private async Task<PendingScan?> FindAsync(CancellationToken cancellationToken)
+    private async Task<PendingScan?> FindAsync(DateTimeOffset? begunSince, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var waiting = db.DocumentTexts.AsNoTracking().Where(t => t.RecognizeAt <= now);
+        if (begunSince is { } since)
+        {
+            waiting = waiting.Where(t => t.RecognizedPages > 0 && t.RecognizedAt > since);
+        }
+
         return await db.Documents.AsNoTracking()
                 .SelectMany(d => waiting.Where(t => t.DocumentId == d.Id && t.FileSha256 == d.File.Sha256), static (d, t) => new { Document = d, Text = t })
-                .OrderByDescending(static x => x.Document.CreatedAt)
+
+                // A scan not begun goes before the next part of a long one: every scan is found by its first pages soon.
+                .OrderBy(static x => x.Text.RecognizedPages)
+                .ThenByDescending(static x => x.Document.CreatedAt)
                 .ThenBy(static x => x.Document.Id)
                 .Select(static x => new PendingScan
                 {
@@ -182,11 +233,13 @@ internal sealed partial class ScanIndexer(
                     RecognizeAt = x.Text.RecognizeAt,
                     Attempts = x.Text.RecognitionAttempts,
                     RecognizedAt = x.Text.RecognizedAt,
+                    Pages = x.Text.RecognizedPages,
                 })
                 .FirstOrDefaultAsync(cancellationToken)
             ?? await db.SentVersions.AsNoTracking()
                 .SelectMany(v => waiting.Where(t => t.DocumentId == v.DocumentId && t.FileSha256 == v.File.Sha256), static (v, t) => new { Version = v, Text = t })
-                .OrderBy(static x => x.Version.DocumentId)
+                .OrderBy(static x => x.Text.RecognizedPages)
+                .ThenBy(static x => x.Version.DocumentId)
                 .Select(static x => new PendingScan
                 {
                     DocumentId = x.Version.DocumentId,
@@ -196,6 +249,7 @@ internal sealed partial class ScanIndexer(
                     RecognizeAt = x.Text.RecognizeAt,
                     Attempts = x.Text.RecognitionAttempts,
                     RecognizedAt = x.Text.RecognizedAt,
+                    Pages = x.Text.RecognizedPages,
                 })
                 .FirstOrDefaultAsync(cancellationToken);
     }
@@ -226,90 +280,129 @@ internal sealed partial class ScanIndexer(
 
         await using (content)
         {
-            return await recognizer.RecognizeAsync(content, scan.Size, cancellationToken);
+            return await recognizer.RecognizeAsync(content, scan.Size, scan.Pages + 1, Math.Max(1, options.Value.MaxPages - scan.Pages), cancellationToken);
         }
     }
 
     /// <summary>
-    /// Keeps the words of a scan, unless the little text the file has of its own says more.
+    /// Keeps what the service read: the whole of a scan, or its next part after those before. A scan goes on with another
+    /// part while the service says where, within the pages of one scan and the text the search keeps of a file. A PDF
+    /// with a little text of its own keeps it unless the recognition found more.
     /// </summary>
     /// <param name="scan">The scan.</param>
-    /// <param name="answer">The words.</param>
+    /// <param name="answer">The answer.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task.</returns>
     private async Task KeepAsync(PendingScan scan, RecognitionAnswer answer, CancellationToken cancellationToken)
     {
-        var kept = await RowOf(scan).AsNoTracking().Select(static t => new { t.Text, t.Source, t.State }).FirstOrDefaultAsync(cancellationToken);
+        var kept = await RowOf(scan).AsNoTracking().Select(static t => new { t.Text, t.Source, t.State, t.IsTruncated }).FirstOrDefaultAsync(cancellationToken);
         if (kept is null)
         {
             // The document is gone, or its file was read anew meanwhile.
             return;
         }
 
-        if (answer.Text.Length == 0 && kept.State == DocumentTextState.Failed)
-        {
-            // A damaged file the recognizer found no words in: its failure stands.
-            _ = await SettleAsync(scan, static _ => { }, cancellationToken);
-            return;
-        }
-
-        if (answer.Text.Length == 0 && kept.Text is null)
-        {
-            _ = await SettleAsync(
-                scan,
-                static set => set
-                    .SetProperty(static t => t.State, DocumentTextState.NoText)
-                    .SetProperty(static t => t.FailureCode, (string?)null),
-                cancellationToken);
-            return;
-        }
-
+        // What the parts before this one read stands before it.
+        var hasEarlier = scan.Pages > 0 && kept.Source == DocumentTextSource.Recognized;
+        var (text, isFull) = Join(hasEarlier ? kept.Text : null, answer.Text);
+        var goesOn = !isFull && answer.NextPage > scan.Pages + 1 && answer.NextPage <= options.Value.MaxPages;
+        var isTruncated = answer.IsTruncated || isFull || (hasEarlier && kept.IsTruncated) || (answer.NextPage > 0 && !goesOn);
+        var pages = goesOn ? answer.NextPage - 1 : scan.Pages;
         var own = kept.Source == DocumentTextSource.Extracted ? kept.Text?.Count(char.IsLetter) ?? 0 : 0;
-        if (answer.Text.Length == 0 || answer.Text.Count(char.IsLetter) < own)
+        if (text.Length == 0 || text.Count(char.IsLetter) < own)
         {
-            _ = await SettleAsync(scan, static _ => { }, cancellationToken);
+            if (goesOn)
+            {
+                // Pages without words (a cover, a blank sheet), or with fewer than the file's own text: the next part may hold more.
+                _ = await GoOnAsync(scan, pages, static _ => { }, cancellationToken);
+            }
+            else if (text.Length == 0 && kept.State != DocumentTextState.Failed && kept.Text is null)
+            {
+                _ = await SettleAsync(
+                    scan,
+                    static set => set
+                        .SetProperty(static t => t.State, DocumentTextState.NoText)
+                        .SetProperty(static t => t.FailureCode, (string?)null),
+                    cancellationToken);
+            }
+            else
+            {
+                // A damaged file the recognizer found no words in keeps its failure, and a text that holds more stays.
+                _ = await SettleAsync(scan, static _ => { }, cancellationToken);
+            }
+
             return;
         }
 
-        var (text, isTruncated) = (answer.Text, answer.IsTruncated);
         while (true)
         {
             try
             {
                 var now = time.GetUtcNow();
-                _ = await SettleAsync(
-                    scan,
-                    set => set
+                void Change(UpdateSettersBuilder<DocumentText> set)
+                    => set
                         .SetProperty(static t => t.State, DocumentTextState.Indexed)
                         .SetProperty(static t => t.FailureCode, (string?)null)
                         .SetProperty(static t => t.Text, text)
                         .SetProperty(static t => t.IsTruncated, isTruncated)
                         .SetProperty(static t => t.Source, DocumentTextSource.Recognized)
-                        .SetProperty(static t => t.ExtractedAt, now),
-                    cancellationToken);
+                        .SetProperty(static t => t.ExtractedAt, now);
+
+                _ = goesOn ? await GoOnAsync(scan, pages, Change, cancellationToken) : await SettleAsync(scan, Change, cancellationToken);
                 return;
             }
             catch (PostgresException exception) when (IsTooLong(exception) && text.Length > 1)
             {
-                // As in DocumentIndexer: a text of ever new words takes more room in the index than itself.
+                // As in DocumentIndexer: a text of ever new words takes more room in the index than itself. Nothing more fits.
                 var half = text.Length / 2;
                 half -= char.IsHighSurrogate(text[half - 1]) ? 1 : 0;
-                (text, isTruncated) = (text[..half], true);
+                (text, isTruncated, goesOn) = (text[..half], true, false);
             }
         }
     }
 
     /// <summary>
-    /// Leaves a scan alone for good; what was kept of it stays.
+    /// Ends the attempts on a scan the service refused for good or that never got an answer. One whose first parts were
+    /// read keeps their words: what follows them is what was left out.
     /// </summary>
     /// <param name="scan">The scan.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The number of rows changed.</returns>
     private Task<int> GiveUpAsync(PendingScan scan, CancellationToken cancellationToken)
-        => SettleAsync(
+    {
+        var isLater = scan.Pages > 0;
+        return SettleAsync(
             scan,
-            static set => set.SetProperty(static t => t.FailureCode, static t => t.State == DocumentTextState.Failed ? t.FailureCode : TextFailureCodes.Unrecognized),
+            set => set
+                .SetProperty(
+                    static t => t.FailureCode,
+                    t => t.State == DocumentTextState.Failed || (isLater && t.State == DocumentTextState.Indexed) ? t.FailureCode : TextFailureCodes.Unrecognized)
+                .SetProperty(static t => t.IsTruncated, t => t.IsTruncated || (isLater && t.State == DocumentTextState.Indexed)),
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Leaves a scan to its next part: due at once, with the pages dealt with so far.
+    /// </summary>
+    /// <param name="scan">The scan.</param>
+    /// <param name="pages">How many pages are dealt with.</param>
+    /// <param name="change">What else changes in its row.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number of rows changed.</returns>
+    private Task<int> GoOnAsync(PendingScan scan, int pages, Action<UpdateSettersBuilder<DocumentText>> change, CancellationToken cancellationToken)
+    {
+        DateTimeOffset? now = time.GetUtcNow();
+        return RowOf(scan).ExecuteUpdateAsync(
+            set =>
+            {
+                change(set);
+                _ = set
+                    .SetProperty(static t => t.RecognizeAt, now)
+                    .SetProperty(static t => t.RecognitionAttempts, 0)
+                    .SetProperty(static t => t.RecognizedPages, pages);
+            },
+            cancellationToken);
+    }
 
     /// <summary>
     /// Puts off a scan without an answer, for a longer time after every attempt.

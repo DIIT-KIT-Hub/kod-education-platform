@@ -41,7 +41,44 @@ public sealed class RecognitionEndpointTests
         using var client = service.Allowed();
         using var response = await ReadyAsync(client, RunningService.Fixture("two-pages.pdf"));
 
-        Assert.Equal(new RecognizedText("page 1\fpage 2", 2, true), await ReadTextAsync(response));
+        // Nothing of the two pages was left out; the third is where another request goes on.
+        Assert.Equal(new RecognizedText("page 1\fpage 2", 2, false, 3), await ReadTextAsync(response));
+    }
+
+    [Theory]
+    [InlineData("2", "page 2\fpage 3", 0)]
+    [InlineData("3", "page 3", 0)]
+    [InlineData("1", "page 1\fpage 2", 3)]
+    [InlineData("zero", "page 1\fpage 2", 3)]
+    public async Task A_request_goes_on_from_the_page_it_names(string first, string text, int next)
+    {
+        await using var service = await RunningService.StartAsync(static folder => [.. Programs(folder, pages: 3), "--Recognition:MaxPages=2"]);
+        using var client = service.Allowed();
+        using (await ReadyAsync(client, RunningService.Fixture("two-pages.pdf")))
+        {
+            client.DefaultRequestHeaders.Add(ProcessingHeaders.FirstPage, first);
+        }
+
+        using var response = await ReadyAsync(client, RunningService.Fixture("two-pages.pdf"));
+
+        Assert.Equal(new RecognizedText(text, text.Split('\f').Length, false, next), await ReadTextAsync(response));
+    }
+
+    [Fact]
+    public async Task A_page_after_the_last_one_and_a_second_page_of_a_picture_are_refused()
+    {
+        await using var service = await RunningService.StartAsync(static folder => Programs(folder, pages: 3));
+        using var client = service.Allowed();
+        using (await ReadyAsync(client, RunningService.Fixture("two-pages.pdf")))
+        {
+            client.DefaultRequestHeaders.Add(ProcessingHeaders.FirstPage, "4");
+        }
+
+        using var beyond = await ReadyAsync(client, RunningService.Fixture("two-pages.pdf"));
+        using var picture = await SendAsync(client, RunningService.Fixture("rotated.jpg"));
+
+        AssertRefused(ProcessingOutcomes.Failed, beyond);
+        AssertRefused(ProcessingOutcomes.Failed, picture);
     }
 
     [Theory]
@@ -60,7 +97,8 @@ public sealed class RecognitionEndpointTests
 
         using var response = await ReadyAsync(client, RunningService.Fixture("two-pages.pdf"));
 
-        Assert.Equal(new RecognizedText(text, text.Split('\f').Length, true), await ReadTextAsync(response));
+        var pages = text.Split('\f').Length;
+        Assert.Equal(new RecognizedText(text, pages, false, pages + 1), await ReadTextAsync(response));
     }
 
     [Fact]

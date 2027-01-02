@@ -27,4 +27,7 @@ internal sealed record PendingScan
 
     /// <summary>Gets the moment it was given to the recognition before.</summary>
     public required DateTimeOffset? RecognizedAt { get; init; }
+
+    /// <summary>Gets how many pages of the scan the parts read before have dealt with (<see cref="DocumentText.RecognizedPages"/>).</summary>
+    public required int Pages { get; init; }
 }

@@ -23,6 +23,12 @@ public static class ProcessingHeaders
     public const string MaxPages = "ODC-Max-Pages";
 
     /// <summary>
+    /// The page of a scan to begin with: a whole number from 1, which is what leaving it out means. A long scan is read in
+    /// several requests, each going on where the answer before it says (<see cref="RecognizedText.NextPage"/>).
+    /// </summary>
+    public const string FirstPage = "ODC-First-Page";
+
+    /// <summary>
     /// How an uploaded table is written (<see cref="TableRequest.KindOf"/>).
     /// </summary>
     public const string TableKind = "ODC-Table-Kind";

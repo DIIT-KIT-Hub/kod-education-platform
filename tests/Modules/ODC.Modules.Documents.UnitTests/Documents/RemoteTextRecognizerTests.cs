@@ -31,11 +31,21 @@ public sealed class RemoteTextRecognizerTests
     }
 
     [Fact]
+    public async Task An_answer_says_where_a_long_scan_goes_on()
+    {
+        var part = await RecognizeAsync(HttpStatusCode.OK, RecognitionFrame.Write(new RecognizedText("перша\fдруга", 2, false, 3)));
+        var blank = await RecognizeAsync(HttpStatusCode.OK, RecognitionFrame.Write(new RecognizedText(string.Empty, 0, true, 51)));
+
+        Assert.Equal(new RecognitionAnswer(RecognitionVerdict.Recognized, "перша друга", false, 3), part);
+        Assert.Equal(new RecognitionAnswer(RecognitionVerdict.Recognized, string.Empty, true, 51), blank);
+    }
+
+    [Fact]
     public async Task An_answer_in_another_form_is_no_answer()
     {
         var frame = RecognitionFrame.Write(new RecognizedText("text", 1, false));
         byte[] otherVersion = [.. frame];
-        otherVersion[7] = 2;
+        otherVersion[7] = 1;
         byte[] noPages = [.. frame];
         noPages[11] = 0;
         byte[][] wrong = ["Just a text of some length"u8.ToArray(), otherVersion, noPages, [.. frame, 0xC3], frame[..10], new byte[RecognitionFrame.MaxLength + 1]];
@@ -92,7 +102,7 @@ public sealed class RemoteTextRecognizerTests
         using var service = new Service(response);
         using var scan = new MemoryStream([1, 2, 3]);
         var client = new ProcessingClient(service, Options.Create(new ProcessingOptions { Url = "https://processing.test:8443" }), NullLogger<ProcessingClient>.Instance);
-        return await new RemoteTextRecognizer(client, Options.Create(new RecognitionOptions()), NullLogger<RemoteTextRecognizer>.Instance).RecognizeAsync(scan, length, Token);
+        return await new RemoteTextRecognizer(client, Options.Create(new RecognitionOptions()), NullLogger<RemoteTextRecognizer>.Instance).RecognizeAsync(scan, length, 1, 300, Token);
     }
 
     /// <summary>

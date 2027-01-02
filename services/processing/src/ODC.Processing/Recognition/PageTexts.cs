@@ -64,8 +64,9 @@ internal sealed class PageTexts(int maxBytes)
     /// <summary>
     /// Gives what was gathered.
     /// </summary>
-    /// <returns>The words of the scan.</returns>
-    public RecognizedText Finish() => new(_text.ToString().TrimEnd(), Pages, IsCut || IsFull);
+    /// <param name="nextPage">The page another request goes on with, or 0 when the scan has none left.</param>
+    /// <returns>The words of the scan; text that is full goes on nowhere.</returns>
+    public RecognizedText Finish(int nextPage) => new(_text.ToString().TrimEnd(), Pages, IsCut || IsFull, IsFull ? 0 : nextPage);
 
     /// <summary>
     /// Adds a character while there is room.

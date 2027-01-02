@@ -1202,7 +1202,7 @@ MaxScanSize 400M
 | `Conversion:TimeoutSeconds`, `Conversion:Waiting` | 40 (5–600), 2 (0–64) | строк одного перетворення; вони йдуть по одному |
 | `Recognition:Command`, `Recognition:RasterizerCommand`, `Recognition:PageCountCommand` | порожньо; в образі — Tesseract, `pdftoppm`, `pdfinfo` | потрібні всі три; без них скани не розпізнаються, решта працює |
 | `Recognition:Languages` | `ukr+eng` | мови Tesseract |
-| `Recognition:TimeoutSeconds`, `Recognition:MaxPages` | 120 (10–600), 50 (1–500) | строк одного скана (менший за строк кабінету, 180) і скільки сторінок читати |
+| `Recognition:TimeoutSeconds`, `Recognition:MaxPages` | 120 (10–600), 50 (1–500) | строк одного запиту (менший за строк кабінету, 180) і скільки сторінок він читає щонайбільше. Довгий скан кабінет читає частинами, запит за запитом, до `Documents:Search:Recognition:MaxPages` (300) сторінок |
 | `Recognition:Waiting`, `Recognition:MemoryMegabytes` | 2 (0–64), 768 (128–8192) | скільки сканів чекають (розпізнається один) і пам'ять програми |
 | `Workbooks:Waiting` | 4 (0–64) | скільки таблиць імпорту чекають (читається одна) |
 | `Workbooks:AllowedClients` | порожньо; у стеку `odc-worker` | хто з `Tls:AllowedClients` може надсилати таблиці; порожньо — усі. Таблиці читає лише фоновий процес |

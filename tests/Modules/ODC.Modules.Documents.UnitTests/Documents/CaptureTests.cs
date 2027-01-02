@@ -288,7 +288,7 @@ public sealed class CaptureTests : DocumentCardTestBase, IClassFixture<PostgresD
         public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => Task.FromResult(true);
 
         /// <inheritdoc />
-        public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, CancellationToken cancellationToken)
+        public Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, int firstPage, int maxPages, CancellationToken cancellationToken)
             => throw new InvalidOperationException("The card asks for the lines.");
 
         /// <inheritdoc />

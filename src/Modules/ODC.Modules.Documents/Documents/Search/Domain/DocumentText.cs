@@ -105,4 +105,10 @@ public sealed class DocumentText(Guid documentId, string fileSha256)
     /// Gets the moment the file was last given to the recognition: the files of a day are counted by it.
     /// </summary>
     public DateTimeOffset? RecognizedAt { get; init; }
+
+    /// <summary>
+    /// Gets how many pages of a scan read in parts are dealt with: the next part begins after them. Zero for a scan not
+    /// begun, and for one read in a single part.
+    /// </summary>
+    public int RecognizedPages { get; init; }
 }

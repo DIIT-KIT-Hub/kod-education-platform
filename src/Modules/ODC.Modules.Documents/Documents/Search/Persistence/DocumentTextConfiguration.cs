@@ -50,6 +50,7 @@ internal sealed class DocumentTextConfiguration : IEntityTypeConfiguration<Docum
 
         builder.Property(static t => t.Source).HasDefaultValue(DocumentTextSource.Extracted);
         builder.Property(static t => t.RecognitionAttempts).HasDefaultValue(0);
+        builder.Property(static t => t.RecognizedPages).HasDefaultValue(0);
         builder.HasIndex(static t => t.RecognizeAt).HasFilter("recognize_at IS NOT NULL");
         builder.HasIndex(static t => t.RecognizedAt).HasFilter("recognized_at IS NOT NULL");
 

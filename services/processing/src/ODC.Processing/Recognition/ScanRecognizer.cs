@@ -119,13 +119,15 @@ internal sealed partial class ScanRecognizer : IDisposable
     public bool IsConfigured => _options.IsConfigured;
 
     /// <summary>
-    /// Reads the words of a scan.
+    /// Reads the words of a scan, or of a part of it: the pages from the one named, as many as one request may read in its
+    /// time. The answer says where another request goes on.
     /// </summary>
     /// <param name="upload">A PDF or an image, read once it has its turn.</param>
-    /// <param name="maxPages">How many pages are enough; never more than the service's own limit.</param>
+    /// <param name="firstPage">The page to begin with, from 1.</param>
+    /// <param name="maxPages">How many pages are enough; never more than the service's own limit of one request.</param>
     /// <param name="cancellationToken">Stops the programs.</param>
     /// <returns>How it went.</returns>
-    public async Task<ScanOutcome> ReadAsync(Stream upload, int maxPages, CancellationToken cancellationToken)
+    public async Task<ScanOutcome> ReadAsync(Stream upload, int firstPage, int maxPages, CancellationToken cancellationToken)
     {
         // A missing program is the service's trouble, never the scan's: whoever asks comes back later.
         using var turn = _isReady ? await _lane.EnterAsync(cancellationToken) : null;
@@ -146,9 +148,13 @@ internal sealed partial class ScanRecognizer : IDisposable
                 await upload.CopyToAsync(file, limit.Token);
             }
 
-            return await IsPdfAsync(input, limit.Token)
-                ? await ReadPdfAsync(input, folder, Math.Min(maxPages, _options.MaxPages), limit.Token, cancellationToken)
-                : await ReadImageAsync(input, folder, limit.Token);
+            if (await IsPdfAsync(input, limit.Token))
+            {
+                return await ReadPdfAsync(input, folder, firstPage, Math.Min(maxPages, _options.MaxPages), limit.Token, cancellationToken);
+            }
+
+            // A picture is one page.
+            return firstPage == 1 ? await ReadImageAsync(input, folder, limit.Token) : new ScanOutcome(ScanVerdict.Failed);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -268,12 +274,14 @@ internal sealed partial class ScanRecognizer : IDisposable
     /// </summary>
     /// <param name="pages">What was read.</param>
     /// <param name="isTooSlow">Whether a page took longer than it may.</param>
+    /// <param name="nextPage">The page another request goes on with, or 0 when the scan has none left.</param>
     /// <returns>The outcome.</returns>
-    private static ScanOutcome Conclude(PageTexts pages, bool isTooSlow)
+    private static ScanOutcome Conclude(PageTexts pages, bool isTooSlow, int nextPage)
     {
-        if (pages.Pages > 0)
+        // Pages none of which could be read are still an answer while others follow them: the next request goes on there.
+        if (pages.Pages > 0 || nextPage > 0)
         {
-            return new ScanOutcome(ScanVerdict.Read, pages.Finish());
+            return new ScanOutcome(ScanVerdict.Read, pages.Finish(nextPage));
         }
 
         return new ScanOutcome(isTooSlow ? ScanVerdict.TooComplex : ScanVerdict.Failed);
@@ -298,19 +306,21 @@ internal sealed partial class ScanRecognizer : IDisposable
 
         var pages = new PageTexts(ProcessingLimits.MaxRecognizedBytes);
         var ended = await ReadPageAsync(picture, folder, pages, limit);
-        return Conclude(pages, isTooSlow: ended == ConversionVerdict.TimedOut);
+        return Conclude(pages, isTooSlow: ended == ConversionVerdict.TimedOut, nextPage: 0);
     }
 
     /// <summary>
-    /// Reads a PDF. When its time is over, what was read by then is the answer.
+    /// Reads the pages of a PDF from the one named. When the time of the request is over, what was read by then is the
+    /// answer, and the page under way is where the next request begins.
     /// </summary>
     /// <param name="input">The upload.</param>
     /// <param name="folder">The folder of the run.</param>
+    /// <param name="firstPage">The page to begin with.</param>
     /// <param name="maxPages">How many pages are read at most.</param>
     /// <param name="limit">Ends with the time of the scan or with the request.</param>
     /// <param name="cancellationToken">Ends with the request.</param>
     /// <returns>How it went.</returns>
-    private async Task<ScanOutcome> ReadPdfAsync(string input, string folder, int maxPages, CancellationToken limit, CancellationToken cancellationToken)
+    private async Task<ScanOutcome> ReadPdfAsync(string input, string folder, int firstPage, int maxPages, CancellationToken limit, CancellationToken cancellationToken)
     {
         var info = await RunAsync(_options.PageCountCommand, [input], folder, null, MaxPageTextBytes, limit);
         if (info.Verdict != ConversionVerdict.Done)
@@ -326,11 +336,18 @@ internal sealed partial class ScanRecognizer : IDisposable
         }
 
         var count = int.Parse(line.Groups["pages"].ValueSpan, CultureInfo.InvariantCulture);
-        var pages = new PageTexts(ProcessingLimits.MaxRecognizedBytes) { IsCut = count > maxPages };
+        if (firstPage > count)
+        {
+            return new ScanOutcome(ScanVerdict.Failed);
+        }
+
+        var last = (int)Math.Min(count, (long)firstPage + maxPages - 1);
+        var pages = new PageTexts(ProcessingLimits.MaxRecognizedBytes);
         var isTooSlow = false;
+        var page = firstPage;
         try
         {
-            for (var page = 1; page <= Math.Min(count, maxPages) && !pages.IsFull; page++)
+            for (; page <= last && !pages.IsFull; page++)
             {
                 var ended = await DrawAsync(input, page, folder, limit);
                 if (ended == ConversionVerdict.Done)
@@ -342,12 +359,12 @@ internal sealed partial class ScanRecognizer : IDisposable
                 isTooSlow |= ended == ConversionVerdict.TimedOut;
             }
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && pages.Pages > 0)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && page > firstPage)
         {
-            pages.IsCut = true;
+            // The time of one request is over. Nothing is lost: the page under way is the one the next request begins with.
         }
 
-        return Conclude(pages, isTooSlow);
+        return Conclude(pages, isTooSlow, page <= count ? page : 0);
     }
 
     /// <summary>

@@ -40,6 +40,11 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
     private IFileStorage? _files;
 
     /// <summary>
+    /// The most pages read of one scan.
+    /// </summary>
+    private int _maxPages = 300;
+
+    /// <summary>
     /// Gets the cancellation token of the test.
     /// </summary>
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -68,6 +73,118 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
         _ = await SearchIndex.RunAsync(World);
         Assert.Single(await FindAsync("відпустку"));
         Assert.NotNull((await TextOfAsync(id)).RecognizeAt);
+    }
+
+    [Fact]
+    public async Task A_long_scan_is_read_in_parts_and_a_scan_not_begun_goes_before_its_next_part()
+    {
+        var thesis = await AddAsync("thesis.png");
+        var order = await AddAsync("order.png");
+        _ = await SearchIndex.RunAsync(World);
+
+        // One scan has a single page; the other 130, the first fifty of them a cover and blank sheets.
+        _recognizer.Answer = () => (_recognizer.Files[^1], _recognizer.Parts[^1].First) switch
+        {
+            ("order.png", _) => new RecognitionAnswer(RecognitionVerdict.Recognized, "наказ"),
+            (_, 1) => new RecognitionAnswer(RecognitionVerdict.Recognized, string.Empty, NextPage: 51),
+            (_, 51) => new RecognitionAnswer(RecognitionVerdict.Recognized, "вступ до дипломної", IsTruncated: true, NextPage: 101),
+            _ => new RecognitionAnswer(RecognitionVerdict.Recognized, "висновки роботи"),
+        };
+
+        Assert.Equal(4, await RecognizeAllAsync());
+
+        // Both are begun before the long one goes on, each part asked for the pages left of the three hundred.
+        Assert.Equal(["order.png", "thesis.png"], _recognizer.Files.Take(2).Order());
+        Assert.Equal([(1, 300), (1, 300), (51, 250), (101, 200)], _recognizer.Parts);
+        var text = await TextOfAsync(thesis);
+        Assert.Equal("вступ до дипломної висновки роботи", text.Text);
+
+        // A page of the second part could not be read: the whole text says so, though the last part read all of its own.
+        Assert.Equal((DocumentTextState.Indexed, DocumentTextSource.Recognized, true, null, 100), (text.State, text.Source, text.IsTruncated, text.RecognizeAt, text.RecognizedPages));
+        Assert.Equal(thesis, Assert.Single(await FindAsync("вступ висновки")).Id);
+        Assert.False((await TextOfAsync(order)).IsTruncated);
+    }
+
+    [Fact]
+    public async Task A_scan_is_read_to_the_pages_of_one_scan_and_keeps_its_first_parts_when_a_later_one_is_refused()
+    {
+        var limited = await AddAsync("limited.png");
+        _ = await SearchIndex.RunAsync(World);
+        _maxPages = 80;
+        _recognizer.Answer = () => _recognizer.Parts[^1].First == 1
+            ? new RecognitionAnswer(RecognitionVerdict.Recognized, "початок", NextPage: 51)
+            : new RecognitionAnswer(RecognitionVerdict.Recognized, "середина", NextPage: 81);
+
+        Assert.Equal(2, await RecognizeAllAsync());
+
+        // The second part was asked only for the pages left of the eighty, and what follows them was left out.
+        Assert.Equal((51, 30), _recognizer.Parts[^1]);
+        var text = await TextOfAsync(limited);
+        Assert.Equal(("початок середина", true, null), (text.Text, text.IsTruncated, text.RecognizeAt));
+
+        var refused = await AddAsync("refused.png");
+        _ = await SearchIndex.RunAsync(World);
+        _maxPages = 300;
+        _recognizer.Answer = () => _recognizer.Parts[^1].First == 1
+            ? new RecognitionAnswer(RecognitionVerdict.Recognized, "читається", NextPage: 51)
+            : new RecognitionAnswer(RecognitionVerdict.Refused);
+
+        Assert.Equal(2, await RecognizeAllAsync());
+
+        text = await TextOfAsync(refused);
+        Assert.Equal((DocumentTextState.Indexed, "читається", true, null, null), (text.State, text.Text, text.IsTruncated, text.FailureCode, text.RecognizeAt));
+
+        // A service that names no later page than the one it was asked for is not asked for ever.
+        var stuck = await AddAsync("stuck.png");
+        _ = await SearchIndex.RunAsync(World);
+        _recognizer.Answer = static () => new RecognitionAnswer(RecognitionVerdict.Recognized, "слово", NextPage: 1);
+
+        Assert.Equal(1, await RecognizeAllAsync());
+        Assert.Equal(("слово", true), ((await TextOfAsync(stuck)).Text, (await TextOfAsync(stuck)).IsTruncated));
+    }
+
+    [Fact]
+    public async Task A_long_scan_is_one_file_of_the_day_and_is_read_to_its_end_when_the_day_is_used_up()
+    {
+        var thesis = await AddAsync("thesis.png");
+        _ = await SearchIndex.RunAsync(World);
+        _recognizer.Answer = () => _recognizer.Parts[^1].First switch
+        {
+            1 => new RecognitionAnswer(RecognitionVerdict.Recognized, "перша", NextPage: 51),
+            51 => new RecognitionAnswer(RecognitionVerdict.Recognized, "друга", NextPage: 101),
+            _ => new RecognitionAnswer(RecognitionVerdict.Recognized, "третя"),
+        };
+
+        // The first part uses up the one file of the day; the others are parts of that very file.
+        Assert.Equal(3, await RecognizeAllAsync(filesPerDay: 1));
+        Assert.Equal(("перша друга третя", false), ((await TextOfAsync(thesis)).Text, (await TextOfAsync(thesis)).IsTruncated));
+
+        // Another scan is another file: it waits for the next day.
+        var order = await AddAsync("order.png");
+        _ = await SearchIndex.RunAsync(World);
+
+        Assert.Equal(0, await RecognizeAllAsync(filesPerDay: 1));
+        Assert.NotNull((await TextOfAsync(order)).RecognizeAt);
+
+        World.Clock.Now += TimeSpan.FromDays(1) + TimeSpan.FromMinutes(1);
+        _recognizer.Answer = static () => new RecognitionAnswer(RecognitionVerdict.Recognized, "наказ");
+        Assert.Equal(1, await RecognizeAllAsync(filesPerDay: 1));
+    }
+
+    [Fact]
+    public async Task The_parts_of_a_scan_fill_no_more_than_the_search_keeps_of_a_file()
+    {
+        var id = await AddAsync("huge.png");
+        _ = await SearchIndex.RunAsync(World);
+        var page = string.Join(' ', Enumerable.Range(0, 50_000).Select(static i => $"слово{i % 500}"));
+        _recognizer.Answer = () => new RecognitionAnswer(RecognitionVerdict.Recognized, page, NextPage: _recognizer.Parts[^1].First + 50);
+
+        var requests = await RecognizeAllAsync();
+
+        var text = await TextOfAsync(id);
+        Assert.InRange(requests, 2, 5);
+        Assert.InRange(Encoding.UTF8.GetByteCount(text.Text!), DocumentText.MaxTextBytes - 64, DocumentText.MaxTextBytes);
+        Assert.Equal((true, null), (text.IsTruncated, text.RecognizeAt));
     }
 
     [Fact]
@@ -315,6 +432,21 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
     }
 
     /// <summary>
+    /// Has the scans read until none is due.
+    /// </summary>
+    /// <param name="filesPerDay">How many scans of the organization are read in 24 hours.</param>
+    /// <returns>How many requests it took.</returns>
+    private async Task<int> RecognizeAllAsync(int filesPerDay = 200)
+    {
+        var before = _recognizer.Asked;
+        while (await RecognizeAsync(filesPerDay))
+        {
+        }
+
+        return _recognizer.Asked - before;
+    }
+
+    /// <summary>
     /// The work on the scans of a database.
     /// </summary>
     /// <param name="db">The database.</param>
@@ -326,7 +458,7 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
             db,
             _files ?? World.Files,
             _recognizer,
-            Options.Create(new RecognitionOptions { Enabled = true, FilesPerDay = filesPerDay }),
+            Options.Create(new RecognitionOptions { Enabled = true, FilesPerDay = filesPerDay, MaxPages = _maxPages }),
             metrics,
             World.Clock,
             NullLogger<ScanIndexer>.Instance);
@@ -375,13 +507,27 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
         /// </summary>
         public int Asked { get; private set; }
 
+        /// <summary>
+        /// Gets the first page and the most pages each request asked for.
+        /// </summary>
+        public List<(int First, int Most)> Parts { get; } = [];
+
+        /// <summary>
+        /// Gets the name of the picture each request sent (the pictures of these tests hold their names).
+        /// </summary>
+        public List<string> Files { get; } = [];
+
         /// <inheritdoc />
         public Task<bool> IsReadyAsync(CancellationToken cancellationToken) => Task.FromResult(!IsAway);
 
         /// <inheritdoc />
-        public async Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, CancellationToken cancellationToken)
+        public async Task<RecognitionAnswer> RecognizeAsync(Stream content, long length, int firstPage, int maxPages, CancellationToken cancellationToken)
         {
             Asked++;
+            Parts.Add((firstPage, maxPages));
+            var sent = new byte[length];
+            _ = await content.ReadAtLeastAsync(sent, sent.Length, throwOnEndOfStream: false, cancellationToken);
+            Files.Add(sent.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47]) ? Encoding.ASCII.GetString(sent.AsSpan(8)) : string.Empty);
             if (Meanwhile is { } meanwhile)
             {
                 await meanwhile();
@@ -392,6 +538,6 @@ public sealed class TextRecognitionTests(PostgresDatabase database) : DocumentTe
 
         /// <inheritdoc />
         public Task<RecognitionAnswer> RecognizeLinesAsync(Stream content, long length, int maxPages, TimeSpan timeLimit, CancellationToken cancellationToken)
-            => RecognizeAsync(content, length, cancellationToken);
+            => RecognizeAsync(content, length, 1, maxPages, cancellationToken);
     }
 }

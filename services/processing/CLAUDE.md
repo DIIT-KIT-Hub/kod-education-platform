@@ -45,7 +45,7 @@ docker build -f services/processing/Dockerfile -t odc-processing:trial .
 | --- | --- | --- |
 | `POST /v1/images`, the file as the body | `ODC-Image-Kind: avatar\|news\|chat`; optionally `ODC-Image-Area: left,top,width,height`, fractions | 200 `application/vnd.odc.renditions` (`RenditionFrame`): `ODCR`, then version (1), width, height, length of the main file and of the thumbnail (32 bits each, big-endian), then both files |
 | `POST /v1/conversions/docx-to-pdf`, the file as the body | — | 200 `application/pdf` |
-| `POST /v1/recognitions`, a PDF or an image as the body | optionally `ODC-Max-Pages: 3`, never above the service's own limit; anything but a whole number from 1 is passed over | 200 `application/vnd.odc.text` (`RecognitionFrame`): `ODCT`, then version, pages, whether the text was cut (32 bits each, big-endian), then the text in UTF-8, a form feed between the pages |
+| `POST /v1/recognitions`, a PDF or an image as the body | optionally `ODC-Max-Pages: 3`, never above the service's own limit of one request, and `ODC-First-Page: 51`, the page to begin with; anything but a whole number from 1 is passed over | 200 `application/vnd.odc.text` (`RecognitionFrame`): `ODCT`, then version (2), pages read, whether something of them was left out, the page another request goes on with or 0 (32 bits each, big-endian), then the text in UTF-8, a form feed between the pages |
 | `POST /v1/workbooks`, an XLSX or CSV file as the body | `ODC-Table-Kind` (which of the two), `ODC-Table-Size: rows,columns` (the most the caller takes) | 200 `application/vnd.odc.table` (`TableFrame`, `ODCW`, version 1): the number of the first row and the rows |
 | `GET /health/live` | — | 200 |
 
@@ -77,8 +77,11 @@ A change of the protocol is deployed on both sides together: there is one versio
 | connections | 64, 32 requests each; headers of 8 KB; 10 s for the handshake and for the headers | `ProcessingApplication` |
 
 A recognition: a file of 25 MB, 1 MB of text, one scan at a time with `Recognition:Waiting` more (15 s for a turn),
-`Recognition:TimeoutSeconds` for the scan and 45 s for one run of a program, `Recognition:MaxPages` pages, a page drawn with
-its long side at 3508 pixels. `pdfinfo` counts the pages, `pdftoppm` draws them one by one in grey, Tesseract reads each; an
+`Recognition:TimeoutSeconds` for one request and 45 s for one run of a program, `Recognition:MaxPages` pages a request, a page
+drawn with its long side at 3508 pixels. **A long scan is read in parts**: a request reads what its pages and its time allow
+and names the page the next one begins with (the page under way when the time ended, so nothing is lost); whoever asks
+decides how far to go (the cabinet: `Documents:Search:Recognition:MaxPages`, 300). Pages none of which could be read are
+still an answer while others follow. `pdfinfo` counts the pages, `pdftoppm` draws them one by one in grey, Tesseract reads each; an
 image goes through libvips first. Tesseract is called with `--psm 1` (it finds how the page lies) and `thresholding_method=2`
 (ink is told from paper place by place: a page photographed askew in uneven light was read to a fifth without it; the
 measurement and its scripts: `docs/reviews/2027-01-02-scan-recognition-accuracy.md`, `tools/ScanAccuracy`). Each program runs
@@ -113,7 +116,7 @@ minutes).
 | `Recognition:LimiterCommand`, `DataFolder` | empty (the image: `prlimit`, the folder of the trained data) | |
 | `Recognition:Languages` | `ukr+eng` | as Tesseract names them |
 | `Recognition:WorkFolder` | `work` (the image: `/work`) | as the conversion's |
-| `Recognition:TimeoutSeconds`, `MaxPages`, `Waiting`, `MemoryMegabytes` | 120 (10–600), 50 (1–500), 2 (0–64), 768 (128–8192) | the cabinet's own time for a scan (180) must be longer |
+| `Recognition:TimeoutSeconds`, `MaxPages`, `Waiting`, `MemoryMegabytes` | 120 (10–600), 50 (1–500), 2 (0–64), 768 (128–8192) | of one request, which reads a part of a long scan; the cabinet's own time for a request (180) must be longer |
 | `Logs:FilePath`, `RetainedFiles`, `MaxFileMegabytes` | empty (the image: `/var/log/odc/processing-.log`), 14, 50 | CLEF with `Service=processing`; the console always |
 
 A setting it refuses ends the start with exit code 2.

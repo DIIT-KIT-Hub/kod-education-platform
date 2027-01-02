@@ -2667,7 +2667,9 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   - **Scans** (`Documents:Search:Recognition:*`, off by default, needs `Processing:Url`): the text of a JPG or PNG and of a PDF
     without text or with next to none, or so damaged that our reader gives it up (`Scans`), is recognized by Tesseract in the
     processing service, never in this process (`RemoteTextRecognizer`, which mends the known misreadings: `RecognizedWords`). `DocumentIndexer` marks the scans whether or not it is on, so turning it on reads those of
-    before; `ScanIndexingService` (the worker) reads one of each organization in turn, at most `FilesPerDay` (200) of one in
+    before; `ScanIndexingService` (the worker) reads a **part** of one scan of each organization in turn — a request reads what the
+    service's limits allow and names the page the next goes on with, up to `MaxPages` (300) pages of a scan and the 1 MB the
+    search keeps of a file (`DocumentText.RecognizedPages`; a scan not begun goes before the next part of a long one) —, at most `FilesPerDay` (200) of one in
     24 hours. A service that is down or busy costs a scan nothing; one without an answer is tried 10 times, one refused is
     left alone (`unrecognized`). Such a text is `DocumentTextSource.Recognized` and its snippet `isRecognized`: it may hold
     mistakes, so only the search and the proposals of `Capture` use it, and no code writes a value from it. A greater

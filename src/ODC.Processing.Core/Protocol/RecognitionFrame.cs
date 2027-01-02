@@ -18,7 +18,7 @@ public static class RecognitionFrame
     /// <summary>
     /// The length of what stands before the text.
     /// </summary>
-    public const int HeaderLength = 16;
+    public const int HeaderLength = 20;
 
     /// <summary>
     /// The largest answer.
@@ -28,7 +28,7 @@ public static class RecognitionFrame
     /// <summary>
     /// The version of the format.
     /// </summary>
-    private const uint Version = 1;
+    private const uint Version = 2;
 
     /// <summary>
     /// UTF-8 that refuses anything else.
@@ -49,6 +49,7 @@ public static class RecognitionFrame
         BinaryPrimitives.WriteUInt32BigEndian(span[4..], Version);
         BinaryPrimitives.WriteInt32BigEndian(span[8..], recognized.Pages);
         BinaryPrimitives.WriteInt32BigEndian(span[12..], recognized.IsTruncated ? 1 : 0);
+        BinaryPrimitives.WriteInt32BigEndian(span[16..], recognized.NextPage);
         _ = Strict.GetBytes(recognized.Text, span[HeaderLength..]);
         return frame;
     }
@@ -67,14 +68,17 @@ public static class RecognitionFrame
 
         var pages = BinaryPrimitives.ReadInt32BigEndian(frame[8..]);
         var truncated = BinaryPrimitives.ReadInt32BigEndian(frame[12..]);
-        if (pages <= 0 || truncated is not (0 or 1))
+        var next = BinaryPrimitives.ReadInt32BigEndian(frame[16..]);
+
+        // An answer without a page is one only when it says where to go on: the pages it covered could not be read.
+        if (pages < 0 || next < 0 || (pages == 0 && next == 0) || truncated is not (0 or 1))
         {
             return null;
         }
 
         try
         {
-            return new RecognizedText(Strict.GetString(frame[HeaderLength..]), pages, truncated == 1);
+            return new RecognizedText(Strict.GetString(frame[HeaderLength..]), pages, truncated == 1, next);
         }
         catch (DecoderFallbackException)
         {

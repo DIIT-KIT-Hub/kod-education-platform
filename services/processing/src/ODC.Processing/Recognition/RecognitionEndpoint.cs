@@ -23,7 +23,7 @@ internal static class RecognitionEndpoint
             return;
         }
 
-        var outcome = await recognizer.ReadAsync(context.Request.Body, MaxPagesOf(context.Request.Headers), context.RequestAborted);
+        var outcome = await recognizer.ReadAsync(context.Request.Body, PagesOf(context.Request.Headers, ProcessingHeaders.FirstPage, 1), PagesOf(context.Request.Headers, ProcessingHeaders.MaxPages, int.MaxValue), context.RequestAborted);
         context.RequestAborted.ThrowIfCancellationRequested();
         switch (outcome.Verdict)
         {
@@ -49,12 +49,14 @@ internal static class RecognitionEndpoint
     }
 
     /// <summary>
-    /// How many pages the request asks for.
+    /// A number of pages a request names: how many it asks for, or the one it begins with.
     /// </summary>
     /// <param name="headers">The headers of the request.</param>
-    /// <returns>The number; the service's own limit stands when it is left out or no such number.</returns>
-    private static int MaxPagesOf(IHeaderDictionary headers)
-        => headers[ProcessingHeaders.MaxPages] is [{ } text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pages) && pages > 0
+    /// <param name="name">The header.</param>
+    /// <param name="otherwise">What stands when it is left out or no whole number from 1.</param>
+    /// <returns>The number.</returns>
+    private static int PagesOf(IHeaderDictionary headers, string name, int otherwise)
+        => headers[name] is [{ } text] && int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pages) && pages > 0
             ? pages
-            : int.MaxValue;
+            : otherwise;
 }
