@@ -1,5 +1,12 @@
 {
   "Угоди": "Deals",
+  "Вас додано до угоди": "You were added to a deal",
+  "Нові документи в угоді: {0}": "New documents in a deal: {0}",
+  "Новий документ в угоді": "New document in a deal",
+  "Запропоновані файли чекають на рішення в угоді: {0}": "Offered files waiting for a decision in a deal: {0}",
+  "Запропонований файл чекає на рішення в угоді": "An offered file is waiting for a decision in a deal",
+  "Запропонований Вами файл прийнято": "The file you offered was accepted",
+  "Запропонований Вами файл відхилено": "The file you offered was declined",
   "Створення угод — спільного місця для документів, учасників і листування, — ведення їх учасників і документів, рішення щодо запропонованих файлів, закриття та архів. Учасникам угоди цей дозвіл не потрібен.": "Creating deals — one place for the documents, the people and their messages —, keeping their members and documents, deciding on the offered files, closing and archiving. The members of a deal do not need this permission.",
   "Це чат угоди: його назву й склад змінюють у самій угоді.": "This is the chat of a deal: its name and members are changed in the deal itself.",
   "Угоду закрито, тому писати в її чат не можна. Попереднє листування збережено.": "The deal is closed, so its chat takes no new messages. The earlier messages are kept.",

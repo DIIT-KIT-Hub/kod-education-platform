@@ -433,13 +433,9 @@ internal sealed class DocumentVisibility(ICurrentUser currentUser, IAccessScope 
     {
         var documents = db.Documents.AsNoTracking();
         var held = DealPlacesOf(userId).Join(db.Set<DealRoomDocument>(), static m => m.RoomId, static d => d.RoomId, static (_, d) => d);
-
-        // One signed elsewhere or received was never sent and is no draft either.
-        var reached = documents.Where(static d => d.SubmittedAt != null
-            || (d.Status != DocumentStatus.Draft && (d.Status != DocumentStatus.Archived || d.ArchivedFrom != DocumentStatus.Draft)));
         return
         [
-            .. MainWithAnnexes(reached, held.Select(static d => d.DocumentId)),
+            .. MainWithAnnexes(DealRoomGround.LeftDraft(documents), held.Select(static d => d.DocumentId)),
             .. MainWithAnnexes(documents, held.Where(static d => d.ShowsDraft).Select(static d => d.DocumentId)),
         ];
     }

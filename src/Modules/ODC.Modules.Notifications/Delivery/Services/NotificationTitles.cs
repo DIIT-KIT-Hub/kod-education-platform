@@ -94,6 +94,13 @@ internal static class NotificationTitles
         NotificationKind.ImportReady => Texts.T("Файл перевірено: перегляньте звіт імпорту"),
         NotificationKind.ImportFinished => Texts.T("Імпорт завершено"),
         NotificationKind.ImportFailed => Texts.T("Імпорт не вдався"),
+        NotificationKind.DealJoined => Texts.T("Вас додано до угоди"),
+        NotificationKind.DealDocumentAdded when count > 1 => Texts.T("Нові документи в угоді: {0}", count),
+        NotificationKind.DealDocumentAdded => Texts.T("Новий документ в угоді"),
+        NotificationKind.DealOfferMade when count > 1 => Texts.T("Запропоновані файли чекають на рішення в угоді: {0}", count),
+        NotificationKind.DealOfferMade => Texts.T("Запропонований файл чекає на рішення в угоді"),
+        NotificationKind.DealOfferAccepted => Texts.T("Запропонований Вами файл прийнято"),
+        NotificationKind.DealOfferDeclined => Texts.T("Запропонований Вами файл відхилено"),
         _ when NotificationCategories.Of(kind) == NotificationCategory.DocumentsAction => Texts.T("Документ чекає на Вас"),
         _ => Texts.T("Нове в документі"),
     };
@@ -110,6 +117,7 @@ internal static class NotificationTitles
         NotificationCategory.News => Texts.T("Відповіді в новинах"),
         NotificationCategory.Requests => Texts.T("Звернення до підтримки"),
         NotificationCategory.Exchange => Texts.T("Файли та імпорт"),
+        NotificationCategory.Deals => Texts.T("Угоди"),
         _ => Texts.T("Перебіг Ваших документів"),
     };
 }

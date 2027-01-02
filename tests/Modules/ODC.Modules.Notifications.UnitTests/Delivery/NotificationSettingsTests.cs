@@ -27,7 +27,7 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
     /// <summary>
     /// A channel the server cannot use and nobody connected, with its defaults: what asks something of the person.
     /// </summary>
-    private static readonly ChannelSettingsDto Untouched = new(false, false, true, false, false, false, true, true);
+    private static readonly ChannelSettingsDto Untouched = new(false, false, true, false, false, false, true, true, false);
 
     /// <summary>
     /// Gets the cancellation token of the test.
@@ -40,15 +40,15 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
         using var cabinet = new DeliveryCabinet(database);
         var defaults = (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok();
         Assert.Equal(
-            new NotificationSettingsDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, true, true, Untouched, Untouched, 0),
+            new NotificationSettingsDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, DeliveryMode.Off, true, true, Untouched, Untouched, 0),
             defaults);
 
-        var wanted = new NotificationSettingsRequestDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately, DeliveryMode.Immediately, 0);
+        var wanted = new NotificationSettingsRequestDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately, DeliveryMode.Immediately, DeliveryMode.Off, 0);
         Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(wanted))).IsSuccess);
 
         var saved = (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok();
         Assert.Equal(
-            new NotificationSettingsDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately, DeliveryMode.Immediately, true, true, Untouched, Untouched, 1),
+            new NotificationSettingsDto(true, 18, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Immediately, DeliveryMode.Immediately, DeliveryMode.Off, true, true, Untouched, Untouched, 1),
             saved);
         var entry = Assert.Single(cabinet.Audit.Entries);
         Assert.Equal((AuditActions.NotificationSettingsChanged, cabinet.Person.Id.ToString()), (entry.Action, entry.EntityId));
@@ -63,8 +63,8 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
     public async Task A_choice_made_on_former_settings_is_refused_and_changes_nothing()
     {
         using var cabinet = new DeliveryCabinet(database);
-        var shown = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, 0);
-        var push = new ChannelCategoriesRequestDto(true, false, true, false, true, true);
+        var shown = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, DeliveryMode.Off, 0);
+        var push = new ChannelCategoriesRequestDto(true, false, true, false, true, true, false);
 
         // One tab changes a channel, which touches no field of the e-mails; the other one still shows the settings of before.
         Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(shown with { Push = push }))).IsSuccess);
@@ -111,8 +111,8 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
     public async Task What_the_browsers_and_telegram_tell_of_is_chosen_apart_and_stays_when_left_out()
     {
         using var cabinet = new DeliveryCabinet(database);
-        var emails = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, 0);
-        var push = new ChannelCategoriesRequestDto(false, true, true, false, false, true);
+        var emails = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, DeliveryMode.Off, 0);
+        var push = new ChannelCategoriesRequestDto(false, true, true, false, false, true, false);
         Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(emails with { Push = push }))).IsSuccess);
         Assert.Single(cabinet.Audit.Entries);
 
@@ -120,7 +120,7 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
         Assert.True((await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(emails with { Chats = DeliveryMode.Digest, Revision = 1 }))).IsSuccess);
 
         var saved = (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok();
-        Assert.Equal(new ChannelSettingsDto(false, false, false, true, true, false, false, true), saved.Push);
+        Assert.Equal(new ChannelSettingsDto(false, false, false, true, true, false, false, true, false), saved.Push);
         Assert.Equal(Untouched, saved.Telegram);
         Assert.Equal((DeliveryMode.Digest, DeliveryMode.Immediately), (saved.Chats, saved.DocumentsAction));
     }
@@ -147,7 +147,7 @@ public sealed class NotificationSettingsTests(PostgresDatabase database) : IClas
 
         // A link names no revision and works whatever it is, yet a page opened before it does not bring the e-mails back.
         Assert.Equal(2, (await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok().Revision);
-        var opened = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, 0);
+        var opened = new NotificationSettingsRequestDto(true, 9, DeliveryMode.Immediately, DeliveryMode.Digest, DeliveryMode.Digest, DeliveryMode.Off, DeliveryMode.Immediately, DeliveryMode.Immediately, DeliveryMode.Off, 0);
         Assert.Equal("concurrency", (await cabinet.Services().SendAsync(new UpdateNotificationSettingsCommand(opened))).Error?.Code);
         Assert.False((await cabinet.Services().SendAsync(new GetNotificationSettingsQuery())).Ok().EmailEnabled);
     }

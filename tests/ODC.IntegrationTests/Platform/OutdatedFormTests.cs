@@ -29,6 +29,7 @@ public sealed class OutdatedFormTests(OdcApplication app)
         { "organization-units", "organization-units/{id}", "name" },
         { "case-files", "case-files/{id}", "title" },
         { "counterparties", "counterparties/{id}", "name" },
+        { "deal-rooms", "deal-rooms/{id}", "name" },
         { "letterheads", "letterheads", "name" },
         { "document-types", "document-types/all", "name" },
         { "registration-journals", "registration-journals", "name" },
@@ -184,6 +185,7 @@ public sealed class OutdatedFormTests(OdcApplication app)
             "organization-units" => new() { ["code"] = code, ["name"] = name, ["typeId"] = await UnitTypeAsync(admin), ["parentId"] = unit, ["sortOrder"] = 900, ["isActive"] = true },
             "case-files" => new() { ["year"] = 2026, ["index"] = code, ["title"] = name, ["organizationUnitId"] = unit, ["retentionKind"] = "Years", ["retentionYears"] = 5 },
             "counterparties" => new() { ["kind"] = "Individual", ["name"] = name },
+            "deal-rooms" => new() { ["name"] = name, ["counterpartyIds"] = Array.Empty<Guid>() },
             "letterheads" => new() { ["name"] = name, ["kind"] = "General", ["layout"] = "Centered", ["isActive"] = true, ["usesDocumentUnit"] = false },
             "document-types" => new()
             {

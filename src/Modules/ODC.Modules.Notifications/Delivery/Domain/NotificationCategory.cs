@@ -24,4 +24,7 @@ public enum NotificationCategory
 
     /// <summary>The person's exports and imports made in the background.</summary>
     Exchange = 5,
+
+    /// <summary>What happens in the person's deal rooms.</summary>
+    Deals = 6,
 }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Deals.Domain;
+using ODC.Modules.Documents.Documents.Domain;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 
 namespace ODC.Modules.Documents.Deals.Services;
@@ -32,4 +33,14 @@ internal static class DealRoomGround
         return places.Where(m => rooms.Any(r => r.Id == m.RoomId && r.State != DealRoomState.Archived)
             && !people.Any(p => p.Id == m.UserId && p.LeftAt != null && p.LeftAt >= m.JoinedAt));
     }
+
+    /// <summary>
+    /// The documents that left their draft, which a room shows without being told to. One signed elsewhere or received was
+    /// never sent and is no draft either.
+    /// </summary>
+    /// <param name="documents">The documents.</param>
+    /// <returns>The query.</returns>
+    public static IQueryable<Document> LeftDraft(IQueryable<Document> documents)
+        => documents.Where(static d => d.SubmittedAt != null
+            || (d.Status != DocumentStatus.Draft && (d.Status != DocumentStatus.Archived || d.ArchivedFrom != DocumentStatus.Draft)));
 }

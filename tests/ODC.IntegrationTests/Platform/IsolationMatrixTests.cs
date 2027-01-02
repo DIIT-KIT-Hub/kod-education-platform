@@ -55,6 +55,17 @@ using ODC.Modules.Documents.Counterparties.Commands.SetCounterpartyStatus;
 using ODC.Modules.Documents.Counterparties.Commands.UpdateCounterparty;
 using ODC.Modules.Documents.Counterparties.Domain;
 using ODC.Modules.Documents.Counterparties.Dtos;
+using ODC.Modules.Documents.Deals.Commands.AcceptDealRoomOffer;
+using ODC.Modules.Documents.Deals.Commands.AddDealRoomDocument;
+using ODC.Modules.Documents.Deals.Commands.AddDealRoomMembers;
+using ODC.Modules.Documents.Deals.Commands.CreateDealRoom;
+using ODC.Modules.Documents.Deals.Commands.DeclineDealRoomOffer;
+using ODC.Modules.Documents.Deals.Commands.SetDealRoomMemberRole;
+using ODC.Modules.Documents.Deals.Commands.SetDealRoomState;
+using ODC.Modules.Documents.Deals.Commands.UpdateDealRoom;
+using ODC.Modules.Documents.Deals.Commands.UpdateDealRoomDocument;
+using ODC.Modules.Documents.Deals.Domain;
+using ODC.Modules.Documents.Deals.Queries.ExportDealRoomTimeline;
 using ODC.Modules.Documents.Documents.Annulment.Dtos;
 using ODC.Modules.Documents.Documents.Commands.AcknowledgeDocument;
 using ODC.Modules.Documents.Documents.Commands.ApproveDocument;
@@ -335,6 +346,11 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             "/api/v1/documents",
             [("Title", "Чужий підрозділ"), ("TypeId", BuiltInDocumentTypes.Memo.ToString()), ("OrganizationUnitId", fund.UnitId.ToString()), ("Submit", "false")],
             UploadedFile.Text("file", "document.txt", "Текст")));
+
+        // The timeline of a deal room of the fund, and a document of the fund put into an own room.
+        var ownRoom = await director.PostAsync<CreatedIdDto>("/api/v1/deal-rooms", new CreateDealRoomRequestDto("Власна угода"));
+        await RefusedAsync("deal room export", "POST", "/api/v1/deal-room-exports", Refusal.NotFound, () => director.PostAsync("/api/v1/deal-room-exports", new DealRoomExportRequestDto(fund.DealRoomId, ReportFormat.Csv)));
+        await RefusedAsync("deal room document", "POST", "/api/v1/deal-rooms/{id}/documents", Refusal.NotFound, () => director.PostAsync($"/api/v1/deal-rooms/{ownRoom.Id}/documents", new AddDealRoomDocumentRequestDto(fund.DocumentId)));
 
         // A unit placed under a unit of the fund.
         await RefusedAsync("unit", "POST", "/api/v1/organization-units", Refusal.Invalid(NoSuchParent), () => director.PostAsync("/api/v1/organization-units", new UnitFormDto($"X{Guid.NewGuid():N}"[..8], "Чужа гілка", null, fund.UnitTypeId, fund.UnitId, 0, true)));
@@ -1025,6 +1041,12 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("documents", "roundId") => Guid.NewGuid().ToString(),
             ("documents", "entryId") => Guid.NewGuid().ToString(),
             ("documents", "invitationId") => fund.InvitationId.ToString(),
+            ("deal-rooms", "id") => fund.DealRoomId.ToString(),
+            ("deal-rooms", "userId") => fund.EmployeeId.ToString(),
+            ("deal-rooms", "documentId") => fund.DocumentId.ToString(),
+
+            // An offer made up: whoever does not see the room is refused before its offers are looked for.
+            ("deal-rooms", "offerId") => Guid.NewGuid().ToString(),
             ("document-types", "id") => fund.DocumentTypeId.ToString(),
             ("registration-journals", "id") => fund.JournalId.ToString(),
             ("counterparties", "id") => fund.CounterpartyId.ToString(),
@@ -1138,6 +1160,15 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             ("PUT", "/api/v1/documents/{id}/contract/disagreement-note") => Json(new DisagreementNoteRequestDto(DateTimeOffset.UnixEpoch, Taken)),
             ("POST", "/api/v1/documents/{id}/contract/termination") => Json(new ContractTerminationRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), Taken, DateTimeOffset.UnixEpoch)),
             ("POST", "/api/v1/documents/{id}/contract/completion") => Json(new ContractCompletionRequestDto(DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1), DateTimeOffset.UnixEpoch, Taken)),
+            ("PUT", "/api/v1/deal-rooms/{id}") => Json(new UpdateDealRoomRequestDto(Taken, null, [], "1")),
+            ("PUT", "/api/v1/deal-rooms/{id}/state") => Json(new DealRoomStateRequestDto(DealRoomState.Closed, "1")),
+            ("POST", "/api/v1/deal-rooms/{id}/members") => Json(new AddDealRoomMembersRequestDto([fund.EmployeeId])),
+            ("PUT", "/api/v1/deal-rooms/{id}/members/{userId}") => Json(new DealRoomMemberRoleRequestDto(DealRoomRole.Lead)),
+            ("POST", "/api/v1/deal-rooms/{id}/documents") => Json(new AddDealRoomDocumentRequestDto(fund.DocumentId)),
+            ("PUT", "/api/v1/deal-rooms/{id}/documents/{documentId}") => Json(new UpdateDealRoomDocumentRequestDto(true)),
+            ("POST", "/api/v1/deal-rooms/{id}/offers") => Form([], new UploadedFile("file", "taken.txt", "Захоплений текст"u8.ToArray(), "text/plain")),
+            ("POST", "/api/v1/deal-rooms/{id}/offers/{offerId}/acceptance") => Json(new AcceptDealRoomOfferRequestDto(Taken, BuiltInDocumentTypes.Order, fund.UnitId)),
+            ("POST", "/api/v1/deal-rooms/{id}/offers/{offerId}/refusal") => Json(new DeclineDealRoomOfferRequestDto(Taken)),
             ("PUT", "/api/v1/document-types/{id}") => Json(new UpdateDocumentTypeRequestDto(null, Taken, null, 0, true, null, false, null, null, false, false, "1")),
             ("PUT", "/api/v1/registration-journals/{id}") => Json(new UpdateRegistrationJournalRequestDto(Taken, true, "1")),
             ("POST", "/api/v1/registration-journals/{id}/exports") => Json(new JournalExportRequestDto(ReportFormat.Csv)),
@@ -1355,6 +1386,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         var template = (await ApiClient.ReadAsync<CreatedIdDto>(templated)).Id;
         var letterhead = await head.PostAsync<CreatedIdDto>("/api/v1/letterheads", new LetterheadRequestDto($"Бланк фонду {Guid.NewGuid():N}", LetterheadKind.General, LetterheadLayout.Centered, true, false));
         var counterparty = await head.PostAsync<CreatedIdDto>("/api/v1/counterparties", new CounterpartyRequestDto(CounterpartyKind.Individual, "Контрагент фонду", null, null, null, null, null));
+        var dealRoom = await head.PostAsync<CreatedIdDto>("/api/v1/deal-rooms", new CreateDealRoomRequestDto(SecretDocument));
         var signerGroup = await head.PostAsync<CreatedIdDto>("/api/v1/signer-groups", new SignerGroupRequestDto($"Група фонду {Guid.NewGuid():N}", [employeeId]));
         using var drafted = await head.SendFormAsync(
             HttpMethod.Post,
@@ -1467,7 +1499,8 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
             appeal.Id,
             letterhead.Id,
             auditEntry.Id,
-            job);
+            job,
+            dealRoom.Id);
     }
 
     /// <summary>
@@ -1557,6 +1590,7 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
     /// <param name="LetterheadId">A letterhead of the fund.</param>
     /// <param name="AuditEntryId">An entry of the fund's own audit trail.</param>
     /// <param name="JobId">A background job of the fund's head.</param>
+    /// <param name="DealRoomId">A deal room led by the fund's head.</param>
     private sealed record FundWork(
         Guid DocumentId,
         Guid ChatId,
@@ -1587,5 +1621,6 @@ public sealed partial class IsolationMatrixTests(OdcApplication app)
         Guid AppealId,
         Guid LetterheadId,
         Guid AuditEntryId,
-        Guid JobId);
+        Guid JobId,
+        Guid DealRoomId);
 }

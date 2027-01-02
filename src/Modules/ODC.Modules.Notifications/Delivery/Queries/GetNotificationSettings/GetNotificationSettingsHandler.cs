@@ -36,6 +36,7 @@ internal sealed class GetNotificationSettingsHandler(DeliveryRecipients accounts
             chosen.EmailModeOf(NotificationCategory.News),
             chosen.EmailModeOf(NotificationCategory.Requests),
             chosen.EmailModeOf(NotificationCategory.Exchange),
+            chosen.EmailModeOf(NotificationCategory.Deals),
             account.EmailConfirmed,
             emails.IsEnabled,
             Describe(NotificationChannel.Push, chosen.PushConnected, chosen.PushModeOf),
@@ -58,5 +59,6 @@ internal sealed class GetNotificationSettingsHandler(DeliveryRecipients accounts
         modeOf(NotificationCategory.Chats) == DeliveryMode.Immediately,
         modeOf(NotificationCategory.News) == DeliveryMode.Immediately,
         modeOf(NotificationCategory.Requests) == DeliveryMode.Immediately,
-        modeOf(NotificationCategory.Exchange) == DeliveryMode.Immediately);
+        modeOf(NotificationCategory.Exchange) == DeliveryMode.Immediately,
+        modeOf(NotificationCategory.Deals) == DeliveryMode.Immediately);
 }

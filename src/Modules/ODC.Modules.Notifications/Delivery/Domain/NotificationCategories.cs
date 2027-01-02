@@ -62,6 +62,11 @@ internal static class NotificationCategories
         [NotificationKind.ImportReady] = NotificationCategory.Exchange,
         [NotificationKind.ImportFinished] = NotificationCategory.Exchange,
         [NotificationKind.ImportFailed] = NotificationCategory.Exchange,
+        [NotificationKind.DealJoined] = NotificationCategory.Deals,
+        [NotificationKind.DealDocumentAdded] = NotificationCategory.Deals,
+        [NotificationKind.DealOfferMade] = NotificationCategory.Deals,
+        [NotificationKind.DealOfferAccepted] = NotificationCategory.Deals,
+        [NotificationKind.DealOfferDeclined] = NotificationCategory.Deals,
     };
 
     /// <summary>
@@ -93,6 +98,7 @@ internal static class NotificationCategories
             ("Ticket", NotificationCategory.Requests),
             ("Export", NotificationCategory.Exchange),
             ("Import", NotificationCategory.Exchange),
+            ("Deal", NotificationCategory.Deals),
         ];
         foreach (var (prefix, category) in prefixes)
         {

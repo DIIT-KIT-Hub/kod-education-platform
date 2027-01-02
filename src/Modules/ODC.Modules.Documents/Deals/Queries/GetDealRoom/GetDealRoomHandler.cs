@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using ODC.Modules.Documents.Counterparties.Persistence;
 using ODC.Modules.Documents.Deals.Services;
+using ODC.Modules.Notifications.Contracts.Events;
 using ODC.Platform.Infrastructure.Persistence.Contexts;
 using ODC.Platform.Messaging;
 using ODC.SharedKernel.Dtos;
@@ -9,11 +10,12 @@ using ODC.SharedKernel.Results;
 namespace ODC.Modules.Documents.Deals.Queries.GetDealRoom;
 
 /// <summary>
-/// Reads the room for the user.
+/// Reads the room for the user and marks their notifications about it read.
 /// </summary>
 /// <param name="db">The organization's database.</param>
 /// <param name="desk">The shared rules of the rooms.</param>
-internal sealed class GetDealRoomHandler(OrganizationDbContext db, DealRoomDesk desk) : IRequestHandler<GetDealRoomQuery, Result<DealRoomDto>>
+/// <param name="domainEvents">Tells that the user saw the room.</param>
+internal sealed class GetDealRoomHandler(OrganizationDbContext db, DealRoomDesk desk, DomainEvents domainEvents) : IRequestHandler<GetDealRoomQuery, Result<DealRoomDto>>
 {
     /// <inheritdoc />
     public async Task<Result<DealRoomDto>> HandleAsync(GetDealRoomQuery request, CancellationToken cancellationToken)
@@ -26,6 +28,7 @@ internal sealed class GetDealRoomHandler(OrganizationDbContext db, DealRoomDesk 
         }
 
         var (room, place, mayLead) = (found.Value.Room, found.Value.Place, found.Value.MayLead);
+        domainEvents.Raise(new ItemSeen(found.Value.UserId, room.Id));
         var unit = await db.OrganizationUnits.AsNoTracking().Where(u => u.Id == room.OrganizationUnitId).Select(static u => u.Name).FirstAsync(cancellationToken);
         var creator = await db.Members.AsNoTracking()
             .Where(m => m.Id == room.CreatedById)

@@ -150,4 +150,19 @@ public enum NotificationKind
 
     /// <summary>The user's import could not be done.</summary>
     ImportFailed = 74,
+
+    /// <summary>The user was let into a deal room.</summary>
+    DealJoined = 80,
+
+    /// <summary>Documents were added to a deal room of the user.</summary>
+    DealDocumentAdded = 81,
+
+    /// <summary>A file was offered in a deal room the user leads and waits for a decision.</summary>
+    DealOfferMade = 82,
+
+    /// <summary>The file the user offered in a deal room was accepted.</summary>
+    DealOfferAccepted = 83,
+
+    /// <summary>The file the user offered in a deal room was declined.</summary>
+    DealOfferDeclined = 84,
 }

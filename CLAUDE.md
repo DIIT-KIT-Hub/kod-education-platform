@@ -578,7 +578,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
   stands in for), `AcquaintedEntries` (the document of an open round, or of one the person confirmed, with its annexes),
   `ResolutionPartsOf` (the sent version of a document a resolution in force names them on), `KeptContracts` (a completed contract
   the person is responsible for, with its annexes), `AppealFilesOf` (the received documents of a citizen's appeal, for its executor
-  until the applicant is erased, and for a substitute while it is open). A list, a search or an export starts from the documents this class
+  until the applicant is erased, and for a substitute while it is open). One more is a guest's too: `DealtGround`, the documents of the
+  deal rooms the person is in now, a draft only where the room shows it (`DealRoomGround`). A list, a search or an export starts from the documents this class
   gives; a new ground belongs here and nowhere else. **The rule is a union of sets of identifiers** (`GroundsOf`), each found by
   an index that begins with what is the person's own, never one condition with "or", which made PostgreSQL read the whole table.
   A list takes `FilterVisibleAsync`; a few known documents `FindAmongAsync`, the annexes of one `FindAnnexesAsync`: the same
@@ -987,7 +988,8 @@ in this database) — add it to the matrix of `IsolationMatrixTests`.
     journals and registrations, imports, resolutions with their signed statements and changes of control
     (`resolution_signatures`, `resolution_control_changes`), acquaintance rounds, citizens' appeals with their topics and the
     non-working days, cases with holds, acts, what they destroyed and the evidence records (`case_evidence`,
-    `case_evidence_files`).
+    `case_evidence_files`), deal rooms (`deal_rooms`, `deal_room_counterparties`, `deal_room_members`, `deal_room_documents`, `deal_room_offers`,
+    `deal_room_events`; the chat of a room is a chat with `deal_room_id`).
 - `Member` (table `members`) is the organization's copy of an account's profile (name, e-mail, phone, photo, active,
   awaiting activation, last sign-in). Authors, signers, chat members and notification actors point at members, so the
   organization's queries never join the master database. `MemberSync` (an interceptor of the master context) copies
@@ -1902,7 +1904,7 @@ when it was never activated, else the notice of the reset with its button; its w
   `DocumentSigningProgressed`), and `ItemDeleted` (an integration event raised before the save that deletes a document, an
   article or a chat) deletes every notification about it (`DeletedItems`; of an article, which comes from the master's outbox, in
   every active organization, and one that does not answer makes the outbox try again: `ReadEveryCompleteAsync`), while `ContentDeleted` (a deleted message or comment: `Notification.SourceId`) and `ItemWithheld` (a signer taken off a route) erase only the text a notification quotes (audit OBJ-07); an edited message or comment (`ChatMessageEdited`, `NewsCommentEdited`: identifiers only) is quoted as it is now (`INotifier.RequoteAsync`; review R4-C03) — a chat message only for the chat's audience of that moment (`ICommunicationFacts.GetChatQuotationAsync`: `ChatAudience`), while whoever was taken out of the chat since keeps no quotation (review R4-D01); a suspended organization keeps its quotations as they were (a risk that remains: `docs/threat-model.md`); `OnceSince` tells a participant once per submission. A participant is told by their role (`DocumentToSign`, `DocumentToApprove`, `DocumentToAcknowledge`, `DocumentForInformation`), the comments of one document are collected in one notification that never quotes them (`DocumentCommentNotifications`). Seals, contracts, rounds, resolutions, appeals, an annulment and steps taken over or left unfilled have kinds of their own too
-  (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `Appeal*`, `DocumentAnnulled`, `DocumentTaskDone`, `DocumentStepUnfilled`). A job that took longer than `Jobs:NoticeAfter` notifies its owner (`Export*`, `Import*`; category `Exchange`, at once by default; link `/exchange/{id}`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
+  (`DocumentToSeal`, `Contract*`, `DocumentToAcquaint`, `AcquaintanceOverdue`, `Resolution*`, `Appeal*`, `DocumentAnnulled`, `DocumentTaskDone`, `DocumentStepUnfilled`), and so do deal rooms (`Deal*`: about the room, naming no document or file; category `Deals`, off in every channel by default). A job that took longer than `Jobs:NoticeAfter` notifies its owner (`Export*`, `Import*`; category `Exchange`, at once by default; link `/exchange/{id}`). Deadlines have kinds of their own (`DocumentDeadlineNotifications`: `DocumentDeadlineSoon`, `DocumentOverdue`, `DocumentDeadlineMoved`, `DocumentOverdueForAuthor`; `Code` is the Kyiv day of the deadline), at most one a day, settled once the person acted or the deadline moved. Titles are
   built on the client from `Kind` (`features/notifications/lib/display.ts`); `Code` carries a machine value (the new ticket
   state). Live: `LiveNotificationEvents` → `NotificationReceived(dto, unreadCount)` / `NotificationsChanged(unreadCount)`
   to the user; `NotificationSync` (shell) updates the badge, invalidates `["tickets"]`/`["documents"]` and toasts (not
@@ -2556,6 +2558,25 @@ design system and client gotchas — is in `src/ODC.Client/CLAUDE.md`.** Read it
   `annulment_parties_unavailable`, `annulment_limit` (`Documents:Annulment:AttemptsPerDocument`, 5). The reason is masked in the audit
   trail (`documents.annulment-started`, `-declined`, `documents.annulled`); the public page tells only `annulledAt`. Both pointers
   between act and original are foreign keys with `SET NULL`: a destruction deletes rows in the database, never tracked entities.
+- **Deal rooms** (`Deals`; «Угода» in the texts; `deals.manage`): one place of one organization for the people of several around
+  one deal: documents, a chat, offered files, a timeline. At most 500 open rooms per database, 50 members, 200 documents. A
+  `Member` or a `Lead`, who must be an employee with `deals.manage`; whoever keeps the deals of the room's unit sees it without a place and
+  leads it only when nobody else can. A change of the room carries `revision`. `DealRoomGround.PlacesOf` is the one rule of who is in a
+  room: a guest opens no archived one, nor one they were in before they left the organization.
+  - **A room opens its documents to its members for reading, guests included** (`DocumentVisibility.DealtGround`; the owner's decision of 2027-01-02),
+    and gives nothing else: no comment, no signature, no step. Only what was sent, or a draft the room shows (`ShowsDraft`); during a
+    correction the version sent. History and comments count from the moment the person and the document met in the room. Only who
+    manages a document puts it there; an annex follows its main document. Leaving the room takes the access and the text of the
+    notifications (`ItemWithheld`).
+  - The chat is Communication's, through `IRoomChats`: its people and its name change with the room alone, and it is closed with it.
+  - **Offered files** (`DealRoomOffer`, category `deals`): a member, a guest too, offers a file, which passes every check of an upload
+    and the malware scan; only the person and the leads open it. It is no document: a lead with `documents.create` makes a draft of their own
+    of it, hidden in the room until they show or send it, or declines it with a reason. 20 files and 200 MB may wait in a room;
+    `DealRoomOfferExpiryService` deletes what nobody decided on in 30 days. Names and reasons go with an erased person (`DealRoomTraces`).
+  - The timeline (`DealRoomTimeline`) is worked out from `deal_room_events` and the histories of the documents **the reader sees**, since
+    they came; its export is the job `documents.deal-timeline`, closed to guests.
+  - Closed to API keys, MCP and invited signers. 409 `deal_room_closed`, `deal_room_document_unavailable`, `deal_room_offer_decided`; 400
+    `deal_room_limit`, `deal_room_offer_limit`; audited as `deals.*`. No text calls it a protected data room.
 - **Citizens' appeals** (`Appeals`; not the requests to the support, `Tickets`; `appeals.manage`, `appeals.view`): appeals and requests for
   public information with legal deadlines, all in `AppealDeadlines` (a month from the day it came in, 15 days, 45 at most, as the law counts: never from the registration; 5 working
   days, 48 hours, 20 working days at most), which the organization checks against the law in force. A deadline only reminds.
