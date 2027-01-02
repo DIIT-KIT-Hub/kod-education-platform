@@ -138,6 +138,37 @@ public sealed class RecognitionEndpointTests
         Assert.Contains("second", pages[1], StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task The_real_programs_read_a_page_photographed_in_uneven_light()
+    {
+        if (RealPrograms.FirstOrDefault(static p => !File.Exists(p)) is { } missing)
+        {
+            Assert.False(Environment.GetEnvironmentVariable("CI") == "true", $"{missing} is not installed.");
+            Assert.Skip($"{missing} is not installed.");
+        }
+
+        await using var service = await RunningService.StartAsync(static _ =>
+        [
+            $"--Recognition:Command={RealPrograms[0]}",
+            $"--Recognition:RasterizerCommand={RealPrograms[1]}",
+            $"--Recognition:PageCountCommand={RealPrograms[2]}",
+            $"--Recognition:LimiterCommand={RealPrograms[3]}",
+        ]);
+        using var client = service.Allowed();
+
+        // A made-up order on a sheet photographed askew, in uneven light, with the grain of a camera (tools/ScanAccuracy
+        // makes it): with one level of grey for the whole page Tesseract read one of these words, with the level of each
+        // place it reads them all.
+        using var response = await ReadyAsync(client, RunningService.Fixture("photographed-page.jpg"));
+
+        var text = await ReadTextAsync(response);
+        Assert.NotNull(text);
+        foreach (var word in (string[])["НАКАЗУЮ", "графік", "відпусток", "підрозділів", "бухгалтеру", "Контроль"])
+        {
+            Assert.Contains(word, text.Text, StringComparison.Ordinal);
+        }
+    }
+
     /// <summary>
     /// Asserts a refusal for good.
     /// </summary>

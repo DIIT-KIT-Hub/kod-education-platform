@@ -79,7 +79,10 @@ A change of the protocol is deployed on both sides together: there is one versio
 A recognition: a file of 25 MB, 1 MB of text, one scan at a time with `Recognition:Waiting` more (15 s for a turn),
 `Recognition:TimeoutSeconds` for the scan and 45 s for one run of a program, `Recognition:MaxPages` pages, a page drawn with
 its long side at 3508 pixels. `pdfinfo` counts the pages, `pdftoppm` draws them one by one in grey, Tesseract reads each; an
-image goes through libvips first. Each program runs with a bare environment, on one thread, held by `prlimit`.
+image goes through libvips first. Tesseract is called with `--psm 1` (it finds how the page lies) and `thresholding_method=2`
+(ink is told from paper place by place: a page photographed askew in uneven light was read to a fifth without it; the
+measurement and its scripts: `docs/reviews/2027-01-02-scan-recognition-accuracy.md`, `tools/ScanAccuracy`). Each program runs
+with a bare environment, on one thread, held by `prlimit`.
 
 `ConverterProcess` gives LibreOffice only what begins like an archive, names the one format to read it as
 (`--infilter`), a bare environment, a profile and a folder of the run, and ends it with its children when its time is

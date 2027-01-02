@@ -380,10 +380,13 @@ internal sealed partial class ScanRecognizer : IDisposable
     private async Task<ConversionVerdict> ReadPageAsync(string picture, string folder, PageTexts pages, CancellationToken limit)
     {
         // The program adds ".txt" to the name itself. Mode 1 finds how the page lies: a sheet scanned sideways is read too.
+        // Thresholding 2 (Sauvola) tells ink from paper by what lies around each place, not by one level for the whole page:
+        // of a page photographed in uneven light the usual one read a fifth of the words, this one nearly all, and a flat
+        // scan is read as before (docs/reviews/2027-01-02-scan-recognition-accuracy.md).
         var target = Path.Combine(folder, "text");
         var written = target + ".txt";
         File.Delete(written);
-        var outcome = await RunAsync(_options.Command, [picture, target, "-l", _options.Languages, "--psm", "1", "--dpi", "300"], folder, written, MaxPageTextBytes, limit);
+        var outcome = await RunAsync(_options.Command, [picture, target, "-l", _options.Languages, "--psm", "1", "--dpi", "300", "-c", "thresholding_method=2"], folder, written, MaxPageTextBytes, limit);
         ReportTesseract(outcome);
         if (outcome.Verdict != ConversionVerdict.Done)
         {
