@@ -409,6 +409,9 @@ One process that does everything is the default and stays supported; everything 
   before the stack's (W4A-03, W4A-06, W4A-07), or while the rules differ from `.env`, which the script reads itself (R8-E05).
   `clamd` is named by its fixed address (`ODC_SCAN_NETWORK`), never by its name (R8-E02), and the proxy keeps the bodies under
   way in the volume `proxy-cache`, never in a `tmpfs` (R8-E01).
+  `install.sh` installs it step by step (checks the machine, asks, writes `.env`, runs `setup`, writes the operator's two
+  secrets through the standard input of a container, starts the stack): it does only what the steps of `docs/STACK.md` list by
+  hand, and a new setting of `.env` it should ask for goes into `env.example` first (`StackSamplesTests`).
 
 ### Reports, exports and imports
 

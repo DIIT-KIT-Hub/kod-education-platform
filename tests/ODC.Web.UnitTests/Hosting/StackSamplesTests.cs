@@ -358,6 +358,42 @@ public sealed partial class StackSamplesTests
     }
 
     [Fact]
+    public void The_wizard_writes_what_the_sample_names_and_no_secret()
+    {
+        // install.sh does by itself what the guide lists by hand: every setting it puts into .env is one env.example
+        // explains, and every file it adds to COMPOSE_FILE is there.
+        var wizard = Read("install.sh");
+        var sample = Lines("env.example");
+        var settings = WizardSetting().Matches(wizard).Select(static match => match.Groups[1].Value).ToList();
+        var files = WizardFile().Matches(wizard).Select(static match => $"compose.{match.Groups[1].Value}.yaml").Append("compose.small.yaml").ToList();
+
+        Assert.Contains("ODC_HOST", settings);
+        Assert.Contains("COMPOSE_FILE", settings);
+        Assert.All(settings, name => Assert.Contains(sample, line => line.StartsWith($"{name}=", StringComparison.Ordinal) || line.StartsWith($"# {name}=", StringComparison.Ordinal)));
+        Assert.Equal(["compose.scan.yaml", "compose.gateway.yaml", "compose.logs.yaml", "compose.small.yaml"], files);
+        Assert.All(files, file => Assert.Contains(file, Production));
+        Assert.Contains("files=\"$files:compose.$1.yaml\"\n", wizard, StringComparison.Ordinal);
+        Assert.Contains("files=\"$files:compose.small.yaml\"\n", wizard, StringComparison.Ordinal);
+
+        // The two secrets of the operator go from the keyboard or a file into their files of the state through the standard
+        // input of a container: never into .env, onto a command line or into what the wizard prints.
+        Assert.Contains("printf '%s' \"$2\" | docker compose run --rm -T --entrypoint /bin/sh setup -c '", wizard, StringComparison.Ordinal);
+        Assert.Contains("write_secret secrets/worker/Email__Password \"$mail_password\"\n", wizard, StringComparison.Ordinal);
+        Assert.Contains("write_secret secrets/gateway/telegram_token \"$token\"\n", wizard, StringComparison.Ordinal);
+        Assert.Contains("chmod 0400 \"$file.new\"\n", wizard, StringComparison.Ordinal);
+        Assert.Contains("stty -echo\n", wizard, StringComparison.Ordinal);
+        string[] secrets = ["$mail_password", "$token", "$secret", "${token", "${mail_password", "${secret"];
+        var told = wizard.Split('\n').Select(static line => line.Trim()).Where(static line => line.StartsWith("say ", StringComparison.Ordinal) || line.StartsWith("echo ", StringComparison.Ordinal) || line.StartsWith("printf '%s=", StringComparison.Ordinal));
+        Assert.All(told, line => Assert.All(secrets, secret => Assert.DoesNotContain(secret, line, StringComparison.Ordinal)));
+
+        // What exists is kept: the former .env beside the new one, and the keys by stack-setup.sh, which the wizard only runs.
+        Assert.Contains("cp -p .env \"$kept\"\n", wizard, StringComparison.Ordinal);
+        Assert.Contains("docker compose run --rm setup < /dev/null\n", wizard, StringComparison.Ordinal);
+        Assert.DoesNotContain("openssl", wizard, StringComparison.Ordinal);
+        Assert.DoesNotContain("rm -rf", wizard, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_machine_itself_is_closed_to_every_network_of_the_stack()
     {
         // Security test S11-01: only the ways out were closed, so a container of an internal network or of the proxy's
@@ -672,6 +708,20 @@ public sealed partial class StackSamplesTests
     /// <returns>The expression.</returns>
     [GeneratedRegex("- source: [a-z_]+_(?:key|token|password|backplane)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
     private static partial Regex KeyOrToken();
+
+    /// <summary>
+    /// A setting the wizard writes into <c>.env</c>.
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"^ {8}([A-Z_]+)\) echo ", RegexOptions.CultureInvariant | RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex WizardSetting();
+
+    /// <summary>
+    /// A file the wizard adds to those of Compose, with its profile.
+    /// </summary>
+    /// <returns>The expression.</returns>
+    [GeneratedRegex(@"\|\| add ([a-z]+)$", RegexOptions.CultureInvariant | RegexOptions.Multiline, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex WizardFile();
 
     /// <summary>
     /// An anchor before a value.
